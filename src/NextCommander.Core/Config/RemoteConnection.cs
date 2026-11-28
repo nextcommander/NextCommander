@@ -264,8 +264,43 @@ public sealed class RemoteConnection
     /// </summary>
     public string? ClientId { get; set; }
 
-    /// <summary>Google Drive: client secret of the desktop application (not a real secret; Google asks for it).</summary>
+    /// <summary>
+    /// Google Drive and Box: the client secret of the application, as typed in this session or read from the password
+    /// store (<see cref="ClientSecretId"/>); never written to settings.json. Set by the editor: <see cref="ClientSecretChanged"/>.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public string? ClientSecret { get; set; }
+
+    /// <summary>The client secret was typed and is not in the password store yet (the connection manager stores it on save).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ClientSecretChanged { get; set; }
+
+    /// <summary>The password store has a client secret of this connection (set when the connection manager opens; for the checks).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ClientSecretSaved { get; set; }
+
+    /// <summary>
+    /// The client secret of a settings file of before 28 November 2026 (plain text): moved to the password store at the
+    /// start, then not written again.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyName("ClientSecret")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? LegacyClientSecret { get; set; }
+
+    /// <summary>Key of the client secret in the password store.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string ClientSecretId => "clientsecret:" + SecretId;
+
+    /// <summary>A client secret is known: typed, saved in the password store, or still in an old settings file.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasClientSecret => !string.IsNullOrWhiteSpace(ClientSecret) || ClientSecretSaved || !string.IsNullOrWhiteSpace(LegacyClientSecret);
+
+    /// <summary>The editor's change of the client secret (empty: remove it).</summary>
+    public void SetClientSecret(string? value)
+    {
+        ClientSecret = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        ClientSecretChanged = true;
+    }
 
     /// <summary>OneDrive (work / school account): a "SharePoint" folder at the root with the organization's sites and their document libraries.</summary>
     public bool IncludeSharePoint { get; set; }

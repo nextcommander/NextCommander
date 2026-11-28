@@ -136,6 +136,9 @@ public sealed class RemoteHooks
     /// <summary>Cloud drives: a new refresh token to keep (null: forget the saved one).</summary>
     public Func<Core.Config.RemoteConnection, string?, Task>? SaveToken { get; set; }
 
+    /// <summary>Cloud drives: the client secret of the connection's application from the password store, or null.</summary>
+    public Func<Core.Config.RemoteConnection, Task<string?>>? LoadClientSecret { get; set; }
+
     /// <summary>Cloud drives: opens the sign-in page in the browser.</summary>
     public Func<Uri, Task>? OpenBrowser { get; set; }
 }

@@ -32,6 +32,7 @@ public sealed class ConnectionManagerLookTests : IDisposable
         settings.Connections.Add(new RemoteConnection { Name = "nas", Protocol = RemoteProtocol.Smb, Host = "nas.local", Folder = "Home", LastUsed = DateTime.Now.AddDays(-1) });
         settings.Connections.Add(new RemoteConnection { Name = "backups", Protocol = RemoteProtocol.S3, Host = "s3.amazonaws.com", Region = "eu-central-1" });
         settings.Connections.Add(new RemoteConnection { Name = "old-ftp", Protocol = RemoteProtocol.Ftp, Host = "ftp.example.com" });
+        settings.Connections.Add(new RemoteConnection { Name = "drive", Protocol = RemoteProtocol.GoogleDrive, User = "work", Host = "drive.google.com", ClientId = "1234-abc.apps.googleusercontent.com" });
         return settings;
     }
 
@@ -78,9 +79,49 @@ public sealed class ConnectionManagerLookTests : IDisposable
         }
         await SettleAsync();
         yield return "details-more";
+
+        // a cloud drive: the application step (its guide), then its details; Azure with an Entra ID sign-in
+        view.Wizard.Back();
+        await SettleAsync();
+        view.Wizard.ChooseType(RemoteProtocol.GoogleDrive);
+        await SettleAsync();
+        yield return "application";
+        view.Wizard.Application!.IdBox.Text = "1234-abc.apps.googleusercontent.com";
+        view.Wizard.Application.SecretBox!.Text = "secret";
+        await SettleAsync();
+        view.Wizard.NextFromApplication();
+        await SettleAsync();
+        yield return "application-details";
+        view.Wizard.Back();
+        await SettleAsync();
+        view.Wizard.Back();
+        await SettleAsync();
+        view.Wizard.ChooseType(RemoteProtocol.AzureBlob);
+        await SettleAsync();
+        view.Wizard.GetVisualDescendants().OfType<CheckBox>().First(b => b.IsChecked == false && b.Content is "Sign in with a Microsoft Entra ID work account instead of the account key").IsChecked = true;
+        await SettleAsync();
+        foreach (var expander in view.Wizard.GetVisualDescendants().OfType<Expander>())
+        {
+            expander.IsExpanded = true;
+        }
+        await SettleAsync();
+        yield return "azure-entra";
         view.Wizard.Close();
         await adding;
         await SettleAsync();
+
+        // the editor's application window
+        if (settings.Connections.FirstOrDefault(c => c.IsCloudDrive) is { } cloud)
+        {
+            view.Reveal(cloud);
+            await SettleAsync();
+            var setUp = view.SetUpApplicationAsync(cloud);
+            await SettleAsync();
+            yield return "application-window";
+            view.LastApplicationWindow?.Close();
+            await setUp;
+            await SettleAsync();
+        }
     }
 
     [AvaloniaTheory]
@@ -115,7 +156,7 @@ public sealed class ConnectionManagerLookTests : IDisposable
         Localizer.Current = null;
 
         // names, addresses, sample values and numbers are not translated; a text the language file keeps as it is ("Port") is
-        string[] data = ["web-prod", "nas", "backups", "old-ftp", "Work", "Home", "deploy", "web.example.com", "nas.local", "s3.amazonaws.com", "ftp.example.com", "eu-central-1", "FileZilla", "WinSCP", "PuTTY", "MobaXterm", "SHA256:", "bastion.example.com"];
+        string[] data = ["web-prod", "nas", "backups", "old-ftp", "drive", "apps.googleusercontent.com", "Work", "Home", "deploy", "web.example.com", "nas.local", "s3.amazonaws.com", "ftp.example.com", "eu-central-1", "FileZilla", "WinSCP", "PuTTY", "MobaXterm", "SHA256:", "bastion.example.com"];
         var languages = Path.Combine(AppContext.BaseDirectory, "Languages");
         var english = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(languages, "en.json")))!;
         var kept = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(languages, "tr.json")))!

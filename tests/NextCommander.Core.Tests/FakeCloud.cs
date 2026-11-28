@@ -82,6 +82,9 @@ internal sealed partial class FakeCloud : HttpMessageHandler
 
     public int Refreshes { get; private set; }
 
+    /// <summary>The client secret of the last token request (null: none sent).</summary>
+    public string? LastClientSecret { get; private set; }
+
     private string NewId() => "id" + Interlocked.Increment(ref _next).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     // ---------------------------------------------------------------- tree helpers
@@ -206,6 +209,7 @@ internal sealed partial class FakeCloud : HttpMessageHandler
     private HttpResponseMessage Token(string form)
     {
         var values = form.Split('&').Select(p => p.Split('=')).ToDictionary(p => Uri.UnescapeDataString(p[0]), p => Uri.UnescapeDataString(p[1].Replace('+', ' ')));
+        LastClientSecret = values.GetValueOrDefault("client_secret");
         if (values["grant_type"] == "authorization_code")
         {
             return values.GetValueOrDefault("code") == "good-code" && values.GetValueOrDefault("code_verifier") is { Length: >= 43 }

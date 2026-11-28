@@ -86,7 +86,7 @@ public sealed partial class SettingsView
                 foreach (var setting in settings)
                 {
                     // under the plugin's switch: greyed out while the plugin is off
-                    yield return PluginItem(plugin, group, setting) with { Indent = true };
+                    yield return PluginItem(plugin, group, setting, settings) with { Indent = true };
                 }
             }
         }
@@ -160,7 +160,7 @@ public sealed partial class SettingsView
         stored[setting.Key] = value;
     }
 
-    private static SettingItem PluginItem(string plugin, string title, PluginSetting setting)
+    private static SettingItem PluginItem(string plugin, string title, PluginSetting setting, IReadOnlyList<PluginSetting>? siblings = null)
     {
         string? Get(AppSettings s) => StoredValue(s, plugin, setting.Key);
         void Set(AppSettings s, string? v) => StoreValue(s, plugin, setting, v);
@@ -177,7 +177,8 @@ public sealed partial class SettingsView
             PluginSettingKind.Choice when setting.Choices.Count > 0 => Choice(PluginsPage, title, label, description,
                 [.. setting.Choices.Select(c => (c.Text, c.Value))], s => setting.Choices.Any(c => c.Value == Current(s)) ? Current(s) : setting.Choices[0].Value, Set),
             PluginSettingKind.Program or PluginSettingKind.File or PluginSettingKind.Folder => PathItem(title, setting, Get, Set),
-            PluginSettingKind.Secret => SecretItem(title, PluginSettingValues.SecretId(plugin, setting.Key), setting),
+            PluginSettingKind.Secret => SecretItem(title, PluginSettingValues.SecretId(plugin, setting.Key), setting,
+                s => setting.GuideAddress(key => StoredValue(s, plugin, key) ?? siblings?.FirstOrDefault(o => o.Key == key)?.Default)),
             _ => Text(PluginsPage, title, label, description, Get, Set, setting.Placeholder ?? setting.Default),
         };
     }
@@ -223,7 +224,10 @@ public sealed partial class SettingsView
     /// A secret: typed hidden; what is typed replaces the saved one, Forget removes it. Only the change is carried
     /// (<see cref="AppSettings.PluginSecretChanges"/>), the main window puts it into the password store.
     /// </summary>
-    private static SettingItem SecretItem(string title, string id, PluginSetting setting) =>
+    /// <summary>Opens an address in the browser (a secret setting's Get a token button); set by the main window.</summary>
+    public static Action<string>? OpenUrl { get; set; }
+
+    private static SettingItem SecretItem(string title, string id, PluginSetting setting, Func<AppSettings, string?> guide) =>
         new(PluginsPage, title, setting.Label, setting.Description, (s, changed) =>
         {
             var saved = SecretSaved?.Invoke(id) == true;
@@ -258,6 +262,13 @@ public sealed partial class SettingsView
             };
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             row.Children.AddRange([box, forget]);
+            if (guide(s) is { } address && OpenUrl is { } open)
+            {
+                var get = new Button { Content = "Get a token...", VerticalAlignment = VerticalAlignment.Center };
+                ToolTip.SetTip(get, address);
+                get.Click += (_, _) => open(guide(s) ?? address); // the server setting may have changed meanwhile
+                row.Children.Add(get);
+            }
             return row;
         }, (from, to) =>
         {

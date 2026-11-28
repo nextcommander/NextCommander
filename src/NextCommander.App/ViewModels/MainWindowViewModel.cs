@@ -235,6 +235,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         AddBackForwardButtons();
         ApplyOperationSettings();
+        Views.Dialogs.SettingsView.OpenUrl = _platform.OpenWithDefaultApp; // a secret setting's Get a token... button
         foreach (var side in new[] { LeftSide, RightSide })
         {
             side.ActiveTab.RefreshDrives();
@@ -3033,6 +3034,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             _remote = value;
             _ = LoadProxyPasswordAsync();
+            _ = MoveClientSecretsAsync();
         }
     }
 
@@ -3152,9 +3154,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>The connection manager; the connections chosen open in the left or right panel (several: in new tabs).</summary>
     private async Task ShowConnectionManagerAsync(RemoteProtocol? newProtocol, RemoteConnection? reveal = null, string? address = null)
     {
+        MarkSavedClientSecrets();
         var request = new Views.Connections.ConnectionManagerRequest(
             _settings,
-            SaveSettings,
+            () =>
+            {
+                _ = StoreClientSecretsAsync();
+                SaveSettings();
+            },
             TestConnectionAsync,
             c => _registry.Providers.OfType<NextCommander.Vfs.Remote.IRemoteProvider>().Any(p => PathOf(c) is { } path && p.CanHandle(path) && p.IsConnected(path)),
             c =>
@@ -3176,6 +3183,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             RevealConnection = reveal,
             PickSaveFile = _dialogs.PickSaveFileAsync,
             HasSecret = id => Remote?.Secrets.Contains(id) == true,
+            OpenUrl = _platform.OpenWithDefaultApp,
+            LoadClientSecret = async c => Remote?.Secrets is { } store && store.Contains(c.ClientSecretId) ? await store.GetAsync(c.ClientSecretId) : null,
             StoreSecret = async (id, value) =>
             {
                 if (Remote?.Secrets is not { } secrets)

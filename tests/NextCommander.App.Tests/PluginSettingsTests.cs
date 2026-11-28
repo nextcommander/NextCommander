@@ -156,4 +156,53 @@ public sealed class PluginSettingsTests : IDisposable
         await SettleAsync(2);
         Assert.Contains("Sample rows", window.VisibleLabels);
     }
+
+    private sealed class TokenPlugin : IConfigurablePlugin
+    {
+        public string SettingsTitle => "Token plugin";
+
+        public IReadOnlyList<PluginSetting> Settings { get; } =
+        [
+            new("server", PluginSettingKind.Text, "Token server") { Default = "https://git.example.com" },
+            new("token", PluginSettingKind.Secret, "Token token") { GuideUrl = "{server}/-/user_settings/personal_access_tokens" },
+        ];
+
+        public string? Validate(IPluginSettingValues values) => null;
+
+        public void Apply(IPluginSettingValues values)
+        {
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_secret_setting_with_a_guide_opens_its_token_page_for_the_current_server()
+    {
+        var token = new TokenPlugin();
+        var plugin = new LoadedPlugin { Folder = Path.Combine(Path.GetTempPath(), "token") };
+        plugin.Configurables.Add(token);
+        var opened = new List<string>();
+        SettingsView.OpenUrl = opened.Add;
+        try
+        {
+            SettingsView.PluginConfigurations = () => [(plugin.Name, token)];
+            SettingsView.StartAt = (SettingsView.PluginsPage, token.SettingsTitle);
+            var window = _fx.Track(new SettingsWindow(new AppSettings(), () => { }, []));
+            window.Show();
+            await SettleAsync(4);
+            Button Get() => window.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, "Get a token..."));
+            Get().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("https://git.example.com/-/user_settings/personal_access_tokens", Assert.Single(opened));
+
+            // the server typed in the same window counts
+            var server = window.GetLogicalDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "https://git.example.com");
+            server.Text = "https://gitlab.corp.test/";
+            await SettleAsync();
+            Get().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("https://gitlab.corp.test/-/user_settings/personal_access_tokens", opened[^1]);
+        }
+        finally
+        {
+            SettingsView.OpenUrl = null;
+        }
+    }
 }
