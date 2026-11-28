@@ -188,6 +188,9 @@ aside as `.old.log`); the errors also go to the program log when it is on.
   *Refresh*, *Copy* and *Clear the log* are next to it.
 - When a server cannot be opened, the message names the connection (name and address), where, the error with its
   causes and the log file; **Show the log** opens the log in the Lister. *Test* shows the whole chain of causes too.
+  While the AI features are on (Configuration > Operation > AI), **Explain** sends the connection's type and address,
+  the error's causes and the end of its log (shown first, to send or to cancel; never a password) and says in plain
+  words what is probably wrong and what to change.
 - Terminal sessions (SSH, Telnet, rsh, serial port) write their causes and the log file in the terminal; a remote
   desktop tab under its end message.
 

@@ -83,6 +83,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Services.PathAutoComplete.Settings = settings;
         _store = store;
         _dialogs = dialogs;
+        Ai = new AiService(settings, dialogs) { LoadKey = LoadAiKeyAsync };
         _jobs = jobs;
         _frequent = new FrequentDirectories(settings.FrequentDirectories) { MaxEntries = settings.FrequentMaxSaved };
         LoadIgnoreListFile();
@@ -548,6 +549,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             _settings.ProxyPasswordChange = null;
             _ = StoreProxyPasswordAsync(proxyPassword);
         }
+        if (_settings.AiApiKeyChange is { } aiKey)
+        {
+            _settings.AiApiKeyChange = null;
+            _ = StoreAiKeyAsync(aiKey);
+        }
         Views.Dialogs.CopyDialog.DefaultPolicy = _settings.DefaultConflictPolicy;
         Views.Connections.ConnectionDefaults.Passive = _settings.FtpPassiveDefault;
         _frequent.MaxEntries = _settings.FrequentMaxSaved;
@@ -731,7 +737,23 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public async Task ShowConnectionErrorAsync(RemoteConnection connection, string? where, Exception error)
     {
         var text = ConnectionErrorText(connection, where, error);
-        if (NextCommander.Core.Net.ConnectionLog.FileOf(connection) is { } file && File.Exists(file))
+        var hasLog = NextCommander.Core.Net.ConnectionLog.FileOf(connection) is { } file && File.Exists(file);
+        if (Ai.Enabled)
+        {
+            // AI on: Explain beside Show the log (user's request, 28 November 2026)
+            List<string> buttons = hasLog ? ["Show the log", "Explain", "Close"] : ["Explain", "Close"];
+            var choice = await _dialogs.ChooseAsync("Connection error", text, buttons);
+            if (choice >= 0 && buttons[choice] == "Show the log")
+            {
+                ShowConnectionLog(connection);
+            }
+            else if (choice >= 0 && buttons[choice] == "Explain")
+            {
+                await ExplainConnectionErrorAsync(connection, error);
+            }
+            return;
+        }
+        if (hasLog)
         {
             if (await _dialogs.ConfirmAsync("Connection error", text, "Show the log"))
             {
@@ -740,6 +762,24 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
         await _dialogs.ShowMessageAsync("Connection error", text);
+    }
+
+    /// <summary>
+    /// Explain: the connection's type and address (no password), the error's causes and the end of its log go to the
+    /// AI, shown first; the answer in the program's language.
+    /// </summary>
+    public async Task ExplainConnectionErrorAsync(RemoteConnection connection, Exception error)
+    {
+        var request = Core.Ai.AiTasks.ExplainConnectionError(
+            connection.Protocol.ToString(),
+            NextCommander.Core.Net.ConnectionLog.AddressOf(connection),
+            NextCommander.Core.Net.ConnectionLog.Causes(error),
+            NextCommander.Core.Net.ConnectionLog.Read(connection),
+            Core.Ai.AiTasks.LanguageName(Core.Localization.Localizer.CurrentLanguage));
+        if (await Ai.AskAsync(request) is { } answer)
+        {
+            await _dialogs.ShowAiAnswerAsync("Explanation", answer);
+        }
     }
 
     /// <summary>The text of a connection's error: the connection, the place, the causes, the log file.</summary>
@@ -2693,6 +2733,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Views.Dialogs.SettingsView.CaptureWorkspace = () => CaptureWorkspace("Workspace");
         Views.Dialogs.SettingsView.PluginConfigurations = () => PluginConfigurations;
         Views.Dialogs.SettingsView.SecretSaved = id => _remote?.Secrets?.Contains(id) == true;
+        Views.Dialogs.SettingsView.AiKeySaved = () => _remote?.Secrets?.Contains(AiService.ClaudeKeySecretId) == true;
+        Views.Dialogs.SettingsView.TestAi = Ai.TestAsync;
         await _dialogs.ShowSettingsAsync(_settings, ApplySettings, extras, search);
         // OK / Apply have applied the changes already (the view's Apply calls ApplySettings); applying everything again
         // here kept the closed page on the screen for a while (the user's report, 24 November 2026). The settings are
@@ -4126,7 +4168,31 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Lister, editor and find files need these from the main window.</summary>
-    public ToolContext Tools => _tools ??= new ToolContext(_registry, _settings, _platform, _dialogs, EditEntryAsync) { JobDone = RecordUndo, RunCommand = ExecuteAsync };
+    public ToolContext Tools => _tools ??= new ToolContext(_registry, _settings, _platform, _dialogs, EditEntryAsync) { JobDone = RecordUndo, RunCommand = ExecuteAsync, Ai = Ai };
+
+    /// <summary>The AI features' service (a rename rule in words, explaining a connection error).</summary>
+    public AiService Ai { get; }
+
+    /// <summary>The saved Claude API key (asked for once it is needed).</summary>
+    private async Task<string?> LoadAiKeyAsync() =>
+        _remote?.Secrets is { } store && store.Contains(AiService.ClaudeKeySecretId) ? await store.GetAsync(AiService.ClaudeKeySecretId) : null;
+
+    /// <summary>A Claude API key typed in the settings: into the password store (empty: removed).</summary>
+    private async Task StoreAiKeyAsync(string key)
+    {
+        if (_remote?.Secrets is not { } store)
+        {
+            return;
+        }
+        if (key.Length == 0)
+        {
+            store.Remove(AiService.ClaudeKeySecretId);
+        }
+        else if (!await store.SetAsync(AiService.ClaudeKeySecretId, key))
+        {
+            await _dialogs.ShowMessageAsync("AI", "The API key could not be saved: the password store is locked.");
+        }
+    }
 
     private ToolContext? _tools;
 

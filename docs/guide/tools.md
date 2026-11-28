@@ -183,6 +183,10 @@ Renames many files at once. The list shows the old and new names live as you typ
 - Names that would clash, already exist or are invalid are marked and skipped.
 - A `/` in the new name moves the file into that subfolder.
 - **Undo** reverts the last renaming. Settings can be saved and loaded.
+- **Describe the rule (AI)**, while the AI features are on (Configuration > Operation > AI): type the rule in words
+  ("date first, spaces to underscores, add a counter") and press *Fill in*. The text that would be sent (your rule and
+  the first 20 names with their dates) is shown first, to send or to cancel; the answer fills in the options above,
+  and the preview shows what they do before anything is renamed.
 
 ## Synchronize directories
 

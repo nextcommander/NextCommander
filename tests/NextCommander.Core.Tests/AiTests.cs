@@ -1,0 +1,167 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using NextCommander.Core.Ai;
+using NextCommander.Core.Rename;
+using NextCommander.Core.Vfs;
+
+namespace NextCommander.Core.Tests;
+
+/// <summary>The AI features' core (user's request, 28 November 2026): the Claude and Ollama clients against fake servers, the two tasks.</summary>
+public sealed class AiTests
+{
+    /// <summary>Answers every request with one reply and keeps the requests (with their bodies).</summary>
+    private sealed class FakeServer(HttpStatusCode status, string reply) : HttpMessageHandler
+    {
+        public List<(HttpRequestMessage Request, string Body)> Requests { get; } = [];
+
+        public bool Unreachable { get; init; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add((request, request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken)));
+            if (Unreachable)
+            {
+                throw new HttpRequestException("No connection could be made");
+            }
+            return new HttpResponseMessage(status) { Content = new StringContent(reply, Encoding.UTF8, "application/json") };
+        }
+    }
+
+    private static readonly JsonElement s_schema = JsonElement.Parse("""{ "type": "object", "properties": { "a": { "type": "string" } }, "required": ["a"], "additionalProperties": false }""");
+
+    private const string ClaudeReply = """
+        { "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
+          "content": [ { "type": "text", "text": "{\"a\":\"b\"}" } ],
+          "stop_reason": "end_turn", "stop_sequence": null,
+          "usage": { "input_tokens": 1000, "output_tokens": 200 } }
+        """;
+
+    [Fact]
+    public async Task Claude_gets_the_model_the_key_low_effort_and_the_schema()
+    {
+        var server = new FakeServer(HttpStatusCode.OK, ClaudeReply);
+        var client = new ClaudeAiClient("sk-ant-test", "claude-opus-5-5", new HttpClient(server));
+        Assert.Equal("Claude (Claude Opus 5.5)", client.Description);
+
+        var answer = await client.AskAsync(new AiRequest("instructions", "the user's text", s_schema, 500), CancellationToken.None);
+        Assert.Equal("""{"a":"b"}""", answer.Text);
+        Assert.Equal((1000L, 200L), (answer.InputTokens, answer.OutputTokens));
+        Assert.Equal((4m * 1000 + 20m * 200) / 1_000_000m, answer.CostUsd);
+
+        var (request, body) = Assert.Single(server.Requests);
+        Assert.EndsWith("/v1/messages", request.RequestUri!.AbsolutePath, StringComparison.Ordinal);
+        Assert.Contains(request.Headers, h => h.Value.Contains("sk-ant-test") || h.Value.Contains("Bearer sk-ant-test"));
+        using var json = JsonDocument.Parse(body);
+        var root = json.RootElement;
+        Assert.Equal("claude-opus-5-5", root.GetProperty("model").GetString());
+        Assert.Equal(500, root.GetProperty("max_tokens").GetInt32());
+        Assert.Equal("instructions", root.GetProperty("system").GetString());
+        Assert.Equal("the user's text", root.GetProperty("messages")[0].GetProperty("content").GetString());
+        Assert.Equal("low", root.GetProperty("output_config").GetProperty("effort").GetString());
+        Assert.Equal("json_schema", root.GetProperty("output_config").GetProperty("format").GetProperty("type").GetString());
+        Assert.Equal("object", root.GetProperty("output_config").GetProperty("format").GetProperty("schema").GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task Claude_failures_and_refusals_are_messages()
+    {
+        var refused = ClaudeReply.Replace("\"end_turn\"", "\"refusal\"", StringComparison.Ordinal);
+        var client = new ClaudeAiClient("k", "claude-haiku-5-5", new HttpClient(new FakeServer(HttpStatusCode.OK, refused)));
+        await Assert.ThrowsAsync<AiException>(() => client.AskAsync(new AiRequest("s", "u"), CancellationToken.None));
+
+        var unauthorized = new FakeServer(HttpStatusCode.Unauthorized, """{ "type": "error", "error": { "type": "authentication_error", "message": "invalid x-api-key" } }""");
+        var error = await Assert.ThrowsAsync<AiException>(() => new ClaudeAiClient("bad", "claude-opus-5-5", new HttpClient(unauthorized)).AskAsync(new AiRequest("s", "u"), CancellationToken.None));
+        Assert.StartsWith("Claude", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ollama_gets_the_chat_with_the_schema_as_its_format()
+    {
+        var server = new FakeServer(HttpStatusCode.OK, """{ "model": "llama3.2", "message": { "role": "assistant", "content": "hello" }, "done": true, "prompt_eval_count": 42, "eval_count": 7 }""");
+        var client = new OllamaAiClient("http://localhost:11434/", "llama3.2", new HttpClient(server));
+        var answer = await client.AskAsync(new AiRequest("sys", "usr", s_schema, 300), CancellationToken.None);
+        Assert.Equal(("hello", 42L, 7L, (decimal?)null), (answer.Text, answer.InputTokens, answer.OutputTokens, answer.CostUsd));
+
+        var (request, body) = Assert.Single(server.Requests);
+        Assert.Equal("http://localhost:11434/api/chat", request.RequestUri!.ToString());
+        using var json = JsonDocument.Parse(body);
+        var root = json.RootElement;
+        Assert.Equal(("llama3.2", false), (root.GetProperty("model").GetString(), root.GetProperty("stream").GetBoolean()));
+        Assert.Equal(("system", "sys"), (root.GetProperty("messages")[0].GetProperty("role").GetString(), root.GetProperty("messages")[0].GetProperty("content").GetString()));
+        Assert.Equal("usr", root.GetProperty("messages")[1].GetProperty("content").GetString());
+        Assert.Equal("object", root.GetProperty("format").GetProperty("type").GetString());
+        Assert.Equal(300, root.GetProperty("options").GetProperty("num_predict").GetInt32());
+    }
+
+    [Fact]
+    public async Task Ollama_failures_say_what_to_do()
+    {
+        var down = await Assert.ThrowsAsync<AiException>(() => new OllamaAiClient("http://localhost:11434", "m", new HttpClient(new FakeServer(HttpStatusCode.OK, "") { Unreachable = true }))
+            .AskAsync(new AiRequest("s", "u"), CancellationToken.None));
+        Assert.Contains("ollama serve", down.Message, StringComparison.Ordinal);
+        var missing = await Assert.ThrowsAsync<AiException>(() => new OllamaAiClient("http://h", "nope", new HttpClient(new FakeServer(HttpStatusCode.NotFound, """{ "error": "model 'nope' not found" }""")))
+            .AskAsync(new AiRequest("s", "u"), CancellationToken.None));
+        Assert.Contains("model 'nope' not found", missing.Message, StringComparison.Ordinal);
+        await Assert.ThrowsAsync<AiException>(() => new OllamaAiClient("http://h", " ", new HttpClient(new FakeServer(HttpStatusCode.OK, "{}"))).AskAsync(new AiRequest("s", "u"), CancellationToken.None));
+    }
+
+    [Fact]
+    public void Prices_and_the_usage_line()
+    {
+        Assert.Equal(0.0005m, AiModels.Cost("claude-haiku-5-5", 1000, 800));
+        Assert.Null(AiModels.Cost("llama3.2", 1000, 800));
+        Assert.Contains("Claude Opus 5.5", new AiAnswer("x", "Claude Opus 5.5", 1234, 310, 0.011m).UsageText, StringComparison.Ordinal);
+        Assert.Contains("$0.011", new AiAnswer("x", "m", 1, 1, 0.011m).UsageText, StringComparison.Ordinal);
+        Assert.Equal(("Turkish", "English", "German"), (AiTasks.LanguageName("tr"), AiTasks.LanguageName("en"), AiTasks.LanguageName("de")));
+    }
+
+    private static VfsEntry File(string name) => new() { Name = name, Path = VfsPath.Local(Path.Combine(Path.GetTempPath(), name)), LastWriteTime = new DateTime(2026, 11, 28, 15, 30, 12) };
+
+    [Fact]
+    public void A_rename_rule_sends_the_description_and_the_first_names()
+    {
+        var entries = Enumerable.Range(1, 30).Select(i => File($"photo {i}.JPG")).ToList();
+        var request = AiTasks.RenameRule(" date first, spaces to underscores ", entries);
+        Assert.StartsWith("Rule: date first, spaces to underscores", request.User, StringComparison.Ordinal);
+        Assert.Contains("photo 20.JPG | 2026-11-28 15:30:12", request.User, StringComparison.Ordinal);
+        Assert.DoesNotContain("photo 21.JPG", request.User, StringComparison.Ordinal);
+        Assert.Contains("(20 of 30", request.User, StringComparison.Ordinal);
+        Assert.NotNull(request.Schema);
+        Assert.Contains("[YMD]", request.System, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_rename_answer_becomes_the_options()
+    {
+        var options = AiTasks.ReadRenameOptions("""
+            { "nameMask": "[YMD]_[N]_[C]", "extensionMask": "[E]", "search": " ", "replace": "_", "searchIsRegex": false,
+              "searchCaseSensitive": false, "replaceFirstOnly": false, "searchIncludesExtension": false, "case": "Lower",
+              "counterStart": 1, "counterStep": 1, "counterDigits": 1 }
+            """);
+        Assert.Equal(("[YMD]_[N]_[C]", " ", "_", CaseMode.Lower, 1), (options.NameMask, options.Search, options.Replace, options.Case, options.CounterDigits));
+        Assert.Equal("20261128_photo_1_1.jpg", MultiRename.NewName(File("photo 1.JPG"), options, 1, null));
+
+        Assert.Throws<AiException>(() => AiTasks.ReadRenameOptions("not json"));
+        Assert.Throws<AiException>(() => AiTasks.ReadRenameOptions("""{ "nameMask": "[N]", "search": "(", "searchIsRegex": true }"""));
+        var empty = AiTasks.ReadRenameOptions("""{ "nameMask": "", "search": "", "counterStep": 0, "counterDigits": 99 }""");
+        Assert.Equal(("[N]", (string?)null, 1L, 12), (empty.NameMask, empty.Search, empty.CounterStep, empty.CounterDigits));
+    }
+
+    [Fact]
+    public void An_explanation_sends_the_causes_and_the_end_of_the_log()
+    {
+        var log = string.Join('\n', Enumerable.Range(1, 2000).Select(i => $"2026-11-28 10:00:00 INFO line {i}"));
+        var request = AiTasks.ExplainConnectionError("Sftp", "deploy@web.example.com:22", "Login failed\n← Permission denied (publickey)", log, "Turkish");
+        Assert.Contains("Connection type: Sftp", request.User, StringComparison.Ordinal);
+        Assert.Contains("deploy@web.example.com:22", request.User, StringComparison.Ordinal);
+        Assert.Contains("Permission denied (publickey)", request.User, StringComparison.Ordinal);
+        Assert.Contains("line 2000", request.User, StringComparison.Ordinal);
+        Assert.DoesNotContain("INFO line 1\n", request.User, StringComparison.Ordinal);
+        var logPart = request.User[(request.User.IndexOf("log:", StringComparison.Ordinal) + 4)..].TrimStart();
+        Assert.StartsWith("2026-11-28", logPart, StringComparison.Ordinal); // from a whole line on
+        Assert.True(logPart.Length <= AiTasks.ExplainLogChars);
+        Assert.Contains("Answer in Turkish", request.System, StringComparison.Ordinal);
+        Assert.Null(request.Schema);
+    }
+}

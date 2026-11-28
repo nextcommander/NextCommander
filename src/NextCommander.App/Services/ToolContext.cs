@@ -18,6 +18,9 @@ public sealed record ToolContext(
 
     /// <summary>Runs a command of the main window ("nc_Config compare" from the compare window).</summary>
     public Func<string, Task>? RunCommand { get; init; }
+
+    /// <summary>The AI features (null: none, as in tests that do not set it).</summary>
+    public AiService? Ai { get; init; }
 }
 
 /// <summary>F3: files of the panel (for N/P) and the one to show.</summary>
