@@ -14,9 +14,11 @@
     <!--
       Version: YY.MM.NNN (e.g. 26.11.071; user's requests, 15 November 2026, three digits since 20 November 2026;
       before: four). Year and month are those of the commit being built, so the same commit always gets the same
-      version; NNN is the number of that commit within its month, three digits (more after the 999th commit of a
-      month), starting at 000 with the first commit of every new month (the commits of the history whose commit date
-      is in the same month, minus one). Without git (a source copy): the build date's month and 000.
+      version; NNN is the number of that commit within its month, three digits (more after the 899th commit of a
+      month), starting at 100 with the first commit of every new month from December 2026 on (26.12.100; user's
+      request, 28 November 2026), at 000 in the months before (the commits of the history whose commit date is in the
+      same month, minus one, plus 100). Without git (a source copy): the build date's month and 100 (000 before
+      December 2026).
       Version / InformationalVersion keep the leading zeros (26.01.005); the numeric versions (assembly, file,
       deb / rpm, macOS bundle) cannot have them: NcNumericVersion is 26.1.5.
       The NcVersion target sets them before the assembly attributes are written; build/publish.ps1 reads them with
@@ -60,6 +62,10 @@
       <!-- occurrences of "yy.mm" in the list (each is five characters), minus one: the first commit of a month is 000 -->
       <_NcBuildNumber Condition="$(_NcGit)">$([MSBuild]::Subtract($([MSBuild]::Divide($([MSBuild]::Subtract($(_NcMonths.Length), $(_NcMonths.Replace($(_NcYearMonth), '').Length))), 5)), 1))</_NcBuildNumber>
       <_NcBuildNumber>$([System.Int32]::Parse($(_NcBuildNumber)))</_NcBuildNumber>
+      <!-- from December 2026 every month starts at 100 (user's request, 28 November 2026: 26.12.100, 26.12.101 ...);
+           the months before keep their numbers, so a commit's version never changes -->
+      <_NcMonthKey>$(_NcYearMonth.Replace('.', ''))</_NcMonthKey>
+      <_NcBuildNumber Condition="$(_NcMonthKey) &gt;= 2612">$([MSBuild]::Add($(_NcBuildNumber), 100))</_NcBuildNumber>
       <Version>$(_NcYearMonth).$(_NcBuildNumber.PadLeft(3, '0'))</Version>
       <NcNumericVersion>$([System.Int32]::Parse($(_NcYearMonth.Substring(0, 2)))).$([System.Int32]::Parse($(_NcYearMonth.Substring(3, 2)))).$(_NcBuildNumber)</NcNumericVersion>
       <AssemblyVersion>$(NcNumericVersion).0</AssemblyVersion>
