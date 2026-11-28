@@ -253,7 +253,9 @@ shares.
 The user is the storage account; the password is the account key or a SAS token. The root lists the containers.
 With **Microsoft Entra ID** (Login tab) you sign in with your work account in the browser instead; the account
 needs a data role on the storage (Storage Blob Data Reader / Contributor ...). The tenant and the application id
-may stay empty (your organization; the Azure CLI's application). The same works for Azure Files.
+may stay empty (your organization; the Azure CLI's application). The same works for Azure Files. In a new
+connection, tick *Sign in with a Microsoft Entra ID work account*; *Application and tenant (optional)* holds the
+guide for an organization that allows no outside application.
 
 ### Azure Files
 The user is the storage account; the password is the account key or a SAS token. The root lists the file shares
@@ -265,20 +267,33 @@ The user is the storage account; the password is the account key or a SAS token.
 - The **account name** is just a label (for example `personal` or `work`) to tell several accounts of the same
   service apart.
 - **You need your own application id.** NextCommander has no id of its own, so you register a free application
-  with the service once and enter its id in the connection. The connection dialog shows the steps:
-  - **Google Drive:** in the Google Cloud console, create a project, enable the Google Drive API, set up the
-    OAuth consent screen (add your own account as a test user), and create an OAuth client id of type
-    *Desktop app*. Enter the client id and the client secret.
-  - **OneDrive:** in Microsoft Entra, create an app registration for personal and organizational accounts,
-    add the *Mobile and desktop applications* platform with the redirect address `http://localhost`, and give it
-    the `Files.ReadWrite` and `offline_access` permissions (for SharePoint also `Files.ReadWrite.All` and
-    `Sites.Read.All`). Enter the application (client) id.
-  - **Dropbox:** in the Dropbox App Console, create an app with *Scoped access* and *Full Dropbox*, allow the
-    `files.metadata.read/write` and `files.content.read/write` permissions, and add the redirect address
-    `http://localhost:53682/`. Enter the app key.
-  - **Box:** in the Box developer console, create a *Platform App* with *User Authentication (OAuth 2.0)*, add the
-    redirect address `http://localhost:53682/` and the scope to read and write all files and folders. Enter the
-    client id and the client secret.
+  with the service once and enter its id in the connection. A new connection of these types has an
+  **Application** step between the type and the details; in the editor, **Set up the application...** (Login tab)
+  opens the same guide. It has:
+  - **Open the console**: the service's developer console in your browser;
+  - numbered steps, with **Copy** buttons for what you paste there (the redirect address, the permissions);
+  - the id field (and the client secret for Google Drive and Box), with a warning when the value does not look
+    like an id of that service;
+  - **Use the application of**: when another connection of the same service has an application, its id (and
+    secret) are copied: one application works for every account;
+  - **Try the sign-in**: the browser sign-in right away. When it fails with a known error (a wrong redirect
+    address, an id the service does not know, a test user missing on Google, a missing permission, port 53682 in
+    use), the guide says what to change.
+
+  In short, per service:
+  - **Google Drive:** a project in the Google Cloud console with the Google Drive API, the OAuth consent screen
+    (your own account as a test user), and an OAuth client id of type *Desktop app*. Client id and client secret.
+  - **OneDrive:** an app registration in Microsoft Entra for personal and organizational accounts, the platform
+    *Mobile and desktop applications* with `http://localhost` (the port does not matter for localhost), and the
+    delegated permissions `Files.ReadWrite offline_access` (SharePoint: `Files.ReadWrite.All Sites.Read.All`).
+    Application (client) id.
+  - **Dropbox:** an app with *Scoped access* and *Full Dropbox*, the permissions `files.metadata.read/write`,
+    `files.content.read/write` and `sharing.write` (for share links), and the redirect address
+    `http://localhost:53682/`. App key.
+  - **Box:** a *Platform App* with *User Authentication (OAuth 2.0)*, the redirect address
+    `http://localhost:53682/` and the scope to read and write all files and folders. Client id and client secret.
+- The client secret is kept in the password store, not in the settings file (settings of before 28 November 2026
+  are moved there at the next start).
 - Deleted files go to the service's own trash.
 - **Google Drive:** the root shows My Drive plus the folders **Shared with me** and **Shared drives**.
   Google Docs, Sheets and Slides appear as `.docx`, `.xlsx` and `.pptx` files (Drawings as `.pdf`) and are

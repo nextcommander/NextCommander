@@ -42,6 +42,8 @@ public partial class FilePanelView : UserControl
         ("Unmount disc image", null, "nc_UnmountImage"),
         ("-", null, string.Empty),
         ("Copy full path", "Ctrl+Shift+C", "nc_CopyFullNamesToClip"),
+        // shown only where links can be made (S3, Azure, cloud drives)
+        ("Copy share link...", null, "nc_CopyShareLink"),
         ("Add to Hotlist", null, "nc_AddToHotlist"),
         ("Show in system file manager", "Ctrl+Shift+E", "nc_RevealInExplorer"),
         ("Open terminal here", "Ctrl+Alt+T", "nc_ExecuteTerminal"),
@@ -318,12 +320,17 @@ public partial class FilePanelView : UserControl
         var icons = _vm?.Settings.ShowMenuIcons != false;
         var inTrash = _vm?.CurrentPath?.Scheme == Platform.Trash.TrashFileSystemProvider.TrashScheme;
         var image = CursorIsMountableImage();
+        var shares = CanShareHere();
         AddPluginActions(menu);
         foreach (var control in menu.Items.OfType<Control>())
         {
             if (IsTrashOnly(control.Tag))
             {
                 control.IsVisible = inTrash;
+            }
+            else if (control.Tag is "nc_CopyShareLink")
+            {
+                control.IsVisible = shares;
             }
             else if (IsImageOnly(control.Tag))
             {
@@ -339,6 +346,19 @@ public partial class FilePanelView : UserControl
             }
             item.IsEnabled = selected || item.Tag is not string command || !MainWindowViewModel.SelectionCommands.Contains(command.Split(' ', 2)[0]);
             item.Icon = icons && item.Tag is string tagged ? Services.MenuIcons.Create(tagged) : null;
+        }
+    }
+
+    /// <summary>The panel's place can make share links (Copy share link... is shown).</summary>
+    private bool CanShareHere()
+    {
+        try
+        {
+            return _vm?.Provider is NextCommander.Core.Vfs.IShareLinkSupport;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
         }
     }
 

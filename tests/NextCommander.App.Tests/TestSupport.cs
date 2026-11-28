@@ -233,6 +233,17 @@ internal sealed class FakeDialogs : IDialogService
     /// <summary>The answer of the permissions dialog (null: cancelled); it gets the entries and their permissions.</summary>
     public Func<IReadOnlyList<VfsEntry>, IReadOnlyList<FilePermissions>, PermissionChange?>? PermissionsHandler { get; set; }
 
+    /// <summary>Copy share link: the request shown; the handler answers in place of the window (null: closed).</summary>
+    public Views.Dialogs.ShareLinkRequest? LastShareLink { get; private set; }
+
+    public Func<Views.Dialogs.ShareLinkRequest, Task<TimeSpan?>>? ShareLinkHandler { get; set; }
+
+    public Task<TimeSpan?> ShowShareLinkDialogAsync(Views.Dialogs.ShareLinkRequest request)
+    {
+        LastShareLink = request;
+        return ShareLinkHandler?.Invoke(request) ?? Task.FromResult<TimeSpan?>(null);
+    }
+
     /// <summary>The answer of the Windows permissions window (null: closed).</summary>
     public Func<VfsEntry, FilePermissions, PermissionChange?>? AclPermissionsHandler { get; set; }
 

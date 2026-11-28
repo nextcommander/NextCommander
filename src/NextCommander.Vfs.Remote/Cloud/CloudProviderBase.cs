@@ -21,6 +21,8 @@ public sealed class CloudSession
     private readonly HttpClient _http;
     private OAuthTokens? _tokens;
     private bool _loaded;
+    private string? _secret;
+    private bool _secretLoaded;
 
     public CloudSession(RemoteConnection connection, OAuthService service, RemoteHooks hooks, HttpClient http)
     {
@@ -51,6 +53,13 @@ public sealed class CloudSession
             {
                 throw new IOException($"{_service.Name}: the connection settings have no application (client) id. See README: cloud drives.");
             }
+            if (!_secretLoaded)
+            {
+                _secretLoaded = true;
+                _secret = !string.IsNullOrWhiteSpace(Connection.ClientSecret) ? Connection.ClientSecret
+                    : !string.IsNullOrWhiteSpace(Connection.LegacyClientSecret) ? Connection.LegacyClientSecret
+                    : _hooks.LoadClientSecret is { } loadSecret ? await loadSecret(Connection).ConfigureAwait(false) : null;
+            }
             var refresh = _tokens?.RefreshToken;
             if (refresh is null && !_loaded)
             {
@@ -62,7 +71,7 @@ public sealed class CloudSession
             {
                 try
                 {
-                    tokens = await OAuthClient.RefreshAsync(_service, clientId, Connection.ClientSecret, refresh, _http, cancellationToken).ConfigureAwait(false);
+                    tokens = await OAuthClient.RefreshAsync(_service, clientId, _secret, refresh, _http, cancellationToken).ConfigureAwait(false);
                 }
                 catch (OAuthException ex) when (ex.Error is "invalid_grant" or "invalid_token" or "unauthorized_client" or "invalid_client" or "400" or "401")
                 {
@@ -90,7 +99,7 @@ public sealed class CloudSession
     private Task<OAuthTokens> SignInAsync(string clientId, CancellationToken cancellationToken)
     {
         var open = _hooks.OpenBrowser ?? throw new IOException($"{_service.Name}: cannot open the browser to sign in.");
-        return OAuthClient.LoginAsync(_service, clientId, Connection.ClientSecret, open, _http, cancellationToken);
+        return OAuthClient.LoginAsync(_service, clientId, _secret, open, _http, cancellationToken);
     }
 
     /// <summary>The access token was refused before it expired (revoked): the next request gets a new one.</summary>
@@ -161,7 +170,7 @@ public sealed class CloudClient(HttpClient http, CloudSession session)
 /// (the account is a name the user gives; each has its own sign-in), sign-in in the browser on first use, the refresh
 /// token kept in the secret store when "save" is on. Errors of the services become IO exceptions.
 /// </summary>
-public abstract class CloudProviderBase(RemoteHooks hooks) : RemoteProviderBase<CloudClient>(hooks)
+public abstract partial class CloudProviderBase(RemoteHooks hooks) : RemoteProviderBase<CloudClient>(hooks)
 {
     private readonly ConcurrentDictionary<string, CloudSession> _sessions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, HttpClient> _clients = new(StringComparer.Ordinal);

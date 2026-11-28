@@ -13,7 +13,7 @@ namespace NextCommander.Vfs.Remote;
 /// Blob. Files are created at their size and written in ranges of <see cref="RangeSize"/>; moves inside a share are
 /// renames on the server; the modification time is the file's own (SMB) last write time.
 /// </summary>
-public sealed class AzureFilesFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<HttpRemoteClient>(hooks)
+public sealed partial class AzureFilesFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<HttpRemoteClient>(hooks)
 {
     /// <summary>Bytes written by one Put Range (the service takes at most 4 MiB).</summary>
     public int RangeSize { get; set; } = 4 * 1024 * 1024;

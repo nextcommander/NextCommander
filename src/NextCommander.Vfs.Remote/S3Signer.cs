@@ -52,12 +52,48 @@ public static class S3Signer
             .OrderBy(p => p, StringComparer.Ordinal));
         var canonicalRequest = string.Join("\n", method, string.IsNullOrEmpty(path) ? "/" : path, canonicalQuery, canonicalHeaders, signedHeaders, payloadHash);
 
+        var signature = Signature(canonicalRequest, amzDate, region, secretKey, out var scope);
+        return $"AWS4-HMAC-SHA256 Credential={accessKey}/{scope},SignedHeaders={signedHeaders},Signature={signature}";
+    }
+
+    /// <summary>The signature of a canonical request: string to sign, derived key, HMAC.</summary>
+    private static string Signature(string canonicalRequest, string amzDate, string region, string secretKey, out string scope)
+    {
         var date = amzDate[..8];
-        var scope = $"{date}/{region}/s3/aws4_request";
+        scope = $"{date}/{region}/s3/aws4_request";
         var stringToSign = $"AWS4-HMAC-SHA256\n{amzDate}\n{scope}\n{Hash(Encoding.UTF8.GetBytes(canonicalRequest))}";
         var key = Hmac(Hmac(Hmac(Hmac(Encoding.UTF8.GetBytes("AWS4" + secretKey), date), region), "s3"), "aws4_request");
-        var signature = Convert.ToHexStringLower(Hmac(key, stringToSign));
-        return $"AWS4-HMAC-SHA256 Credential={accessKey}/{scope},SignedHeaders={signedHeaders},Signature={signature}";
+        return Convert.ToHexStringLower(Hmac(key, stringToSign));
+    }
+
+    /// <summary>
+    /// A presigned GET address of <paramref name="uri"/> (query parameters X-Amz-*; only the host header signed, the body
+    /// not): anyone with it can download the object until <paramref name="expires"/> has passed (at most 7 days).
+    /// </summary>
+    public static Uri Presign(Uri uri, string region, string accessKey, string secretKey, string? sessionToken, TimeSpan expires, DateTime utcNow)
+    {
+        var amzDate = utcNow.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
+        var seconds = (long)Math.Clamp(expires.TotalSeconds, 1, 604800);
+        var parameters = new List<(string Name, string Value)>
+        {
+            ("X-Amz-Algorithm", "AWS4-HMAC-SHA256"),
+            ("X-Amz-Credential", $"{accessKey}/{amzDate[..8]}/{region}/s3/aws4_request"),
+            ("X-Amz-Date", amzDate),
+            ("X-Amz-Expires", seconds.ToString(CultureInfo.InvariantCulture)),
+            ("X-Amz-SignedHeaders", "host"),
+        };
+        if (!string.IsNullOrEmpty(sessionToken))
+        {
+            parameters.Add(("X-Amz-Security-Token", sessionToken));
+        }
+        var query = string.Join("&", uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => p.Contains('=', StringComparison.Ordinal) ? p : p + "=")
+            .Concat(parameters.Select(p => Encode(p.Name) + "=" + Encode(p.Value)))
+            .OrderBy(p => p, StringComparer.Ordinal));
+        var path = string.IsNullOrEmpty(uri.AbsolutePath) ? "/" : uri.AbsolutePath;
+        var canonicalRequest = string.Join("\n", "GET", path, query, "host:" + uri.Authority + "\n", "host", UnsignedPayload);
+        var signature = Signature(canonicalRequest, amzDate, region, secretKey, out _);
+        return new Uri(uri.GetLeftPart(UriPartial.Path) + "?" + query + "&X-Amz-Signature=" + signature);
     }
 
     private static byte[] Hmac(byte[] key, string data) => HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(data));

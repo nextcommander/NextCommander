@@ -12,7 +12,7 @@ namespace NextCommander.Vfs.Remote.Cloud;
 /// an upload session, deleted files stay restorable in Dropbox. The modification time is the "client_modified" time
 /// given at upload; Dropbox cannot change it afterwards, so uploads carry it (see <see cref="SetTimesAsync"/>).
 /// </summary>
-public sealed class DropboxFileSystemProvider(RemoteHooks hooks) : CloudProviderBase(hooks), IUploadTimeSupport
+public sealed partial class DropboxFileSystemProvider(RemoteHooks hooks) : CloudProviderBase(hooks), IUploadTimeSupport
 {
     public string ApiBase { get; init; } = "https://api.dropboxapi.com/2";
 

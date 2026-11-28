@@ -329,4 +329,57 @@ public sealed class CloudDriveTests : IDisposable
         var error = await Assert.ThrowsAnyAsync<IOException>(() => refused.Provider.ListAsync(P(refused, "/"), CancellationToken.None));
         Assert.Contains("access_denied", error.ToString(), StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData(RemoteProtocol.OneDrive, false)]
+    [InlineData(RemoteProtocol.OneDrive, true)]
+    [InlineData(RemoteProtocol.Dropbox, false)]
+    [InlineData(RemoteProtocol.Dropbox, true)]
+    [InlineData(RemoteProtocol.GoogleDrive, false)]
+    [InlineData(RemoteProtocol.GoogleDrive, true)]
+    [InlineData(RemoteProtocol.Box, false)]
+    [InlineData(RemoteProtocol.Box, true)]
+    public async Task Share_link_public_or_for_the_organization(RemoteProtocol protocol, bool refusePublic)
+    {
+        var s = Create(protocol, savedToken: "rt-saved");
+        s.Fake.RefusePublicLinks = refusePublic;
+        s.Fake.Add("/", "Belgeler", folder: true);
+        var node = s.Fake.Add("/Belgeler", "rapor.pdf", [1, 2, 3]);
+        var support = Assert.IsAssignableFrom<IShareLinkSupport>(s.Provider);
+        Assert.Equal(ShareLinkKind.Public, support.ShareLinkKindOf(P(s, "/Belgeler/rapor.pdf")));
+        Assert.Equal(ShareLinkKind.None, support.ShareLinkKindOf(P(s, "/")));
+
+        var link = await support.CreateShareLinkAsync(P(s, "/Belgeler/rapor.pdf"), TimeSpan.FromDays(1), CancellationToken.None);
+        Assert.Equal(s.Fake.SharedLinks[node.Id].Url, link.Url);
+        Assert.Equal(refusePublic, link.OrganizationOnly);
+        Assert.Null(link.Expires);
+
+        // a folder can be shared too
+        var folder = await support.CreateShareLinkAsync(P(s, "/Belgeler"), TimeSpan.FromDays(1), CancellationToken.None);
+        Assert.False(string.IsNullOrEmpty(folder.Url));
+    }
+
+    [Fact]
+    public async Task Dropbox_share_link_already_there_is_reused()
+    {
+        var s = Create(RemoteProtocol.Dropbox, savedToken: "rt-saved");
+        s.Fake.Add("/", "a.txt", [1]);
+        var support = (IShareLinkSupport)s.Provider;
+        var first = await support.CreateShareLinkAsync(P(s, "/a.txt"), TimeSpan.FromDays(1), CancellationToken.None);
+        var second = await support.CreateShareLinkAsync(P(s, "/a.txt"), TimeSpan.FromDays(1), CancellationToken.None);
+        Assert.Equal(first.Url, second.Url);
+        Assert.Contains(s.Fake.Log, l => l.EndsWith("/sharing/list_shared_links", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Google_personal_account_refused_public_link_is_an_error()
+    {
+        var s = Create(RemoteProtocol.GoogleDrive, savedToken: "rt-saved");
+        s.Fake.RefusePublicLinks = true;
+        s.Fake.AccountEmail = "someone@gmail.com"; // no domain to share with
+        s.Fake.Add("/", "a.txt", [1]);
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => ((IShareLinkSupport)s.Provider).CreateShareLinkAsync(P(s, "/a.txt"), TimeSpan.FromDays(1), CancellationToken.None));
+        Assert.Contains("publishOutNotPermitted", error.ToString(), StringComparison.Ordinal);
+        Assert.Equal(ShareLinkKind.None, ((IShareLinkSupport)s.Provider).ShareLinkKindOf(P(s, "/" + GoogleDriveFileSystemProvider.SharedWithMeFolder)));
+    }
 }

@@ -111,6 +111,9 @@ public interface IDialogService
     /// <summary>Files > Permissions: the change of permissions chosen for the entries (null: cancelled).</summary>
     Task<PermissionChange?> ShowPermissionsDialogAsync(IReadOnlyList<VfsEntry> entries, IReadOnlyList<FilePermissions> current);
 
+    /// <summary>Files > Copy share link: the window that makes and copies the links; the lifetime used (null: no links made).</summary>
+    Task<TimeSpan?> ShowShareLinkDialogAsync(Views.Dialogs.ShareLinkRequest request);
+
     /// <summary>The permissions of one Windows item: the change (null: none), or the folder above wanted instead.</summary>
     Task<(PermissionChange? Change, bool ParentWanted)> ShowAclPermissionsAsync(VfsEntry entry, FilePermissions current);
 

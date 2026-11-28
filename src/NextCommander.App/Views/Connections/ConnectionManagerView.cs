@@ -38,6 +38,12 @@ public sealed record ConnectionManagerRequest(
     /// <summary>Keeps a secret in the password store (id, value; an empty value removes it).</summary>
     public Func<string, string, Task>? StoreSecret { get; init; }
 
+    /// <summary>Opens an address in the browser (the console of a service whose application id is needed).</summary>
+    public Action<string>? OpenUrl { get; init; }
+
+    /// <summary>The saved client secret of a connection (copying another connection's application).</summary>
+    public Func<RemoteConnection, Task<string?>>? LoadClientSecret { get; init; }
+
     /// <summary>Chooses where to save a file (title, suggested name): the export of connections.</summary>
     public Func<string, string, Task<string?>>? PickSaveFile { get; init; }
 }
@@ -806,6 +812,8 @@ public sealed partial class ConnectionManagerView : UserControl
             Folder = folder,
             Address = address,
             Advanced = AdvancedEditor,
+            OpenUrl = _request.OpenUrl,
+            LoadClientSecret = _request.LoadClientSecret,
         });
         var done = new TaskCompletionSource();
         wizard.Done += (_, _) => done.TrySetResult();

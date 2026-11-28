@@ -147,9 +147,13 @@ public static class ConnectionChecks
             {
                 Add(ConnectionField.ClientId, "An application (client) id is needed; how to get one is written in the note.");
             }
-            if (connection.Protocol == RemoteProtocol.Box && string.IsNullOrWhiteSpace(connection.ClientSecret))
+            if (connection.Protocol == RemoteProtocol.Box && !connection.HasClientSecret)
             {
                 Add(ConnectionField.ClientSecret, "Box needs the client secret of the application too.");
+            }
+            if (connection.Protocol == RemoteProtocol.GoogleDrive && !connection.HasClientSecret)
+            {
+                Add(ConnectionField.ClientSecret, "Google needs the client secret of the application too.");
             }
             return problems;
         }

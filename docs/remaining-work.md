@@ -382,8 +382,26 @@ Media and documents
 - [ ] Hex editor: the Lister's hex view made editable.
 
 Connections and cloud
-- [ ] Copy a share link: S3 presigned URL, Azure SAS, cloud drive share link.
-- [ ] Kubernetes pods as a plugin (on the model of the Docker plugin).
+- [x] Copy a share link (Files > Copy share link..., also in the file list's own menu; 28 November 2026):
+  `IShareLinkSupport`. S3 gets a presigned GET URL (`S3Signer.Presign`, checked against the AWS documentation's
+  example; the session token of a profile goes along). Azure Blob / Files get a read-only service SAS signed with the
+  account key (`AzureSigner.ServiceSas`); blobs with an Entra ID sign-in get a user delegation SAS. A connection that
+  logs in with its own SAS makes none. Each of these lasts 1 hour, 1 day or 7 days. Google Drive (anyone, else the
+  Workspace domain), OneDrive (anonymous, else organization), Dropbox (create, or the link already there) and Box
+  (open, else company) get the service's own view link. The window warns, then makes the links, shows them and copies
+  them. Tested against fakes; the S3 server test downloads through the link.
+- [ ] To be tried by the user: share links with real accounts (S3 / an S3-compatible service, Azure with the key and
+  with Entra ID, Google personal and Workspace, OneDrive personal and work, Dropbox (the app needs sharing.write), Box).
+- [x] A guide for the services' own application ids (28 November 2026): the new connection's Application step for
+  Google Drive / OneDrive / Dropbox / Box (console, steps with values to copy, reuse another connection's
+  application, Try the sign-in with known errors explained), Azure's Entra ID choice with the optional application
+  and tenant, the editor's Set up the application..., GitHub / GitLab Get a token... (`PluginSetting.GuideUrl`).
+  Client secrets moved from settings.json into the password store; the wizard now asks Google for its client
+  secret too (it was missing). Tested with fakes and headless.
+- [ ] To be tried by the user: the Application step against the real consoles (do the console addresses and the
+  steps' names still match the services' pages; Try the sign-in with Google, OneDrive personal / work, Dropbox,
+  Box); an old settings file with a Google / Box client secret moves it into the password store at the start.
+- [x] Kubernetes pods as a plugin (on the model of the Docker plugin; 25 November 2026: `Plugin.Kubernetes`).
 - [x] Git plugin with writing (24 November 2026): stage, unstage, discard, show changes, file history, commit, switch /
   new branch in the Plugins menu and the file list's own menu (`GitActions`; new plugin contracts `IPluginFolderActions`
   and `IPluginDialogs`).

@@ -235,6 +235,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         AddBackForwardButtons();
         ApplyOperationSettings();
+        Views.Dialogs.SettingsView.OpenUrl = _platform.OpenWithDefaultApp; // a secret setting's Get a token... button
         foreach (var side in new[] { LeftSide, RightSide })
         {
             side.ActiveTab.RefreshDrives();
@@ -466,7 +467,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         "nc_CopyToClipboard", "nc_CutToClipboard", "nc_SetAttrib", "nc_PackFiles", "nc_UnpackFiles", "nc_TestArchive", "nc_CompareFilesByContent",
         "nc_AssociateWith", "nc_MultiRenameFiles", "nc_EditComment", "nc_PrintFile", "nc_SplitFile", "nc_CombineFiles", "nc_UUEncode", "nc_UUDecode",
         "nc_CRCcreate", "nc_CRCcheck", "nc_CopyNamesToClip", "nc_CopyFullNamesToClip", "nc_CopyDetailsToClip", "nc_CopyFullDetailsToClip",
-        "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions",
+        "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink",
     };
 
     /// <summary>Whether the active panel has files or folders selected (marked ones, or the one under the cursor that is not [..]).</summary>
@@ -1522,6 +1523,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_MaximizeTerminal", "Maximize / restore the internal terminal", () => TerminalMaximizeRequested?.Invoke(this, EventArgs.Empty));
         c.Register("nc_CopyNamesToClip", "Copy names to the clipboard", _ => CopyTextToClipboardAsync(ClipText.Names));
         c.Register("nc_CopyFullNamesToClip", "Copy full paths to clipboard", _ => CopyTextToClipboardAsync(ClipText.FullNames));
+        c.Register("nc_CopyShareLink", "Copy a share link of the selected files (S3, Azure, cloud drives)", _ => CopyShareLinkAsync());
         c.Register("nc_CopyDetailsToClip", "Copy details to the clipboard", _ => CopyTextToClipboardAsync(ClipText.Details));
         c.Register("nc_CopySrcPathToClip", "Copy folder path to the clipboard", _ => CopyTextToClipboardAsync(ClipText.CurrentPath));
 
@@ -3032,6 +3034,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             _remote = value;
             _ = LoadProxyPasswordAsync();
+            _ = MoveClientSecretsAsync();
         }
     }
 
@@ -3151,9 +3154,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>The connection manager; the connections chosen open in the left or right panel (several: in new tabs).</summary>
     private async Task ShowConnectionManagerAsync(RemoteProtocol? newProtocol, RemoteConnection? reveal = null, string? address = null)
     {
+        MarkSavedClientSecrets();
         var request = new Views.Connections.ConnectionManagerRequest(
             _settings,
-            SaveSettings,
+            () =>
+            {
+                _ = StoreClientSecretsAsync();
+                SaveSettings();
+            },
             TestConnectionAsync,
             c => _registry.Providers.OfType<NextCommander.Vfs.Remote.IRemoteProvider>().Any(p => PathOf(c) is { } path && p.CanHandle(path) && p.IsConnected(path)),
             c =>
@@ -3175,6 +3183,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             RevealConnection = reveal,
             PickSaveFile = _dialogs.PickSaveFileAsync,
             HasSecret = id => Remote?.Secrets.Contains(id) == true,
+            OpenUrl = _platform.OpenWithDefaultApp,
+            LoadClientSecret = async c => Remote?.Secrets is { } store && store.Contains(c.ClientSecretId) ? await store.GetAsync(c.ClientSecretId) : null,
             StoreSecret = async (id, value) =>
             {
                 if (Remote?.Secrets is not { } secrets)

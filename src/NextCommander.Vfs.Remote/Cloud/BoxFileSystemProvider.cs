@@ -14,7 +14,7 @@ namespace NextCommander.Vfs.Remote.Cloud;
 /// session of parts; the modification time is given with the upload (<see cref="PrepareUpload"/>), as Box cannot
 /// change it later. Deleted items go to the Box trash.
 /// </summary>
-public sealed class BoxFileSystemProvider(RemoteHooks hooks) : CloudProviderBase(hooks), IUploadTimeSupport
+public sealed partial class BoxFileSystemProvider(RemoteHooks hooks) : CloudProviderBase(hooks), IUploadTimeSupport
 {
     public string ApiBase { get; init; } = "https://api.box.com/2.0";
 

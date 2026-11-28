@@ -29,6 +29,10 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - Rules carried out while the program runs: arriving files moved or copied, folders synchronized every night.
 - Delete securely: files overwritten with random data before they are deleted.
 - Permissions: Unix mode, owner and group (also over SFTP) and Windows access lists in one dialog.
+- Copy share link (Files menu): a link others can open without your login. On S3 it is a presigned address and on
+  Azure a SAS (both signed with the account key, valid for 1 hour, 1 day or 7 days). On Google Drive, OneDrive,
+  Dropbox and Box it is the service's own view link, made for the organization only when the account allows no
+  public links.
 
 ### Viewer and editor
 - Lister (F3) shows text with syntax colors, binary and hex views, images (including camera RAW previews),
@@ -64,6 +68,10 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - FTP, FTPS, SFTP, SCP, WebDAV, SMB, Amazon S3 (and compatible stores), Azure Blob Storage, Azure Files,
   Google Drive, OneDrive, Dropbox and Box, all in the same panels as local files; ready-made settings for
   well-known S3 and WebDAV services.
+- A guide for the application id that Google Drive, OneDrive, Dropbox and Box ask for (and an optional one for
+  Azure with Entra ID). A new connection has an Application step: the service's console, the steps with values to
+  copy, the id of another connection to reuse, a sign-in test that explains known errors. Client secrets are kept
+  in the password store. GitHub / GitLab tokens of the repositories plugin have a Get a token... button.
 - Web server folder listings (`http://`, `https://`) open like folders; the remotes of an installed rclone too.
 - The files of Docker containers and volumes in a panel (through the installed docker), stopped containers read-only;
   start, stop and restart containers from the right click menu.

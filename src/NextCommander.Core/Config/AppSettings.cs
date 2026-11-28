@@ -1115,6 +1115,9 @@ public sealed class AppSettings
     /// <summary>Last mask of Show > Custom (Ctrl+F12).</summary>
     public string? LastTypeFilter { get; set; }
 
+    /// <summary>The lifetime last chosen for an expiring share link (Files > Copy share link...; S3, Azure), in hours.</summary>
+    public int ShareLinkLifetimeHours { get; set; } = 24;
+
     /// <summary>User entries of the Start menu (Configuration > Change start menu).</summary>
     public List<ButtonDefinition> StartMenu { get; set; } = [];
 
