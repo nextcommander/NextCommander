@@ -30,7 +30,11 @@ Dil listesinin gösterebildiği bayraklardan bazıları:
    *Italiano*) yazın. Bir çeviriyi iyileştirmek için bunun yerine o dili seçin.
 3. NextCommander'ın her metni solda İngilizce olarak listelenir, sağda çeviri için bir kutu bulunur.
    **Ara** bir metni bulur, **Yalnızca henüz çevrilmemiş metinler** yapılanları gizler. Sayaç kaç
-   metnin çevrildiğini gösterir.
+   metnin çevrildiğini gösterir. Yapay zekâ özellikleri açıkken (Yapılandırma > İşlem > Yapay zekâ) **Çeviri öner
+   (yapay zekâ)**, henüz çevrilmemiş sonraki 40 metni (gösterilenlerden) terimler için birkaç çevrilmiş metinle
+   birlikte gönderir (önce gösterilir, gönderebilir veya iptal edebilirsiniz); her yer tutucuyu koruyan öneriler boş
+   kutuları doldurur, *Yapay zekâ önerisi* olarak işaretlenir ve **Yalnızca öneriler** kaydetmeden önce kontrol
+   etmeniz için onları listeler.
 4. **Kaydet**'e tıklayın. Dil, Dil sayfasında seçilir; Uygula'ya tıklayın.
 
 Çeviri, [ayarlar klasöründe](settings-folder.md) `languages/<code>.json` olarak kaydedilir. Oraya kaydettiğiniz bir dil, aynı koda sahip

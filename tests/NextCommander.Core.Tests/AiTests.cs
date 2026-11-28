@@ -164,4 +164,65 @@ public sealed class AiTests
         Assert.Contains("Answer in Turkish", request.System, StringComparison.Ordinal);
         Assert.Null(request.Schema);
     }
+
+    [Fact]
+    public void A_search_in_words_sends_only_the_description_and_today()
+    {
+        var request = AiTasks.SearchRule(" PDFs over 100 MB changed in the last 7 days ", new DateTime(2026, 11, 29, 10, 0, 0));
+        Assert.Equal("Search: PDFs over 100 MB changed in the last 7 days\nToday: 2026-11-29 (Sunday)", request.User);
+        Assert.NotNull(request.Schema);
+    }
+
+    [Fact]
+    public void A_search_answer_fills_the_criteria_and_keeps_the_rest()
+    {
+        var current = new Search.SearchOptions { SearchIn = @"C:\Work", UseIndex = true, ContainingText = "old", MinSize = 5 };
+        var options = AiTasks.ReadSearchOptions("""
+            { "nameMask": "*.pdf", "nameIsRegex": false, "kind": "Files", "containingText": "", "caseSensitive": false,
+              "wholeWords": false, "contentIsRegex": false, "notContaining": true, "minSizeBytes": 104857600, "maxSizeBytes": 0,
+              "modifiedAfter": "2026-11-22", "modifiedBefore": "", "maxDepth": -1, "hidden": "No", "readOnly": "Any", "duplicates": "None" }
+            """, current);
+        Assert.Equal(("*.pdf", Search.SearchItemKind.Files, (string?)null, false), (options.NameMask, options.Kind, options.ContainingText, options.NotContaining));
+        Assert.Equal((104857600L, (long?)null, new DateTime(2026, 11, 22), (DateTime?)null), (options.MinSize, options.MaxSize, options.ModifiedAfter, options.ModifiedBefore));
+        Assert.Equal((Search.TriState.No, -1), (options.Hidden, options.MaxDepth));
+        Assert.Equal((@"C:\Work", true), (options.SearchIn, options.UseIndex)); // what the description does not touch stays
+        Assert.Equal("old", current.ContainingText); // the current options are not changed
+
+        Assert.Throws<AiException>(() => AiTasks.ReadSearchOptions("""{ "nameMask": "(", "nameIsRegex": true }""", current));
+        Assert.Throws<AiException>(() => AiTasks.ReadSearchOptions("""{ "modifiedAfter": "last week" }""", current));
+        Assert.Throws<AiException>(() => AiTasks.ReadSearchOptions("[]", current));
+    }
+
+    [Fact]
+    public void Translations_are_asked_with_examples_and_kept_only_when_they_keep_the_holes()
+    {
+        (string, string)[] texts = [("Common.Copied", "Copied {0} files"), ("Menu.Files", "_Files"), ("Common.Close", "Close"), ("Common.Size", "Size: {0:N0}")];
+        var request = AiTasks.SuggestTranslations("Italian (Italiano)", "it", texts, [("Copy", "Copia")]);
+        Assert.Contains("Copy → Copia", request.User, StringComparison.Ordinal);
+        Assert.Contains("\"key\": \"Menu.Files\"", request.User, StringComparison.Ordinal);
+        Assert.Contains("Italian (Italiano)", request.System, StringComparison.Ordinal);
+        Assert.Contains("{0}", request.System, StringComparison.Ordinal);
+
+        var read = AiTasks.ReadTranslations("""
+            { "translations": [
+              { "key": "Common.Copied", "text": "Copiati {0} file" },
+              { "key": "Menu.Files", "text": "File" },
+              { "key": "Common.Close", "text": "Chiudi" },
+              { "key": "Common.Size", "text": "Dimensione" },
+              { "key": "Common.NotAsked", "text": "x" } ] }
+            """, texts);
+        Assert.Equal(new Dictionary<string, string> { ["Common.Copied"] = "Copiati {0} file", ["Common.Close"] = "Chiudi" }, read);
+    }
+
+    [Fact]
+    public void Differences_are_sent_as_a_patch_cut_at_a_whole_line()
+    {
+        var patch = "--- a/x.txt\n+++ b/x.txt\n" + string.Join('\n', Enumerable.Range(1, 3000).Select(i => $"+line {i}")) + "\n";
+        var request = AiTasks.ExplainDifferences("/l/x.txt", "/r/x.txt", patch, "German");
+        Assert.Contains("Left (old): /l/x.txt", request.User, StringComparison.Ordinal);
+        Assert.Contains("the rest of the differences is left out", request.User, StringComparison.Ordinal);
+        Assert.True(request.User.Length < AiTasks.ExplainDiffChars + 400);
+        Assert.Contains("Answer in German", request.System, StringComparison.Ordinal);
+        Assert.DoesNotContain("the rest", AiTasks.ExplainDifferences("a", "b", "--- a\n+++ b\n+x\n", "English").User, StringComparison.Ordinal);
+    }
 }

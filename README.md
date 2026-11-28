@@ -51,8 +51,9 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - An optional file index makes searches and folder sizes nearly instant.
 - Multi-Rename Tool, Synchronize directories, Compare by content, Duplicate files, Folder sizes with a treemap,
   checksums, split and combine, and a built-in terminal.
-- Optional AI help (off by default; the Claude API or a local Ollama model): a Multi-Rename rule described in words,
-  and *Explain* on a connection error. What would be sent is always shown first.
+- Optional AI help (off by default; the Claude API or a local Ollama model): a Multi-Rename rule or a search
+  described in words, *Explain* on a connection error and on the differences of two files, translations suggested in
+  the language editor. What would be sent is always shown first.
 
 ### Archives
 - Open zip, 7z, rar, tar and other archives, and .iso disc images, like folders; change zip files in place.

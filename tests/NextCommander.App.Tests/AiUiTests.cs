@@ -10,7 +10,7 @@ using static NextCommander.App.Tests.UiFixture;
 
 namespace NextCommander.App.Tests;
 
-/// <summary>The AI features (user's request, 28 November 2026): a rename rule in words, Explain on a connection error, the settings page.</summary>
+/// <summary>The AI features (user's requests, 28 and 29 November 2026): a rename rule and a search in words, Explain on a connection error and on differences, translations suggested, the settings page.</summary>
 [Collection("Appearance")]
 public sealed class AiUiTests : IDisposable
 {
@@ -21,6 +21,8 @@ public sealed class AiUiTests : IDisposable
         SettingsView.StartAt = null;
         SettingsView.AiKeySaved = null;
         SettingsView.TestAi = null;
+        LanguageEditorDialog.Ai = null;
+        Services.UiLocalization.UserDirectory = null;
         _fx.Dispose();
     }
 
@@ -174,5 +176,94 @@ public sealed class AiUiTests : IDisposable
         vm.Settings.AiApiKeyChange = string.Empty; // Forget
         vm.ApplyOperationSettings();
         await WaitUntilAsync(() => !secrets.Contains(Services.AiService.ClaudeKeySecretId));
+    }
+
+    private const string SearchReply = """
+        { "nameMask": "*.pdf", "nameIsRegex": false, "kind": "Files", "containingText": "", "caseSensitive": false,
+          "wholeWords": false, "contentIsRegex": false, "notContaining": false, "minSizeBytes": 104857600, "maxSizeBytes": 0,
+          "modifiedAfter": "2026-11-22", "modifiedBefore": "", "maxDepth": -1, "hidden": "Any", "readOnly": "Any", "duplicates": "None" }
+        """;
+
+    [AvaloniaFact]
+    public async Task A_search_in_words_fills_the_form_and_keeps_the_folder()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        var request = new Services.FindFilesRequest(vm.Tools, _fx.L(), null, false, vm.FeedSearchResultsAsync, vm.GoToFileAsync);
+        var off = _fx.Track(new Views.Search.FindFilesWindow(request));
+        off.Show();
+        await SettleAsync(2);
+        Assert.Null(off.AiSearchBox); // AI off: nothing is offered
+        off.Close();
+
+        vm.Settings.AiEnabled = true;
+        var ai = new FakeAi(SearchReply);
+        vm.Ai.ClientOverride = () => ai;
+        var window = _fx.Track(new Views.Search.FindFilesWindow(request));
+        window.Show();
+        await SettleAsync(2);
+        window.AiSearchBox!.Text = "PDFs over 100 MB changed in the last 7 days";
+        await window.FillFromDescriptionAsync();
+        var sent = _fx.Dialogs.AiSent.Single();
+        Assert.StartsWith("Search: PDFs over 100 MB", sent, StringComparison.Ordinal);
+        Assert.DoesNotContain(_fx.L(), sent, StringComparison.OrdinalIgnoreCase); // no folder names leave the computer
+        var options = window.ReadOptions();
+        Assert.Equal(("*.pdf", 104857600L, new DateTime(2026, 11, 22)), (options.NameMask, options.MinSize!.Value, options.ModifiedAfter!.Value));
+        Assert.Equal(_fx.L(), options.SearchIn);
+        Assert.Contains("Fake model", window.AiStatusText, StringComparison.Ordinal);
+        Assert.Empty(window.ResultEntries); // filled in only: nothing searched
+    }
+
+    [AvaloniaFact]
+    public async Task Translations_are_suggested_for_the_empty_boxes_and_shown_to_be_checked()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        Services.UiLocalization.UserDirectory = _fx.L("languages");
+        vm.Settings.AiEnabled = true;
+        var dialog = _fx.Track(new LanguageEditorDialog(null));
+        dialog.Show();
+        await SettleAsync(2);
+        dialog.Code = "it";
+        dialog.LanguageName = "Italiano";
+        dialog.SearchText = "Copy";
+        var shown = dialog.Shown.Take(AiTasks.TranslationBatch).ToList();
+        var holed = shown.FirstOrDefault(r => r.English.Contains("{0}", StringComparison.Ordinal));
+        var reply = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            translations = shown.Select(r => new { key = r.Key, text = r == holed ? "senza segnaposto" : "IT " + r.English.Replace("_", "", StringComparison.Ordinal) + (r.Key.StartsWith("Menu.", StringComparison.Ordinal) ? " (_C)" : "") }),
+        });
+        vm.Ai.ClientOverride = () => new FakeAi(reply);
+        await dialog.SuggestAsync();
+
+        Assert.Contains(shown[0].Key, _fx.Dialogs.AiSent.Single(), StringComparison.Ordinal);
+        Assert.Equal(shown.Count - (holed is null ? 0 : 1), dialog.Suggested.Count);
+        Assert.All(dialog.Shown, r => Assert.Contains(r.Key, dialog.Suggested)); // the list shows the suggestions
+        if (holed is not null)
+        {
+            Assert.Equal(string.Empty, holed.Translation); // the one that lost its {0} is left out
+        }
+        Assert.Contains("Fake model", dialog.AiStatusText, StringComparison.Ordinal);
+        dialog.Save();
+        Assert.Equal("it", dialog.Result);
+    }
+
+    [AvaloniaFact]
+    public async Task The_differences_of_two_versions_are_explained()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        File.WriteAllText(_fx.L("a.txt"), "port = 21\nuser = me\n");
+        File.WriteAllText(_fx.R("a.txt"), "port = 22\nuser = me\nkey = id_ed25519\n");
+        var l = (await vm.Left.GetEntryAsync(VfsPath.Local(_fx.L("a.txt"))))!;
+        var r = (await vm.Left.GetEntryAsync(VfsPath.Local(_fx.R("a.txt"))))!;
+        vm.Settings.AiEnabled = true;
+        var ai = new FakeAi("The port changed to SSH and a key was added.");
+        vm.Ai.ClientOverride = () => ai;
+        var window = _fx.Track(new CompareWindow(l, r, vm.Tools) { Width = 1100, Height = 700 });
+        window.Show();
+        await WaitUntilAsync(() => window.Comparing is { IsCompleted: true });
+        await window.ExplainDifferencesAsync();
+        var sent = _fx.Dialogs.AiSent.Single();
+        Assert.Contains("-port = 21", sent, StringComparison.Ordinal);
+        Assert.Contains("+key = id_ed25519", sent, StringComparison.Ordinal);
+        Assert.Equal("The port changed to SSH and a key was added.", _fx.Dialogs.AiAnswers.Single().Text);
     }
 }

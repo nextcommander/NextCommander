@@ -163,6 +163,10 @@ F4 opens the built-in text editor; Shift+F4 creates a new file.
   - **Feed to panel** shows all results in a panel, where you can copy, move or delete them like normal files.
 - **Saved searches:** save a search and run it again later.
 - With the [file index](#file-index) on, name searches answer almost at once.
+- **Describe the search (AI)**, while the AI features are on (Configuration > Operation > AI): type the search in
+  words ("PDFs over 100 MB changed in the last 7 days") and press *Fill in*. Only the description and today's date
+  are sent (shown first, to send or to cancel; no folder names); the answer fills in the form, the folders to search
+  stay, and the search starts only when you start it.
 
 *Commands > Find files in separate process...* (Alt+Shift+F7) runs a search in its own window while you keep
 working.
@@ -266,6 +270,8 @@ two panels.
 - **Compare** (F5) reads the files again when nothing is unsaved, otherwise compares the texts as they are now.
 - The *⋯* menu saves the differences as a **patch** (a unified diff: the left file the old one, the right one the
   new one) or as an **HTML report** (side by side, the changed characters marked).
+- While the AI features are on, the *⋯* menu's **Explain the differences (AI)** sends the differences as a patch with
+  the two file names (shown first, to send or to cancel) and says in plain words what changed and why it matters.
 - The status line shows the number of lines of both files, the caret's line and column, the language and the
   encoding. Esc closes the window (or the search).
 - **Binary files** are shown as hex dumps side by side: 16 bytes a row at the same offset on both sides, the differing

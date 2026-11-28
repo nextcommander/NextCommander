@@ -402,6 +402,10 @@ public sealed partial class CompareWindow
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Save as patch...", "compare.patch", () => SaveTextAsync("Save the differences as a patch", Path.GetFileNameWithoutExtension(_r.Entry.Name) + ".patch", PatchText()), text && _hunks.Count > 0));
         menu.Items.Add(Item("Save as HTML report...", "compare.report", () => SaveTextAsync("Save the comparison as HTML", Path.GetFileNameWithoutExtension(_r.Entry.Name) + "-compare.html", ReportHtml()), text));
+        if (_context.Ai is { Enabled: true })
+        {
+            menu.Items.Add(Item("Explain the differences (AI)...", "compare.explain", ExplainDifferencesAsync, text && _hunks.Count > 0));
+        }
         menu.Items.Add(new Separator());
         menu.Items.Add(OptionsMenu());
         menu.Items.Add(new Separator());

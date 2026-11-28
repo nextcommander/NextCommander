@@ -476,15 +476,19 @@ key storage, sending a request, preview):
   it leaves: `AiSendDialog`; the use and cost under every answer).
 
 Low risk, high value:
-- [ ] Find files (Alt+F7): a search described in words ("PDFs over 100 MB changed in the last 7 days") fills in the
-  search form; the program itself searches.
-- [ ] Language editor: suggest translations for missing keys (keeping `{0}` holes and menu access keys); the user
-  accepts them.
+- [x] Find files (Alt+F7): a search described in words ("PDFs over 100 MB changed in the last 7 days") fills in the
+  search form; the program itself searches. Done 29 November 2026 (`FindFilesWindow.Ai.cs`, `AiTasks.SearchRule`;
+  only the description and today's date are sent).
+- [x] Language editor: suggest translations for missing keys (keeping `{0}` holes and menu access keys); the user
+  accepts them. Done 29 November 2026 (`LanguageEditorDialog.Ai.cs`, `AiTasks.SuggestTranslations`: 40 texts a
+  press, answers without a placeholder left out, marked and listed to be checked before Save).
 
 Understanding content:
 - [ ] Lister / preview: summarize, translate or answer questions about a PDF, Office or text file; describe images,
   read text in them (OCR).
-- [ ] Compare window: explain the differences of two versions in plain words.
+- [x] Compare window: explain the differences of two versions in plain words. Done 29 November 2026 (the *⋯* menu,
+  `CompareWindow.Ai.cs`, `AiTasks.ExplainDifferences`: the patch, at most 12,000 characters).
+- [ ] To be tried by the user: these three with a real Claude API key and a local Ollama model.
 - [ ] Meaning-based search ("rental contracts", "2025 invoices") on top of the program's own file index (summaries or
   a vector index of the contents).
 - [ ] File comments: suggest descript.ion comments for the selected files.
