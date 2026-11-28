@@ -103,7 +103,7 @@ public sealed class ShareBar : Control
 /// of the types in each folder, the file types (categories and their extensions, a click highlights them in the map)
 /// and the treemap with the folders' names. A double click on a folder (or Enter) zooms into it; Backspace goes up.
 /// </summary>
-public sealed class DiskUsageView : UserControl
+public sealed partial class DiskUsageView : UserControl
 {
     private enum SortKey
     {
@@ -204,6 +204,7 @@ public sealed class DiskUsageView : UserControl
         _choose.IsVisible = false; // on its page only (OffersFolderChoice); over a panel it follows the panel's folder
         ToolTip.SetTip(_choose, "Choose another folder to scan");
         _choose.Click += async (_, _) => await ChooseFolderAsync();
+        InitAi();
 
         // narrow (in place of one panel): the less needed columns go
         Styles.Add(Hide("no-files", "c-files"));
@@ -456,7 +457,7 @@ public sealed class DiskUsageView : UserControl
     {
         // the folder shown, its totals, the filter and the scan
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        right.Children.AddRange([_filter, _choose, _scan]);
+        right.Children.AddRange([_aiFind, _filter, _choose, _scan]);
         var left = new WrapPanel { ItemSpacing = 14, LineSpacing = 6, VerticalAlignment = VerticalAlignment.Center };
         left.Children.AddRange([_crumbs, _kpis]);
         var head = new DockPanel { Margin = new Thickness(16, 12) };
@@ -503,8 +504,9 @@ public sealed class DiskUsageView : UserControl
         var headLine = Line(head, new Thickness(0, 0, 0, 1));
         DockPanel.SetDock(headLine, Dock.Top);
         DockPanel.SetDock(_actions, Dock.Top);
+        DockPanel.SetDock(_findingsBox, Dock.Top);
         DockPanel.SetDock(footer, Dock.Bottom);
-        root.Children.AddRange([headLine, _actions, footer, body]);
+        root.Children.AddRange([headLine, _actions, _findingsBox, footer, body]);
         return root;
     }
 
@@ -556,6 +558,7 @@ public sealed class DiskUsageView : UserControl
 
     private void Show(UsageNode root)
     {
+        ClearFindings();
         Root = root;
         _open.Clear();
         _selected = root;
@@ -882,7 +885,7 @@ public sealed class DiskUsageView : UserControl
     {
         _map.Matches = _highlightExtension is { } ext ? n => n.Extension == ext
             : _highlightCategory is { } cat ? n => UsageTypes.CategoryOf(n.Extension) == cat
-            : null;
+            : FindingsMatch();
         _map.InvalidateVisual();
     }
 
@@ -1166,6 +1169,7 @@ public sealed class DiskUsageView : UserControl
         var view = ViewRoot is { } v && IsUnder(v, node) ? parent : ViewRoot ?? parent;
         node.Detach();
         _open.Remove(node);
+        ForgetFindings(node);
         _selected = parent;
         Recount();
         SetView(view);

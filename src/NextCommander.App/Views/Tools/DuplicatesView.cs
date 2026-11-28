@@ -121,7 +121,7 @@ public sealed class DuplicateRow : INotifyPropertyChanged
 /// folder. A page (tab) of the main window (user's request, 20 November 2026; before: a window of its own): its ✕, its
 /// tab's × and Esc close it.
 /// </summary>
-public sealed class DuplicatesView : UserControl
+public sealed partial class DuplicatesView : UserControl
 {
     private static readonly (string Text, string Hint, string Glyph)[] s_modes =
     [
@@ -463,6 +463,11 @@ public sealed class DuplicatesView : UserControl
         MarkItem("Mark those in the selected file's folder", "dup.markfolder", MarkSelectedFolder);
         MarkItem("Invert the marks in the groups", "nc_ExchangeSelection", InvertMarks);
         MarkItem("Clear the marks", "nc_ClearAll", () => SetMarks([]));
+        if (_request.Context.Ai is { Enabled: true })
+        {
+            markMenu.Items.Add(new Separator());
+            MarkItem("Mark the copies in build output or caches (AI)...", "dup.ai", () => _ = MarkCleanupAsync());
+        }
         markMenu.Opening += (_, _) => SetMenuIcons();
         markMenu.Opened += (_, _) => SetMenuIcons();
         MarkMenu = markMenu;

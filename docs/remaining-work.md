@@ -494,10 +494,15 @@ Understanding content:
 - [ ] File comments: suggest descript.ion comments for the selected files.
 
 Tidying up:
-- [ ] Folder sizes / duplicate files: point out what is probably build output or cache; deleting stays the user's
-  choice, to the Recycle Bin.
+- [x] Folder sizes / duplicate files: point out what is probably build output or cache; deleting stays the user's
+  choice, to the Recycle Bin. Done 29 November 2026 (`DiskUsageView.Ai.cs`: the 200 largest folders, relative paths,
+  the findings listed and highlighted in the map; `DuplicatesView.Ai.cs`: Smart mark marks the copies in the folders
+  found, one copy of each group kept; `AiTasks.FindCleanupFolders`).
 - [ ] Downloads folder: a plan of folders by kind and content, carried out by the move job with a preview.
-- [ ] Synchronize directories: sum up the risks of the plan ("12 files deleted for good, 3 of them newer on the right").
+- [x] Synchronize directories: sum up the risks of the plan ("12 files deleted for good, 3 of them newer on the right").
+  Done 29 November 2026 (the summary before Start, `SyncDirsView.Ai.cs`; the risks counted by `AiTasks.SyncRisks`,
+  only the facts with relative paths are sent).
+- [ ] To be tried by the user: these two with a real Claude API key and a local Ollama model.
 
 Commands and help:
 - [ ] Command line / internal terminal: a shell command or a chain of `nc_` commands from a description, shown before

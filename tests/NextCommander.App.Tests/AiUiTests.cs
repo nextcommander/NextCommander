@@ -266,4 +266,110 @@ public sealed class AiUiTests : IDisposable
         Assert.Contains("+key = id_ed25519", sent, StringComparison.Ordinal);
         Assert.Equal("The port changed to SSH and a key was added.", _fx.Dialogs.AiAnswers.Single().Text);
     }
+
+    [AvaloniaFact]
+    public async Task Folder_sizes_list_the_build_output_the_AI_names_without_deleting()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        Directory.CreateDirectory(_fx.R("app", "bin", "Debug"));
+        File.WriteAllText(_fx.R("app", "bin", "Debug", "app.dll"), new string('x', 40_000));
+        Directory.CreateDirectory(_fx.R("app", "src"));
+        File.WriteAllText(_fx.R("app", "src", "Program.cs"), new string('y', 2_000));
+        var request = new Services.DiskUsageRequest(vm.Tools, VfsPath.Local(_fx.R()), _ => Task.CompletedTask);
+        var off = new DiskUsageView(request);
+        _fx.Track(new Window { Content = off, Width = 1100, Height = 700 }).Show();
+        await off.StartAsync();
+        await off.FindCleanupAsync();
+        Assert.Empty(_fx.Dialogs.AiSent); // AI off: nothing is asked
+
+        vm.Settings.AiEnabled = true;
+        vm.Ai.ClientOverride = () => new FakeAi("""{ "findings": [ { "path": "app/bin", "kind": "Build", "reason": "build output" } ] }""");
+        var view = new DiskUsageView(request);
+        _fx.Track(new Window { Content = view, Width = 1100, Height = 700 }).Show();
+        await view.StartAsync();
+        await view.FindCleanupAsync();
+        var sent = _fx.Dialogs.AiSent.Single();
+        Assert.Contains("app/bin | ", sent, StringComparison.Ordinal);
+        Assert.Contains("app/src | ", sent, StringComparison.Ordinal);
+        Assert.DoesNotContain(_fx.R(), sent, StringComparison.OrdinalIgnoreCase); // paths relative to the folder shown
+        var (node, finding) = Assert.Single(view.Findings);
+        Assert.Equal(("bin", "build output"), (node.Name, finding.Reason));
+        Assert.True(Directory.Exists(_fx.R("app", "bin"))); // pointed out only
+
+        // deleted by the user (to the trash, asked first): it leaves the list
+        view.Reveal(node);
+        view.Confirm = false;
+        await view.DeleteSelectedAsync(useTrash: false);
+        Assert.False(Directory.Exists(_fx.R("app", "bin")));
+        Assert.Empty(view.Findings);
+    }
+
+    [AvaloniaFact]
+    public async Task Duplicates_in_caches_are_marked_and_one_copy_always_stays()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        Directory.CreateDirectory(_fx.L("cache"));
+        Directory.CreateDirectory(_fx.L("cache2"));
+        File.WriteAllText(_fx.L("photo.jpg"), new string('x', 5000));
+        File.WriteAllText(_fx.L("cache", "photo.jpg"), new string('x', 5000));
+        File.WriteAllText(_fx.L("cache", "lib.bin"), new string('z', 3000));
+        File.WriteAllText(_fx.L("cache2", "lib.bin"), new string('z', 3000)); // every copy in a cache
+        vm.Settings.AiEnabled = true;
+        string Display(params string[] parts) => VfsPath.Local(_fx.L(parts)).ToDisplayString();
+        var reply = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            findings = new[]
+            {
+                new { path = Display("cache"), kind = "Cache", reason = "a cache" },
+                new { path = Display("cache2"), kind = "Cache", reason = "another cache" },
+            },
+        });
+        vm.Ai.ClientOverride = () => new FakeAi(reply);
+        var view = new DuplicatesView(new Services.DuplicatesRequest(vm.Tools, [_fx.L()], (_, _) => Task.CompletedTask, _ => Task.CompletedTask)) { Confirm = false };
+        _fx.Track(new Window { Content = view, Width = 1060, Height = 820 }).Show();
+        await view.StartAsync();
+        Assert.Equal(2, view.Groups.Count);
+        await view.MarkCleanupAsync();
+
+        Assert.Contains(Display("cache"), _fx.Dialogs.AiSent.Single(), StringComparison.Ordinal);
+        Assert.Equal(2, view.CleanupFindings.Count);
+        var marked = view.Marked.Select(e => e.Path.Path).ToList();
+        Assert.Contains(_fx.L("cache", "photo.jpg"), marked);
+        Assert.DoesNotContain(_fx.L("photo.jpg"), marked);
+        Assert.Single(marked, p => p.EndsWith("lib.bin", StringComparison.Ordinal)); // one of the two stays
+        Assert.Contains("another cache", _fx.Dialogs.AiAnswers.Single().Text, StringComparison.Ordinal);
+        Assert.True(File.Exists(_fx.L("cache", "photo.jpg"))); // marked only
+    }
+
+    [AvaloniaFact]
+    public async Task The_risks_of_a_sync_plan_are_summed_up_before_it_starts()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        File.WriteAllText(_fx.L("report.docx"), "old");
+        File.SetLastWriteTime(_fx.L("report.docx"), DateTime.Now.AddDays(-10));
+        File.WriteAllText(_fx.R("report.docx"), "newer and longer");
+        File.WriteAllText(_fx.R("only-right.txt"), "R");
+        vm.Settings.AiEnabled = true;
+        var ai = new FakeAi("1 newer file would be replaced by an older one.");
+        vm.Ai.ClientOverride = () => ai;
+        var view = new SyncDirsView(VfsPath.Local(_fx.L()), VfsPath.Local(_fx.R()), vm.Tools);
+        _fx.Track(new Window { Content = view, Width = 1180, Height = 780 }).Show();
+        await view.CompareAsync();
+        foreach (var row in view.AllRows)
+        {
+            row.SetAction(row.Item.RelativePath == "report.docx" ? Core.Compare.SyncAction.CopyToRight : Core.Compare.SyncAction.DeleteRight);
+        }
+        var running = view.SynchronizeAsync();
+        await WaitUntilAsync(() => view.IsConfirming);
+        await view.SumUpRisksAsync();
+        var sent = _fx.Dialogs.AiSent.Single();
+        Assert.Contains("Files replaced by an older one: 1", sent, StringComparison.Ordinal);
+        Assert.Contains("only-right.txt", sent, StringComparison.Ordinal);
+        Assert.DoesNotContain(_fx.R(), sent, StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith("1 newer file would be replaced", view.RiskText, StringComparison.Ordinal);
+        view.AnswerConfirmation(start: false); // nothing done
+        await running;
+        Assert.Equal("newer and longer", File.ReadAllText(_fx.R("report.docx")));
+        Assert.True(File.Exists(_fx.R("only-right.txt")));
+    }
 }

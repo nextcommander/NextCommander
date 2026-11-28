@@ -3405,6 +3405,10 @@
   "DiskUsageView.CodeAndData": "代码和数据",
   "DiskUsageView.NoExtension": "无扩展名",
   "DiskUsageView.ChooseAnotherFolderToScan": "选择要扫描的其他文件夹",
+  "DiskUsageView.FindBuildOutputAndCaches": "查找构建输出和缓存（AI）",
+  "DiskUsageView.NoFolderLooksLikeBuild": "没有文件夹像是构建输出或缓存。",
+  "DiskUsageView.ProbablyBuildOutputOrCaches": "可能是构建输出或缓存：{0} 个文件夹，{1}。选择一个即可查看；是否删除由您决定。",
+  "DiskUsageView.TheLargestFoldersNamesSizes": "最大的文件夹（名称、大小、日期）会先显示再发送给 AI；它认为是构建输出、缓存等的文件夹会列在这里。不会删除任何内容。",
   "MainWindowViewModel.FolderToScan": "要扫描的文件夹",
   "MainWindow.BackIntoThePanel": "放回面板",
   "MainWindow.CannotBeAFileName": "“{0}”不能作为文件名。",
@@ -4428,6 +4432,7 @@
   "SyncDirsView.FolderCompare": "文件夹比较",
   "SyncDirsView.HTMLReport": "HTML 报告...",
   "SyncDirsView.NameOfThePresetThe": "预设名称（两个文件夹和选项）：",
+  "SyncDirsView.NothingInThePlanDeletes": "计划中没有删除或替换较新文件的操作：未发现风险。",
   "SyncDirsView.PatchOfTheDifferentFiles": "不同文件的补丁...",
   "SyncDirsView.Presets": "预设",
   "SyncDirsView.SaveAsPreset": "另存为预设...",
@@ -4436,7 +4441,9 @@
   "SyncDirsView.SaveTheListAsAn": "将列表保存为 HTML 报告或 CSV 文件",
   "SyncDirsView.Saved": "已保存 {0}。",
   "SyncDirsView.SavedThePreset": "已保存预设 {0}。",
+  "SyncDirsView.SumUpTheRisksAI": "总结风险（AI）",
   "SyncDirsView.TextCompareSettings": "文本（比较设置）",
+  "SyncDirsView.TheOperationsThatCanLose": "可能丢失数据的操作（在此统计）会连同相对路径、大小和日期先显示再发送给 AI。",
   "SyncDirsView.WhatMakesTwoFilesThe": "两个文件相同的依据：大小和日期、字节，或按内容比较所看到的文本（其设置）",
   "PictureCompareView.Difference": "差异",
   "PictureCompareView.Overlay": "叠加",
@@ -4557,5 +4564,8 @@
   "ClaudeAiClient.ClaudeCouldNotBeReached": "无法连接 Claude：{0}",
   "ClaudeAiClient.ClaudeDeclinedToAnswerThis": "Claude 拒绝回答此请求。",
   "OllamaAiClient.OllamaDoesNotAnswerAt": "Ollama 在 {0} 没有响应：请启动它（ollama serve），或在 配置 > 操作 > AI 中更正地址。",
-  "OllamaAiClient.OllamaNoModelIsChosen": "Ollama：未选择模型。配置 > 操作 > AI：填写已下载模型的名称（ollama pull ...）。"
+  "OllamaAiClient.OllamaNoModelIsChosen": "Ollama：未选择模型。配置 > 操作 > AI：填写已下载模型的名称（ollama pull ...）。",
+  "DuplicatesView.BuildOutputAndCaches": "构建输出和缓存",
+  "DuplicatesView.CopiesMarkedInFoldersOne": "已在 {1} 个文件夹中标记 {0} 个副本；每组保留一个副本。删除前请检查标记。",
+  "DuplicatesView.MarkTheCopiesInBuild": "标记构建输出或缓存中的副本（AI）..."
 }

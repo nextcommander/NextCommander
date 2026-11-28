@@ -225,4 +225,68 @@ public sealed class AiTests
         Assert.Contains("Answer in German", request.System, StringComparison.Ordinal);
         Assert.DoesNotContain("the rest", AiTasks.ExplainDifferences("a", "b", "--- a\n+++ b\n+x\n", "English").User, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Cleanup_folders_are_asked_with_sizes_and_only_the_outer_asked_ones_kept()
+    {
+        CleanupFolder[] folders =
+        [
+            new("app/node_modules", 900L << 20, 41_000, new DateTime(2026, 11, 1)),
+            new("app/node_modules/react", 2L << 20, 120, new DateTime(2026, 11, 1)),
+            new("app/bin", 80L << 20, 300, new DateTime(2026, 11, 20)),
+            new("Photos", 4L << 30, 9_000, new DateTime(2026, 10, 1)),
+        ];
+        var request = AiTasks.FindCleanupFolders(folders, "Turkish");
+        Assert.Contains("app/node_modules | 900.0 MB | 41,000 | 2026-11-01", request.User, StringComparison.Ordinal);
+        Assert.Contains("Photos | 4.0 GB", request.User, StringComparison.Ordinal);
+        Assert.Contains("in Turkish", request.System, StringComparison.Ordinal);
+        Assert.NotNull(request.Schema);
+
+        var found = AiTasks.ReadCleanupFindings("""
+            { "findings": [
+              { "path": "app/node_modules", "kind": "Packages", "reason": "npm paketleri" },
+              { "path": "app/node_modules/react", "kind": "Packages", "reason": "inside" },
+              { "path": "app/bin", "kind": "Build", "reason": "derleme çıktısı" },
+              { "path": "app/bin", "kind": "Build", "reason": "twice" },
+              { "path": "C:/Windows", "kind": "Temp", "reason": "not asked" },
+              { "path": "Photos", "kind": "Precious", "reason": "unknown kind" } ] }
+            """, folders);
+        Assert.Equal([("app/node_modules", "Packages"), ("app/bin", "Build")], found.Select(f => (f.Path, f.Kind)));
+        Assert.Equal("derleme çıktısı", found[1].Reason);
+        Assert.Throws<AiException>(() => AiTasks.ReadCleanupFindings("""{ "other": 1 }""", folders));
+    }
+
+    private static Compare.SyncItem Item(string path, Compare.SyncAction action, Compare.SyncStatus status, (long Size, int Day)? left, (long Size, int Day)? right)
+    {
+        VfsEntry? Entry((long Size, int Day)? side) => side is { } s
+            ? new VfsEntry { Name = Path.GetFileName(path), Path = VfsPath.Local(Path.Combine(Path.GetTempPath(), path)), Size = s.Size, LastWriteTime = new DateTime(2026, 11, s.Day, 12, 0, 0) }
+            : null;
+        return new Compare.SyncItem { RelativePath = path, Left = Entry(left), Right = Entry(right), Status = status, Action = action };
+    }
+
+    [Fact]
+    public void The_risks_of_a_sync_plan_are_counted_here_and_sent_with_examples()
+    {
+        Compare.SyncItem[] work =
+        [
+            Item("old/a.txt", Compare.SyncAction.DeleteRight, Compare.SyncStatus.RightOnly, null, (1000, 3)),
+            Item("old/b.txt", Compare.SyncAction.DeleteRight, Compare.SyncStatus.RightOnly, null, (2000, 3)),
+            Item("report.docx", Compare.SyncAction.CopyToRight, Compare.SyncStatus.RightNewer, (5000, 1), (6000, 20)), // an older one replaces a newer one
+            Item("data.db", Compare.SyncAction.CopyToRight, Compare.SyncStatus.LeftNewer, (100, 25), (90_000, 20)), // much smaller
+            Item("new.txt", Compare.SyncAction.CopyToRight, Compare.SyncStatus.LeftOnly, (10, 25), null), // no risk
+        ];
+        var request = AiTasks.SyncRisks(work, toTrash: false, "Turkish")!;
+        Assert.Contains("Operations in the plan: 5 (copies to the right: 3, copies to the left: 0, deletions: 2)", request.User, StringComparison.Ordinal);
+        Assert.Contains("Files deleted for good (not to the Recycle Bin): 2 (2.9 KB)", request.User, StringComparison.Ordinal);
+        Assert.Contains("- right: old/a.txt (1000 B, 2026-11-03 12:00)", request.User, StringComparison.Ordinal);
+        Assert.Contains("Files replaced by an older one: 1", request.User, StringComparison.Ordinal);
+        Assert.Contains("report.docx (copied: 4.9 KB, 2026-11-01 12:00; replaced: 5.9 KB, 2026-11-20 12:00)", request.User, StringComparison.Ordinal);
+        Assert.Contains("Files replaced by one less than half their size: 1", request.User, StringComparison.Ordinal);
+        Assert.DoesNotContain("new.txt", request.User, StringComparison.Ordinal);
+        Assert.DoesNotContain(Path.GetTempPath(), request.User, StringComparison.OrdinalIgnoreCase); // relative paths only
+        Assert.Contains("in Turkish", request.System, StringComparison.Ordinal);
+
+        Assert.Contains("(to the Recycle Bin / trash)", AiTasks.SyncRisks(work, toTrash: true, "English")!.User, StringComparison.Ordinal);
+        Assert.Null(AiTasks.SyncRisks([work[4]], toTrash: false, "English")); // nothing can lose data
+    }
 }

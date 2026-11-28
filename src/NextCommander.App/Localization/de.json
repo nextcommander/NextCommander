@@ -3405,6 +3405,10 @@
   "DiskUsageView.CodeAndData": "Code und Daten",
   "DiskUsageView.NoExtension": "ohne Endung",
   "DiskUsageView.ChooseAnotherFolderToScan": "Einen anderen Ordner zum Einlesen wählen",
+  "DiskUsageView.FindBuildOutputAndCaches": "Build-Ausgaben und Caches finden (KI)",
+  "DiskUsageView.NoFolderLooksLikeBuild": "Kein Ordner sieht nach Build-Ausgabe oder Cache aus.",
+  "DiskUsageView.ProbablyBuildOutputOrCaches": "Wahrscheinlich Build-Ausgaben oder Caches: {0} Ordner, {1}. Wählen Sie einen aus, um ihn zu sehen; das Löschen liegt bei Ihnen.",
+  "DiskUsageView.TheLargestFoldersNamesSizes": "Die größten Ordner (Namen, Größen, Daten) werden zuerst angezeigt und an die KI gesendet; die Ordner, die sie für Build-Ausgaben, Caches und Ähnliches hält, werden hier aufgelistet. Nichts wird gelöscht.",
   "MainWindowViewModel.FolderToScan": "Einzulesender Ordner",
   "MainWindow.BackIntoThePanel": "Zurück in das Panel",
   "MainWindow.CannotBeAFileName": "\"{0}\" kann kein Dateiname sein.",
@@ -4428,6 +4432,7 @@
   "SyncDirsView.FolderCompare": "Ordnervergleich",
   "SyncDirsView.HTMLReport": "HTML-Bericht...",
   "SyncDirsView.NameOfThePresetThe": "Name der Voreinstellung (die beiden Ordner und die Optionen):",
+  "SyncDirsView.NothingInThePlanDeletes": "Nichts im Plan löscht oder ersetzt neuere Dateien: kein Risiko gefunden.",
   "SyncDirsView.PatchOfTheDifferentFiles": "Patch der abweichenden Dateien...",
   "SyncDirsView.Presets": "Voreinstellungen",
   "SyncDirsView.SaveAsPreset": "Als Voreinstellung speichern...",
@@ -4436,7 +4441,9 @@
   "SyncDirsView.SaveTheListAsAn": "Die Liste als HTML-Bericht oder CSV-Datei speichern",
   "SyncDirsView.Saved": "{0} gespeichert.",
   "SyncDirsView.SavedThePreset": "Voreinstellung {0} gespeichert.",
+  "SyncDirsView.SumUpTheRisksAI": "Risiken zusammenfassen (KI)",
   "SyncDirsView.TextCompareSettings": "Text (Vergleichseinstellungen)",
+  "SyncDirsView.TheOperationsThatCanLose": "Die Vorgänge, die Daten verlieren können (hier gezählt), werden mit relativen Pfaden, Größen und Daten zuerst angezeigt und an die KI gesendet.",
   "SyncDirsView.WhatMakesTwoFilesThe": "Was zwei Dateien gleich macht: Größe und Datum, ihre Bytes oder ihr Text, wie Nach Inhalt vergleichen ihn sieht (seine Einstellungen)",
   "PictureCompareView.Difference": "Unterschied",
   "PictureCompareView.Overlay": "Überlagert",
@@ -4557,5 +4564,8 @@
   "ClaudeAiClient.ClaudeCouldNotBeReached": "Claude ist nicht erreichbar: {0}",
   "ClaudeAiClient.ClaudeDeclinedToAnswerThis": "Claude hat die Antwort auf diese Anfrage abgelehnt.",
   "OllamaAiClient.OllamaDoesNotAnswerAt": "Ollama antwortet nicht unter {0}: starten Sie es (ollama serve) oder korrigieren Sie die Adresse unter Konfiguration > Bedienung > KI.",
-  "OllamaAiClient.OllamaNoModelIsChosen": "Ollama: kein Modell gewählt. Konfiguration > Bedienung > KI: der Name eines geladenen Modells (ollama pull ...)."
+  "OllamaAiClient.OllamaNoModelIsChosen": "Ollama: kein Modell gewählt. Konfiguration > Bedienung > KI: der Name eines geladenen Modells (ollama pull ...).",
+  "DuplicatesView.BuildOutputAndCaches": "Build-Ausgaben und Caches",
+  "DuplicatesView.CopiesMarkedInFoldersOne": "{0} Kopien in {1} Ordnern markiert; von jeder Gruppe bleibt eine Kopie. Prüfen Sie die Markierungen vor dem Löschen.",
+  "DuplicatesView.MarkTheCopiesInBuild": "Kopien in Build-Ausgaben oder Caches markieren (KI)..."
 }
