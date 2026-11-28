@@ -7,7 +7,6 @@
         x:Class="NextCommander.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="NextCommander"
-        Icon="/Assets/NextCommander.png"
         Width="1280" Height="800" MinWidth="640" MinHeight="400"
         WindowStartupLocation="CenterScreen"
         ToolTip.ServiceEnabled="{Binding ShowToolTips}">
