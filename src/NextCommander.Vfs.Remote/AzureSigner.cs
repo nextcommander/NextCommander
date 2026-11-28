@@ -77,6 +77,47 @@ public static class AzureSigner
         return Convert.ToBase64String(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(text.ToString())));
     }
 
+    /// <summary>A SAS time (UTC, whole seconds).</summary>
+    public static string SasTime(DateTime utc) => utc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A read-only service SAS of one blob or file signed with the account key (the query, without "?"). The string to
+    /// sign follows version <see cref="Version"/>: blobs with signedResource / snapshot / encryption scope, files without.
+    /// </summary>
+    public static string ServiceSas(string account, string accountKey, bool files, string container, string name, DateTime expiresUtc, string protocol = "https")
+    {
+        var expiry = SasTime(expiresUtc);
+        var resource = $"/{(files ? "file" : "blob")}/{account}/{container}/{name}";
+        var fields = files
+            ? new[] { "r", string.Empty, expiry, resource, string.Empty, string.Empty, protocol, Version, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty }
+            : new[] { "r", string.Empty, expiry, resource, string.Empty, string.Empty, protocol, Version, "b", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty };
+        var signature = Convert.ToBase64String(HMACSHA256.HashData(Convert.FromBase64String(accountKey), Encoding.UTF8.GetBytes(string.Join("\n", fields))));
+        return SasQuery([("sv", Version), ("sr", files ? "f" : "b"), ("sp", "r"), ("se", expiry), ("spr", protocol), ("sig", signature)]);
+    }
+
+    /// <summary>The key of a user delegation SAS (Get User Delegation Key's answer).</summary>
+    public sealed record UserDelegationKey(string ObjectId, string TenantId, string Start, string Expiry, string Service, string Version, string Value);
+
+    /// <summary>A read-only user delegation SAS of one blob (signed with a key given to an Entra ID account; at most 7 days).</summary>
+    public static string UserDelegationSas(string account, UserDelegationKey key, string container, string name, DateTime expiresUtc, string protocol = "https")
+    {
+        var expiry = SasTime(expiresUtc);
+        var fields = new[]
+        {
+            "r", string.Empty, expiry, $"/blob/{account}/{container}/{name}",
+            key.ObjectId, key.TenantId, key.Start, key.Expiry, key.Service, key.Version,
+            string.Empty, string.Empty, string.Empty, // authorized / unauthorized object id, correlation id
+            string.Empty, protocol, Version, "b", string.Empty, string.Empty, // ip, protocol, version, resource, snapshot, encryption scope
+            string.Empty, string.Empty, string.Empty, string.Empty, string.Empty,
+        };
+        var signature = Convert.ToBase64String(HMACSHA256.HashData(Convert.FromBase64String(key.Value), Encoding.UTF8.GetBytes(string.Join("\n", fields))));
+        return SasQuery([("sv", Version), ("sr", "b"), ("sp", "r"), ("se", expiry), ("spr", protocol),
+            ("skoid", key.ObjectId), ("sktid", key.TenantId), ("skt", key.Start), ("ske", key.Expiry), ("sks", key.Service), ("skv", key.Version), ("sig", signature)]);
+    }
+
+    private static string SasQuery((string Name, string Value)[] parameters) =>
+        string.Join("&", parameters.Select(p => p.Name + "=" + Uri.EscapeDataString(p.Value)));
+
     /// <summary>A SAS token (sv=...&amp;sig=...) instead of an account key.</summary>
     public static bool IsSas(string? secret) =>
         secret is not null && secret.TrimStart('?').Contains("sig=", StringComparison.Ordinal);

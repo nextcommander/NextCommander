@@ -14,7 +14,7 @@ namespace NextCommander.Vfs.Remote.Cloud;
 /// are shown with an Office / PDF extension and exported when read (read only). Deleted files go to the Drive trash.
 /// Of several files with the same name in one folder (Drive allows that) the first is shown.
 /// </summary>
-public sealed class GoogleDriveFileSystemProvider(RemoteHooks hooks) : CloudProviderBase(hooks)
+public sealed partial class GoogleDriveFileSystemProvider(RemoteHooks hooks) : CloudProviderBase(hooks)
 {
     public string ApiBase { get; init; } = "https://www.googleapis.com/drive/v3";
 

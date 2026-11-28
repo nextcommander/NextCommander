@@ -14,7 +14,7 @@ namespace NextCommander.Vfs.Remote.Cloud;
 /// the root also has a <see cref="SharePointFolder"/> folder: the SharePoint sites of the organization, in them their
 /// document libraries, which work like the user's own drive.
 /// </summary>
-public sealed class OneDriveFileSystemProvider(RemoteHooks hooks) : CloudProviderBase(hooks)
+public sealed partial class OneDriveFileSystemProvider(RemoteHooks hooks) : CloudProviderBase(hooks)
 {
     /// <summary>Graph address of the signed-in user's drive.</summary>
     public string ApiBase { get; init; } = "https://graph.microsoft.com/v1.0/me/drive";

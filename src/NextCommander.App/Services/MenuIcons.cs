@@ -232,6 +232,7 @@ public static class MenuIcons
         ["sync.exportcsv"] = new("MiColumns", Green, "OvArrowDown", Green),
         ["nc_DeleteMacro"] = new("MiKeyboard", Blue, "OvX", Red),
         ["nc_Permissions"] = new("MiLock", Blue),
+        ["nc_CopyShareLink"] = new("MiGlobe", Blue, "OvArrowRight", Green),
         ["nc_RunScript"] = new("MiDoc", Yellow, "OvArrowRight", Green),
         ["nc_NewScript"] = new("MiDoc", Yellow, "OvPlus", Green),
         ["nc_NewColumnScript"] = new("MiColumns", Yellow, "OvPlus", Green),

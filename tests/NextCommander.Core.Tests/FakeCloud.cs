@@ -189,6 +189,10 @@ internal sealed partial class FakeCloud : HttpMessageHandler
             throttled.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.Zero);
             return throttled;
         }
+        if (Share(request, url, body) is { } shared)
+        {
+            return shared;
+        }
         return url.Host switch
         {
             "graph.test" or "upload.test" => OneDrive(request, url, body),
