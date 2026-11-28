@@ -343,6 +343,10 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [ ] Viewers still to be tried in the app: XML / YAML trees, .eml / .msg (a real Outlook message), .epub, .ipynb,
   certificates, fonts, .vcf / .ics. Tested with files made in the tests.
 - [ ] SQLite plugin to be tried in the app with real databases (Enter, F3, copying a table out as CSV / JSON).
+  User's report (28 November 2026): in a table's folder the data seemed missing. The CSV / JSON were listed with
+  size 0 (made only when read); now their real sizes, counted once per database time (`Sizes`, up to
+  `SizedRowsLimit` rows). Reading them was checked to give the rows (the Lister's reader and a copy); to be
+  tried again in the app.
 
 ## Feature ideas (to be evaluated)
 

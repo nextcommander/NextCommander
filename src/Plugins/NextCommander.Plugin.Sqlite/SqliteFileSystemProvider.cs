@@ -123,8 +123,67 @@ public sealed class SqliteFileSystemProvider : IFileSystemProvider, IContainerPr
         {
             throw new DirectoryNotFoundException(directory.ToString());
         }
-        return [FileEntry(directory, table + ".csv", 0, time), FileEntry(directory, table + ".json", 0, time), FileEntry(directory, SchemaFile, Encoding.UTF8.GetByteCount(Schema(db, found.Name)), time)];
+        var (csv, json) = Sizes(db, file, time, found.Name, cancellationToken);
+        return [FileEntry(directory, table + ".csv", csv, time), FileEntry(directory, table + ".json", json, time), FileEntry(directory, SchemaFile, Encoding.UTF8.GetByteCount(Schema(db, found.Name)), time)];
     }, cancellationToken);
+
+    /// <summary>Tables with more rows than this show their CSV / JSON without a size (writing them only to count would take long).</summary>
+    internal const long SizedRowsLimit = 1_000_000;
+
+    /// <summary>The sizes of the files of a table, per database file, its time and the table (the database changed: new sizes).</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (long Csv, long Json)> _sizes = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The real sizes of a table's CSV and JSON (user's report, 28 November 2026: with size 0 the table looked empty):
+    /// both written once into a counter, not kept. A table beyond <see cref="SizedRowsLimit"/> rows stays at 0.
+    /// </summary>
+    private (long Csv, long Json) Sizes(SqliteDatabase db, string file, DateTime time, string table, CancellationToken cancellationToken) =>
+        _sizes.GetOrAdd(file + "|" + time.Ticks.ToString(CultureInfo.InvariantCulture) + "|" + table, _ =>
+        {
+            if (db.Scalar("SELECT count(*) FROM " + SqliteDatabase.Quote(table)) is long rows && rows > SizedRowsLimit)
+            {
+                return (0, 0);
+            }
+            using var csv = new CountingStream();
+            WriteCsv(db, table, csv, cancellationToken);
+            using var json = new CountingStream();
+            WriteJson(db, table, json, cancellationToken);
+            return (csv.Length, json.Length);
+        });
+
+    /// <summary>A stream that only counts what is written to it.</summary>
+    private sealed class CountingStream : Stream
+    {
+        private long _length;
+
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => _length;
+
+        public override long Position
+        {
+            get => _length;
+            set => throw new NotSupportedException();
+        }
+
+        public override void Write(byte[] buffer, int offset, int count) => _length += count;
+
+        public override void Write(ReadOnlySpan<byte> buffer) => _length += buffer.Length;
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+    }
 
     /// <summary>A table's folder name: a slash in the name (allowed in SQLite) shown as "⁄" so it stays one folder.</summary>
     internal static string FolderName(string table) => table.Replace('/', '⁄');
