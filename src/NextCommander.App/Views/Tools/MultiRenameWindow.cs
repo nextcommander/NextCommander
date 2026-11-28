@@ -58,7 +58,7 @@ public sealed class RenameRow(RenamePlanItem item, int number = 0)
 }
 
 /// <summary>Ctrl+M: multi-rename tool with live preview, presets and undo (laid out after the template).</summary>
-public sealed class MultiRenameWindow : Window
+public sealed partial class MultiRenameWindow : Window
 {
     private static readonly (string Text, string Insert)[] s_placeholders =
     [
@@ -278,6 +278,10 @@ public sealed class MultiRenameWindow : Window
         });
 
         var rules = new StackPanel { Spacing = 14, Margin = new Thickness(16, 14, 16, 16), Children = { row1, row2, presets } };
+        if (AiRow() is { } ai)
+        {
+            rules.Children.Insert(0, ai); // a rule in words, when the AI features are on
+        }
 
         // the preview: counts, Only changed, the table
         var title = new StackPanel

@@ -1127,6 +1127,27 @@ public sealed class AppSettings
     /// <summary>The lifetime last chosen for an expiring share link (Files > Copy share link...; S3, Azure), in hours.</summary>
     public int ShareLinkLifetimeHours { get; set; } = 24;
 
+    // ---- AI (user's request, 28 November 2026): off until turned on; what is sent is shown before every request
+
+    /// <summary>The AI features are offered (a rename rule in words, explaining a connection error).</summary>
+    public bool AiEnabled { get; set; }
+
+    /// <summary>The service that answers: the Claude API or a local model through Ollama.</summary>
+    public NextCommander.Core.Ai.AiProvider AiProvider { get; set; } = NextCommander.Core.Ai.AiProvider.Claude;
+
+    /// <summary>The Claude model (its key is in the password store, secret <c>ai:claude</c>).</summary>
+    public string AiClaudeModel { get; set; } = NextCommander.Core.Ai.AiModels.DefaultClaudeModel;
+
+    /// <summary>Ollama's address.</summary>
+    public string AiOllamaUrl { get; set; } = NextCommander.Core.Ai.AiModels.DefaultOllamaUrl;
+
+    /// <summary>The Ollama model (a name pulled with "ollama pull").</summary>
+    public string AiOllamaModel { get; set; } = string.Empty;
+
+    /// <summary>A Claude API key typed in the settings window, on its way to the password store (never in settings.json).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? AiApiKeyChange { get; set; }
+
     /// <summary>User entries of the Start menu (Configuration > Change start menu).</summary>
     public List<ButtonDefinition> StartMenu { get; set; } = [];
 

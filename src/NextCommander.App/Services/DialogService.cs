@@ -47,6 +47,23 @@ public sealed class DialogService : IDialogService
         await dialog.ShowDialog(DialogOwner());
     }
 
+    public async Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons)
+    {
+        var dialog = new ChoiceDialog<int>(title, message, [.. buttons.Select((text, i) => (text, i))], cancelValue: -1);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result;
+    }
+
+    public async Task<bool> ConfirmAiSendAsync(string destination, string text)
+    {
+        var dialog = new AiSendDialog(destination, text);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result;
+    }
+
+    public async Task ShowAiAnswerAsync(string title, NextCommander.Core.Ai.AiAnswer answer) =>
+        await new AiAnswerDialog(title, answer).ShowDialog(DialogOwner());
+
     public async Task<bool> ConfirmAsync(string title, string message, string okText = "OK")
     {
         var dialog = new ChoiceDialog<bool>(title, message, [(okText, true), ("Cancel", false)], cancelValue: false);

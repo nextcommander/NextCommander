@@ -42,7 +42,7 @@ public sealed partial class SettingsView : UserControl
         "Display", "Display/Icons", "Display/Font", "Display/Color", "Display/Data formats", "Display/Folder tabs", "Display/View modes",
         "Display/Language",
         "Operation", "Operation/Edit and view", "Operation/Copy and delete", "Operation/Quick search", "Operation/FTP", "Operation/Proxy", "Operation/Plugins", "Operation/Thumbnails",
-        "Operation/Associations", "Operation/File index", "Operation/PC link", "Operation/Rules", "Operation/Compare",
+        "Operation/Associations", "Operation/File index", "Operation/PC link", "Operation/Rules", "Operation/Compare", "Operation/AI",
         "Packer", "Packer/Zip", "Packer/7-Zip",
         "Refresh", "Ignore list", "History", "Log file",
         "Misc.",
@@ -55,7 +55,7 @@ public sealed partial class SettingsView : UserControl
         ["Display/Data formats"] = "MiHash", ["Display/Folder tabs"] = "MiTabs", ["Display/View modes"] = "MiColumns", ["Display/Language"] = "MiGlobe",
         ["Operation"] = "MiGear", ["Operation/Edit and view"] = "MiPencil", ["Operation/Copy and delete"] = "MiCopy", ["Operation/Quick search"] = "MiSearch",
         ["Operation/FTP"] = "MiNetwork", ["Operation/Proxy"] = "MiPlug", ["Operation/Plugins"] = "MiChip", ["Operation/Thumbnails"] = "MiFullView",
-        ["Operation/Associations"] = "MiExchange", ["Operation/File index"] = "MiDrive", ["Operation/PC link"] = "MiMonitor", ["Operation/Rules"] = "MiHammer", ["Operation/Compare"] = "MiCompare", ["Packer"] = "MiStacked", ["Packer/Zip"] = "MiCombine",
+        ["Operation/Associations"] = "MiExchange", ["Operation/File index"] = "MiDrive", ["Operation/PC link"] = "MiMonitor", ["Operation/Rules"] = "MiHammer", ["Operation/Compare"] = "MiCompare", ["Operation/AI"] = "MiStar", ["Packer"] = "MiStacked", ["Packer/Zip"] = "MiCombine",
         ["Packer/7-Zip"] = "MiSplit", ["Refresh"] = "MiRefresh", ["Ignore list"] = "MiFilter", ["History"] = "MiHistory", ["Log file"] = "MiDoc",
         ["Misc."] = "MiHammer",
     };
@@ -376,7 +376,7 @@ public sealed partial class SettingsView : UserControl
         item.Copy(_work, working);
         item.Copy(_settings, live);
         // passwords typed here are not in the JSON (they go to the password store): compared on their own
-        if (working.ProxyPasswordChange != live.ProxyPasswordChange
+        if (working.ProxyPasswordChange != live.ProxyPasswordChange || working.AiApiKeyChange != live.AiApiKeyChange
             || !working.PluginSecretChanges.OrderBy(p => p.Key, StringComparer.Ordinal).SequenceEqual(live.PluginSecretChanges.OrderBy(p => p.Key, StringComparer.Ordinal)))
         {
             return true;
@@ -2464,6 +2464,7 @@ public sealed partial class SettingsView : UserControl
                 0, 20, s => s.FtpRetries, (s, v) => s.FtpRetries = (int)v),
 
             ProxyItem(proxy, "Proxy"),
+            .. AiItems(),
 
             Number(thumbs, "Thumbnails", "Thumbnail size", "Also changes with Ctrl+wheel.", 32, 400, s => s.ThumbnailSize, (s, v) => s.ThumbnailSize = (int)v, 8),
             Bool(thumbs, "Cache", "Keep thumbnails on disk", "Thumbnails are stored in the settings folder (\"thumbs\") and appear at once the next time. Takes effect after a restart.",

@@ -152,6 +152,37 @@ internal sealed class FakeDialogs : IDialogService
     /// <summary>The messages of the confirmations asked.</summary>
     public List<string> ConfirmMessages { get; } = [];
 
+    /// <summary>ChooseAsync: the buttons offered and the index answered (default -1: closed).</summary>
+    public List<IReadOnlyList<string>> Choices { get; } = [];
+
+    public int ChooseAnswer { get; set; } = -1;
+
+    public Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons)
+    {
+        Choices.Add(buttons);
+        Messages.Add(message);
+        return Task.FromResult(ChooseAnswer);
+    }
+
+    /// <summary>The AI requests shown before sending (text) and the answers shown.</summary>
+    public List<string> AiSent { get; } = [];
+
+    public bool AiSendAnswer { get; set; } = true;
+
+    public List<NextCommander.Core.Ai.AiAnswer> AiAnswers { get; } = [];
+
+    public Task<bool> ConfirmAiSendAsync(string destination, string text)
+    {
+        AiSent.Add(text);
+        return Task.FromResult(AiSendAnswer);
+    }
+
+    public Task ShowAiAnswerAsync(string title, NextCommander.Core.Ai.AiAnswer answer)
+    {
+        AiAnswers.Add(answer);
+        return Task.CompletedTask;
+    }
+
     public Task<bool> ConfirmAsync(string title, string message, string okText = "OK")
     {
         Confirmations++;

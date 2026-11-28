@@ -465,10 +465,15 @@ the existing tools or makes suggestions; what changes files still goes through t
 
 Suggested start (small, results visible at once, no risk; they build the groundwork for the rest: provider setting,
 key storage, sending a request, preview):
-- [ ] Multi-rename: a rule described in words ("date first, spaces to underscores, add a counter") becomes the
-  rename options (mask, search / replace, regex, counter); the user checks it in the preview.
-- [ ] Connection errors: "Explain" next to "Show the log" reads the connection log and the error's causes and says in
-  plain words what to change.
+- [x] Multi-rename: a rule described in words ("date first, spaces to underscores, add a counter") becomes the
+  rename options (mask, search / replace, regex, counter); the user checks it in the preview. Done 28 November 2026
+  (`MultiRenameWindow.Ai.cs`, `Core/Ai/AiTasks.RenameRule`).
+- [x] Connection errors: "Explain" next to "Show the log" reads the connection log and the error's causes and says in
+  plain words what to change. Done 28 November 2026 (`MainWindowViewModel.ExplainConnectionErrorAsync`).
+- [ ] To be tried by the user: both with a real Claude API key and with a local Ollama model (tested only against
+  fake servers). The groundwork is there for the rest: Configuration > Operation > AI (service, Claude model with
+  prices, API key in the password store, Ollama address and model, Test), `Services/AiService` (the text shown before
+  it leaves: `AiSendDialog`; the use and cost under every answer).
 
 Low risk, high value:
 - [ ] Find files (Alt+F7): a search described in words ("PDFs over 100 MB changed in the last 7 days") fills in the

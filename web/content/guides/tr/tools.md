@@ -183,6 +183,10 @@ Birçok dosyayı bir seferde yeniden adlandırır. Liste, siz yazarken eski ve y
 - Çakışacak, zaten var olan veya geçersiz adlar işaretlenir ve atlanır.
 - Yeni addaki bir `/` dosyayı o alt klasöre taşır.
 - **Geri al** son yeniden adlandırmayı geri alır. Ayarlar kaydedilip yüklenebilir.
+- **Kuralı tarif edin (yapay zekâ)**, yapay zekâ özellikleri açıkken (Yapılandırma > İşlem > Yapay zekâ): kuralı sözle
+  yazın ("önce tarih, boşluklar alt çizgi olsun, sayaç ekle") ve *Doldur*'a basın. Gönderilecek metin (kuralınız ve
+  tarihleriyle ilk 20 ad) önce gösterilir; gönderebilir veya iptal edebilirsiniz. Yanıt yukarıdaki seçenekleri doldurur,
+  önizleme de bir şey yeniden adlandırılmadan önce ne yapacaklarını gösterir.
 
 ## Klasörleri eşitle
 
