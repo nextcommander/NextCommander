@@ -1233,6 +1233,55 @@ public sealed partial class ConnectionManagerView
         return panel;
     }
 
+    /// <summary>Set up the application...: the guide to the service's application id in a window of its own.</summary>
+    private Control SetUpButton(RemoteConnection c)
+    {
+        var button = new Button { Content = "Set up the application...", Classes = { "tb" }, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 14, 12) };
+        button.Click += async (_, _) => await SetUpApplicationAsync(c);
+        return button;
+    }
+
+    /// <summary>The application guide of a connection (its fields change the connection directly); the login tab is drawn again after it.</summary>
+    public async Task SetUpApplicationAsync(RemoteConnection c)
+    {
+        if (AppRegistrationGuides.For(c) is not { } guide)
+        {
+            return;
+        }
+        var view = new AppRegistrationView(c, guide, new AppRegistrationContext(_settings.Connections, _request.OpenUrl, _request.LoadClientSecret), () => Changed(c));
+        var close = new Button { Content = "Close", Classes = { "tb", "primary" }, IsDefault = true, IsCancel = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+        var root = new DockPanel { Margin = new Thickness(22, 18) };
+        DockPanel.SetDock(close, Dock.Bottom);
+        root.Children.AddRange([close, new ScrollViewer { Content = view, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }]);
+        var window = new Window
+        {
+            Title = Core.Localization.Localizer.T("The {0} application").Replace("{0}", guide.Name, StringComparison.Ordinal),
+            Width = 680, Height = 720, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false, Content = root,
+        };
+        ConnectionLook.Apply(window);
+        close.Click += (_, _) => window.Close();
+        LastApplicationWindow = window;
+        if (TopLevel.GetTopLevel(this) is Window owner)
+        {
+            await window.ShowDialog(owner);
+        }
+        else
+        {
+            var closed = new TaskCompletionSource();
+            window.Closed += (_, _) => closed.TrySetResult();
+            window.Show();
+            await closed.Task;
+        }
+        if (ReferenceEquals(Current, c))
+        {
+            _tab = 1;
+            ShowDetail();
+        }
+    }
+
+    /// <summary>The last application window opened (tests).</summary>
+    public Window? LastApplicationWindow { get; private set; }
+
     /// <summary>The login methods of a type: name, whether it is the one in use, and how to switch to it.</summary>
     private List<(string Name, bool Active, Action Apply)> Methods(RemoteConnection c)
     {
@@ -1369,12 +1418,19 @@ public sealed partial class ConnectionManagerView
             }, Core.Localization.Localizer.T("id of the registered application")), ConnectionField.ClientId));
             if (c.Protocol is RemoteProtocol.GoogleDrive or RemoteProtocol.Box)
             {
-                fields.Add(Checked("Client secret", Text(c.ClientSecret, v =>
+                var secret = Text(c.ClientSecret, v =>
                 {
-                    c.ClientSecret = string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+                    if (v.Length > 0 || c.ClientSecretChanged)
+                    {
+                        c.SetClientSecret(v);
+                    }
                     Changed(c);
-                }), ConnectionField.ClientSecret, required: c.Protocol == RemoteProtocol.Box));
+                }, Core.Localization.Localizer.T(c.ClientSecretSaved ? "saved in the password store" : "the client secret of the application"));
+                secret.PasswordChar = '•';
+                fields.Add(Checked("Client secret", secret, ConnectionField.ClientSecret, required: true));
             }
+            fields.Add(null);
+            fields.Add(SetUpButton(c));
             fields.Add(null);
             fields.Add(Remember("Remember the sign-in (sign in once in the browser)"));
             return fields;
@@ -1456,6 +1512,8 @@ public sealed partial class ConnectionManagerView
                 fields.Add(Field("Tenant", Text(c.TenantId, v => c.TenantId = string.IsNullOrWhiteSpace(v) ? null : v.Trim(), Core.Localization.Localizer.T("empty: the account's own organization"))));
                 fields.Add(Field("Application id", Text(c.ClientId, v => c.ClientId = string.IsNullOrWhiteSpace(v) ? null : v.Trim(), Core.Localization.Localizer.T("empty: the Azure CLI's application")),
                     Core.Localization.Localizer.T("The account needs a data role on the storage (Storage Blob Data / Storage File Data ...).")));
+                fields.Add(null);
+                fields.Add(SetUpButton(c));
                 fields.Add(null);
                 fields.Add(Remember("Remember the sign-in (sign in once in the browser)"));
             }
@@ -2062,10 +2120,8 @@ public sealed partial class ConnectionManagerView
         var preset = ConnectionPresets.For(c.Protocol).FirstOrDefault(p => p.Host == c.Host && p.Name == c.Name);
         var note = c.Protocol switch
         {
-            RemoteProtocol.GoogleDrive => "On first use you sign in with your Google account in the browser. For the application id: console.cloud.google.com → new project → enable the Google Drive API → OAuth consent screen → Credentials → OAuth client ID, type: Desktop app. Enter the client id and client secret it gives here.",
-            RemoteProtocol.OneDrive => "On first use you sign in with your Microsoft account (personal or work/school) in the browser. For the application id: entra.microsoft.com → App registrations → New registration, account types: any organizational directory and personal Microsoft accounts; Authentication → Add a platform → Mobile and desktop applications, redirect URI http://localhost. Enter the Application (client) ID here.",
-            RemoteProtocol.Dropbox => "On first use you sign in with your Dropbox account in the browser. For the application id: dropbox.com/developers/apps → Create app → Scoped access, Full Dropbox; Permissions: files.metadata.read/write, files.content.read/write; Settings → Redirect URIs: http://localhost:53682/. Enter the App key here.",
-            RemoteProtocol.Box => "On first use you sign in with your Box account in the browser. For the application id: app.box.com/developers/console → Create Platform App → User Authentication (OAuth 2.0); Configuration: Redirect URI http://localhost:53682/, application scopes: read and write all files and folders. Enter the Client ID and Client Secret here.",
+            RemoteProtocol.GoogleDrive or RemoteProtocol.OneDrive or RemoteProtocol.Dropbox or RemoteProtocol.Box =>
+                "On first use you sign in with your account in the browser. NextCommander has no application id of its own: Set up the application... (Login tab) shows how to register one with the service, step by step.",
             RemoteProtocol.Smb => "SMB2/3 shares (Windows, Samba, NAS); they open without mounting on Linux and macOS too. User: DOMAIN\\user or user; empty for a guest login. The root lists the machine's shares; the start folder can be a share (e.g. /documents).",
             RemoteProtocol.Link => "Another computer running NextCommander that shares folders (Net > Share with PC link there). Server: its computer name (as Net > PC link lists it) or its address, e.g. 169.254.12.34 on a direct cable. A USB-C / Thunderbolt cable or a USB link cable works when the system shows it as a network connection.",
             RemoteProtocol.Rdp => "Opens in the system's remote desktop client: Remote Desktop Connection on Windows, Microsoft's Windows App on macOS, FreeRDP or Remmina on Linux. The remote computer must allow remote desktop connections (port 3389).",

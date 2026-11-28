@@ -68,6 +68,10 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - FTP, FTPS, SFTP, SCP, WebDAV, SMB, Amazon S3 (and compatible stores), Azure Blob Storage, Azure Files,
   Google Drive, OneDrive, Dropbox and Box, all in the same panels as local files; ready-made settings for
   well-known S3 and WebDAV services.
+- A guide for the application id that Google Drive, OneDrive, Dropbox and Box ask for (and an optional one for
+  Azure with Entra ID). A new connection has an Application step: the service's console, the steps with values to
+  copy, the id of another connection to reuse, a sign-in test that explains known errors. Client secrets are kept
+  in the password store. GitHub / GitLab tokens of the repositories plugin have a Get a token... button.
 - Web server folder listings (`http://`, `https://`) open like folders; the remotes of an installed rclone too.
 - The files of Docker containers and volumes in a panel (through the installed docker), stopped containers read-only;
   start, stop and restart containers from the right click menu.

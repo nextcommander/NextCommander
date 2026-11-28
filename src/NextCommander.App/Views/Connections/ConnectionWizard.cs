@@ -31,12 +31,21 @@ public sealed record ConnectionWizardRequest(
 
     /// <summary>The editor's advanced options of a connection (the action draws them again); null: none offered.</summary>
     public Func<RemoteConnection, Action, Control>? Advanced { get; init; }
+
+    /// <summary>Opens an address in the browser (the console of a service whose application id is needed).</summary>
+    public Action<string>? OpenUrl { get; init; }
+
+    /// <summary>The saved client secret of a connection (copying another connection's application).</summary>
+    public Func<RemoteConnection, Task<string?>>? LoadClientSecret { get; init; }
 }
 
 /// <summary>The steps of a new connection.</summary>
 public enum WizardStep
 {
     Type,
+
+    /// <summary>Cloud drives: the application registered with the service (its id and client secret).</summary>
+    Application,
     Details,
 }
 
@@ -47,7 +56,7 @@ public enum WizardStep
 /// marked when missing), the editor's advanced options folded under "More settings". The bar at the bottom: Test with
 /// its result, Cancel, Save, Save and connect. The manager adds the connection (<see cref="Result"/>) when it is done.
 /// </summary>
-public sealed class ConnectionWizard : UserControl
+public sealed partial class ConnectionWizard : UserControl
 {
 
     private readonly ConnectionWizardRequest _request;
@@ -90,11 +99,11 @@ public sealed class ConnectionWizard : UserControl
         if (request.Address is { } address && Parse(address) is { } parsed)
         {
             _from = address.Trim();
-            ShowDetails(parsed);
+            ShowNext(parsed);
         }
         else if (request.Protocol is { } protocol)
         {
-            ShowDetails(NewOf(protocol));
+            ShowNext(NewOf(protocol));
         }
         else
         {
@@ -314,8 +323,38 @@ public sealed class ConnectionWizard : UserControl
     public void ChooseType(RemoteProtocol protocol)
     {
         _from = null;
-        ShowDetails(NewOf(protocol));
+        ShowNext(NewOf(protocol));
     }
+
+    /// <summary>After the type: the application of a cloud drive first, else the details.</summary>
+    private void ShowNext(RemoteConnection c)
+    {
+        if (c.IsCloudDrive)
+        {
+            ShowApplication(c);
+        }
+        else
+        {
+            ShowDetails(c);
+        }
+    }
+
+    /// <summary>The names of the steps for a connection (cloud drives have the application between).</summary>
+    private static string[] StepNames(RemoteConnection c) => c.IsCloudDrive ? ["Type", "Application", "Details"] : ["Type", "Details"];
+
+    /// <summary>A step header that goes back to an earlier step when it is clicked.</summary>
+    private StackPanel StepsOf(RemoteConnection c, int current) =>
+        ConnectionLook.Steps(current, ShowTypes, StepNames(c), step =>
+        {
+            if (step == 0)
+            {
+                ShowTypes();
+            }
+            else if (step == 1 && c.IsCloudDrive)
+            {
+                ShowApplication(c);
+            }
+        });
 
     /// <summary>A pasted address: its type and server; false when it is no connection's address.</summary>
     public bool ApplyAddress(string? text)
@@ -325,7 +364,7 @@ public sealed class ConnectionWizard : UserControl
             return false;
         }
         _from = text!.Trim();
-        ShowDetails(connection);
+        ShowNext(connection);
         return true;
     }
 
@@ -410,7 +449,7 @@ public sealed class ConnectionWizard : UserControl
         _step = WizardStep.Details;
         var type = ConnectionManagerView.Types.First(t => t.Protocol == c.Protocol);
         var panel = Page();
-        panel.Children.Add(ConnectionLook.Steps(1, ShowTypes));
+        panel.Children.Add(StepsOf(c, c.IsCloudDrive ? 2 : 1));
 
         // the header: the type's tile, "New SFTP connection", Change type
         var tile = ConnectionLook.Tile(c.Protocol, 48);
@@ -435,7 +474,7 @@ public sealed class ConnectionWizard : UserControl
         {
             panel.Children.Add(ConnectionLook.Banner(Core.Localization.Localizer.T("This type is not encrypted: the password travels as readable text. Use an encrypted type if the server offers one."), "problem"));
         }
-        if (ConnectionManagerView.NoteOf(c) is { Length: > 0 } note)
+        if (!c.IsCloudDrive && ConnectionManagerView.NoteOf(c) is { Length: > 0 } note)
         {
             panel.Children.Add(ConnectionLook.Banner(note));
         }
@@ -584,7 +623,11 @@ public sealed class ConnectionWizard : UserControl
     /// <summary>Back: from the details to the types (a new type starts again).</summary>
     public void Back()
     {
-        if (_step == WizardStep.Details)
+        if (_step == WizardStep.Details && _connection is { IsCloudDrive: true } c)
+        {
+            ShowApplication(c);
+        }
+        else if (_step is WizardStep.Details or WizardStep.Application)
         {
             ShowTypes();
         }
@@ -596,6 +639,7 @@ public sealed class ConnectionWizard : UserControl
         _ when c.IsCloudDrive => null,
         RemoteProtocol.Serial or RemoteProtocol.Link => null,
         RemoteProtocol.S3 => "The secret access key is asked when connecting (and can be saved in the password store).",
+        RemoteProtocol.AzureBlob or RemoteProtocol.AzureFiles when c.AzureEntraId => "You sign in with your work account in the browser when you connect (or test) for the first time.",
         RemoteProtocol.AzureBlob or RemoteProtocol.AzureFiles => "The account key or a SAS token is asked when connecting (and can be saved in the password store).",
         _ => "The password is asked when connecting (and can be saved in the password store).",
     };
@@ -612,13 +656,17 @@ public sealed class ConnectionWizard : UserControl
         var login = new List<Control>();
         if (c.IsCloudDrive)
         {
-            login.Add(Field("Application (client) id", Text(c.ClientId, v => c.ClientId = Empty(v), "registered with the service"), ConnectionField.ClientId, "ClientId", required: true));
-            if (c.Protocol == RemoteProtocol.Box)
+            var change = new Button { Content = "Change the application", Classes = { "tb", "ghost" }, Margin = new Thickness(10, 0, 0, 0) };
+            change.Click += (_, _) => ShowApplication(c);
+            var summary = new DockPanel();
+            DockPanel.SetDock(change, Dock.Right);
+            summary.Children.AddRange([change, new TextBlock
             {
-                var secret = Text(c.ClientSecret, v => c.ClientSecret = Empty(v), "the client secret of the application");
-                secret.PasswordChar = '•';
-                login.Add(Field("Client secret", secret, ConnectionField.ClientSecret, "ClientSecret", required: true));
-            }
+                Text = Core.Localization.Localizer.T("Application (client) id: {0}").Replace("{0}", c.ClientId ?? "-", StringComparison.Ordinal),
+                VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Classes = { "noloc" },
+            }]);
+            login.Add(summary);
+            login.Add(ConnectionLook.Muted(new TextBlock { Text = "You sign in with your account in the browser when you connect (or test) for the first time.", FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) }, 3));
             return (server, login);
         }
         if (c.Protocol == RemoteProtocol.Serial)
@@ -657,6 +705,25 @@ public sealed class ConnectionWizard : UserControl
             }, "the storage account");
             login.Add(Field("Storage account", account, ConnectionField.User, "User", required: true));
             server.Add(Field("Server", host, ConnectionField.Host, "Host", required: true));
+            // a work account instead of the key: the details again with the (optional) application guide
+            var entra = new CheckBox { Content = "Sign in with a Microsoft Entra ID work account instead of the account key", IsChecked = c.AzureEntraId, Margin = new Thickness(0, 0, 0, 8) };
+            entra.IsCheckedChanged += (_, _) =>
+            {
+                c.AzureEntraId = entra.IsChecked == true;
+                var auto = _nameAuto;
+                ShowDetails(c);
+                _nameAuto = auto;
+                UpdateNameNote();
+            };
+            login.Add(entra);
+            if (c.AzureEntraId && AppRegistrationGuides.For(c) is { } guide)
+            {
+                _application = new AppRegistrationView(c, guide,
+                    new AppRegistrationContext(_request.Settings.Connections, _request.OpenUrl, _request.LoadClientSecret,
+                        (caption, input, field, key, required) => Field(caption, input, field, key, required)),
+                    Recheck);
+                login.Add(new Expander { Header = Core.Localization.Localizer.T("Application and tenant (optional)"), Content = _application, Classes = { "connmore" } });
+            }
         }
         else
         {
@@ -819,6 +886,11 @@ public sealed class ConnectionWizard : UserControl
     /// <summary>Marks the fields with a problem (after the first OK or Test); true when there is none.</summary>
     private bool Check()
     {
+        if (_step == WizardStep.Details && _connection is { IsCloudDrive: true } cloud && ApplicationProblems(cloud).Count > 0)
+        {
+            ShowApplication(cloud);
+            return CheckApplication();
+        }
         _checking = true;
         var problems = Problems();
         foreach (var (_, key, input, message) in _marks)

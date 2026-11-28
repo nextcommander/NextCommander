@@ -286,12 +286,15 @@ internal static class ConnectionLook
         return bar;
     }
 
-    /// <summary>"1 Type ✓ — 2 Details": the steps of a new connection, the current one stressed.</summary>
-    public static StackPanel Steps(int current, Action? backToFirst)
+    /// <summary>
+    /// "1 Type ✓ — 2 Details": the steps of a new connection, the current one stressed. A done step goes back when it
+    /// is clicked: <paramref name="goTo"/> with its index, else <paramref name="backToFirst"/>.
+    /// </summary>
+    public static StackPanel Steps(int current, Action? backToFirst, IReadOnlyList<string>? stepNames = null, Action<int>? goTo = null)
     {
         var steps = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 14) };
-        string[] names = ["Type", "Details"];
-        for (var i = 0; i < names.Length; i++)
+        var names = stepNames ?? ["Type", "Details"];
+        for (var i = 0; i < names.Count; i++)
         {
             if (i > 0)
             {
@@ -313,10 +316,21 @@ internal static class ConnectionLook
             var label = new TextBlock { Text = names[i], FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal, Opacity = on ? 1 : 0.7 };
             var step = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Background = Brushes.Transparent };
             step.Children.AddRange([circle, label]);
-            if (done && backToFirst is not null)
+            if (done && (goTo is not null || backToFirst is not null))
             {
+                var index = i;
                 step.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
-                step.PointerPressed += (_, _) => backToFirst();
+                step.PointerPressed += (_, _) =>
+                {
+                    if (goTo is not null)
+                    {
+                        goTo(index);
+                    }
+                    else
+                    {
+                        backToFirst!();
+                    }
+                };
             }
             steps.Children.Add(step);
         }

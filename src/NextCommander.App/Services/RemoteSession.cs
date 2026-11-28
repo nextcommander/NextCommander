@@ -51,6 +51,7 @@ public sealed class RemoteSession
                     await Secrets.SetAsync(c.SecretId, token);
                 }
             },
+            LoadClientSecret = async c => Secrets.Contains(c.ClientSecretId) ? await Secrets.GetAsync(c.ClientSecretId) : null,
             OpenBrowser = uri =>
             {
                 if (platform is null)

@@ -72,6 +72,7 @@ public sealed class RepositoriesSettings : IConfigurablePlugin
         new(GitHubTokenKey, PluginSettingKind.Secret, "GitHub access token")
         {
             Description = "A personal access token (read access to the contents is enough). Without one only public repositories open, with a low request limit.",
+            GuideUrl = "https://github.com/settings/personal-access-tokens/new",
         },
         new(GitHubListKey, PluginSettingKind.Text, "GitHub repositories to list")
         {
@@ -86,6 +87,7 @@ public sealed class RepositoriesSettings : IConfigurablePlugin
         new(GitLabTokenKey, PluginSettingKind.Secret, "GitLab access token")
         {
             Description = "A personal access token with the read_api scope. Without one only public projects open.",
+            GuideUrl = "{" + GitLabUrlKey + "}/-/user_settings/personal_access_tokens",
         },
         new(GitLabListKey, PluginSettingKind.Text, "GitLab projects to list")
         {

@@ -54,6 +54,22 @@ public sealed record PluginSetting(string Key, PluginSettingKind Kind, string La
 
     /// <summary>The values of a <see cref="PluginSettingKind.Choice"/> and the texts shown for them.</summary>
     public IReadOnlyList<(string Value, string Text)> Choices { get; init; } = [];
+
+    /// <summary>
+    /// Secret settings: the page where the user gets the value (a token's page), opened by a button beside the field;
+    /// "{key}" is replaced by the current value of another setting of the plugin (e.g. "{serverUrl}/tokens").
+    /// </summary>
+    public string? GuideUrl { get; init; }
+
+    /// <summary>The <see cref="GuideUrl"/> with its "{key}" parts filled in by <paramref name="valueOf"/> (trailing slashes dropped).</summary>
+    public string? GuideAddress(Func<string, string?> valueOf)
+    {
+        if (GuideUrl is not { } url)
+        {
+            return null;
+        }
+        return System.Text.RegularExpressions.Regex.Replace(url, @"\{([A-Za-z0-9_.-]+)\}", m => (valueOf(m.Groups[1].Value) ?? string.Empty).TrimEnd('/'));
+    }
 }
 
 /// <summary>The values of a plugin's settings (what the user set, else the setting's default).</summary>
