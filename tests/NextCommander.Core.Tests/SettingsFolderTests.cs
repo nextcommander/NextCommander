@@ -60,6 +60,29 @@ public sealed class SettingsFolderTests : IDisposable
     }
 
     [Fact]
+    public void The_projects_releases_are_checked_for_updates_by_default()
+    {
+        var fresh = new AppSettings();
+        Assert.Equal((AppSettings.DefaultUpdateCheckUrl, true), (fresh.UpdateCheckUrl, fresh.CheckUpdatesOnStart));
+        Assert.Equal("https://api.github.com/repos/nextcommander/NextCommander/releases/latest", AppSettings.DefaultUpdateCheckUrl);
+
+        // version 10 and before: an empty address (never checked) gets the project's, with the check at start
+        var empty = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("""{ "SettingsVersion": 10, "UpdateCheckUrl": "", "CheckUpdatesOnStart": false }""", SettingsStore.JsonOptions)!;
+        empty.Upgrade();
+        Assert.Equal((AppSettings.DefaultUpdateCheckUrl, true), (empty.UpdateCheckUrl, empty.CheckUpdatesOnStart));
+
+        // an address of the user's own stays, and so does their choice about the start
+        var own = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("""{ "SettingsVersion": 10, "UpdateCheckUrl": "https://updates.example/latest.json", "CheckUpdatesOnStart": false }""", SettingsStore.JsonOptions)!;
+        own.Upgrade();
+        Assert.Equal(("https://updates.example/latest.json", false), (own.UpdateCheckUrl, own.CheckUpdatesOnStart));
+
+        // emptied after the upgrade: never checked again (the upgrade runs once per file)
+        var cleared = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("""{ "SettingsVersion": 11, "UpdateCheckUrl": "" }""", SettingsStore.JsonOptions)!;
+        cleared.Upgrade();
+        Assert.Equal(string.Empty, cleared.UpdateCheckUrl);
+    }
+
+    [Fact]
     public void Older_button_bars_get_the_internal_terminal_the_connection_manager_and_the_settings()
     {
         // a bar the user changed: the new buttons join it, the user's own ones stay
