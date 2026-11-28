@@ -27,8 +27,21 @@ public sealed class SmbSession : IDisposable
 
     internal Dictionary<string, ISMBFileStore> Shares { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The server's LSA (names of its own accounts), opened on first use; null when it offers none.</summary>
+    internal SmbLsa? Lsa { get; set; }
+
+    /// <summary>Opening the LSA was tried (it is not tried again in this session).</summary>
+    internal bool LsaTried { get; set; }
+
     public void Dispose()
     {
+        try
+        {
+            Lsa?.Dispose();
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or InvalidOperationException)
+        {
+        }
         foreach (var share in Shares.Values)
         {
             try
