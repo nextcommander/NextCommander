@@ -3405,6 +3405,10 @@
   "DiskUsageView.CodeAndData": "Code et données",
   "DiskUsageView.NoExtension": "sans extension",
   "DiskUsageView.ChooseAnotherFolderToScan": "Choisir un autre dossier à analyser",
+  "DiskUsageView.FindBuildOutputAndCaches": "Trouver les sorties de compilation et les caches (IA)",
+  "DiskUsageView.NoFolderLooksLikeBuild": "Aucun dossier ne ressemble à une sortie de compilation ou à un cache.",
+  "DiskUsageView.ProbablyBuildOutputOrCaches": "Probablement des sorties de compilation ou des caches : {0} dossiers, {1}. Sélectionnez-en un pour le voir ; la suppression vous revient.",
+  "DiskUsageView.TheLargestFoldersNamesSizes": "Les plus grands dossiers (noms, tailles, dates) sont affichés d'abord puis envoyés à l'IA ; les dossiers qu'elle prend pour des sorties de compilation, des caches et autres sont listés ici. Rien n'est supprimé.",
   "MainWindowViewModel.FolderToScan": "Dossier à analyser",
   "MainWindow.BackIntoThePanel": "Remettre dans le panneau",
   "MainWindow.CannotBeAFileName": "« {0} » ne peut pas être un nom de fichier.",
@@ -4428,6 +4432,7 @@
   "SyncDirsView.FolderCompare": "Comparaison de dossiers",
   "SyncDirsView.HTMLReport": "Rapport HTML...",
   "SyncDirsView.NameOfThePresetThe": "Nom du préréglage (les deux dossiers et les options) :",
+  "SyncDirsView.NothingInThePlanDeletes": "Rien dans le plan ne supprime ni ne remplace de fichiers plus récents : aucun risque trouvé.",
   "SyncDirsView.PatchOfTheDifferentFiles": "Patch des fichiers différents...",
   "SyncDirsView.Presets": "Préréglages",
   "SyncDirsView.SaveAsPreset": "Enregistrer comme préréglage...",
@@ -4436,7 +4441,9 @@
   "SyncDirsView.SaveTheListAsAn": "Enregistrer la liste en rapport HTML ou en fichier CSV",
   "SyncDirsView.Saved": "{0} enregistré.",
   "SyncDirsView.SavedThePreset": "Préréglage {0} enregistré.",
+  "SyncDirsView.SumUpTheRisksAI": "Résumer les risques (IA)",
   "SyncDirsView.TextCompareSettings": "Texte (paramètres de comparaison)",
+  "SyncDirsView.TheOperationsThatCanLose": "Les opérations qui peuvent perdre des données (comptées ici) sont affichées d'abord puis envoyées à l'IA avec les chemins relatifs, tailles et dates.",
   "SyncDirsView.WhatMakesTwoFilesThe": "Ce qui rend deux fichiers identiques : leur taille et date, leurs octets, ou leur texte tel que Comparer le contenu le voit (ses paramètres)",
   "PictureCompareView.Difference": "Différence",
   "PictureCompareView.Overlay": "Superposé",
@@ -4557,5 +4564,8 @@
   "ClaudeAiClient.ClaudeCouldNotBeReached": "Claude est injoignable : {0}",
   "ClaudeAiClient.ClaudeDeclinedToAnswerThis": "Claude a refusé de répondre à cette demande.",
   "OllamaAiClient.OllamaDoesNotAnswerAt": "Ollama ne répond pas à {0} : démarrez-le (ollama serve) ou corrigez l'adresse dans Configuration > Fonctionnement > IA.",
-  "OllamaAiClient.OllamaNoModelIsChosen": "Ollama : aucun modèle choisi. Configuration > Fonctionnement > IA : le nom d'un modèle téléchargé (ollama pull ...)."
+  "OllamaAiClient.OllamaNoModelIsChosen": "Ollama : aucun modèle choisi. Configuration > Fonctionnement > IA : le nom d'un modèle téléchargé (ollama pull ...).",
+  "DuplicatesView.BuildOutputAndCaches": "Sorties de compilation et caches",
+  "DuplicatesView.CopiesMarkedInFoldersOne": "{0} copies marquées dans {1} dossiers ; une copie de chaque groupe est conservée. Vérifiez les marques avant de supprimer.",
+  "DuplicatesView.MarkTheCopiesInBuild": "Marquer les copies dans les sorties de compilation ou les caches (IA)..."
 }

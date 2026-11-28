@@ -3405,6 +3405,10 @@
   "DiskUsageView.CodeAndData": "Kod ve veri",
   "DiskUsageView.NoExtension": "uzantısız",
   "DiskUsageView.ChooseAnotherFolderToScan": "Taranacak başka bir klasör seçin",
+  "DiskUsageView.FindBuildOutputAndCaches": "Derleme çıktısı ve önbellekleri bul (yapay zekâ)",
+  "DiskUsageView.NoFolderLooksLikeBuild": "Hiçbir klasör derleme çıktısı veya önbellek gibi görünmüyor.",
+  "DiskUsageView.ProbablyBuildOutputOrCaches": "Büyük olasılıkla derleme çıktısı veya önbellek: {0} klasör, {1}. Görmek için birini seçin; silmek size kalmış.",
+  "DiskUsageView.TheLargestFoldersNamesSizes": "En büyük klasörler (adlar, boyutlar, tarihler) önce gösterilip yapay zekâya gönderilir; derleme çıktısı, önbellek ve benzeri saydığı klasörler burada listelenir. Hiçbir şey silinmez.",
   "MainWindowViewModel.FolderToScan": "Taranacak klasör",
   "MainWindow.BackIntoThePanel": "Panele geri koy",
   "MainWindow.CannotBeAFileName": "\"{0}\" bir dosya adı olamaz.",
@@ -4428,6 +4432,7 @@
   "SyncDirsView.FolderCompare": "Klasör karşılaştırma",
   "SyncDirsView.HTMLReport": "HTML raporu...",
   "SyncDirsView.NameOfThePresetThe": "Ön ayarın adı (iki klasör ve seçenekler):",
+  "SyncDirsView.NothingInThePlanDeletes": "Planda hiçbir şey dosya silmiyor veya daha yeni dosyaların üzerine yazmıyor: risk bulunmadı.",
   "SyncDirsView.PatchOfTheDifferentFiles": "Farklı dosyaların yaması...",
   "SyncDirsView.Presets": "Ön ayarlar",
   "SyncDirsView.SaveAsPreset": "Ön ayar olarak kaydet...",
@@ -4436,7 +4441,9 @@
   "SyncDirsView.SaveTheListAsAn": "Listeyi HTML raporu ya da CSV dosyası olarak kaydet",
   "SyncDirsView.Saved": "{0} kaydedildi.",
   "SyncDirsView.SavedThePreset": "{0} ön ayarı kaydedildi.",
+  "SyncDirsView.SumUpTheRisksAI": "Riskleri özetle (yapay zekâ)",
   "SyncDirsView.TextCompareSettings": "Metin (karşılaştırma ayarları)",
+  "SyncDirsView.TheOperationsThatCanLose": "Veri kaybettirebilecek işlemler (burada sayılır) göreli yolları, boyutları ve tarihleriyle önce gösterilip yapay zekâya gönderilir.",
   "SyncDirsView.WhatMakesTwoFilesThe": "İki dosyayı aynı yapan: boyut ve tarihleri, baytları ya da İçeriğe göre karşılaştır'ın gördüğü metinleri (onun ayarlarıyla)",
   "PictureCompareView.Difference": "Fark",
   "PictureCompareView.Overlay": "Üst üste",
@@ -4557,5 +4564,8 @@
   "ClaudeAiClient.ClaudeCouldNotBeReached": "Claude'a ulaşılamadı: {0}",
   "ClaudeAiClient.ClaudeDeclinedToAnswerThis": "Claude bu isteği yanıtlamayı reddetti.",
   "OllamaAiClient.OllamaDoesNotAnswerAt": "Ollama {0} adresinde yanıt vermiyor: başlatın (ollama serve) veya adresi Yapılandırma > İşlem > Yapay zekâ altında düzeltin.",
-  "OllamaAiClient.OllamaNoModelIsChosen": "Ollama: model seçilmedi. Yapılandırma > İşlem > Yapay zekâ: indirdiğiniz bir modelin adı (ollama pull ...)."
+  "OllamaAiClient.OllamaNoModelIsChosen": "Ollama: model seçilmedi. Yapılandırma > İşlem > Yapay zekâ: indirdiğiniz bir modelin adı (ollama pull ...).",
+  "DuplicatesView.BuildOutputAndCaches": "Derleme çıktısı ve önbellekler",
+  "DuplicatesView.CopiesMarkedInFoldersOne": "{1} klasörde {0} kopya işaretlendi; her gruptan bir kopya kalır. Silmeden önce işaretleri kontrol edin.",
+  "DuplicatesView.MarkTheCopiesInBuild": "Derleme çıktısı veya önbelleklerdeki kopyaları işaretle (yapay zekâ)..."
 }

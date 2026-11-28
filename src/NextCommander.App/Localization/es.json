@@ -3405,6 +3405,10 @@
   "DiskUsageView.CodeAndData": "Código y datos",
   "DiskUsageView.NoExtension": "sin extensión",
   "DiskUsageView.ChooseAnotherFolderToScan": "Elegir otra carpeta para analizar",
+  "DiskUsageView.FindBuildOutputAndCaches": "Buscar salidas de compilación y cachés (IA)",
+  "DiskUsageView.NoFolderLooksLikeBuild": "Ninguna carpeta parece salida de compilación o caché.",
+  "DiskUsageView.ProbablyBuildOutputOrCaches": "Probablemente salidas de compilación o cachés: {0} carpetas, {1}. Seleccione una para verla; borrar depende de usted.",
+  "DiskUsageView.TheLargestFoldersNamesSizes": "Las carpetas más grandes (nombres, tamaños, fechas) se muestran primero y se envían a la IA; las carpetas que considera salidas de compilación, cachés y similares se listan aquí. No se borra nada.",
   "MainWindowViewModel.FolderToScan": "Carpeta a analizar",
   "MainWindow.BackIntoThePanel": "Volver al panel",
   "MainWindow.CannotBeAFileName": "\"{0}\" no puede ser un nombre de archivo.",
@@ -4428,6 +4432,7 @@
   "SyncDirsView.FolderCompare": "Comparación de carpetas",
   "SyncDirsView.HTMLReport": "Informe HTML...",
   "SyncDirsView.NameOfThePresetThe": "Nombre del ajuste guardado (las dos carpetas y las opciones):",
+  "SyncDirsView.NothingInThePlanDeletes": "Nada en el plan borra ni reemplaza archivos más nuevos: no se encontró ningún riesgo.",
   "SyncDirsView.PatchOfTheDifferentFiles": "Parche de los archivos diferentes...",
   "SyncDirsView.Presets": "Ajustes guardados",
   "SyncDirsView.SaveAsPreset": "Guardar como ajuste...",
@@ -4436,7 +4441,9 @@
   "SyncDirsView.SaveTheListAsAn": "Guardar la lista como informe HTML o archivo CSV",
   "SyncDirsView.Saved": "{0} guardado.",
   "SyncDirsView.SavedThePreset": "Se guardó el ajuste {0}.",
+  "SyncDirsView.SumUpTheRisksAI": "Resumir los riesgos (IA)",
   "SyncDirsView.TextCompareSettings": "Texto (ajustes de comparación)",
+  "SyncDirsView.TheOperationsThatCanLose": "Las operaciones que pueden perder datos (contadas aquí) se muestran primero y se envían a la IA con rutas relativas, tamaños y fechas.",
   "SyncDirsView.WhatMakesTwoFilesThe": "Qué hace iguales a dos archivos: su tamaño y fecha, sus bytes o su texto tal como lo ve Comparar por contenido (sus ajustes)",
   "PictureCompareView.Difference": "Diferencia",
   "PictureCompareView.Overlay": "Superpuesto",
@@ -4557,5 +4564,8 @@
   "ClaudeAiClient.ClaudeCouldNotBeReached": "No se pudo contactar con Claude: {0}",
   "ClaudeAiClient.ClaudeDeclinedToAnswerThis": "Claude se negó a responder a esta solicitud.",
   "OllamaAiClient.OllamaDoesNotAnswerAt": "Ollama no responde en {0}: inícielo (ollama serve) o corrija la dirección en Configuración > Funcionamiento > IA.",
-  "OllamaAiClient.OllamaNoModelIsChosen": "Ollama: no se ha elegido ningún modelo. Configuración > Funcionamiento > IA: el nombre de un modelo descargado (ollama pull ...)."
+  "OllamaAiClient.OllamaNoModelIsChosen": "Ollama: no se ha elegido ningún modelo. Configuración > Funcionamiento > IA: el nombre de un modelo descargado (ollama pull ...).",
+  "DuplicatesView.BuildOutputAndCaches": "Salidas de compilación y cachés",
+  "DuplicatesView.CopiesMarkedInFoldersOne": "{0} copias marcadas en {1} carpetas; queda una copia de cada grupo. Revise las marcas antes de borrar.",
+  "DuplicatesView.MarkTheCopiesInBuild": "Marcar las copias en salidas de compilación o cachés (IA)..."
 }

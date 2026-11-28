@@ -230,6 +230,11 @@ comparison stays open; the tab's `×`, the `×` at its top right or Esc close it
 - Below, the plan tells how much goes to each side and how much is deleted. **Synchronize** shows a summary first
   (with the choice to send deleted files to the Recycle Bin), runs the operations and compares again; the files
   made identical are then shown.
+- While the AI features are on (Configuration > Operation > AI), the summary has **Sum up the risks (AI)**: what can
+  lose data is counted by the program (files deleted, for good or to the Recycle Bin; newer files replaced by older
+  ones; copies less than half the size of the file they replace; same time but other contents) and sent with
+  relative paths, sizes and dates (shown first, to send or to cancel); the answer says in plain words what to look
+  at before *Start*.
 
 ## Compare by content
 
@@ -327,6 +332,10 @@ panels while it stays open; its ✕, its tab's × or Esc closes it. **Go to file
 - Mark files by hand, or with **Smart mark**: keep the newest, oldest, shortest path or longest path in each group,
   and so on. Every file shows *Keep* or *Remove*. Rules always leave at least one copy of each file; you are warned
   if you marked all copies of a group yourself.
+- While the AI features are on, **Smart mark** also has **Mark the copies in build output or caches (AI)...**: the
+  folders holding duplicates (with how many copies and how much) are sent (shown first); the copies inside the folders
+  the AI takes for build output or caches are marked, one copy of every group always stays, and a window lists those
+  folders with the reasons. Nothing is deleted until you delete it.
 - Then **Move to trash**, **Delete permanently**, **Move to folder**, or **Feed to panel**.
 
 ## Folder sizes
@@ -355,6 +364,10 @@ panel is next to it, *Folder...* scans another folder (chosen in the folder tree
 - **The map** (bottom): every file is a rectangle in the color of its type, sized by how big it is; folders large
   enough have a strip with their name and size. Click a rectangle to find it in the tree; a double click zooms into
   its folder, *Up to ...* goes back. The tooltip and the footer show the item under the pointer.
+- **Find build output and caches (AI)**, while the AI features are on: the largest folders of the folder shown (paths
+  relative to it, sizes, file counts, dates) are sent (shown first, to send or to cancel). The folders the AI takes for
+  build output, caches, temporary files, logs or downloaded packages are listed under the action bar with the reason
+  and highlighted in the map; a click selects one. Deleting stays yours (*Move to trash*, asked first).
 
 ## Checksums
 

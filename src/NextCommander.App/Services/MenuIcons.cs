@@ -163,6 +163,7 @@ public static class MenuIcons
         ["hotlist.submenu"] = new("MiStacked", Blue),
         ["hotlist.separator"] = new("MiMinusCircle", Gray),
         ["dup.keepnewest"] = new("MiHistory", Green, "OvCheck", Green),
+        ["dup.ai"] = new("MiStar", Blue, "OvCheck", Green),
         ["dup.keepoldest"] = new("MiHistory", Gray, "OvCheck", Green),
         ["dup.keepshortest"] = new("MiArrowLeft", Blue, "OvCheck", Green),
         ["dup.keeplongest"] = new("MiArrowRight", Blue, "OvCheck", Green),

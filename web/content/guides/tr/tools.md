@@ -230,6 +230,11 @@ sağ üstteki `×` veya Esc onu kapatır.
 - Aşağıda plan, her tarafa ne kadarının gittiğini ve ne kadarının silindiğini söyler. **Eşitle** önce bir özet gösterir
   (silinen dosyaları Geri Dönüşüm Kutusu'na gönderme seçeneğiyle), işlemleri çalıştırır ve yeniden karşılaştırır; ardından
   aynı hâle gelen dosyalar gösterilir.
+- Yapay zekâ özellikleri açıkken (Yapılandırma > İşlem > Yapay zekâ) özette **Riskleri özetle (yapay zekâ)** bulunur:
+  veri kaybettirebilecekleri program sayar (kalıcı veya Geri Dönüşüm Kutusu'na silinen dosyalar; eskisiyle değiştirilen
+  daha yeni dosyalar; yerine geçtiği dosyanın yarısından küçük kopyalar; aynı zamanlı ama içeriği farklı dosyalar) ve
+  bunları göreli yollar, boyutlar ve tarihlerle gönderir (önce gösterilir, gönderebilir veya iptal edebilirsiniz);
+  yanıt *Başlat*'tan önce neye bakmanız gerektiğini sade bir dille söyler.
 
 ## İçeriğe göre karşılaştır
 
@@ -327,6 +332,10 @@ panellere geri götürür; ✕ düğmesi, sekmesinin × düğmesi veya Esc onu k
 - Dosyaları elle ya da **Akıllı işaretle** ile işaretleyin: her grupta en yeniyi, en eskiyi, en kısa yolu veya en uzun yolu
   tut gibi. Her dosya *Kalsın* veya *Kaldır* gösterir. Kurallar her dosyanın en az bir kopyasını her zaman bırakır; bir grubun
   tüm kopyalarını kendiniz işaretlediyseniz uyarılırsınız.
+- Yapay zekâ özellikleri açıkken **Akıllı işaretle** menüsünde **Derleme çıktısı veya önbelleklerdeki kopyaları işaretle
+  (yapay zekâ)...** de bulunur: kopyaları içeren klasörler (kaç kopya ve ne kadar yer tuttuklarıyla) gönderilir (önce
+  gösterilir); yapay zekânın derleme çıktısı veya önbellek saydığı klasörlerdeki kopyalar işaretlenir, her gruptan bir
+  kopya her zaman kalır ve bir pencere bu klasörleri nedenleriyle listeler. Siz silmeden hiçbir şey silinmez.
 - Sonra **Çöp kutusuna taşı**, **Kalıcı sil**, **Klasöre taşı** veya **Panele aktar**.
 
 ## Klasör boyutları
@@ -353,6 +362,11 @@ düğme) onu yeniden diğer panelin üstüne koyar; sekmesinin ×, ✕ veya Esc 
 - **Harita** (altta): her dosya, türünün renginde bir dikdörtgendir ve ne kadar büyük olduğuna göre boyutlandırılır; yeterince büyük klasörlerin
   adını ve boyutunu içeren bir şeridi vardır. Ağaçta bulmak için bir dikdörtgene tıklayın; çift tık
   klasörüne yakınlaşır, *Yukarı ...* geri gider. Araç ipucu ve alt bilgi işaretçinin altındaki öğeyi gösterir.
+- **Derleme çıktısı ve önbellekleri bul (yapay zekâ)**, yapay zekâ özellikleri açıkken: gösterilen klasörün en büyük
+  klasörleri (ona göre göreli yollar, boyutlar, dosya sayıları, tarihler) gönderilir (önce gösterilir, gönderebilir
+  veya iptal edebilirsiniz). Yapay zekânın derleme çıktısı, önbellek, geçici dosya, günlük veya indirilmiş paket saydığı
+  klasörler eylem çubuğunun altında nedeniyle listelenir ve haritada vurgulanır; tıklamak birini seçer. Silmek size
+  kalır (*Çöp kutusuna taşı*, önce sorulur).
 
 ## Sağlama toplamları
 

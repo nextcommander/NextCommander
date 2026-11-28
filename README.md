@@ -53,7 +53,8 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
   checksums, split and combine, and a built-in terminal.
 - Optional AI help (off by default; the Claude API or a local Ollama model): a Multi-Rename rule or a search
   described in words, *Explain* on a connection error and on the differences of two files, translations suggested in
-  the language editor. What would be sent is always shown first.
+  the language editor, build output and caches pointed out in Folder sizes and Duplicate files, the risks of a
+  synchronize plan summed up. What would be sent is always shown first.
 
 ### Archives
 - Open zip, 7z, rar, tar and other archives, and .iso disc images, like folders; change zip files in place.

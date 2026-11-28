@@ -3405,6 +3405,10 @@
   "DiskUsageView.CodeAndData": "Code and data",
   "DiskUsageView.NoExtension": "no extension",
   "DiskUsageView.ChooseAnotherFolderToScan": "Choose another folder to scan",
+  "DiskUsageView.FindBuildOutputAndCaches": "Find build output and caches (AI)",
+  "DiskUsageView.NoFolderLooksLikeBuild": "No folder looks like build output or a cache.",
+  "DiskUsageView.ProbablyBuildOutputOrCaches": "Probably build output or caches: {0} folders, {1}. Select one to see it; deleting is up to you.",
+  "DiskUsageView.TheLargestFoldersNamesSizes": "The largest folders (names, sizes, dates) are sent to the AI, shown first; the folders it takes for build output, caches and the like are listed here. Nothing is deleted.",
   "MainWindowViewModel.FolderToScan": "Folder to scan",
   "MainWindow.BackIntoThePanel": "Back into the panel",
   "MainWindow.CannotBeAFileName": "\"{0}\" cannot be a file name.",
@@ -4428,6 +4432,7 @@
   "SyncDirsView.FolderCompare": "Folder compare",
   "SyncDirsView.HTMLReport": "HTML report...",
   "SyncDirsView.NameOfThePresetThe": "Name of the preset (the two folders and the options):",
+  "SyncDirsView.NothingInThePlanDeletes": "Nothing in the plan deletes or replaces newer files: no risk found.",
   "SyncDirsView.PatchOfTheDifferentFiles": "Patch of the different files...",
   "SyncDirsView.Presets": "Presets",
   "SyncDirsView.SaveAsPreset": "Save as preset...",
@@ -4436,7 +4441,9 @@
   "SyncDirsView.SaveTheListAsAn": "Save the list as an HTML report or a CSV file",
   "SyncDirsView.Saved": "Saved {0}.",
   "SyncDirsView.SavedThePreset": "Saved the preset {0}.",
+  "SyncDirsView.SumUpTheRisksAI": "Sum up the risks (AI)",
   "SyncDirsView.TextCompareSettings": "Text (compare settings)",
+  "SyncDirsView.TheOperationsThatCanLose": "The operations that can lose data (counted here) with relative paths, sizes and dates are sent to the AI, shown first.",
   "SyncDirsView.WhatMakesTwoFilesThe": "What makes two files the same: their size and date, their bytes, or their text as Compare by content sees it (its settings)",
   "PictureCompareView.Difference": "Difference",
   "PictureCompareView.Overlay": "Overlay",
@@ -4557,5 +4564,8 @@
   "ClaudeAiClient.ClaudeCouldNotBeReached": "Claude could not be reached: {0}",
   "ClaudeAiClient.ClaudeDeclinedToAnswerThis": "Claude declined to answer this request.",
   "OllamaAiClient.OllamaDoesNotAnswerAt": "Ollama does not answer at {0}: start it (ollama serve) or correct the address in Configuration > Operation > AI.",
-  "OllamaAiClient.OllamaNoModelIsChosen": "Ollama: no model is chosen. Configuration > Operation > AI: the name of a model you pulled (ollama pull ...)."
+  "OllamaAiClient.OllamaNoModelIsChosen": "Ollama: no model is chosen. Configuration > Operation > AI: the name of a model you pulled (ollama pull ...).",
+  "DuplicatesView.BuildOutputAndCaches": "Build output and caches",
+  "DuplicatesView.CopiesMarkedInFoldersOne": "{0} copies marked in {1} folders; one copy of every group stays. Check the marks before deleting.",
+  "DuplicatesView.MarkTheCopiesInBuild": "Mark the copies in build output or caches (AI)..."
 }
