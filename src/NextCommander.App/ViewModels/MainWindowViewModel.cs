@@ -3804,7 +3804,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         if (entries.Any(e => _registry.Resolve(e.Path) is not IPermissionSupport support || support.PermissionKindOf(e.Path) == PermissionKind.None))
         {
-            await _dialogs.ShowMessageAsync("Permissions", "Permissions can be changed on this computer's files and on SFTP servers; this place has none the program can change.");
+            await _dialogs.ShowMessageAsync("Permissions", "Permissions can be changed on this computer's files, on SFTP and SCP servers and in Docker containers; this place has none the program can change.");
             return;
         }
         var current = new List<FilePermissions>();

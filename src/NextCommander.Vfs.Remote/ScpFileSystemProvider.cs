@@ -27,7 +27,7 @@ public sealed class ScpSession(SshClient shell, ScpClient copy) : IDisposable
 /// locked-down servers). The data goes over SCP; folders are listed and changed with POSIX shell commands
 /// (<c>stat -c</c> of GNU / BusyBox, <c>stat -f</c> of BSD / macOS). Login and host key check as SFTP.
 /// </summary>
-public sealed class ScpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<ScpSession>(hooks)
+public sealed partial class ScpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<ScpSession>(hooks)
 {
     public override string Scheme => "scp";
 
