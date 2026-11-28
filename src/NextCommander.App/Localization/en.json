@@ -4160,7 +4160,7 @@
   "MainWindow.OverwriteWithRandomData": "Overwrite {0} with random data ({1}×) and delete for good? They cannot be brought back, not even from the Recycle Bin.\n\nOn an SSD or a flash drive (USB stick, memory card) the drive may keep copies of the data elsewhere: there the data is not reliably gone. Encrypting the whole drive (BitLocker, FileVault, LUKS) protects it there.",
   "MainWindow.OverwrittenAndDeleted": "Overwritten and deleted",
   "MainWindow.PermissionsDifferentKinds": "The selected items have different kinds of permissions (Windows and Unix): choose items of one place.",
-  "MainWindow.PermissionsNotHere": "Permissions can be changed on this computer's files and on SFTP servers; this place has none the program can change.",
+  "MainWindow.PermissionsNotHere": "Permissions can be changed on this computer's files, on SFTP and SCP servers and in Docker containers; this place has none the program can change.",
   "MainWindow.RulesHaveDoneNothing": "The rules have done nothing yet.",
   "MainWindow.SaveWorkspace": "Save workspace",
   "MainWindow.SearchContaining": ", containing \"{0}\"",

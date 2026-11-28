@@ -1,6 +1,6 @@
 ---
 name: Git Workflow and Commit Rules
-description: Before every commit, branch off development, commit, and merge back into development. The Conventional Commits standard is mandatory. For production releases, merge development into master and release from master.
+description: Before every commit, branch off development, commit, and merge back into development only. The Conventional Commits standard is mandatory. A release runs the tests on development, merges development into main and tags it with the version.
 type: feedback
 ---
 Every commit is done in the following order:
@@ -8,8 +8,18 @@ Every commit is done in the following order:
 1. `git checkout development && git pull` — update development
 2. `git checkout -b <type>/<scope>-<short-description>` — create a new branch
 3. Stage the changes and commit
-4. `git checkout development && git merge <branch>` — merge into development
-5. The branch can be deleted
+4. `git checkout development && git merge --no-ff <branch>` — merge into development (**only** development: a work branch never goes into main)
+5. Push the branch (`-u`) and development; the branch stays on origin
+
+## Release (since 28 November 2026)
+
+`main` holds released versions only. When a version is released:
+
+1. On an up-to-date `development`, run the tests (a build without warnings, the Core and App test suites).
+2. `git checkout main && git merge --no-ff development -m "Merge branch 'development'"` and push `main`.
+3. Tag that merge commit with its version, `v<YY.MM.NNN>` (`dotnet msbuild -t:NcVersion -getProperty:Version` on the
+   commit), annotated `NextCommander <version>`, and push the tag (`build/release.ps1` makes the same tag, or finds it).
+4. Back to `development`.
 
 **Why:** Branch-based work is mandatory to keep the history readable and make bug tracking easier.
 

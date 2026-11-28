@@ -371,7 +371,11 @@ File management
   bits, the octal value) with owner and group, for everything inside folders too, on Linux / macOS (stat / chown) and
   SFTP (numbers: the server gives no names); Windows access lists (rules added and removed, inherited ones shown, the
   owner) on local files (`Core/Vfs/Permissions`, `IPermissionSupport`, `PermissionsJob`, `PermissionsDialog`).
-- [ ] Permissions over SCP / Docker (chmod / chown through their shell) and on SMB shares (their access lists).
+- [x] Permissions over SCP and in Docker containers / volumes (28 November 2026): stat in their shell (owner and group by
+  name), chmod (five octal digits) / chown / chgrp (`PosixShell.PermissionsCommand` / `ParsePermissions` /
+  `ChangePermissionsCommand`). Tested with a fake docker and the commands in a real shell.
+- [ ] Permissions on SMB shares (their access lists).
+- [ ] To be tried by the user: permissions over SCP against a real server and in a real Docker container.
 - [ ] To be tried by the user: permissions on Linux / macOS (owner by name) and against a real SFTP server.
 
 Media and documents

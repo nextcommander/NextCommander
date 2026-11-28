@@ -353,4 +353,29 @@ public sealed class DockerPluginTests
             await docker.RunAsync(["volume", "rm", "-f", volume], null, CancellationToken.None);
         }
     }
+
+    [Fact]
+    public async Task Permissions_are_read_with_stat_and_changed_with_chmod_and_chown()
+    {
+        var docker = new FakeDocker();
+        docker.Reply(a => a is ["exec", "web", "sh", "-c", _] && a[4].StartsWith("stat -c '%a/%U/%G/%u/%g' -- '/srv/app.sh'", StringComparison.Ordinal),
+            "644/www-data/www-data/33/33\n");
+        var provider = new DockerFileSystemProvider(docker);
+        var file = VfsPath.Create("docker", "web", "/srv/app.sh");
+        Assert.Equal(PermissionKind.Unix, provider.PermissionKindOf(file));
+        Assert.Equal(PermissionKind.None, provider.PermissionKindOf(DockerFileSystemProvider.Root));
+        Assert.Equal(PermissionKind.None, provider.PermissionKindOf(VfsPath.Create("docker", "web", "/")));
+
+        var current = await provider.GetPermissionsAsync(file, CancellationToken.None);
+        Assert.Equal(("0644", "www-data", "www-data", false), (PermissionChange.Octal(current.Mode!.Value), current.Owner, current.Group, current.NumericOwner));
+
+        await provider.SetPermissionsAsync(file, false, new PermissionChange { Set = UnixFileMode.UserExecute, Owner = "root" }, CancellationToken.None);
+        var command = docker.Calls.Last().Arguments;
+        Assert.Equal(["exec", "web", "sh", "-c", "chmod 00744 -- '/srv/app.sh' && chown -- 'root' '/srv/app.sh'"], command);
+
+        // a stopped container says how to go on
+        docker.Reply(a => a is ["exec", "db", ..], string.Empty, 1, "Error response from daemon: container db is not running");
+        var stopped = await Assert.ThrowsAnyAsync<IOException>(() => provider.GetPermissionsAsync(VfsPath.Create("docker", "db", "/x"), CancellationToken.None));
+        Assert.Contains("docker start db", stopped.Message, StringComparison.Ordinal);
+    }
 }

@@ -4160,7 +4160,7 @@
   "MainWindow.OverwriteWithRandomData": "Écraser {0} avec des données aléatoires ({1}×) et supprimer définitivement ? Ils ne pourront pas être récupérés, pas même depuis la Corbeille.\n\nSur un SSD ou une mémoire flash (clé USB, carte mémoire), le lecteur peut garder des copies des données ailleurs : là, les données ne sont pas effacées de façon fiable. Chiffrer tout le lecteur (BitLocker, FileVault, LUKS) les protège.",
   "MainWindow.OverwrittenAndDeleted": "Écrasé et supprimé",
   "MainWindow.PermissionsDifferentKinds": "Les éléments sélectionnés ont des types d'autorisations différents (Windows et Unix) : choisissez des éléments d'un seul emplacement.",
-  "MainWindow.PermissionsNotHere": "Les autorisations se modifient sur les fichiers de cet ordinateur et sur les serveurs SFTP ; cet emplacement n'en a aucune que le programme puisse modifier.",
+  "MainWindow.PermissionsNotHere": "Les permissions peuvent être modifiées sur les fichiers de cet ordinateur, sur les serveurs SFTP et SCP et dans les conteneurs Docker ; cet emplacement n'en a aucune que le programme puisse modifier.",
   "MainWindow.RulesHaveDoneNothing": "Les règles n'ont encore rien fait.",
   "MainWindow.SaveWorkspace": "Enregistrer l'espace de travail",
   "MainWindow.SearchContaining": ", contenant « {0} »",

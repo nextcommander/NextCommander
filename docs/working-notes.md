@@ -9,7 +9,8 @@ assistant's own memory stays on the machine it was written on). The open work is
 | Request | What is done |
 |---|---|
 | **kalan işler** / kalan işler? | The open `- [ ]` items of remaining-work.md, grouped: to try on a real machine, blocked or unused in code, feature ideas waiting for a decision, AI ideas; with one suggestion for what comes next. |
-| **commit sürecini ilerlet** | The whole chain: tests (below), commit on the work branch, `--no-ff` into `development`, push `development` and the branch (`-u`), then `development` into `main` (below), push `main`, back on `development`. |
+| **commit sürecini ilerlet** | The whole chain: tests (below), commit on the work branch, `--no-ff` into `development`, push `development` and the branch (`-u`). Not into `main` (since 28 November 2026: only a release goes there). |
+| **sürüm çık** | The release (Git below): the tests on `development`, `development` into `main`, push, the tag `v<version>` on that merge, push the tag. |
 | **testleri durdur ve commit sürecini ilerlet** | Stop the running test run and go on with the commit chain at once. |
 | **herşeyi kaydet** | Everything committed and pushed; the notes needed on another machine in the repository (this file, remaining-work.md, CLAUDE.md). |
 
@@ -23,9 +24,11 @@ The rules of [rules/feedback_git_workflow.md](../rules/feedback_git_workflow.md)
   why; the last line `Co-Authored-By: Claude …`.
 - `git checkout development && git pull && git merge --no-ff <branch>`, push `development`, `git push -u origin <branch>`.
   Branches are not deleted; nothing is force-pushed.
-- `main`: since 23 November 2026 `development` goes into `main` with a merge commit, as other sessions did:
+- A work branch goes **only into `development`** (user's rule, 28 November 2026).
+- `main` holds releases only: at a release, the tests on `development` (build, Core and App suites), then
   `git checkout main && git reset --keep origin/main && git merge --no-ff development -m "Merge branch 'development'"`,
-  push `main`. A local `main` behind or apart from `origin/main` is normal (origin's history was rewritten once): check
+  push `main`, and the annotated tag `v<version>` ("NextCommander <version>"; the version of that merge commit from
+  `dotnet msbuild -t:NcVersion -getProperty:Version`) on it, pushed. `build/release.ps1` then finds the tag there. A local `main` behind or apart from `origin/main` is normal (origin's history was rewritten once): check
   that `origin/main` has nothing of its own (`git diff origin/main <its development parent>` is empty), never force.
 - Commit only when the user asks.
 

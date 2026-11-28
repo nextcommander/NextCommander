@@ -21,7 +21,7 @@ namespace NextCommander.Plugin.Docker;
 /// The right click menu of a container starts, stops, restarts, pauses and resumes it. Its entry point "Docker containers"
 /// is listed with the saved connections.
 /// </summary>
-public sealed class DockerFileSystemProvider : IFileSystemProvider, IUploadTimeSupport, IPluginEntryPoint, IOriginProvider, IConfigurablePlugin,
+public sealed partial class DockerFileSystemProvider : IFileSystemProvider, IUploadTimeSupport, IPluginEntryPoint, IOriginProvider, IConfigurablePlugin,
     IPluginEntryActions, IDisposable
 {
     public const string DockerScheme = "docker";
