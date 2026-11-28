@@ -333,20 +333,20 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   access tokens as secrets (25 November 2026).
 - [x] GitHub / GitLab repositories plugin: tokens typed in the settings and used, tried by the user in the app
   (28 November 2026): they work.
-- [ ] GitHub / GitLab repositories plugin still to be tried: a private repository, GitHub Enterprise / a self-hosted
-  GitLab, Open in browser and Clone on Linux / macOS. Tested with fake APIs and the public github.com (`FM_TEST_GITHUB=1`).
+- [x] GitHub / GitLab repositories plugin: a private repository, a self-hosted server, Open in browser and Clone on
+  Linux / macOS tried by the user (28 November 2026): they work.
 - [x] Docker: volumes tried by the user on Windows (22 November 2026). Containers, files in and out, a stopped
   container (read-only through docker cp) and the container menu are tested against a real Docker (`FM_TEST_DOCKER=1`).
 - [x] Docker: the container menu (start / stop / restart / pause / resume) and a stopped container tried by the user
   in the app (24 November 2026): they work.
 - [x] Viewers: CSV / TSV table, JSON tree and programs (.exe / .dll) tried by the user on Windows (22 November 2026).
-- [ ] Viewers still to be tried in the app: XML / YAML trees, .eml / .msg (a real Outlook message), .epub, .ipynb,
-  certificates, fonts, .vcf / .ics. Tested with files made in the tests.
-- [ ] SQLite plugin to be tried in the app with real databases (Enter, F3, copying a table out as CSV / JSON).
-  User's report (28 November 2026): in a table's folder the data seemed missing. The CSV / JSON were listed with
-  size 0 (made only when read); now their real sizes, counted once per database time (`Sizes`, up to
-  `SizedRowsLimit` rows). Reading them was checked to give the rows (the Lister's reader and a copy); to be
-  tried again in the app.
+- [x] Viewers: XML / YAML trees, .eml / .msg, .epub, .ipynb, certificates, fonts, .vcf / .ics and the other shipped
+  plugins tried by the user in the app (28 November 2026): they work.
+- [ ] Kubernetes plugin to be tried in the app with a real cluster (contexts, namespaces, pods, files in and out, logs,
+  describe, delete, rollout restart). Tested with a fake kubectl (a real pod with `FM_TEST_K8S=1`).
+- [x] SQLite plugin with real databases: user's report (28 November 2026): in a table's folder the data seemed
+  missing; the CSV / JSON were listed with size 0 (made only when read), now with their real sizes, counted once
+  per database time (`Sizes`, up to `SizedRowsLimit` rows). Tried again by the user: the rows come.
 
 ## Feature ideas (to be evaluated)
 
