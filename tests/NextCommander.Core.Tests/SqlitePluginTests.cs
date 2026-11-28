@@ -86,6 +86,15 @@ public sealed class SqlitePluginTests : IDisposable
         Assert.Equal([0xCA, 0xFE], first.GetProperty("photo").GetBytesFromBase64());
         Assert.Equal(JsonValueKind.Null, json.RootElement[1].GetProperty("age").ValueKind);
 
+        // the panel shows the real sizes (with 0 the table looked empty: the user's report, 28 November 2026)
+        foreach (var entry in await sqlite.ListAsync(people, CancellationToken.None))
+        {
+            await using var stream = await sqlite.OpenReadAsync(entry.Path, CancellationToken.None);
+            using var bytes = new MemoryStream();
+            await stream.CopyToAsync(bytes);
+            Assert.True(entry.Size > 0 && entry.Size == bytes.Length, $"{entry.Name}: listed {entry.Size}, read {bytes.Length}");
+        }
+
         // a view gives its rows too; a slash in a table's name stays one folder
         Assert.Contains("\"name\": \"Ayşe", await ReadAsync(sqlite, root.Combine("adults").Combine("adults.json")), StringComparison.Ordinal);
         Assert.Equal("x\r\n", await ReadAsync(sqlite, root.Combine("a⁄b").Combine("a⁄b.csv")));
