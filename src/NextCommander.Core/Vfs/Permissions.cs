@@ -167,6 +167,15 @@ public sealed class FilePermissions
 
     /// <summary>Windows: the rules of the folders above do not reach here (inheritance turned off).</summary>
     public bool InheritanceProtected { get; init; }
+
+    /// <summary>Windows: what is inside a folder can be reset to inherit from it (not on SMB shares).</summary>
+    public bool CanReplaceChildren { get; init; } = true;
+
+    /// <summary>
+    /// Windows access lists of another computer (SMB): whether a typed user or group is known there; null: this
+    /// computer's accounts are asked.
+    /// </summary>
+    public Func<string, bool>? KnowsIdentity { get; init; }
 }
 
 /// <summary>
