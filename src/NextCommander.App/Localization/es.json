@@ -4160,7 +4160,7 @@
   "MainWindow.OverwriteWithRandomData": "¿Sobrescribir {0} con datos aleatorios ({1}×) y eliminar definitivamente? No se podrán recuperar, ni siquiera desde la Papelera de reciclaje.\n\nEn un SSD o una unidad flash (memoria USB, tarjeta de memoria) la unidad puede guardar copias de los datos en otro lugar: allí los datos no desaparecen de forma fiable. Allí protege cifrar toda la unidad (BitLocker, FileVault, LUKS).",
   "MainWindow.OverwrittenAndDeleted": "Sobrescrito y eliminado",
   "MainWindow.PermissionsDifferentKinds": "Los elementos seleccionados tienen distintos tipos de permisos (Windows y Unix): elija elementos de un solo lugar.",
-  "MainWindow.PermissionsNotHere": "Los permisos se pueden cambiar en los archivos de este equipo y en servidores SFTP; este lugar no tiene ninguno que el programa pueda cambiar.",
+  "MainWindow.PermissionsNotHere": "Los permisos se pueden cambiar en los archivos de este equipo, en servidores SFTP y SCP y en contenedores Docker; este lugar no tiene ninguno que el programa pueda cambiar.",
   "MainWindow.RulesHaveDoneNothing": "Las reglas aún no han hecho nada.",
   "MainWindow.SaveWorkspace": "Guardar espacio de trabajo",
   "MainWindow.SearchContaining": ", que contiene \"{0}\"",

@@ -7,7 +7,7 @@ namespace NextCommander.Core.Vfs;
 /// describing one path with stat, times with touch, paths quoted. GNU, BusyBox and Android's toybox stat are asked
 /// first, BSD stat (macOS) when that fails.
 /// </summary>
-public static class PosixShell
+public static partial class PosixShell
 {
     /// <summary>A word for the POSIX shell: in single quotes, a quote inside as '\''.</summary>
     public static string Quote(string text) => "'" + text.Replace("'", "'\\''", StringComparison.Ordinal) + "'";

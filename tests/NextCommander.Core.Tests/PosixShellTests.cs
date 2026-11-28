@@ -92,4 +92,54 @@ public sealed class PosixShellTests : IDisposable
         Assert.Equal("a b.txt", PosixShell.ParseLine(one)!.Value.Name);
         Assert.Equal(string.Empty, RunShell(shell, PosixShell.StatCommand(folder + "/missing")).Trim());
     }
+
+    [Fact]
+    public void Permissions_of_gnu_busybox_and_bsd_stat()
+    {
+        var gnu = PosixShell.ParsePermissions("4755/root/wheel/0/0\n")!;
+        Assert.Equal((PermissionKind.Unix, "4755", "root", "wheel", false),
+            (gnu.Kind, PermissionChange.Octal(gnu.Mode!.Value), gnu.Owner, gnu.Group, gnu.NumericOwner));
+        var unknown = PosixShell.ParsePermissions("644/UNKNOWN/UNKNOWN/1000/1001")!; // BusyBox without a passwd entry
+        Assert.Equal(("1000", "1001", true), (unknown.Owner, unknown.Group, unknown.NumericOwner));
+        var bsd = PosixShell.ParsePermissions("0750/me/staff/501/20")!;
+        Assert.Equal(("0750", "me"), (PermissionChange.Octal(bsd.Mode!.Value), bsd.Owner));
+        Assert.Null(PosixShell.ParsePermissions("stat: cannot stat"));
+        Assert.Null(PosixShell.ParsePermissions("9999/a/b/1/2"));
+    }
+
+    [Fact]
+    public void Changes_become_chmod_chown_and_chgrp()
+    {
+        var mode = (UnixFileMode)Convert.ToInt32("644", 8);
+        var execute = new PermissionChange { Set = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute };
+        Assert.Equal("chmod 00755 -- '/srv/it'\\''s'",PosixShell.ChangePermissionsCommand("/srv/it's", execute, mode));
+        Assert.Null(PosixShell.ChangePermissionsCommand("/a", new PermissionChange { Clear = UnixFileMode.SetUser }, mode)); // nothing changes
+        Assert.Equal("chown -- 'www-data' '/a' && chgrp -- 'staff' '/a'",
+            PosixShell.ChangePermissionsCommand("/a", new PermissionChange { Owner = "www-data", Group = " staff " }, mode));
+        // a folder's set-group bit is cleared too (five digits)
+        var folder = (UnixFileMode)Convert.ToInt32("2775", 8);
+        Assert.Equal("chmod 00775 -- '/d'", PosixShell.ChangePermissionsCommand("/d", new PermissionChange { Clear = UnixFileMode.SetGroup }, folder));
+    }
+
+    [Fact]
+    public void The_permission_commands_run_in_a_posix_shell()
+    {
+        if (Shell() is not { } shell)
+        {
+            return; // no POSIX shell on this machine
+        }
+        File.WriteAllText(Path.Combine(_root, "it's.sh"), "echo");
+        var file = ShellPath(shell) + "/it's.sh";
+        var before = PosixShell.ParsePermissions(RunShell(shell, PosixShell.PermissionsCommand(file)));
+        Assert.NotNull(before);
+        Assert.False(string.IsNullOrEmpty(before.Owner));
+        if (OperatingSystem.IsWindows())
+        {
+            return; // Git for Windows only pretends the mode bits of NTFS files
+        }
+        var change = new PermissionChange { Set = UnixFileMode.UserExecute, Clear = UnixFileMode.OtherRead };
+        RunShell(shell, PosixShell.ChangePermissionsCommand(file, change, before.Mode!.Value)!);
+        var after = PosixShell.ParsePermissions(RunShell(shell, PosixShell.PermissionsCommand(file)))!;
+        Assert.Equal(change.Apply(before.Mode!.Value), after.Mode);
+    }
 }
