@@ -381,7 +381,13 @@ File management
   SID. Inheritance off / on (the parent's inheritable rules made again); "Also replace on all subfolders and files" is
   not offered on SMB (it would walk the whole tree). Tested in code (descriptors written to bytes and read back).
 - [ ] To be tried by the user: permissions on a real SMB share (Windows server, Samba, a NAS).
-- [ ] SMB: names of the server's own accounts through the server (LSA lookup over \PIPE\lsarpc); now they show as SIDs.
+- [x] SMB: names of the server's own accounts through the server (28 November 2026): LsarOpenPolicy2 / LookupSids /
+  LookupNames / Close over IPC$ \PIPE\lsarpc, NDR by hand (`SmbLsa`, `LsaMessages`; SMBLibrary's `NamedPipeHelper` and
+  RPC PDUs). Checked byte for byte against impacket's encoding of the same calls; a server without LSA (or not for
+  this login) falls back to SIDs, written to the connection log.
+- [ ] To be tried by the user: account names from a real server's LSA (Windows, Samba, a NAS): the test
+  `SmbLsaTests.A_real_servers_lsa_names_accounts` with `FM_TEST_SMB_LSA=host|DOMAIN\user|password` (this computer refuses
+  anonymous logins).
 - [ ] To be tried by the user: permissions over SCP against a real server and in a real Docker container.
 - [ ] To be tried by the user: permissions on Linux / macOS (owner by name) and against a real SFTP server.
 

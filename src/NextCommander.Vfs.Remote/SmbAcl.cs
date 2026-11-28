@@ -71,15 +71,21 @@ public static class SmbAcl
         return sid.SubAuthority.Count is > 0 and <= 15 ? sid : null;
     }
 
-    /// <summary>The name shown for a SID: a well-known one, the computer's name for it, else the SID itself.</summary>
-    public static string NameOf(SID sid)
+    /// <summary>
+    /// The name shown for a SID: a well-known one, the server's own name for it (<paramref name="server"/>, from its
+    /// LSA), the computer's name for it, else the SID itself.
+    /// </summary>
+    public static string NameOf(SID sid, IReadOnlyDictionary<string, string>? server = null)
     {
         var text = Text(sid);
-        return s_wellKnown.FirstOrDefault(w => w.Sid == text).Name ?? ComputerName(text) ?? text;
+        return s_wellKnown.FirstOrDefault(w => w.Sid == text).Name ?? server?.GetValueOrDefault(text) ?? ComputerName(text) ?? text;
     }
 
-    /// <summary>The SID of a user or group as typed: a SID, a well-known name (with or without its domain), the computer's lookup; null: not known.</summary>
-    public static SID? Resolve(string identity)
+    /// <summary>
+    /// The SID of a user or group as typed: a SID, a well-known name (with or without its domain), the server's lookup
+    /// (<paramref name="server"/>, its LSA), the computer's lookup; null: not known.
+    /// </summary>
+    public static SID? Resolve(string identity, Func<string, SID?>? server = null)
     {
         var name = identity.Trim();
         if (name.StartsWith("S-", StringComparison.OrdinalIgnoreCase) && Parse(name) is { } sid)
@@ -91,6 +97,10 @@ public static class SmbAcl
         if (known.Sid is not null)
         {
             return Parse(known.Sid);
+        }
+        if (server?.Invoke(name) is { } fromServer)
+        {
+            return fromServer;
         }
         return ComputerSid(name) is { } found ? Parse(found) : null;
     }
@@ -141,23 +151,31 @@ public static class SmbAcl
 
     // ---------------------------------------------------------------- reading
 
-    /// <summary>The permissions of a security descriptor (allow / deny rules; other kinds are kept but not shown).</summary>
-    public static FilePermissions Read(SecurityDescriptor descriptor, bool isDirectory)
+    /// <summary>
+    /// The permissions of a security descriptor (allow / deny rules; other kinds are kept but not shown), named with the
+    /// server's names of its SIDs and checking typed users with its lookup when they are given.
+    /// </summary>
+    public static FilePermissions Read(SecurityDescriptor descriptor, bool isDirectory, IReadOnlyDictionary<string, string>? serverNames = null,
+        Func<string, SID?>? serverLookup = null)
     {
-        var rules = (descriptor.Dacl ?? []).Select(ace => EntryOf(ace, isDirectory)).OfType<AclEntry>()
+        var rules = (descriptor.Dacl ?? []).Select(ace => EntryOf(ace, isDirectory, serverNames)).OfType<AclEntry>()
             .OrderBy(r => r.Inherited).ToList();
         return new FilePermissions
         {
             Kind = PermissionKind.Acl,
-            Owner = descriptor.OwnerSid is { } owner ? NameOf(owner) : null,
+            Owner = descriptor.OwnerSid is { } owner ? NameOf(owner, serverNames) : null,
             Acl = rules,
             InheritanceProtected = descriptor.Control.HasFlag(SecurityDescriptorControl.DaclProtected),
             CanReplaceChildren = false,
-            KnowsIdentity = name => Resolve(name) is not null,
+            KnowsIdentity = name => Resolve(name, serverLookup) is not null,
         };
     }
 
-    private static AclEntry? EntryOf(ACE ace, bool isDirectory)
+    /// <summary>The SIDs of a descriptor (owner and rules), to have them named in one go.</summary>
+    public static IEnumerable<SID> SidsOf(SecurityDescriptor descriptor) =>
+        new[] { descriptor.OwnerSid }.Concat((descriptor.Dacl ?? []).Select(SidOf)).OfType<SID>();
+
+    private static AclEntry? EntryOf(ACE ace, bool isDirectory, IReadOnlyDictionary<string, string>? serverNames)
     {
         (bool Allow, AccessMask Mask, SID Sid)? rule = ace switch
         {
@@ -173,7 +191,7 @@ public static class SmbAcl
         var subfolders = flags.HasFlag(AceFlags.CONTAINER_INHERIT_ACE);
         var files = flags.HasFlag(AceFlags.OBJECT_INHERIT_ACE);
         var mask = AclMask.Normalize((uint)r.Mask);
-        return new AclEntry(NameOf(r.Sid), r.Allow, AclMask.NameOf(mask), flags.HasFlag(AceFlags.INHERITED_ACE), ToContents: subfolders || files)
+        return new AclEntry(NameOf(r.Sid, serverNames), r.Allow, AclMask.NameOf(mask), flags.HasFlag(AceFlags.INHERITED_ACE), ToContents: subfolders || files)
         {
             Mask = mask,
             Applies = isDirectory ? AclMask.AppliesOf(!flags.HasFlag(AceFlags.INHERIT_ONLY_ACE), subfolders, files) : AclApplies.ThisFolderOnly,
@@ -190,7 +208,8 @@ public static class SmbAcl
     /// stay, go when inheritance is turned off, or are made again from <paramref name="parentDacl"/> (the rules of the
     /// folder above it gives on) when it is turned on. Null: nothing to write.
     /// </summary>
-    public static Write? Change(SecurityDescriptor current, PermissionChange change, bool isDirectory, ACL? parentDacl)
+    public static Write? Change(SecurityDescriptor current, PermissionChange change, bool isDirectory, ACL? parentDacl,
+        Func<string, SID?>? serverLookup = null, IReadOnlyDictionary<string, string>? serverNames = null)
     {
         if (change.ResetToInherited || change.ReplaceChildren)
         {
@@ -205,7 +224,7 @@ public static class SmbAcl
         var parts = (SecurityInformation)0;
         if (change.Owner is { Length: > 0 } owner)
         {
-            descriptor.OwnerSid = Resolve(owner) ?? throw Unknown(owner);
+            descriptor.OwnerSid = Resolve(owner, serverLookup) ?? throw Unknown(owner);
             parts |= SecurityInformation.OWNER_SECURITY_INFORMATION;
         }
         if (!aclChanged)
@@ -222,12 +241,12 @@ public static class SmbAcl
         }
         foreach (var identity in change.RemoveRulesOf)
         {
-            var sid = Resolve(identity) is { } found ? Text(found) : null;
-            own.RemoveAll(a => SidOf(a) is { } s && (Text(s) == sid || NameOf(s).Equals(identity.Trim(), StringComparison.OrdinalIgnoreCase)));
+            var sid = Resolve(identity, serverLookup) is { } found ? Text(found) : null;
+            own.RemoveAll(a => SidOf(a) is { } s && (Text(s) == sid || NameOf(s, serverNames).Equals(identity.Trim(), StringComparison.OrdinalIgnoreCase)));
         }
         foreach (var rule in (change.ReplaceRules ?? []).Concat(change.AddRules))
         {
-            own.Add(AceOf(rule, Resolve(rule.Identity) ?? throw Unknown(rule.Identity), isDirectory));
+            own.Add(AceOf(rule, Resolve(rule.Identity, serverLookup) ?? throw Unknown(rule.Identity), isDirectory));
         }
         var isProtected = current.Control.HasFlag(SecurityDescriptorControl.DaclProtected);
         if (change.Inherit == false)
