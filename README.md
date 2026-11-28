@@ -28,8 +28,8 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - Tags with color labels on files and folders, a Tags column and a filter by tag.
 - Rules carried out while the program runs: arriving files moved or copied, folders synchronized every night.
 - Delete securely: files overwritten with random data before they are deleted.
-- Permissions: Unix mode, owner and group (also over SFTP, SCP and in Docker containers) and Windows access lists in
-  one dialog.
+- Permissions: Unix mode, owner and group (also over SFTP, SCP and in Docker containers) and Windows access lists
+  (also on SMB shares) in one dialog.
 - Copy share link (Files menu): a link others can open without your login. On S3 it is a presigned address and on
   Azure a SAS (both signed with the account key, valid for 1 hour, 1 day or 7 days). On Google Drive, OneDrive,
   Dropbox and Box it is the service's own view link, made for the organization only when the account allows no

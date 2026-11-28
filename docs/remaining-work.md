@@ -375,7 +375,13 @@ File management
 - [x] Permissions over SCP and in Docker containers / volumes (28 November 2026): stat in their shell (owner and group by
   name), chmod (five octal digits) / chown / chgrp (`PosixShell.PermissionsCommand` / `ParsePermissions` /
   `ChangePermissionsCommand`). Tested with a fake docker and the commands in a real shell.
-- [ ] Permissions on SMB shares (their access lists).
+- [x] Permissions on SMB shares (28 November 2026): the server's security descriptor (owner, DACL) read and written
+  (`SmbAcl`, `SmbFileSystemProvider.Permissions.cs`) in the Windows permissions window. Users: well-known groups by
+  name, accounts this Windows computer can name (its domain), else the SID; a rule's user typed the same ways or as a
+  SID. Inheritance off / on (the parent's inheritable rules made again); "Also replace on all subfolders and files" is
+  not offered on SMB (it would walk the whole tree). Tested in code (descriptors written to bytes and read back).
+- [ ] To be tried by the user: permissions on a real SMB share (Windows server, Samba, a NAS).
+- [ ] SMB: names of the server's own accounts through the server (LSA lookup over \PIPE\lsarpc); now they show as SIDs.
 - [ ] To be tried by the user: permissions over SCP against a real server and in a real Docker container.
 - [ ] To be tried by the user: permissions on Linux / macOS (owner by name) and against a real SFTP server.
 

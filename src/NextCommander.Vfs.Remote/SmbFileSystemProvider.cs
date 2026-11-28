@@ -70,7 +70,7 @@ public sealed class SmbStatusException(NTStatus status, string message) : IOExce
 /// of the machine; an empty user logs in as guest. Windows opens \\host\share paths itself; this is the way on the
 /// other systems (network view, connection manager).
 /// </summary>
-public sealed class SmbFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<SmbSession>(hooks)
+public sealed partial class SmbFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<SmbSession>(hooks)
 {
     public override string Scheme => "smb";
 
