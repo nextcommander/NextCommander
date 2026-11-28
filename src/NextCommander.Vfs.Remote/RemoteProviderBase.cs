@@ -224,6 +224,14 @@ public abstract class RemoteProviderBase<TClient> : IFileSystemProvider, IRemote
     /// <summary>Protocol exception → <see cref="IOException"/> / <see cref="UnauthorizedAccessException"/> / not found; null = rethrow as is.</summary>
     protected abstract Exception? Translate(Exception ex, string path);
 
+    /// <summary>Notes a share link in the connection's log (the item and the expiry; never the link: it can carry a signature).</summary>
+    protected ShareLink Logged(ShareLink link)
+    {
+        var kind = link.Expires is { } expires ? $"until {expires.LocalDateTime:g}" : link.OrganizationOnly ? "organization only" : "public";
+        ConnectionLog.Info(ConnectionOf(link.Path), $"Share link made for {link.Path.Path} ({kind}).");
+        return link;
+    }
+
     /// <summary>Runs an operation on a pooled client.</summary>
     protected async Task<T> UseAsync<T>(VfsPath path, Func<TClient, Task<T>> action, CancellationToken cancellationToken)
     {

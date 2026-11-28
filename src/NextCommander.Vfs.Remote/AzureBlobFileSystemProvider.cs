@@ -13,7 +13,7 @@ namespace NextCommander.Vfs.Remote;
 /// token. A host that does not start with the account name (Azurite, an IP address) is addressed path style
 /// (host/account/container). Modification times are kept in the blob's metadata (x-ms-meta-mtime).
 /// </summary>
-public sealed class AzureBlobFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<HttpRemoteClient>(hooks)
+public sealed partial class AzureBlobFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<HttpRemoteClient>(hooks)
 {
     /// <summary>Files from this size are sent in blocks.</summary>
     public long BlockThreshold { get; set; } = 64L * 1024 * 1024;

@@ -170,23 +170,28 @@ public sealed partial class S3FileSystemProvider(RemoteHooks hooks) : RemoteProv
         string.Join("&", parameters.Where(p => p.Value is not null).OrderBy(p => p.Name, StringComparer.Ordinal)
             .Select(p => S3Signer.Encode(p.Name) + "=" + S3Signer.Encode(p.Value!)));
 
+    /// <summary>The address of a bucket / key: virtual-hosted (bucket.host/key) when set and possible, else path style.</summary>
+    private static Uri ObjectUri(HttpRemoteClient client, string? bucket, string key, string? query)
+    {
+        if (client.Connection.S3VirtualHost && !string.IsNullOrEmpty(bucket) && IsDnsBucket(bucket, client.BaseUri.Scheme == "https"))
+        {
+            return client.UriOf("/" + key, query, subdomain: bucket);
+        }
+        var path = string.IsNullOrEmpty(bucket) ? "/" : "/" + bucket + (key.Length > 0 ? "/" + key : string.Empty);
+        return client.UriOf(path, query);
+    }
+
+    /// <summary>The signing region of a bucket: one learnt from a redirect, else the connection's.</summary>
+    private string RegionOf(HttpRemoteClient client, string? bucket) =>
+        bucket is not null && _bucketRegions.TryGetValue(bucket, out var known) ? known : RegionOf(client.Connection);
+
     /// <summary>Signs and sends a request for a bucket / key; a redirect to another region is followed once.</summary>
     private async Task<HttpResponseMessage> SendAsync(HttpRemoteClient client, HttpMethod method, string? bucket, string key, string? query,
         CancellationToken ct, Func<HttpContent?>? content = null, string? payloadHash = null, Action<HttpRequestMessage>? configure = null, bool headersOnly = false)
     {
         for (var attempt = 0; ; attempt++)
         {
-            Uri uri;
-            if (client.Connection.S3VirtualHost && !string.IsNullOrEmpty(bucket) && IsDnsBucket(bucket, client.BaseUri.Scheme == "https"))
-            {
-                uri = client.UriOf("/" + key, query, subdomain: bucket); // bucket.host/key
-            }
-            else
-            {
-                var path = string.IsNullOrEmpty(bucket) ? "/" : "/" + bucket + (key.Length > 0 ? "/" + key : string.Empty);
-                uri = client.UriOf(path, query);
-            }
-            var request = new HttpRequestMessage(method, uri) { Content = content?.Invoke() };
+            var request = new HttpRequestMessage(method, ObjectUri(client, bucket, key, query)) { Content = content?.Invoke() };
             configure?.Invoke(request);
             if (client.SessionToken is { Length: > 0 } token)
             {
@@ -196,7 +201,7 @@ public sealed partial class S3FileSystemProvider(RemoteHooks hooks) : RemoteProv
             {
                 request.Headers.TryAddWithoutValidation("x-amz-request-payer", "requester"); // Requester Pays buckets
             }
-            var region = bucket is not null && _bucketRegions.TryGetValue(bucket, out var known) ? known : RegionOf(client.Connection);
+            var region = RegionOf(client, bucket);
             S3Signer.Sign(request, client.Connection.User, client.Password ?? string.Empty, region, payloadHash ?? S3Signer.EmptyPayloadHash, DateTime.UtcNow);
             var response = await client.SendAsync(request, ct, headersOnly).ConfigureAwait(false);
             if (attempt == 0 && bucket is { Length: > 0 }

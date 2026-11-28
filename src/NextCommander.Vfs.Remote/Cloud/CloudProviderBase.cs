@@ -161,7 +161,7 @@ public sealed class CloudClient(HttpClient http, CloudSession session)
 /// (the account is a name the user gives; each has its own sign-in), sign-in in the browser on first use, the refresh
 /// token kept in the secret store when "save" is on. Errors of the services become IO exceptions.
 /// </summary>
-public abstract class CloudProviderBase(RemoteHooks hooks) : RemoteProviderBase<CloudClient>(hooks)
+public abstract partial class CloudProviderBase(RemoteHooks hooks) : RemoteProviderBase<CloudClient>(hooks)
 {
     private readonly ConcurrentDictionary<string, CloudSession> _sessions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, HttpClient> _clients = new(StringComparer.Ordinal);

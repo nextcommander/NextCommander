@@ -128,6 +128,12 @@ public sealed class S3OptionsTests : IDisposable
                 Assert.True(upload.State == JobState.Completed, upload.Failure?.ToString() ?? string.Join("; ", upload.Errors.Select(e => e.Message)));
                 var listed = await s3.ListAsync(bucket, CancellationToken.None);
                 Assert.Equal("p.txt", Assert.Single(listed).Name);
+                // a presigned address downloads without the keys
+                var link = await s3.CreateShareLinkAsync(bucket.Combine("p.txt"), TimeSpan.FromHours(1), CancellationToken.None);
+                using (var plain = new HttpClient())
+                {
+                    Assert.Equal("profile", await plain.GetStringAsync(new Uri(link.Url)));
+                }
                 await s3.DeleteAsync(bucket, recursive: true, CancellationToken.None);
                 Assert.Equal(0, asked); // the keys came from the profile
             }
