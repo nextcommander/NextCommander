@@ -164,6 +164,10 @@ F4 yerleşik metin düzenleyiciyi açar; Shift+F4 yeni bir dosya oluşturur.
   - **Panele aktar** tüm sonuçları bir panelde gösterir; orada bunları normal dosyalar gibi kopyalayabilir, taşıyabilir veya silebilirsiniz.
 - **Kayıtlı aramalar:** bir aramayı kaydedin ve daha sonra yeniden çalıştırın.
 - [Dosya indeksi](#file-index) açıkken ad aramaları neredeyse anında yanıtlanır.
+- **Aramayı tarif edin (yapay zekâ)**, yapay zekâ özellikleri açıkken (Yapılandırma > İşlem > Yapay zekâ): aramayı
+  sözle yazın ("son 7 günde değişen 100 MB'tan büyük PDF'ler") ve *Doldur*'a basın. Yalnızca tarif ve bugünün tarihi
+  gönderilir (önce gösterilir, gönderebilir veya iptal edebilirsiniz; klasör adı gönderilmez); yanıt formu doldurur,
+  aranacak klasörler kalır ve arama ancak siz başlattığınızda başlar.
 
 *Komutlar > Ayrı süreçte dosya bul...* (Alt+Shift+F7) siz çalışmaya devam ederken aramayı kendi penceresinde çalıştırır.
 
@@ -265,6 +269,9 @@ altındaki dosyaları.
 - **Karşılaştır** (F5) kaydedilmemiş bir şey yokken dosyaları yeniden okur, aksi hâlde metinleri şu anki hâlleriyle karşılaştırır.
 - *⋯* menüsü farkları bir **yama** (birleşik fark: sol dosya eski, sağ dosya
   yeni) veya **HTML raporu** (yan yana, değişen karakterler işaretli) olarak kaydeder.
+- Yapay zekâ özellikleri açıkken *⋯* menüsündeki **Farkları açıkla (yapay zekâ)** farkları iki dosya adıyla birlikte
+  yama olarak gönderir (önce gösterilir, gönderebilir veya iptal edebilirsiniz) ve neyin değiştiğini, neden önemli
+  olduğunu sade bir dille söyler.
 - Durum satırı iki dosyanın satır sayısını, imlecin satır ve sütununu, dili ve
   kodlamayı gösterir. Esc pencereyi (veya aramayı) kapatır.
 - **İkili dosyalar** yan yana hex dökümü olarak gösterilir: iki tarafta aynı ofsette satır başına 16 bayt, farklı

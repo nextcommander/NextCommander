@@ -12,7 +12,7 @@ namespace NextCommander.Core.Ai;
 /// options, and a connection error is explained in plain words. Each builds the request (what leaves the computer is
 /// only <see cref="AiRequest.User"/>, shown before it is sent) and reads the answer.
 /// </summary>
-public static class AiTasks
+public static partial class AiTasks
 {
     /// <summary>The language the answer should be in ("Turkish", "English" ...), from the program's language.</summary>
     public static string LanguageName(string code) =>

@@ -220,6 +220,7 @@ public static class MenuIcons
         ["compare.options"] = new("MiCompare", Blue, "OvCheck", Green),
         ["compare.nextfile"] = new("MiDoc", Blue, "OvArrowDown", Green),
         ["compare.patch"] = new("MiDoc", Orange, "OvPlus", Green),
+        ["compare.explain"] = new("MiStar", Blue),
         ["compare.report"] = new("MiGlobe", Blue, "OvArrowDown", Green),
         ["sync.exportpatch"] = new("MiDoc", Orange, "OvArrowDown", Green),
         ["nc_ApplyPatch"] = new("MiDoc", Orange, "OvCheck", Green),

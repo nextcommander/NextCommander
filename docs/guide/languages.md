@@ -30,7 +30,10 @@ Some of the flags the list can show:
    *Italiano*). To improve a translation, choose that language instead.
 3. Every text of NextCommander is listed in English on the left with a box for the translation on the right.
    **Search** finds a text, and **Only texts not translated yet** hides the ones done. The count shows how many
-   texts are translated.
+   texts are translated. While the AI features are on (Configuration > Operation > AI), **Suggest translations (AI)**
+   sends the next 40 texts not translated yet (of those shown) with a few translated ones for the terms (shown first,
+   to send or to cancel); the suggestions that keep every placeholder fill the empty boxes, marked *AI suggestion*,
+   and **Only the suggestions** lists them to be checked before you save.
 4. Click **Save**. The language is chosen on the Language page; click Apply.
 
 The translation is saved as `languages/<code>.json` in the [settings folder](settings-folder.md). A language you

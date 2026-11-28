@@ -84,6 +84,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _store = store;
         _dialogs = dialogs;
         Ai = new AiService(settings, dialogs) { LoadKey = LoadAiKeyAsync };
+        Views.Dialogs.LanguageEditorDialog.Ai = Ai;
         _jobs = jobs;
         _frequent = new FrequentDirectories(settings.FrequentDirectories) { MaxEntries = settings.FrequentMaxSaved };
         LoadIgnoreListFile();
