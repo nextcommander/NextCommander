@@ -40,6 +40,12 @@ public sealed class UpdateCheckerTests
         Assert.Null(await UpdateChecker.CheckAsync(address, new Version(1, 1), newer, CancellationToken.None));
         Assert.Null(await UpdateChecker.CheckAsync(address, new Version(1, 2, 0, 0), newer, CancellationToken.None));
 
+        // the project's GitHub releases: the tag "v26.11.500" against the program's 26.11.488 (the numeric version, no leading zeros)
+        using var github = new HttpClient(new FixedResponse(HttpStatusCode.OK, """{ "tag_name": "v26.11.500", "html_url": "https://github.com/nextcommander/NextCommander/releases/tag/v26.11.500" }"""));
+        var release = await UpdateChecker.CheckAsync(new Uri(NextCommander.Core.Config.AppSettings.DefaultUpdateCheckUrl), new Version(26, 11, 488), github, CancellationToken.None);
+        Assert.Equal(new Version(26, 11, 500, 0), release!.Version); // versions are compared with four parts
+        Assert.Null(await UpdateChecker.CheckAsync(new Uri(NextCommander.Core.Config.AppSettings.DefaultUpdateCheckUrl), new Version(26, 12, 0), github, CancellationToken.None));
+
         using var failing = new HttpClient(new FixedResponse(HttpStatusCode.NotFound, ""));
         await Assert.ThrowsAsync<IOException>(() => UpdateChecker.CheckAsync(address, new Version(1, 0), failing, CancellationToken.None));
         using var garbage = new HttpClient(new FixedResponse(HttpStatusCode.OK, "<html>"));

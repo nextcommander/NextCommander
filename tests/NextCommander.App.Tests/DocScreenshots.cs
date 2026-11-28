@@ -311,7 +311,7 @@ public sealed class DocScreenshots
 
     private async Task<(MainWindow Window, MainWindowViewModel Vm)> OpenAsync(string left, string right, Action<AppSettings>? configure = null)
     {
-        var settings = new AppSettings();
+        var settings = new AppSettings { CheckUpdatesOnStart = false }; // no update question over the screenshots
         settings.Left.Path = left;
         settings.Right.Path = right;
         configure?.Invoke(settings);

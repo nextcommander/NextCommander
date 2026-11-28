@@ -141,7 +141,8 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 
 ## Download and start
 
-Packages are made for each platform; see the Releases page.
+Packages are made for each platform; see the Releases page. NextCommander checks that page once a day at start
+and says when a newer version is published (Configuration > Operation > Updates; Help > Check for updates).
 
 - **Windows:** a setup program (`-setup.exe`), a zip and a portable zip. The setup program installs for your user
   without administrator rights (or for all users, if you choose), adds a Start menu entry, optionally a desktop icon

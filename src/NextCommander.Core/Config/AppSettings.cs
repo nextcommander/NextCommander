@@ -500,8 +500,8 @@ public sealed class AppSettings
     /// the settings. 6: the saved connections menu next to the connection manager. 7: the connection manager's button
     /// has the saved connections itself; the plugins' button in place of the connections menu. 8: icons on the folder
     /// tabs (a plain folder's too) are on. 9: no system terminal button. 10: "show hidden files on FTP" belongs to each
-    /// FTP connection.</summary>
-    public const int CurrentSettingsVersion = 10;
+    /// FTP connection. 11: the update check of the project's GitHub releases, once a day at start.</summary>
+    public const int CurrentSettingsVersion = 11;
 
     /// <summary>Default changes for files written by older versions.</summary>
     public void Upgrade()
@@ -534,6 +534,15 @@ public sealed class AppSettings
             foreach (var connection in Connections.Where(c => c.Protocol is RemoteProtocol.Ftp or RemoteProtocol.FtpsExplicit or RemoteProtocol.FtpsImplicit))
             {
                 connection.FtpShowHidden = false;
+            }
+        }
+        if (SettingsVersion < 11)
+        {
+            // the project's releases checked by default (user's request, 28 November 2026); an address of the user's own stays
+            if (string.IsNullOrWhiteSpace(UpdateCheckUrl))
+            {
+                UpdateCheckUrl = DefaultUpdateCheckUrl;
+                CheckUpdatesOnStart = true; // it could do nothing without an address
             }
         }
         FtpShowHidden = null;
@@ -1228,11 +1237,14 @@ public sealed class AppSettings
     /// <summary>Text files up to this size open in the full text view (selection, highlighting); larger ones in the streaming view.</summary>
     public long ListerMaxTextBytes { get; set; } = 16L * 1024 * 1024;
 
+    /// <summary>The project's own GitHub releases (user's request, 28 November 2026): the default update check address.</summary>
+    public const string DefaultUpdateCheckUrl = "https://api.github.com/repos/nextcommander/NextCommander/releases/latest";
+
     /// <summary>Update check address (manifest JSON or GitHub releases/latest); empty: never checked.</summary>
-    public string UpdateCheckUrl { get; set; } = string.Empty;
+    public string UpdateCheckUrl { get; set; } = DefaultUpdateCheckUrl;
 
     /// <summary>Check <see cref="UpdateCheckUrl"/> once a day at startup.</summary>
-    public bool CheckUpdatesOnStart { get; set; }
+    public bool CheckUpdatesOnStart { get; set; } = true;
 
     /// <summary>Last automatic update check (UTC).</summary>
     public DateTime? LastUpdateCheck { get; set; }
