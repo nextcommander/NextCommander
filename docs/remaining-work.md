@@ -247,6 +247,9 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 
 ## Other
 - [x] New application icon (dark package) verified on Windows (exe, window, taskbar; the old icon came from Windows' icon cache).
+- [x] The taskbar showed Windows' default icon while the window was open (user's report, 28 November 2026): from the one
+  256 px PNG Avalonia made a single 171 x 170 icon at 150 %, which the taskbar did not take. Every window now gets the
+  .ico with all its sizes on Windows (`App.LoadAppIcon`, a style for every Window): 48 / 24 px at 150 %, measured.
 - [-] Master password lock with Windows Hello / Touch ID — not planned (user's decision, 20 November 2026; it would need a separate Windows-specific build target of the application).
 - [x] plocate tried in a real environment (WSL Ubuntu 24.04, plocate 1.1.19): indexed search results match a folder scan. With several masks (`*.bin *.txt`) nothing was returned because plocate combines patterns with AND; each pattern is now a separate query.
 - [x] The application's own file index (Settings > Operation > File index): fast search, duplicate files and folder size without Everything / plocate / Spotlight; search in ~1 million files takes 20–80 ms.

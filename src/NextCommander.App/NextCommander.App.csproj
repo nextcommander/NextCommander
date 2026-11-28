@@ -40,6 +40,7 @@
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\NextCommander.png" />
+    <AvaloniaResource Include="Assets\NextCommander.ico" />
     <EmbeddedResource Include="Localization\*.json" LogicalName="NextCommander.App.Localization.%(Filename).json" />
     <!-- Language and color theme files next to the program: users can add or edit them (see README) -->
     <None Include="Localization\*.json" Link="Languages\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

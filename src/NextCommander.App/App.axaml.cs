@@ -22,7 +22,22 @@ public partial class App : Application
 {
     public IServiceProvider? Services { get; private set; }
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        // every window (and its subclasses): a style, since Window.Icon's default cannot be overridden once more
+        Styles.Add(new Style(x => x.Is<Window>()) { Setters = { new Setter(Window.IconProperty, LoadAppIcon()) } });
+    }
+
+    /// <summary>
+    /// The program's icon for every window (user's report, 28 November 2026). On Windows the .ico with every size
+    /// (16 ... 256): from the one 256 px PNG Avalonia made a single icon at the screen's scale (171 × 170 at 150 %),
+    /// which the taskbar did not take and showed its default icon instead. Elsewhere the PNG.
+    /// </summary>
+    internal static WindowIcon LoadAppIcon() =>
+        new(Avalonia.Platform.AssetLoader.Open(new Uri(OperatingSystem.IsWindows()
+            ? "avares://NextCommander/Assets/NextCommander.ico"
+            : "avares://NextCommander/Assets/NextCommander.png")));
 
     public override void OnFrameworkInitializationCompleted()
     {
