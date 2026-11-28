@@ -323,17 +323,18 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   Linux udisks, macOS hdiutil; `Platform/DiskImages`). Tried on Windows with a real mount (`FM_TEST_MOUNT=1`); the
   Linux and macOS commands are tested with recorded output, to be tried on those systems.
 - [x] Other images DiscUtils reads: VHD / VHDX / VMDK / VDI / DMG as the disk image plugin (read-only, 22 November 2026); Windows mounts .vhd / .vhdx.
-- [ ] Disk image plugin and Windows mounting of .vhd / .vhdx (consent dialog, drive letters) to be tried with real
-  virtual machine disks; tested with disks made by DiscUtils.
+- [x] Disk image plugin and Windows mounting of .vhd / .vhdx (consent dialog, drive letters): tried by the user with
+  real disks (28 November 2026): they work. Tested with disks made by DiscUtils too.
 
 ## Shipped plugins (22 November 2026)
 - [x] Plugin settings drawn by the program (`IConfigurablePlugin`): **Configure...** in the plugins window tried by
   the user on Windows (22 November 2026).
 - [x] Secret settings (`PluginSettingKind.Secret`, password store): the GitHub / GitLab repositories plugin keeps its
   access tokens as secrets (25 November 2026).
-- [ ] GitHub / GitLab repositories plugin to be tried in the app: a token typed in the settings and used, a private
-  repository, GitHub Enterprise / a self-hosted GitLab, Open in browser and Clone on Linux / macOS. Tested with fake
-  APIs and the public github.com (`FM_TEST_GITHUB=1`).
+- [x] GitHub / GitLab repositories plugin: tokens typed in the settings and used, tried by the user in the app
+  (28 November 2026): they work.
+- [ ] GitHub / GitLab repositories plugin still to be tried: a private repository, GitHub Enterprise / a self-hosted
+  GitLab, Open in browser and Clone on Linux / macOS. Tested with fake APIs and the public github.com (`FM_TEST_GITHUB=1`).
 - [x] Docker: volumes tried by the user on Windows (22 November 2026). Containers, files in and out, a stopped
   container (read-only through docker cp) and the container menu are tested against a real Docker (`FM_TEST_DOCKER=1`).
 - [x] Docker: the container menu (start / stop / restart / pause / resume) and a stopped container tried by the user
