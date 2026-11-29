@@ -81,7 +81,9 @@ shown:
 
 - **Up / Down, Page Up / Page Down, Home / End** move the cursor.
 - **Enter** opens the folder (or archive) under the cursor, or opens a file with its program.
-- **Backspace** or **Ctrl+Page Up** goes to the parent folder; **Ctrl+Backspace** goes to the root.
+- **Backspace** or **Ctrl+Page Up** goes to the parent folder; **Ctrl+Backspace** goes to the root. The two buttons
+  after the hotlist and the folder history at the end of the path row do the same for their panel: the arrow up to a
+  bar goes to the root ("\"), the turning arrow to the parent folder ("..").
 - **Tab** switches to the other panel.
 - **Alt+Left / Alt+Right** go back and forward; **Alt+Down** shows the folder history, and
   **Alt+Shift+Down** your most frequently used folders.
