@@ -28,10 +28,10 @@ public sealed class PathRowButtonsTests : IDisposable
         var buttons = ((StackPanel)left.ParentButton.Parent!).Children.OfType<Button>().ToList();
         Assert.Equal(buttons.IndexOf(left.RootButton) + 1, buttons.IndexOf(left.ParentButton));
         Assert.True(buttons.IndexOf(left.RootButton) > buttons.FindIndex(b => Equals(b.Tag, "nc_DirectoryHistory")));
-        // the icon pack's glyphs made of "\\" and "..", in the size of the history's icon
+        // the icon pack's glyphs made of "\\" and "..", a little smaller than the history's icon
         var history = buttons.Single(b => Equals(b.Tag, "nc_DirectoryHistory"));
         Assert.Equal(("path.root", "path.parent"), (left.RootButton.Tag, left.ParentButton.Tag));
-        Assert.Equal(((Viewbox)history.Content!).Width, Assert.IsType<Viewbox>(left.RootButton.Content).Width);
+        Assert.True(Assert.IsType<Viewbox>(left.RootButton.Content).Width < ((Viewbox)history.Content!).Width);
         Assert.IsType<Viewbox>(left.ParentButton.Content);
         if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } dir)
         {
