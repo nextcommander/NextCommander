@@ -148,6 +148,9 @@ G["MiHammer"] = j(bar(7.6, 1.6, 14.4, 8.4, 3.6), bar(1.8, 14.2, 10.2, 5.8, 2))
 G["MiStacked"] = j(ring_rect(1, 1.5, 14, 13, 1.3), rect(2.3, 7.35, 11.4, 1.3))
 G["MiComments"] = j(doc(2.5, 1, 11, 14), rect(5, 5.5, 6, 1.1), rect(5, 8, 6, 1.1), rect(5, 10.5, 4, 1.1))
 G["MiCheckMark"] = G["MiCheck"]
+# the path row's root and parent buttons, made of their characters "\" and ".." (user's request, 29 November 2026)
+G["MiRootSlash"] = j(poly([(1.8, 1.2), (6.1, 1.2), (14.2, 14.8), (9.9, 14.8)]))
+G["MiDotDot"] = j(circle(4.2, 11.4, 2.2), circle(11.8, 11.4, 2.2))
 
 # Overlays: drawn in the bottom-right quadrant; the base glyph is cut out around them (halo).
 O = {}

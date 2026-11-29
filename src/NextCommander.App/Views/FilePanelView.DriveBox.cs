@@ -26,16 +26,13 @@ public partial class FilePanelView
     public IReadOnlyList<DriveItem> DriveBoxEntries =>
         [.. DriveList.Items.OfType<ListBoxItem>().Select(i => i.DataContext).OfType<DriveItem>()];
 
-    /// <summary>A button of the path row's end that takes this panel somewhere: its icon drawn here, in the text color.</summary>
-    private Button PathJumpButton(string name, string tip, string geometry, Func<ViewModels.PanelViewModel, Task> go)
+    /// <summary>
+    /// A button of the path row's end that takes this panel somewhere; its icon (<paramref name="icon"/>, a key of
+    /// <see cref="Services.MenuIcons"/>) is set with the hotlist's and the history's, in their size and colors.
+    /// </summary>
+    private Button PathJumpButton(string name, string tip, string icon, Func<ViewModels.PanelViewModel, Task> go)
     {
-        var path = new Avalonia.Controls.Shapes.Path
-        {
-            Data = Geometry.Parse(geometry), StrokeThickness = 1.6, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round,
-            Stretch = Stretch.Uniform, Width = 14, Height = 14,
-        };
-        path[!Avalonia.Controls.Shapes.Shape.StrokeProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SystemControlForegroundBaseHighBrush");
-        var button = new Button { Name = name, Content = path, Focusable = false, Classes = { "pathbtn", "pathend", "drawn" } };
+        var button = new Button { Name = name, Tag = icon, Focusable = false, Classes = { "pathbtn", "pathend" } };
         ToolTip.SetTip(button, tip);
         Avalonia.Automation.AutomationProperties.SetName(button, tip);
         button.Click += async (_, _) =>
@@ -70,17 +67,15 @@ public partial class FilePanelView
             PathEndButtons.Children.Add(button);
         }
         // beside the history: the root ("\") and the parent ("..") of the folder shown (user's request, 29 November 2026)
-        PathEndButtons.Children.Add(PathJumpButton("RootButton", "Root folder (Ctrl+Backspace)",
-            "M3 2.5h10M8 14V5.5M4.5 9 8 5.5 11.5 9", panel => panel.GoToRootAsync()));
-        PathEndButtons.Children.Add(PathJumpButton("ParentButton", "Parent folder (Ctrl+PageUp)",
-            "M13 13.5H7a3 3 0 0 1-3-3V3M1.5 5.5 4 3 6.5 5.5", panel => panel.GoUpAsync()));
+        PathEndButtons.Children.Add(PathJumpButton("RootButton", "Root folder (Ctrl+Backspace)", "path.root", panel => panel.GoToRootAsync()));
+        PathEndButtons.Children.Add(PathJumpButton("ParentButton", "Parent folder (Ctrl+PageUp)", "path.parent", panel => panel.GoUpAsync()));
         void SetPathEndIcons()
         {
-            foreach (var button in PathEndButtons.Children.OfType<Button>().Where(b => !b.Classes.Contains("drawn")))
+            foreach (var button in PathEndButtons.Children.OfType<Button>())
             {
                 button.Content = button.Tag is string command && Services.MenuIcons.Create(command) is { } icon
                     ? new Viewbox { Width = 16, Height = 16, Child = icon }
-                    : Equals(button.Tag, "nc_DirectoryHotlist") ? "*" : "▾";
+                    : button.Tag switch { "nc_DirectoryHotlist" => "*", "path.root" => "\\", "path.parent" => "..", _ => "▾" };
             }
         }
         SetPathEndIcons();
