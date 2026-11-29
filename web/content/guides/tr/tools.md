@@ -457,6 +457,10 @@ orada odaktayken Ctrl+` onu gizler (kabuk çalışmaya devam eder).
 - **Parçacıklar ▾** kayıtlı komutlarınızı listeler: bir tık birini etkin sekmeye yazar (Enter ile, ya da *Ardından Enter'a bas* kapalıysa
   satırı bitirmeniz için satırda bırakılır; *Hepsine yaz* ile işaretli her sekmeye). *Kayıtlı komutları düzenle...*
   listeyi Yapılandırma penceresinin *Çeşitli* sayfasında açar (menüdeki ad, komut, Enter).
+- **AI ▾** (yapay zekâ özellikleri açıkken): *Komut öner...* tarifinizden sekmenin kabuğu için bir komut ister (önce
+  gösterilir; yol gönderilmez) ve kabul ettiğinizi kontrol edip çalıştırmanız için sekmeye Enter'sız yazar; *Çıktıyı
+  açıkla* sekmenin çıktısının sonunu gönderir (önce gösterilir) ve son hatanın ne anlama geldiğini, neyin denenebileceğini
+  söyler.
 - **İzle** (bir SSH sekmesi) sunucusunun işlemci, bellek ve kök disk kullanımını, ağ hızlarını, yükü
   ve çalışma süresini gösteren bir çubuk gösterir; oturumun oturum açma bilgisiyle ikinci bir SSH bağlantısı üzerinden her 3 saniyede okunur (Linux sunucuları:
   /proc okunur; diğerleri sayaç olmadığını söyler). Her SSH sekmesinin kendi çubuğu vardır; çubuk etkin sekmeyi izler.

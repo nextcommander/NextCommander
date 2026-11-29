@@ -291,6 +291,10 @@ Shift+Enter onu açık kalan bir terminal penceresinde çalıştırır.
 - Tab dosya ve klasör adlarını tamamlar.
 - Ctrl+Enter imlecin altındaki adı komut satırına ekler, Ctrl+Shift+Enter tam yolu ekler.
 - Satırın sonundaki ok (veya Alt+F8) son komutlarınızı listeler.
+- Yapay zekâ özellikleri açıkken (Yapılandırma > İşlem > Yapay zekâ) `? ne istediğiniz` + Enter (veya *Komutlar > Komut
+  öner (yapay zekâ)...*) bir komut ister: tarifiniz, kabuk, sistem ve NextCommander'ın kendi komutları gönderilir (önce
+  gösterilir; klasör veya dosya adı gönderilmez). Öneri, bir kabuk komutu ya da `nc_SelectAll, nc_Copy` gibi bir zincir,
+  kontrol edip düzenlemeniz için bir pencerede açılır, sonra komut satırına konur; ancak Enter'a bastığınızda çalışır.
 - Sondaki terminal düğmesi [dahili terminali](tools.md#built-in-terminal) panellerin altında açar (Ctrl+`
   onu kendi sekmesiyle bir sayfa olarak açar).
 

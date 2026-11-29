@@ -539,6 +539,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// </summary>
     public void ApplyOperationSettings()
     {
+        OnPropertyChanged(nameof(AiOffered));
         var proxy = _settings.GetProxyOptions();
         if (proxy != NextCommander.Core.Net.WebProxyConfig.Current)
         {
@@ -1088,7 +1089,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         var text = CommandLineText.Trim();
         _completions = null;
-        if (text.Length == 0)
+        if (text.Length == 0 || await SuggestFromCommandLineAsync(text))
         {
             return;
         }
@@ -1577,6 +1578,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_AddButton", "Add button to button bar", _ => AddButtonAsync(null));
         c.Register("nc_AddUserCommand", "Add user command (uc_)", _ => AddUserCommandAsync());
         c.Register("nc_CommandPalette", "Command palette", () => CommandPaletteRequested?.Invoke(this, EventArgs.Empty));
+        c.Register("nc_SuggestCommand", "Suggest a command (AI)", SuggestCommandAsync);
         c.Register("nc_Undo", "Undo the last file operation", _ => UndoAsync());
     }
 

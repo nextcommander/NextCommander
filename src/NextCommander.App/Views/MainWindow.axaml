@@ -125,6 +125,7 @@
         <Separator />
         <MenuItem Header="Open command prompt window" InputGesture="Ctrl+Alt+T" Command="{Binding RunCommandCommand}" CommandParameter="nc_ExecuteTerminal" />
         <MenuItem Header="Internal terminal" InputGesture="Ctrl+OemTilde" Command="{Binding RunCommandCommand}" CommandParameter="nc_ToggleTerminal" />
+        <MenuItem Header="Suggest a command (AI)..." IsVisible="{Binding AiOffered}" Command="{Binding RunCommandCommand}" CommandParameter="nc_SuggestCommand" />
         <Separator />
         <MenuItem Header="Branch View (with subfolders)" InputGesture="Ctrl+B" Command="{Binding RunCommandCommand}" CommandParameter="nc_DirBranch" />
         <MenuItem Header="Open Desktop folder" Command="{Binding RunCommandCommand}" CommandParameter="nc_OpenDesktop" />

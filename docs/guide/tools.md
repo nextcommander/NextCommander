@@ -460,6 +460,10 @@ instead; while it has the focus there, Ctrl+` hides it (the shell keeps running)
 - **Snippets ▾** lists your saved commands: a click types one into the active tab (with Enter, or left on the line
   to finish when *Press Enter after it* is off; with *Type in all* into every checked tab). *Edit saved commands...*
   opens the list on the *Misc.* page of the Configuration window (name in the menu, command, Enter).
+- **AI ▾** (while the AI features are on): *Suggest a command...* asks for a command for the tab's shell from your
+  description (shown first; no paths) and types the one you accept into the tab without Enter, for you to check and
+  run; *Explain the output* sends the end of the tab's output (shown first) and says what the last error means and
+  what to try.
 - **Monitor** (an SSH tab) shows a bar with its server's CPU, memory and root disk use, the network rates, the load
   and the uptime, read every 3 seconds over a second SSH connection with the session's login (Linux servers: it reads
   /proc; others say there are no counters). Each SSH tab has its own; the bar follows the active tab.

@@ -70,6 +70,9 @@ public interface IDialogService
     /// <summary>An AI's answer with what it used.</summary>
     Task ShowAiAnswerAsync(string title, NextCommander.Core.Ai.AiAnswer answer);
 
+    /// <summary>A suggested command, editable, with what it does; returns the command to use (put on the command line or typed), null: cancelled.</summary>
+    Task<string?> ChooseAiCommandAsync(string command, string explanation, NextCommander.Core.Ai.AiAnswer answer, string useText);
+
     /// <summary>Text input. <paramref name="selectBaseName"/> selects the name without extension.</summary>
     Task<string?> PromptAsync(string title, string message, string initialText, bool selectBaseName = false);
 

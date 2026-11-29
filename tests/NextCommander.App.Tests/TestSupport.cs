@@ -177,6 +177,17 @@ internal sealed class FakeDialogs : IDialogService
         return Task.FromResult(AiSendAnswer);
     }
 
+    /// <summary>ChooseAiCommandAsync: the commands offered (command, explanation, button) and the answer (default: the command as offered).</summary>
+    public List<(string Command, string Explanation, string UseText)> AiCommands { get; } = [];
+
+    public Func<string, string?> AiCommandAnswer { get; set; } = command => command;
+
+    public Task<string?> ChooseAiCommandAsync(string command, string explanation, NextCommander.Core.Ai.AiAnswer answer, string useText)
+    {
+        AiCommands.Add((command, explanation, useText));
+        return Task.FromResult(AiCommandAnswer(command));
+    }
+
     public Task ShowAiAnswerAsync(string title, NextCommander.Core.Ai.AiAnswer answer)
     {
         AiAnswers.Add(answer);

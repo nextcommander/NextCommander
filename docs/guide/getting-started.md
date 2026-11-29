@@ -285,6 +285,11 @@ folder; Shift+Enter runs it in a terminal window that stays open.
 - Tab completes file and folder names.
 - Ctrl+Enter adds the name under the cursor to the command line, Ctrl+Shift+Enter adds the full path.
 - The arrow at the end of the line (or Alt+F8) lists your last commands.
+- While the AI features are on (Configuration > Operation > AI), `? what you want` + Enter (or *Commands > Suggest a
+  command (AI)...*) asks for a command: your description, the shell, the system and NextCommander's own commands are
+  sent (shown first; no folder or file names). The suggestion, a shell command or a chain such as
+  `nc_SelectAll, nc_Copy`, opens in a window to check and edit, then goes on the command line; it runs only when you
+  press Enter.
 - The terminal button at the end opens the [built-in terminal](tools.md#built-in-terminal) below the panels (Ctrl+`
   opens it as a page with its tab).
 

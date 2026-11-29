@@ -1615,6 +1615,16 @@ public partial class MainWindow : Window
             _terminal.FilesRequested += (_, e) => _ = _vm.OpenSshFilesAsync(e.Connection, e.Folder);
             _terminal.UploadRequested += (_, drop) => _ = _vm.UploadToSshAsync(drop);
             _terminal.Snippets = () => _vm.Settings.TerminalSnippets;
+            _terminal.Ai = _vm.Ai;
+            _terminal.AiDialogs = _vm.Tools.Dialogs;
+            _terminal.RefreshAi();
+            _vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ViewModels.MainWindowViewModel.AiOffered))
+                {
+                    _terminal?.RefreshAi();
+                }
+            };
             _terminal.ProbeFactory = c => new NextCommander.Vfs.Remote.SshServerProbe(c.Clone(), _vm.Remote?.Hooks ?? new NextCommander.Vfs.Remote.RemoteHooks());
             _terminal.EditSnippetsRequested += (_, _) => _ = _vm.EditTerminalSnippetsAsync();
             _terminal.LogFolderRequested += (_, folder) =>
