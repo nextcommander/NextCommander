@@ -73,8 +73,10 @@ public partial class FilePanelView
         {
             foreach (var button in PathEndButtons.Children.OfType<Button>())
             {
+                // "\" and ".." a little smaller than the history and hotlist icons (user's request, 29 November 2026)
+                var size = button.Tag is "path.root" or "path.parent" ? 13 : 16;
                 button.Content = button.Tag is string command && Services.MenuIcons.Create(command) is { } icon
-                    ? new Viewbox { Width = 16, Height = 16, Child = icon }
+                    ? new Viewbox { Width = size, Height = size, Child = icon }
                     : button.Tag switch { "nc_DirectoryHotlist" => "*", "path.root" => "\\", "path.parent" => "..", _ => "▾" };
             }
         }
