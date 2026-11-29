@@ -515,6 +515,16 @@ Commands and help:
 - [ ] To be tried by the user: these with a real Claude API key and a local Ollama model (cmd, PowerShell, bash).
 - [ ] Settings search in plain words ("dark theme", "deleted files not to the Recycle Bin") goes to the setting.
 - [ ] Help: answer "how do I ..." questions from the user guide (docs/guide).
+- [x] The assistant after the user's main-window template (29 November 2026): a panel at the right (Ctrl+Shift+I), the
+  bottom bar's Ask / Command switch (Ctrl+K), requests in words become plans (select, go, sort, view, biggest, free
+  space, older versions, compare, new folder, delete to the Recycle Bin, move, copy, zip, rename, undo); changes are
+  shown in a card, marked in the panel, run after the user agrees and undone from the card; only folder paths and the
+  active folder's names, sizes and dates are sent (`MainWindowViewModel.Assistant.cs`, `Views/AssistantPanel`,
+  `Views/MainWindow.Assistant.cs`, `Core/Ai/AssistantPlan.cs`, `AiTasks.Assistant`).
+- [ ] The assistant: voice input (the template's microphone, Ctrl+Space) — left out at the user's choice: Claude and
+  Ollama take no audio; the options are Windows' speech recognition (Windows only) or a local Whisper model.
+- [ ] To be tried by the user: the assistant with a real Claude API key and a local Ollama model (English and Turkish
+  requests).
 - [ ] Theme editor: a theme from a description ("navy, high-contrast dark theme"); the readability checks are there.
 
 Design rules (to keep with the project's rules):

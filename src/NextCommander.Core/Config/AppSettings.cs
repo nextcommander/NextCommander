@@ -1144,6 +1144,12 @@ public sealed class AppSettings
     /// <summary>The Ollama model (a name pulled with "ollama pull").</summary>
     public string AiOllamaModel { get; set; } = string.Empty;
 
+    /// <summary>The assistant asks before every change to files (default), or only before deleting, moving and overwriting.</summary>
+    public bool AiAssistantAsksEveryChange { get; set; } = true;
+
+    /// <summary>The files a request of the assistant will touch are marked in the panel before it runs.</summary>
+    public bool AiAssistantPreview { get; set; } = true;
+
     /// <summary>A Claude API key typed in the settings window, on its way to the password store (never in settings.json).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? AiApiKeyChange { get; set; }

@@ -13,8 +13,12 @@ namespace NextCommander.App.Views.Dialogs;
 /// </summary>
 public sealed partial class LanguageEditorDialog
 {
-    /// <summary>The AI service (set by the main window); null or off: no button.</summary>
-    public static AiService? Ai { get; set; }
+    /// <summary>The AI service (the main window's, <see cref="AiService.Shared"/>); null or off: no button.</summary>
+    public static AiService? Ai
+    {
+        get => AiService.Shared;
+        set => AiService.Shared = value;
+    }
 
     private readonly HashSet<string> _suggested = new(StringComparer.Ordinal);
     private Button? _suggest;

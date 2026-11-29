@@ -293,6 +293,26 @@ folder; Shift+Enter runs it in a terminal window that stays open.
 - The terminal button at the end opens the [built-in terminal](tools.md#built-in-terminal) below the panels (Ctrl+`
   opens it as a page with its tab).
 
+## The assistant (AI)
+
+While the AI features are on (Configuration > Operation > AI), the assistant does what you ask in your own words, in
+any language: "select installers older than a year", "move the selected files to the other panel", "zip these as
+backup.zip", "what are the biggest files here?", "rename: replace spaces with dashes", "go to the Downloads folder".
+
+- **Ctrl+K** (or **Ask** at the start of the bottom bar) turns the command line into the assistant's box; a chip shows
+  the folder and how many files are selected. **Command** switches back. **Ctrl+Shift+I** (*Commands > Assistant (AI)*)
+  shows or hides its panel at the right.
+- Only the two panels' folders and the active folder's names, sizes and dates are sent (shown first, to send or to
+  cancel) — never contents. The program then finds the files itself.
+- A change (new folder, delete to the Recycle Bin, move, copy, zip, rename) is shown in a card first: what is
+  understood (each condition can be taken away with its ×), the files (a rename shows old and new names), notes such
+  as files that would be replaced, and the files are marked in the panel. **Enter** (or the card's button) runs it,
+  **Esc** cancels it, *Change request* puts the request back to edit. A card's **Undo** reverts the change.
+- Selecting, the biggest files, older versions of the same program, comparing the two panels, sorting, the view and
+  free space need no confirmation; their cards offer what can be done next (Copy..., Move..., Zip..., Delete...).
+- Configuration > Operation > AI > *Assistant*: ask before every change (default) or only before deleting, moving
+  and replacing; mark the files in the panels before a change runs.
+
 ## Opening files from outside
 
 You can start NextCommander with a folder or a file: `NextCommander C:\Projects` or

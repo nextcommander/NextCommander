@@ -97,6 +97,8 @@ public sealed class HotkeyMap
         ["Ctrl+Tab"] = "nc_SwitchToNextTab",
         ["Ctrl+Shift+Tab"] = "nc_SwitchToPreviousTab",
         ["Ctrl+Shift+A"] = "nc_ShowTabList",
+        ["Ctrl+Shift+I"] = "nc_ToggleAssistant",
+        ["Ctrl+K"] = "nc_AskAssistant",
         ["Ctrl+D1"] = "nc_SrcActivateTab1",
         ["Ctrl+D2"] = "nc_SrcActivateTab2",
         ["Ctrl+D3"] = "nc_SrcActivateTab3",

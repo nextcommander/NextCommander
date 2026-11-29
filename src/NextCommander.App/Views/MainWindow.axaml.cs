@@ -332,6 +332,7 @@ public partial class MainWindow : Window
         _vm.CommandLineHistoryRequested += (_, _) => ShowCommandHistory();
         _vm.TerminalToggleRequested += (_, _) => ToggleTerminalPage();
         WireWorkspaces();
+        WireAssistant();
         _vm.PaneFocusRequested += (_, _) => ActiveView.FocusList();
         _vm.CommandPaletteRequested += (_, _) => OpenCommandPalette();
         _vm.TerminalMaximizeRequested += (_, _) => ToggleTerminalMaximized();
@@ -1491,7 +1492,8 @@ public partial class MainWindow : Window
     private bool RunsInTerminal(string commandLine)
     {
         var text = commandLine.Trim();
-        if (text.Length == 0 || _vm is null || _vm.Commands.IsCommand(text))
+        if (text.Length == 0 || _vm is null || _vm.Commands.IsCommand(text)
+            || (_vm.Ai.Enabled && text.StartsWith('?'))) // "? description": a suggested command, not a shell line
         {
             return false;
         }
@@ -1822,6 +1824,10 @@ public partial class MainWindow : Window
     private async void OnCommandLineKeyDown(object? sender, KeyEventArgs e)
     {
         if (_vm is null)
+        {
+            return;
+        }
+        if (await AssistantKeyAsync(e))
         {
             return;
         }
