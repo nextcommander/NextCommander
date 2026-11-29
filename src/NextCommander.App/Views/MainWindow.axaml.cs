@@ -1827,10 +1827,6 @@ public partial class MainWindow : Window
         {
             return;
         }
-        if (await AssistantKeyAsync(e))
-        {
-            return;
-        }
         var history = _vm.Settings.CommandLineHistory;
         switch (e.Key)
         {

@@ -56,7 +56,7 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
   the language editor, build output and caches pointed out in Folder sizes and Duplicate files, the risks of a
   synchronize plan summed up, a command from a description (`? ...` on the command line, the terminal's AI menu)
   and a terminal's error explained, a file summarized, translated or asked about in the Lister and a picture described, and an assistant that does what
-  you ask in words (Ctrl+K): it shows each change in a card and the panel, runs it after you agree and can undo it. What would be sent is always shown first.
+  you ask in words (a panel with its own prompt box and history, Ctrl+K): it shows each change in a card and the panel, runs it after you agree and can undo it. What would be sent is always shown first.
 
 ### Archives
 - Open zip, 7z, rar, tar and other archives, and .iso disc images, like folders; change zip files in place.

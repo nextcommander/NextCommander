@@ -540,6 +540,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public void ApplyOperationSettings()
     {
         OnPropertyChanged(nameof(AiOffered));
+        OnPropertyChanged(nameof(AssistantAvailable));
         var proxy = _settings.GetProxyOptions();
         if (proxy != NextCommander.Core.Net.WebProxyConfig.Current)
         {

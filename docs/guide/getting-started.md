@@ -299,9 +299,13 @@ While the AI features are on (Configuration > Operation > AI), the assistant doe
 any language: "select installers older than a year", "move the selected files to the other panel", "zip these as
 backup.zip", "what are the biggest files here?", "rename: replace spaces with dashes", "go to the Downloads folder".
 
-- **Ctrl+K** (or **Ask** at the start of the bottom bar) turns the command line into the assistant's box; a chip shows
-  the folder and how many files are selected. **Command** switches back. **Ctrl+Shift+I** (*Commands > Assistant (AI)*)
-  shows or hides its panel at the right.
+- Its panel at the right opens with the **toolbar's assistant button**, **Ctrl+Shift+I** (*Commands > Assistant (AI)*)
+  or **Ctrl+K** (which puts the cursor in its box). Requests are typed in the box at the bottom of the panel (the
+  command line stays a command line): Enter sends, Shift+Enter starts a new line, ↑ in an empty box brings the last
+  request back. Drag the line above the box to make it higher or lower. The line over the box shows the folder and how
+  many files are selected.
+- **History** (the clock in the panel's header) lists the kept conversations, the newest first; a click reads one back,
+  *Delete* removes it, *Clear the history* removes all. They are kept only on this computer.
 - Only the two panels' folders and the active folder's names, sizes and dates are sent (shown first, to send or to
   cancel) — never contents. The program then finds the files itself.
 - A change (new folder, delete to the Recycle Bin, move, copy, zip, rename) is shown in a card first: what is
@@ -310,8 +314,9 @@ backup.zip", "what are the biggest files here?", "rename: replace spaces with da
   **Esc** cancels it, *Change request* puts the request back to edit. A card's **Undo** reverts the change.
 - Selecting, the biggest files, older versions of the same program, comparing the two panels, sorting, the view and
   free space need no confirmation; their cards offer what can be done next (Copy..., Move..., Zip..., Delete...).
-- Configuration > Operation > AI > *Assistant*: ask before every change (default) or only before deleting, moving
-  and replacing; mark the files in the panels before a change runs.
+- Configuration > Operation > AI, under *Offer the AI features* (off: these are disabled too): *Offer the assistant*,
+  ask before every change (default) or only before deleting, moving and replacing, mark the files in the panels before
+  a change runs, keep the conversation history.
 
 ## Opening files from outside
 

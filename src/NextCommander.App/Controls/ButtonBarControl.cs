@@ -242,9 +242,37 @@ public sealed class ButtonBarControl : UserControl
         _ => false,
     };
 
+    /// <summary>A button of the assistant (nc_ToggleAssistant).</summary>
+    public static bool IsAssistantButton(ButtonDefinition definition) =>
+        string.Equals(definition.Command, "nc_ToggleAssistant", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The assistant's button (user's request, 29 November 2026): shown only while the AI features and the assistant are
+    /// on, marked while its panel is open.
+    /// </summary>
+    private void UpdateAssistantButtons()
+    {
+        foreach (var button in Buttons)
+        {
+            if (button.Tag is ButtonDefinition definition && IsAssistantButton(definition))
+            {
+                button.IsVisible = _vm?.AssistantAvailable == true;
+                if (_vm?.AssistantOpen == true)
+                {
+                    button[!BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SystemControlHighlightListAccentLowBrush");
+                }
+                else
+                {
+                    button.ClearValue(BackgroundProperty);
+                }
+            }
+        }
+    }
+
     /// <summary>The plugins button only while plugins are loaded and the setting shows it; the ▾ of the connection manager.</summary>
     private void UpdateDropDowns()
     {
+        UpdateAssistantButtons();
         foreach (var button in Buttons)
         {
             if (button.Tag is ButtonDefinition definition && DropDownOf(definition) is var kind and not DropDown.None)
@@ -260,6 +288,11 @@ public sealed class ButtonBarControl : UserControl
         if (e.PropertyName is nameof(MainWindowViewModel.HasConnectionMenuEntries) or nameof(MainWindowViewModel.HasPluginMenu))
         {
             UpdateDropDowns();
+        }
+        if (e.PropertyName is nameof(MainWindowViewModel.AssistantAvailable) or nameof(MainWindowViewModel.AssistantOpen))
+        {
+            UpdateAssistantButtons();
+            InvalidateMeasure();
         }
         if (e.PropertyName == nameof(MainWindowViewModel.ActivePanel))
         {

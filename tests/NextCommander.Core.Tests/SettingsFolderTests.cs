@@ -91,13 +91,14 @@ public sealed class SettingsFolderTests : IDisposable
             """);
         var bar = new SettingsStore(Path.Combine(_dir.Root, "c")).Load().ButtonBar.Select(b => b.Command).ToList();
         // (version 9: the system terminal's button leaves the bar)
-        Assert.Equal(["nc_Copy", "nc_MaximizeTerminal", "notepad.exe", "-", "nc_RemoteConnection", "nc_PluginsMenu", "nc_Config"], bar);
+        // (version 12: the assistant's button after the plugins')
+        Assert.Equal(["nc_Copy", "nc_MaximizeTerminal", "notepad.exe", "-", "nc_RemoteConnection", "nc_PluginsMenu", "nc_ToggleAssistant", "nc_Config"], bar);
 
         // a bar that has them already keeps its order; the plugins' button goes next to the connection manager
         _dir.Write(Path.Combine("d", "settings.json"), """
             { "SettingsVersion": 4, "ButtonBar": [ { "Command": "nc_Config" }, { "Command": "nc_RemoteConnection" }, { "Command": "nc_MaximizeTerminal" } ] }
             """);
-        Assert.Equal(["nc_Config", "nc_RemoteConnection", "nc_PluginsMenu", "nc_MaximizeTerminal"],
+        Assert.Equal(["nc_Config", "nc_RemoteConnection", "nc_PluginsMenu", "nc_ToggleAssistant", "nc_MaximizeTerminal"],
             new SettingsStore(Path.Combine(_dir.Root, "d")).Load().ButtonBar.Select(b => b.Command));
     }
 
@@ -109,16 +110,16 @@ public sealed class SettingsFolderTests : IDisposable
             _dir.Write(Path.Combine(folder, "settings.json"), json);
             return [.. new SettingsStore(Path.Combine(_dir.Root, folder)).Load().ButtonBar.Select(b => b.Command)];
         }
-        Assert.Equal(["nc_RemoteConnection", "nc_PluginsMenu", "nc_Config"],
+        Assert.Equal(["nc_RemoteConnection", "nc_PluginsMenu", "nc_ToggleAssistant", "nc_Config"],
             Bar("e", """{ "SettingsVersion": 5, "ButtonBar": [ { "Command": "nc_RemoteConnection" }, { "Command": "nc_Config" } ] }"""));
 
         // version 6: the separate connections menu goes, the connection manager's button has the connections now
-        Assert.Equal(["nc_RemoteConnection", "nc_PluginsMenu", "nc_Config"],
+        Assert.Equal(["nc_RemoteConnection", "nc_PluginsMenu", "nc_ToggleAssistant", "nc_Config"],
             Bar("h", """{ "SettingsVersion": 6, "ButtonBar": [ { "Command": "nc_RemoteConnection" }, { "Command": "nc_ConnectionsMenu" }, { "Command": "nc_Config" } ] }"""));
 
         // without the manager's button: at the end; a bar that has the plugins' button (moved by the user) keeps its place
-        Assert.Equal(["nc_Copy", "nc_PluginsMenu"], Bar("f", """{ "SettingsVersion": 5, "ButtonBar": [ { "Command": "nc_Copy" } ] }"""));
-        Assert.Equal(["nc_PluginsMenu", "nc_RemoteConnection"],
+        Assert.Equal(["nc_Copy", "nc_PluginsMenu", "nc_ToggleAssistant"], Bar("f", """{ "SettingsVersion": 5, "ButtonBar": [ { "Command": "nc_Copy" } ] }"""));
+        Assert.Equal(["nc_PluginsMenu", "nc_ToggleAssistant", "nc_RemoteConnection"],
             Bar("g", """{ "SettingsVersion": 6, "ButtonBar": [ { "Command": "nc_PluginsMenu" }, { "Command": "nc_ConnectionsMenu" }, { "Command": "nc_RemoteConnection" } ] }"""));
     }
 
