@@ -305,9 +305,12 @@ istediğinizi yapar: "bir yıldan eski kurulum dosyalarını seç", "seçili dos
 yedek.zip olarak sıkıştır", "buradaki en büyük dosyalar hangileri?", "yeniden adlandır: boşlukları tire yap",
 "İndirilenler klasörüne git".
 
-- **Ctrl+K** (ya da alt çubuğun başındaki **Sor**) komut satırını asistanın kutusuna çevirir; bir etiket klasörü ve
-  kaç dosyanın seçili olduğunu gösterir. **Komut** geri döner. **Ctrl+Shift+I** (*Komutlar > Asistan (yapay zekâ)*)
-  sağdaki panelini gösterir veya gizler.
+- Sağdaki paneli **araç çubuğundaki asistan düğmesi**, **Ctrl+Shift+I** (*Komutlar > Asistan (yapay zekâ)*) ya da
+  **Ctrl+K** (imleci kutusuna koyar) açar. İstekler panelin altındaki kutuya yazılır (komut satırı komut satırı olarak
+  kalır): Enter gönderir, Shift+Enter yeni satır açar, boş kutuda ↑ son isteği geri getirir. Kutuyu yükseltmek veya
+  alçaltmak için üstündeki çizgiyi sürükleyin. Kutunun üstündeki satır klasörü ve kaç dosyanın seçili olduğunu gösterir.
+- **Geçmiş** (panel başlığındaki saat) saklanan konuşmaları en yenisi önce listeler; bir tık birini geri okur, *Sil*
+  kaldırır, *Geçmişi temizle* hepsini kaldırır. Yalnızca bu bilgisayarda saklanırlar.
 - Yalnızca iki panelin klasörleri ile etkin klasördeki adlar, boyutlar ve tarihler gönderilir (önce gösterilir,
   gönderebilir veya iptal edebilirsiniz) — içerik asla. Dosyaları sonra programın kendisi bulur.
 - Bir değişiklik (yeni klasör, Geri Dönüşüm Kutusu'na silme, taşıma, kopyalama, zip, yeniden adlandırma) önce bir
@@ -317,8 +320,9 @@ yedek.zip olarak sıkıştır", "buradaki en büyük dosyalar hangileri?", "yeni
   değişikliği geri alır.
 - Seçme, en büyük dosyalar, aynı programın eski sürümleri, iki paneli karşılaştırma, sıralama, görünüm ve boş alan
   onay gerektirmez; kartları sırada yapılabilecekleri sunar (Kopyala..., Taşı..., Zip..., Sil...).
-- Yapılandırma > İşlem > Yapay zekâ > *Asistan*: her değişiklikten önce sor (varsayılan) ya da yalnızca silme, taşıma
-  ve üzerine yazmada; bir değişiklik çalışmadan önce dosyaları panellerde işaretle.
+- Yapılandırma > İşlem > Yapay zekâ, *Yapay zekâ özelliklerini sun* altında (kapalıyken bunlar da devre dışıdır):
+  *Asistanı sun*, her değişiklikten önce sor (varsayılan) ya da yalnızca silme, taşıma ve üzerine yazmada, bir
+  değişiklik çalışmadan önce dosyaları panellerde işaretle, konuşma geçmişini sakla.
 
 ## Dışarıdan dosya açma
 

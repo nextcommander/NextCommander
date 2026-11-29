@@ -666,41 +666,120 @@ public sealed class AiUiTests : IDisposable
         Assert.Equal(Services.AssistantCardStatus.Pending, vm.Assistant.Messages.Last().Card!.Status); // deleting still waits
     }
 
+    private static Button? AssistantToolbarButton(Views.MainWindow w) =>
+        w.GetLogicalDescendants().OfType<Button>().FirstOrDefault(b => b.Tag is Core.Config.ButtonDefinition { Command: "nc_ToggleAssistant" });
+
     [AvaloniaFact]
-    public async Task The_window_shows_the_panel_and_the_ask_mode_while_the_AI_is_on()
+    public async Task The_toolbar_button_opens_the_panel_and_the_panel_takes_the_requests()
     {
         var (w, vm) = await _fx.OpenAsync();
         await SettleAsync(2);
+        var button = AssistantToolbarButton(w);
+        Assert.NotNull(button); // in the default bar
+        Assert.False(button.IsVisible); // AI off: hidden
         Assert.False(w.FindControl<Border>("AssistantHost")!.IsVisible);
-        Assert.False(vm.AiOffered);
         await vm.ExecuteAsync("nc_ToggleAssistant");
-        Assert.False(vm.AssistantOpen); // off: only a message
+        Assert.False(vm.AssistantOpen);
         Assert.Contains("Configuration > Operation > AI", _fx.Dialogs.Messages.Last(), StringComparison.Ordinal);
 
         vm.Settings.AiEnabled = true;
         vm.ApplyOperationSettings();
-        await vm.ExecuteAsync("nc_AskAssistant");
         await SettleAsync(2);
-        Assert.True(vm.AssistantAskMode);
+        Assert.True(button.IsVisible);
+        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await WaitUntilAsync(() => vm.AssistantOpen);
+        await SettleAsync(2);
         Assert.True(w.FindControl<Border>("AssistantHost")!.IsVisible);
-        Assert.NotNull(w.Assistant);
-        w.Assistant!.Render();
-        Assert.Contains(w.Assistant.Buttons, b => b.Content is StackPanel s && s.Children.OfType<TextBlock>().Any(t => t.Text == "What are the biggest files here?"));
-        Assert.StartsWith("Tell NextCommander", w.FindControl<TextBox>("CommandLine")!.PlaceholderText, StringComparison.Ordinal);
+        Assert.True(button.IsSet(Button.BackgroundProperty)); // marked while the panel is open
+        var panel = w.Assistant!;
+        panel.Render();
+        Assert.Contains(panel.Buttons, b => b.Content is StackPanel s && s.Children.OfType<TextBlock>().Any(t => t.Text == "What are the biggest files here?"));
 
-        vm.Ai.ClientOverride = () => new FakeAi(Plan("answer", "\"reply\": \"There are 4 files.\"").Replace("\"reply\": \"ok\", ", string.Empty, StringComparison.Ordinal));
-        vm.CommandLineText = "how many files are here?";
-        var box = w.FindControl<TextBox>("CommandLine")!;
-        box.Focus();
-        UiFixture.Press(w, Avalonia.Input.Key.Enter);
-        await WaitUntilAsync(() => vm.Assistant.Messages.Any(m => m.Text == "There are 4 files."));
-        Assert.Equal(string.Empty, vm.CommandLineText); // asked, nothing run
+        // the requests go in the panel's own box; the command line stays a command line
+        var commandLine = w.FindControl<TextBox>("CommandLine")!;
+        Assert.StartsWith("Type a command", commandLine.PlaceholderText, StringComparison.Ordinal);
+        vm.Ai.ClientOverride = () => new FakeAi("""{ "intent": "answer", "reply": "There are 4 files." }""");
+        await vm.ExecuteAsync("nc_AskAssistant"); // Ctrl+K: the panel's box
+        panel.InputText = "how many files are here?";
+        await panel.SendAsync();
+        Assert.Contains(vm.Assistant.Messages, m => m.Text == "There are 4 files.");
+        Assert.Equal(string.Empty, panel.InputText);
+        Assert.Equal(string.Empty, vm.CommandLineText);
 
-        vm.Settings.AiEnabled = false;
+        // the box can be made higher, within limits
+        panel.InputHeight = 250;
+        Assert.Equal(250, panel.InputHeight);
+        panel.InputHeight = 5000;
+        Assert.Equal(420, panel.InputHeight);
+
+        // the assistant turned off (the AI still on): the button and the panel go
+        vm.Settings.AiAssistantEnabled = false;
         vm.ApplyOperationSettings();
         await SettleAsync(2);
-        Assert.False(vm.AssistantAskMode);
+        Assert.False(button.IsVisible);
         Assert.False(w.FindControl<Border>("AssistantHost")!.IsVisible);
+        Assert.True(vm.AiOffered); // the other AI features stay
+    }
+
+    [AvaloniaFact]
+    public async Task Conversations_are_kept_and_shown_in_the_history()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        vm.Settings.AiEnabled = true;
+        vm.ApplyOperationSettings();
+        vm.AssistantHistory.Clear();
+        vm.Ai.ClientOverride = () => new FakeAi("""{ "intent": "answer", "reply": "Four files." }""");
+        await vm.AskAssistantAsync("how many files?");
+        File.WriteAllText(_fx.L("x.tmp"), "x");
+        await vm.Left.RefreshAsync();
+        vm.Ai.ClientOverride = () => new FakeAi("""{ "intent": "delete", "reply": "Deleting the tmp files.", "extensions": ["tmp"] }""");
+        await vm.AskAssistantAsync("delete the tmp files");
+        vm.CancelCard(vm.Assistant.Pending!);
+
+        var kept = Assert.Single(vm.AssistantHistory.Conversations);
+        Assert.Equal("how many files?", kept.Title);
+        Assert.Contains(kept.Lines, l => !l.FromUser && l.Text == "Four files.");
+        Assert.Contains(kept.Lines, l => !l.FromUser && l.Text.Contains("Cancelled", StringComparison.Ordinal));
+        Assert.True(File.Exists(Path.Combine(_fx.Root, "settings", "assistant", "history.json")));
+
+        vm.NewAssistantConversation();
+        vm.Ai.ClientOverride = () => new FakeAi("""{ "intent": "answer", "reply": "Yes." }""");
+        await vm.AskAssistantAsync("is it Friday?");
+        Assert.Equal(["is it Friday?", "how many files?"], vm.AssistantHistory.Conversations.Select(c => c.Title));
+
+        // the panel's History button lists them; a click reads one back
+        await vm.ExecuteAsync("nc_ToggleAssistant");
+        await SettleAsync(2);
+        var panel = w.Assistant!;
+        panel.Buttons.Single(b => ToolTip.GetTip(b) as string == "Conversation history").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.True(panel.ShowingHistory);
+        var older = panel.Buttons.Single(b => b.Content is StackPanel s && s.Children.OfType<TextBlock>().Any(t => t.Text == "how many files?"));
+        older.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.Contains("Four files.", panel.Texts);
+
+        // not kept while the setting is off
+        vm.Settings.AiAssistantKeepsHistory = false;
+        vm.NewAssistantConversation();
+        await vm.AskAssistantAsync("not kept");
+        Assert.DoesNotContain(vm.AssistantHistory.Conversations, c => c.Title == "not kept");
+        vm.AssistantHistory.Clear();
+    }
+
+    [AvaloniaFact]
+    public async Task The_assistant_options_are_disabled_while_the_AI_is_off()
+    {
+        var settings = new Core.Config.AppSettings();
+        SettingsView.StartAt = (SettingsView.AiPage, "AI");
+        var window = _fx.Track(new SettingsWindow(settings, () => { }, []));
+        window.Show();
+        await SettleAsync(4);
+        CheckBox Box(string text) => window.GetLogicalDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, text));
+        Assert.False(Box("Offer the assistant").IsEffectivelyEnabled);
+        Assert.False(Box("Keep the conversation history").IsEffectivelyEnabled);
+        Box("Offer the AI features").IsChecked = true;
+        await SettleAsync();
+        Assert.True(Box("Offer the assistant").IsEffectivelyEnabled);
+        Assert.True(Box("Preview in the panels").IsEffectivelyEnabled);
     }
 
     [AvaloniaFact]

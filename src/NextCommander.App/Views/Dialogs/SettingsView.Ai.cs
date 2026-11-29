@@ -25,6 +25,19 @@ public sealed partial class SettingsView
         yield return Bool(page, "AI", "Offer the AI features",
             "A rename rule described in words (Multi-Rename) and \"Explain\" in a connection's error. Off: nothing is ever sent. Before every request the text that leaves the computer is shown, to send or to cancel.",
             s => s.AiEnabled, (s, v) => s.AiEnabled = v);
+        // the assistant under the AI features: disabled while they are off (user's request, 29 November 2026)
+        yield return Bool(page, "AI", "Offer the assistant",
+            "A panel at the right (Ctrl+Shift+I, Ctrl+K, its toolbar button) that does what you ask in words; it shows every change in a card first and can undo it.",
+            s => s.AiAssistantEnabled, (s, v) => s.AiAssistantEnabled = v, indent: true);
+        yield return Choice(page, "AI", "Ask before",
+            "When the assistant waits for you before running a change.",
+            [("Every change to files (recommended)", true), ("Only deleting, moving and replacing files", false)],
+            s => s.AiAssistantAsksEveryChange, (s, v) => s.AiAssistantAsksEveryChange = v) with { Indent = true };
+        yield return Bool(page, "AI", "Preview in the panels", "The files a request will touch are marked in the panel before it runs.",
+            s => s.AiAssistantPreview, (s, v) => s.AiAssistantPreview = v, indent: true);
+        yield return Bool(page, "AI", "Keep the conversation history",
+            "The assistant's conversations are kept on this computer (assistant/history.json in the settings folder) and shown by its History button.",
+            s => s.AiAssistantKeepsHistory, (s, v) => s.AiAssistantKeepsHistory = v, indent: true);
         yield return Choice(page, "AI", "Service", "The Claude API (an account and API key at console.anthropic.com), or a model on this computer through Ollama (nothing leaves it).",
             [("Claude API", AiProvider.Claude), ("Ollama (local model)", AiProvider.Ollama)], s => s.AiProvider, (s, v) => s.AiProvider = v);
         yield return Choice(page, "Claude", "Model", "Prices per million tokens in / out; one request here uses a few thousand tokens.",
@@ -56,12 +69,6 @@ public sealed partial class SettingsView
                 row.Children.AddRange([box, forget]);
                 return row;
             }, (from, to) => to.AiApiKeyChange = from.AiApiKeyChange);
-        yield return Choice(page, "Assistant", "Ask before",
-            "The assistant (Ctrl+Shift+I, Ctrl+K) shows every change in a card first; this is when it waits for you before running it. Changes can be undone from the card.",
-            [("Every change to files (recommended)", true), ("Only deleting, moving and replacing files", false)],
-            s => s.AiAssistantAsksEveryChange, (s, v) => s.AiAssistantAsksEveryChange = v);
-        yield return Bool(page, "Assistant", "Preview in the panels", "The files a request will touch are marked in the panel before it runs.",
-            s => s.AiAssistantPreview, (s, v) => s.AiAssistantPreview = v);
         yield return Text(page, "Ollama", "Address", null, s => s.AiOllamaUrl, (s, v) => s.AiOllamaUrl = v ?? AiModels.DefaultOllamaUrl, AiModels.DefaultOllamaUrl);
         yield return Text(page, "Ollama", "Model", "The name of a model pulled with \"ollama pull\", for example llama3.2 or qwen2.5.",
             s => s.AiOllamaModel, (s, v) => s.AiOllamaModel = v ?? string.Empty, "llama3.2");

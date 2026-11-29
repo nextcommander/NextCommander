@@ -27,9 +27,18 @@ public sealed partial class MainWindowViewModel
     [ObservableProperty]
     private bool _assistantOpen;
 
-    /// <summary>The bottom bar asks the assistant instead of running a command line.</summary>
-    [ObservableProperty]
-    private bool _assistantAskMode;
+    /// <summary>The assistant is offered: the AI features and the assistant are on (its panel, menu item and toolbar button).</summary>
+    public bool AssistantAvailable => Ai.Enabled && _settings.AiAssistantEnabled;
+
+    /// <summary>The prompt box of the assistant's panel should take the focus (nc_AskAssistant, Ctrl+K).</summary>
+    public event EventHandler? AssistantFocusRequested;
+
+    /// <summary>The kept conversations (assistant/history.json in the settings folder).</summary>
+    public AssistantHistory AssistantHistory => _assistantHistory ??= new AssistantHistory(_store.Directory);
+
+    private AssistantHistory? _assistantHistory;
+    private AssistantConversation _conversation = new();
+    private bool _historyHooked;
 
     /// <summary>Tests: the time the conditions are measured from.</summary>
     public Func<DateTime> AssistantNow { get; set; } = () => DateTime.Now;
@@ -48,7 +57,7 @@ public sealed partial class MainWindowViewModel
         AssistantOpen = !AssistantOpen;
     }
 
-    /// <summary>nc_AskAssistant: the bottom bar in Ask mode (a parameter: asked at once).</summary>
+    /// <summary>nc_AskAssistant: the panel opened with the focus in its prompt box (a parameter: asked at once).</summary>
     private async Task AskAssistantCommandAsync(string? text)
     {
         if (await AssistantOffAsync())
@@ -60,19 +69,78 @@ public sealed partial class MainWindowViewModel
             await AskAssistantAsync(text);
             return;
         }
-        AssistantAskMode = true;
         AssistantOpen = true;
-        CommandLineFocusRequested?.Invoke(this, EventArgs.Empty);
+        AssistantFocusRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private async Task<bool> AssistantOffAsync()
     {
-        if (Ai.Enabled)
+        if (AssistantAvailable)
         {
             return false;
         }
-        await _dialogs.ShowMessageAsync("AI", "The AI features are off: Configuration > Operation > AI.");
+        await _dialogs.ShowMessageAsync("AI", Ai.Enabled
+            ? "The assistant is off: Configuration > Operation > AI."
+            : "The AI features are off: Configuration > Operation > AI.");
         return true;
+    }
+
+    /// <summary>A new conversation: the panel empties, the last one stays in the history.</summary>
+    public void NewAssistantConversation()
+    {
+        _conversation = new AssistantConversation();
+        Assistant.Clear();
+        WelcomeAssistant();
+    }
+
+    /// <summary>Keeps the conversation in the history whenever it changes (when the setting keeps it).</summary>
+    private void HookAssistantHistory()
+    {
+        if (_historyHooked)
+        {
+            return;
+        }
+        _historyHooked = true;
+        Assistant.Changed += (_, _) => KeepConversation();
+    }
+
+    private void KeepConversation()
+    {
+        if (!_settings.AiAssistantKeepsHistory)
+        {
+            return;
+        }
+        var messages = Assistant.Messages.SkipWhile(m => !m.FromUser).Where(m => !m.Thinking).ToList();
+        if (messages.Count == 0)
+        {
+            return;
+        }
+        _conversation.Title = messages[0].Text;
+        _conversation.Lines = [.. messages.Select(m => new AssistantHistoryLine(m.FromUser, HistoryText(m))).Where(l => l.Text.Length > 0)];
+        AssistantHistory.Keep(_conversation);
+    }
+
+    /// <summary>A message as kept: its text, and a card's heading with what became of it.</summary>
+    internal static string HistoryText(AssistantMessage message)
+    {
+        var parts = new List<string>();
+        if (message.Text.Length > 0)
+        {
+            parts.Add(message.Text);
+        }
+        if (message.Card is { } card)
+        {
+            var files = card.Files.Count == 1 ? $"“{card.Files[0].Name}”" : T($"{card.Files.Count} items");
+            parts.Add(card.Status switch
+            {
+                AssistantCardStatus.Info => string.Join(" · ", new[] { card.InfoTitle, card.InfoText }.Where(t => !string.IsNullOrEmpty(t))),
+                AssistantCardStatus.Done => "✓ " + card.Result,
+                AssistantCardStatus.Undone => "↶ " + T("Undone — everything is back as it was."),
+                AssistantCardStatus.Cancelled => card.Result ?? T("Cancelled — nothing was changed."),
+                _ => T($"Waiting: {card.Plan.Intent} {files}"),
+            });
+        }
+        return string.Join("\n", parts);
     }
 
     /// <summary>Sends a request, shows what was understood and does it (changes after the user agrees).</summary>
@@ -84,6 +152,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
         AssistantOpen = true;
+        HookAssistantHistory();
         Assistant.Add(new AssistantMessage { FromUser = true, Text = text });
         var thinking = Assistant.Add(new AssistantMessage { Thinking = true, Text = "Understanding..." });
         var panel = ActivePanel;

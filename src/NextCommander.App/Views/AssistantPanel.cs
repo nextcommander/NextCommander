@@ -38,19 +38,31 @@ public sealed class AssistantPanel : UserControl
     private readonly StackPanel _messages = new() { Spacing = 12, Margin = new Thickness(12, 14) };
     private readonly ScrollViewer _scroll;
     private readonly TextBlock _subtitle = new() { FontSize = 11, Opacity = 0.65, Classes = { "noloc" } };
+    private readonly TextBox _input;
+    private readonly TextBlock _context = new() { FontSize = 11, Opacity = 0.65, TextTrimming = TextTrimming.LeadingCharacterEllipsis, Classes = { "noloc" } };
+    private readonly Button _historyButton;
+    private readonly RowDefinition _inputRow = new(new GridLength(110));
     private bool _renderQueued;
+
+    /// <summary>The history is shown instead of the conversation; <see cref="_viewing"/>: one kept conversation.</summary>
+    private bool _showingHistory;
+    private AssistantConversation? _viewing;
 
     public AssistantPanel(MainWindowViewModel vm)
     {
         _vm = vm;
         var logo = Logo(26);
         var title = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = "Assistant", FontSize = 14, FontWeight = FontWeight.SemiBold }, _subtitle } };
+        _historyButton = HeaderButton("Conversation history", "MiHistory", ToggleHistory);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         buttons.Children.AddRange([
+            _historyButton,
             HeaderButton("New conversation", "MiPlus", () =>
             {
-                _vm.Assistant.Clear();
-                _vm.WelcomeAssistant();
+                _showingHistory = false;
+                _viewing = null;
+                _vm.NewAssistantConversation();
+                FocusInput();
             }),
             HeaderButton("AI settings", "MiGear", () => _ = _vm.ExecuteAsync("nc_Config Operation/AI")),
             HeaderButton("Hide the panel (Ctrl+Shift+I)", "MiX", () => _vm.AssistantOpen = false),
@@ -64,6 +76,34 @@ public sealed class AssistantPanel : UserControl
 
         _scroll = new ScrollViewer { Content = _messages, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
 
+        // the prompt box at the bottom: as high as the user drags the line above it (Enter sends, Shift+Enter a new line)
+        _input = new TextBox
+        {
+            AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(8, 6),
+            PlaceholderText = Localizer.T("Tell NextCommander what to do — e.g. “move installers older than a year to D:\\Archive”"),
+            Classes = { "noloc" },
+        };
+        Avalonia.Automation.AutomationProperties.SetName(_input, "Ask the assistant");
+        _input.AddHandler(KeyDownEvent, OnInputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        var send = new Button { Content = Glyph("MiArrowRight", 14, Brushes.White), Width = 32, Height = 32, Padding = new Thickness(0), Background = s_aiBrush, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6, 0, 0, 0) };
+        ToolTip.SetTip(send, "Send (Enter)");
+        Avalonia.Automation.AutomationProperties.SetName(send, "Send");
+        send.Click += (_, _) => _ = SendAsync();
+        var inputLine = new DockPanel();
+        DockPanel.SetDock(send, Dock.Right);
+        inputLine.Children.AddRange([send, _input]);
+        var hint = new TextBlock { Text = "Enter sends · Shift+Enter: a new line · Enter in an empty box runs the waiting change · Esc cancels it", FontSize = 10.5, Opacity = 0.55, TextWrapping = TextWrapping.Wrap };
+        var inputArea = new DockPanel { Margin = new Thickness(12, 6, 12, 8) };
+        DockPanel.SetDock(_context, Dock.Top);
+        DockPanel.SetDock(hint, Dock.Bottom);
+        _context.Margin = new Thickness(2, 0, 0, 4);
+        hint.Margin = new Thickness(2, 4, 0, 0);
+        inputArea.Children.AddRange([_context, hint, inputLine]);
+        var grip = new GridSplitter { ResizeDirection = GridResizeDirection.Rows, Height = 5, Background = Brushes.Transparent, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.SizeNorthSouth) };
+        ToolTip.SetTip(grip, "Drag to make the box higher or lower");
+        var gripLine = new Border { Height = 1, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
+        gripLine[!Border.BackgroundProperty] = new DynamicResourceExtension("NcMwStrokeBrush");
+
         var shield = Glyph("MiInfo", 12);
         var privacy = new Button { Content = "Privacy", Classes = { "tb", "ghost" }, Padding = new Thickness(4, 0), MinHeight = 0, Height = 20, FontSize = 11 };
         privacy.Click += (_, _) => _ = _vm.ExecuteAsync("nc_Config Operation/AI");
@@ -74,18 +114,124 @@ public sealed class AssistantPanel : UserControl
         foot.Children.AddRange([shield, privacy, footText]);
         var footLine = Line(foot, new Thickness(0, 1, 0, 0));
 
-        var root = new DockPanel();
-        DockPanel.SetDock(headerLine, Dock.Top);
-        DockPanel.SetDock(footLine, Dock.Bottom);
-        root.Children.AddRange([headerLine, footLine, _scroll]);
+        _inputRow.MinHeight = 70;
+        _inputRow.MaxHeight = 420;
+        var root = new Grid { RowDefinitions = new RowDefinitions { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), _inputRow, new(GridLength.Auto) } };
+        Grid.SetRow(_scroll, 1);
+        Grid.SetRow(grip, 2);
+        Grid.SetRow(gripLine, 2);
+        Grid.SetRow(inputArea, 3);
+        Grid.SetRow(footLine, 4);
+        root.Children.AddRange([headerLine, _scroll, grip, gripLine, inputArea, footLine]);
         Content = root;
 
         _vm.Assistant.Changed += (_, _) => QueueRender();
+        _vm.Left.PropertyChanged += (_, _) => UpdateContext();
+        _vm.Right.PropertyChanged += (_, _) => UpdateContext();
+        _vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainWindowViewModel.ActivePanel))
+            {
+                UpdateContext();
+            }
+        };
         AttachedToVisualTree += (_, _) =>
         {
             _vm.WelcomeAssistant();
             Render();
         };
+    }
+
+    /// <summary>The prompt box's text (tests).</summary>
+    public string InputText
+    {
+        get => _input.Text ?? string.Empty;
+        set => _input.Text = value;
+    }
+
+    /// <summary>The prompt box's height (tests: it can be dragged).</summary>
+    public double InputHeight
+    {
+        get => _inputRow.Height.IsAbsolute ? _inputRow.Height.Value : _inputRow.ActualHeight; // the splitter sets it in pixels
+        set => _inputRow.Height = new GridLength(Math.Clamp(value, _inputRow.MinHeight, _inputRow.MaxHeight));
+    }
+
+    /// <summary>The history is shown (tests).</summary>
+    public bool ShowingHistory => _showingHistory;
+
+    public void FocusInput()
+    {
+        _showingHistory = false;
+        _viewing = null;
+        Render();
+        Dispatcher.UIThread.Post(() => _input.Focus(), DispatcherPriority.Input);
+    }
+
+    /// <summary>Sends the box's text to the assistant.</summary>
+    public async Task SendAsync()
+    {
+        var text = InputText.Trim();
+        if (text.Length == 0)
+        {
+            return;
+        }
+        InputText = string.Empty;
+        _showingHistory = false;
+        _viewing = null;
+        await _vm.AskAssistantAsync(text);
+    }
+
+    private async void OnInputKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Avalonia.Input.Key.Enter when (e.KeyModifiers & Avalonia.Input.KeyModifiers.Shift) == 0:
+                e.Handled = true;
+                if (InputText.Trim().Length > 0)
+                {
+                    await SendAsync();
+                }
+                else if (_vm.Assistant.Pending is { } pending)
+                {
+                    await _vm.RunCardAsync(pending);
+                }
+                break;
+            case Avalonia.Input.Key.Escape:
+                e.Handled = true;
+                if (InputText.Length > 0)
+                {
+                    InputText = string.Empty;
+                }
+                else if (_vm.Assistant.Pending is { } waiting)
+                {
+                    _vm.CancelCard(waiting);
+                }
+                break;
+            case Avalonia.Input.Key.Up when InputText.Length == 0:
+                // the last request back into the box
+                if (_vm.Assistant.Messages.LastOrDefault(m => m.FromUser) is { } last)
+                {
+                    e.Handled = true;
+                    InputText = last.Text;
+                    _input.CaretIndex = last.Text.Length;
+                }
+                break;
+        }
+    }
+
+    private void UpdateContext()
+    {
+        var panel = _vm.ActivePanel;
+        var marked = panel.Items.Count(i => i.IsMarked);
+        _context.Text = (panel.CurrentPath?.ToDisplayString() ?? string.Empty) + (marked > 0 ? " · " + Localizer.T($"{marked} selected") : string.Empty);
+        ToolTip.SetTip(_context, Localizer.T("The assistant works on the active panel"));
+    }
+
+    private void ToggleHistory()
+    {
+        _showingHistory = !_showingHistory;
+        _viewing = null;
+        Render();
     }
 
     private void QueueRender()
@@ -102,16 +248,98 @@ public sealed class AssistantPanel : UserControl
         }, DispatcherPriority.Background);
     }
 
-    /// <summary>Draws the conversation again (tests call it to read the panel at once).</summary>
+    /// <summary>Draws the conversation (or the history) again (tests call it to read the panel at once).</summary>
     public void Render()
     {
         _subtitle.Text = Localizer.T(_vm.Settings.AiAssistantAsksEveryChange ? "asks before every change" : "asks before deleting and moving");
+        _historyButton.IsVisible = _vm.Settings.AiAssistantKeepsHistory;
+        UpdateContext();
         _messages.Children.Clear();
+        if (_showingHistory && _vm.Settings.AiAssistantKeepsHistory)
+        {
+            RenderHistory();
+            return;
+        }
         foreach (var message in _vm.Assistant.Messages)
         {
             _messages.Children.Add(message.FromUser ? UserBubble(message) : Answer(message));
         }
         Dispatcher.UIThread.Post(() => _scroll.ScrollToEnd(), DispatcherPriority.Background);
+    }
+
+    /// <summary>The kept conversations (the newest first), or one of them read back.</summary>
+    private void RenderHistory()
+    {
+        var back = new Button { Content = _viewing is null ? "Back to the conversation" : "Back to the history", Classes = { "tb" }, Padding = new Thickness(10, 0), Height = 28, MinHeight = 28 };
+        back.Click += (_, _) =>
+        {
+            if (_viewing is null)
+            {
+                _showingHistory = false;
+            }
+            _viewing = null;
+            Render();
+        };
+        var top = new DockPanel();
+        DockPanel.SetDock(back, Dock.Left);
+        top.Children.Add(back);
+        if (_viewing is { } conversation)
+        {
+            var delete = new Button { Content = "Delete", Classes = { "tb", "ghost" }, Foreground = s_danger, Padding = new Thickness(10, 0), Height = 28, MinHeight = 28, HorizontalAlignment = HorizontalAlignment.Right };
+            delete.Click += (_, _) =>
+            {
+                _vm.AssistantHistory.Delete(conversation.Id);
+                _viewing = null;
+                Render();
+            };
+            top.Children.Add(delete);
+            _messages.Children.Add(top);
+            _messages.Children.Add(new TextBlock { Text = conversation.Started.ToString("g", System.Globalization.CultureInfo.CurrentCulture), FontSize = 11, Opacity = 0.6, Classes = { "noloc" } });
+            foreach (var line in conversation.Lines)
+            {
+                var message = new AssistantMessage { FromUser = line.FromUser, Text = line.Text };
+                _messages.Children.Add(line.FromUser ? UserBubble(message) : Answer(message));
+            }
+            return;
+        }
+        var list = _vm.AssistantHistory.Conversations;
+        if (list.Count > 0)
+        {
+            var clear = new Button { Content = "Clear the history", Classes = { "tb", "ghost" }, Foreground = s_danger, Padding = new Thickness(10, 0), Height = 28, MinHeight = 28, HorizontalAlignment = HorizontalAlignment.Right };
+            clear.Click += (_, _) =>
+            {
+                _vm.AssistantHistory.Clear();
+                Render();
+            };
+            top.Children.Add(clear);
+        }
+        _messages.Children.Add(top);
+        if (list.Count == 0)
+        {
+            _messages.Children.Add(new TextBlock { Text = "No conversations kept yet.", Opacity = 0.65 });
+            return;
+        }
+        foreach (var kept in list)
+        {
+            var titleText = new TextBlock { Text = kept.Title, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Classes = { "noloc" } };
+            var meta = new TextBlock
+            {
+                Text = kept.Updated.ToString("g", System.Globalization.CultureInfo.CurrentCulture) + " · " + Localizer.T($"{kept.Lines.Count} messages"),
+                FontSize = 11, Opacity = 0.6, Classes = { "noloc" },
+            };
+            var item = new Button
+            {
+                Classes = { "tb" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6),
+                Content = new StackPanel { Children = { titleText, meta } },
+            };
+            var chosen = kept;
+            item.Click += (_, _) =>
+            {
+                _viewing = chosen;
+                Render();
+            };
+            _messages.Children.Add(item);
+        }
     }
 
     /// <summary>The texts shown (tests).</summary>
@@ -195,7 +423,7 @@ public sealed class AssistantPanel : UserControl
             body.Children.Add(list);
             if (_vm.Assistant.Messages.Count == 1)
             {
-                body.Children.Add(new TextBlock { Text = "Ctrl+K asks from the bottom bar; Enter runs a plan, Esc cancels it.", FontSize = 11.5, Opacity = 0.6, TextWrapping = TextWrapping.Wrap });
+                body.Children.Add(new TextBlock { Text = "Ctrl+K puts the cursor in the box below; Enter there runs a waiting change, Esc cancels it.", FontSize = 11.5, Opacity = 0.6, TextWrapping = TextWrapping.Wrap });
             }
         }
         if (message.Actions.Count > 0)
@@ -461,8 +689,8 @@ public sealed class AssistantPanel : UserControl
                     new("Change request", () =>
                     {
                         _vm.CancelCard(card);
-                        _vm.AssistantAskMode = true;
-                        RequestEdit?.Invoke(this, _vm.Assistant.Messages.LastOrDefault(m => m.FromUser)?.Text ?? string.Empty);
+                        InputText = _vm.Assistant.Messages.LastOrDefault(m => m.FromUser)?.Text ?? string.Empty;
+                        FocusInput();
                         return Task.CompletedTask;
                     }),
                     new("Cancel", () =>
@@ -495,6 +723,4 @@ public sealed class AssistantPanel : UserControl
         }
     }
 
-    /// <summary>"Change request": the request goes back into the bottom bar to be edited.</summary>
-    public event EventHandler<string>? RequestEdit;
 }

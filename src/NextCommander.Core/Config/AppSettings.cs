@@ -501,7 +501,7 @@ public sealed class AppSettings
     /// has the saved connections itself; the plugins' button in place of the connections menu. 8: icons on the folder
     /// tabs (a plain folder's too) are on. 9: no system terminal button. 10: "show hidden files on FTP" belongs to each
     /// FTP connection. 11: the update check of the project's GitHub releases, once a day at start.</summary>
-    public const int CurrentSettingsVersion = 11;
+    public const int CurrentSettingsVersion = 12;
 
     /// <summary>Default changes for files written by older versions.</summary>
     public void Upgrade()
@@ -545,6 +545,10 @@ public sealed class AppSettings
                 CheckUpdatesOnStart = true; // it could do nothing without an address
             }
         }
+        if (SettingsVersion < 12)
+        {
+            AddAssistantButton(); // the assistant's button (user's request, 29 November 2026)
+        }
         FtpShowHidden = null;
         SettingsVersion = CurrentSettingsVersion;
     }
@@ -559,7 +563,7 @@ public sealed class AppSettings
             ButtonBar.Insert(terminal < 0 ? ButtonBar.Count : terminal + 1, ButtonDefinition.InternalTerminal());
         }
         // the plugins' button is placed by AddPluginsMenuButton (version 7), next to the connection manager
-        var missing = ButtonDefinition.WindowsAtTheEnd().Where(b => !Has(b.Command) && b.Command != "nc_PluginsMenu").ToList();
+        var missing = ButtonDefinition.WindowsAtTheEnd().Where(b => !Has(b.Command) && b.Command is not ("nc_PluginsMenu" or "nc_ToggleAssistant")).ToList();
         if (missing.Count > 0)
         {
             if (ButtonBar.Count > 0 && !ButtonBar[^1].IsSeparator)
@@ -584,6 +588,19 @@ public sealed class AppSettings
         }
         var manager = ButtonBar.FindIndex(b => Is(b, "nc_RemoteConnection"));
         ButtonBar.Insert(manager < 0 ? ButtonBar.Count : manager + 1, ButtonDefinition.PluginsMenu());
+    }
+
+    /// <summary>Version 12: the assistant's button after the plugins' (before the settings' without it; at the end without both).</summary>
+    private void AddAssistantButton()
+    {
+        bool Is(ButtonDefinition b, string command) => string.Equals(b.Command, command, StringComparison.OrdinalIgnoreCase);
+        if (ButtonBar.Exists(b => Is(b, "nc_ToggleAssistant")))
+        {
+            return;
+        }
+        var plugins = ButtonBar.FindIndex(b => Is(b, "nc_PluginsMenu"));
+        var settings = ButtonBar.FindIndex(b => Is(b, "nc_Config"));
+        ButtonBar.Insert(plugins >= 0 ? plugins + 1 : settings >= 0 ? settings : ButtonBar.Count, ButtonDefinition.Assistant());
     }
 
     /// <summary>
@@ -1143,6 +1160,12 @@ public sealed class AppSettings
 
     /// <summary>The Ollama model (a name pulled with "ollama pull").</summary>
     public string AiOllamaModel { get; set; } = string.Empty;
+
+    /// <summary>The assistant is offered (its panel, menu item and toolbar button) while the AI features are on.</summary>
+    public bool AiAssistantEnabled { get; set; } = true;
+
+    /// <summary>The assistant's conversations are kept on this computer (assistant/history.json in the settings folder).</summary>
+    public bool AiAssistantKeepsHistory { get; set; } = true;
 
     /// <summary>The assistant asks before every change to files (default), or only before deleting, moving and overwriting.</summary>
     public bool AiAssistantAsksEveryChange { get; set; } = true;
