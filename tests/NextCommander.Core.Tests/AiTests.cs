@@ -289,4 +289,53 @@ public sealed class AiTests
         Assert.Contains("(to the Recycle Bin / trash)", AiTasks.SyncRisks(work, toTrash: true, "English")!.User, StringComparison.Ordinal);
         Assert.Null(AiTasks.SyncRisks([work[4]], toTrash: false, "English")); // nothing can lose data
     }
+
+    [Fact]
+    public void A_command_is_asked_with_the_shell_the_system_and_for_the_command_line_the_programs_commands()
+    {
+        var line = AiTasks.SuggestCommand(" list the largest files ", CommandTarget.CommandLine, "cmd.exe", "Windows 11",
+            [("nc_SortBySize", "Sort by size"), ("nc_Copy", "Copy files")], "Turkish");
+        Assert.StartsWith("Wanted: list the largest files", line.User, StringComparison.Ordinal);
+        Assert.Contains("nc_Copy: Copy files", line.User, StringComparison.Ordinal);
+        Assert.Contains("cmd.exe", line.System, StringComparison.Ordinal);
+        Assert.Contains("Windows 11", line.System, StringComparison.Ordinal);
+        Assert.Contains("in Turkish", line.System, StringComparison.Ordinal);
+        Assert.NotNull(line.Schema);
+
+        var terminal = AiTasks.SuggestCommand("disk usage", CommandTarget.Terminal, "bash", "Linux", [("nc_Copy", "Copy files")], "English");
+        Assert.DoesNotContain("nc_Copy", terminal.User, StringComparison.Ordinal); // a terminal gets only shell commands
+        Assert.Contains("running bash", terminal.System, StringComparison.Ordinal);
+        Assert.Contains(OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "macOS" : "Linux", AiTasks.OperatingSystemName(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_suggested_command_is_checked_before_it_is_offered()
+    {
+        static bool Known(string name) => name is "nc_SelectAll" or "nc_Copy";
+        var chain = AiTasks.ReadCommandSuggestion("""{ "kind": "commands", "command": "nc_SelectAll, nc_Copy", "explanation": "selects and copies" }""",
+            CommandTarget.CommandLine, Known, " & ");
+        Assert.Equal((true, "nc_SelectAll, nc_Copy", "selects and copies"), (chain.IsProgramCommands, chain.Command, chain.Explanation));
+        var error = Assert.Throws<AiException>(() => AiTasks.ReadCommandSuggestion("""{ "kind": "commands", "command": "nc_SelectAll, nc_Teleport", "explanation": "" }""",
+            CommandTarget.CommandLine, Known, " & "));
+        Assert.Contains("nc_Teleport", error.Message, StringComparison.Ordinal);
+        Assert.Throws<AiException>(() => AiTasks.ReadCommandSuggestion("""{ "kind": "shell", "command": " ", "explanation": "" }""", CommandTarget.CommandLine, Known, " & "));
+
+        var lines = """{ "kind": "shell", "command": "cd build\ndir /s", "explanation": "x" }""";
+        Assert.Equal("cd build & dir /s", AiTasks.ReadCommandSuggestion(lines, CommandTarget.CommandLine, Known, " & ").Command); // one line
+        Assert.Equal("cd build\ndir /s", AiTasks.ReadCommandSuggestion(lines, CommandTarget.Terminal, Known, "\n").Command);
+        var notInTerminal = AiTasks.ReadCommandSuggestion("""{ "kind": "commands", "command": "nc_Copy", "explanation": "" }""", CommandTarget.Terminal, Known, "\n");
+        Assert.False(notInTerminal.IsProgramCommands);
+    }
+
+    [Fact]
+    public void A_terminals_output_is_sent_from_a_whole_line()
+    {
+        var output = string.Join('\n', Enumerable.Range(1, 1000).Select(i => $"output line {i}")) + "\nbash: foo: command not found\n";
+        var request = AiTasks.ExplainTerminalOutput("bash", "Linux", output, "German");
+        var tail = request.User["The end of the terminal's output:\n".Length..];
+        Assert.StartsWith("output line", tail, StringComparison.Ordinal);
+        Assert.EndsWith("bash: foo: command not found", tail, StringComparison.Ordinal);
+        Assert.True(tail.Length <= AiTasks.ExplainOutputChars);
+        Assert.Contains("Answer in German", request.System, StringComparison.Ordinal);
+    }
 }

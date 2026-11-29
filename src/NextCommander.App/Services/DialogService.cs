@@ -64,6 +64,13 @@ public sealed class DialogService : IDialogService
     public async Task ShowAiAnswerAsync(string title, NextCommander.Core.Ai.AiAnswer answer) =>
         await new AiAnswerDialog(title, answer).ShowDialog(DialogOwner());
 
+    public async Task<string?> ChooseAiCommandAsync(string command, string explanation, NextCommander.Core.Ai.AiAnswer answer, string useText)
+    {
+        var dialog = new AiCommandDialog(command, explanation, answer, useText);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result;
+    }
+
     public async Task<bool> ConfirmAsync(string title, string message, string okText = "OK")
     {
         var dialog = new ChoiceDialog<bool>(title, message, [(okText, true), ("Cancel", false)], cancelValue: false);

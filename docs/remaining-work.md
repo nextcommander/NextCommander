@@ -505,8 +505,11 @@ Tidying up:
 - [ ] To be tried by the user: these two with a real Claude API key and a local Ollama model.
 
 Commands and help:
-- [ ] Command line / internal terminal: a shell command or a chain of `nc_` commands from a description, shown before
-  it runs; explain a shell's error message.
+- [x] Command line / internal terminal: a shell command or a chain of `nc_` commands from a description, shown before
+  it runs; explain a shell's error message. Done 29 November 2026 (`? description` / `nc_SuggestCommand` on the
+  command line, the terminal's **AI ▾** menu; `AiTasks.SuggestCommand` / `ExplainTerminalOutput`; the suggestion is
+  only put on the line or typed without Enter).
+- [ ] To be tried by the user: these with a real Claude API key and a local Ollama model (cmd, PowerShell, bash).
 - [ ] Settings search in plain words ("dark theme", "deleted files not to the Recycle Bin") goes to the setting.
 - [ ] Help: answer "how do I ..." questions from the user guide (docs/guide).
 - [ ] Theme editor: a theme from a description ("navy, high-contrast dark theme"); the readability checks are there.

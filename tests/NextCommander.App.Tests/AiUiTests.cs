@@ -372,4 +372,94 @@ public sealed class AiUiTests : IDisposable
         Assert.Equal("newer and longer", File.ReadAllText(_fx.R("report.docx")));
         Assert.True(File.Exists(_fx.R("only-right.txt")));
     }
+
+    [AvaloniaFact]
+    public async Task A_question_mark_on_the_command_line_puts_a_suggestion_there_and_runs_nothing()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        Assert.False(vm.AiOffered); // AI off: the menu item is hidden, the command says how to turn it on
+        await vm.ExecuteAsync("nc_SuggestCommand");
+        Assert.Contains("Configuration > Operation > AI", _fx.Dialogs.Messages.Last(), StringComparison.Ordinal);
+
+        vm.Settings.AiEnabled = true;
+        vm.ApplyOperationSettings();
+        Assert.True(vm.AiOffered);
+        var ai = new FakeAi("""{ "kind": "shell", "command": "dir /o-s", "explanation": "Lists the files, largest first." }""");
+        vm.Ai.ClientOverride = () => ai;
+        vm.CommandLineText = "? list the largest files";
+        await vm.ExecuteCommandLineAsync(false);
+
+        var sent = _fx.Dialogs.AiSent.Single();
+        Assert.StartsWith("Wanted: list the largest files", sent, StringComparison.Ordinal);
+        Assert.Contains("nc_Copy:", sent, StringComparison.Ordinal); // the program's commands go along
+        Assert.DoesNotContain("nc_SuggestCommand", sent, StringComparison.Ordinal);
+        Assert.DoesNotContain(_fx.L(), sent, StringComparison.OrdinalIgnoreCase); // no folder
+        Assert.Equal(("dir /o-s", "Lists the files, largest first.", "Put on the command line"), _fx.Dialogs.AiCommands.Single());
+        Assert.Equal("dir /o-s", vm.CommandLineText); // offered, not run
+        Assert.DoesNotContain(vm.Settings.CommandLineHistory, h => h.StartsWith('?'));
+
+        // a chain of the program's commands, edited in the window before it goes on the command line
+        vm.Ai.ClientOverride = () => new FakeAi("""{ "kind": "commands", "command": "nc_SelectAll, nc_Copy", "explanation": "x" }""");
+        _fx.Dialogs.AiCommandAnswer = command => command + ", nc_ClearAll";
+        await vm.ExecuteAsync("nc_SuggestCommand copy everything");
+        Assert.Equal("nc_SelectAll, nc_Copy, nc_ClearAll", vm.CommandLineText);
+
+        // an answer with a command the program does not have is refused
+        vm.Ai.ClientOverride = () => new FakeAi("""{ "kind": "commands", "command": "nc_Teleport", "explanation": "x" }""");
+        vm.CommandLineText = string.Empty;
+        await vm.SuggestCommandAsync("go somewhere");
+        Assert.Contains("nc_Teleport", _fx.Dialogs.Messages.Last(), StringComparison.Ordinal);
+        Assert.Equal(string.Empty, vm.CommandLineText);
+    }
+
+    private sealed class RecordingTerminal : Services.Terminal.PseudoTerminal
+    {
+        public System.Text.StringBuilder Sent { get; } = new();
+
+        public override void Write(byte[] data) => Sent.Append(System.Text.Encoding.UTF8.GetString(data));
+
+        /// <summary>What the shell prints.</summary>
+        public void Print(string text)
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(text);
+            RaiseOutput(bytes, bytes.Length);
+        }
+
+        public override void Resize(int columns, int rows)
+        {
+        }
+
+        public override void Dispose()
+        {
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task The_terminal_types_a_suggested_command_without_enter_and_explains_its_output()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        var view = new Views.TerminalView { Ai = vm.Ai, AiDialogs = _fx.Dialogs };
+        _fx.Track(new Window { Content = view, Width = 900, Height = 400 }).Show();
+        var shell = new RecordingTerminal();
+        var tab = view.NewTab(new Services.TerminalSession.ShellInfo("bash", "bash", string.Empty, true, string.Empty), (_, _) => shell);
+        await SettleAsync();
+        view.RefreshAi();
+        Assert.DoesNotContain(view.GetLogicalDescendants().OfType<Button>(), b => Equals(b.Tag, "ai") && b.IsVisible); // AI off
+
+        vm.Settings.AiEnabled = true;
+        view.RefreshAi();
+        Assert.Contains(view.GetLogicalDescendants().OfType<Button>(), b => Equals(b.Tag, "ai") && b.IsVisible);
+        vm.Ai.ClientOverride = () => new FakeAi("""{ "kind": "shell", "command": "du -sh * | sort -h", "explanation": "Sizes of the items." }""");
+        await view.SuggestCommandAsync("what takes the space here");
+        Assert.Equal("Type into the terminal", _fx.Dialogs.AiCommands.Single().UseText);
+        Assert.Equal("du -sh * | sort -h", shell.Sent.ToString()); // typed, no Enter
+
+        shell.Print("$ foo\r\nbash: foo: command not found\r\n");
+        await WaitUntilAsync(() => tab.OutputText.Contains("command not found", StringComparison.Ordinal));
+        var explainer = new FakeAi("There is no program called foo.");
+        vm.Ai.ClientOverride = () => explainer;
+        await view.ExplainOutputAsync();
+        Assert.Contains("bash: foo: command not found", _fx.Dialogs.AiSent.Last(), StringComparison.Ordinal);
+        Assert.Equal("There is no program called foo.", _fx.Dialogs.AiAnswers.Single().Text);
+    }
 }

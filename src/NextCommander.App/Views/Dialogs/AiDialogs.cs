@@ -66,3 +66,48 @@ public sealed class AiAnswerDialog : DialogWindow
 
     public AiAnswer Answer { get; }
 }
+
+/// <summary>
+/// A command the AI suggests (user's request, 29 November 2026): the command, editable, and what it does; it is only put
+/// on the command line or typed into the terminal (<paramref name="useText"/>), never run from here.
+/// </summary>
+public sealed class AiCommandDialog : DialogWindow
+{
+    private readonly TextBox _command;
+
+    public AiCommandDialog(string command, string explanation, AiAnswer answer, string useText)
+        : base("Suggested command", 640)
+    {
+        _command = new TextBox
+        {
+            Text = command, AcceptsReturn = command.Contains('\n', StringComparison.Ordinal), TextWrapping = TextWrapping.Wrap, MaxHeight = 220,
+            FontFamily = new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace"), FontSize = 13, Classes = { "noloc" },
+        };
+        Avalonia.Automation.AutomationProperties.SetName(_command, "Command");
+        Body.Children.Add(_command);
+        if (explanation.Length > 0)
+        {
+            Body.Children.Add(new SelectableTextBlock { Text = explanation, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), Classes = { "noloc" } });
+        }
+        Body.Children.Add(Label("Nothing runs from here: check the command, then run it yourself."));
+        Body.Children.Add(new TextBlock { Text = answer.UsageText, FontSize = 11.5, Opacity = 0.7, Classes = { "noloc" } });
+        AddButton(useText, () =>
+        {
+            Result = string.IsNullOrWhiteSpace(_command.Text) ? null : _command.Text;
+            Close();
+        }, isDefault: true);
+        AddButton("Copy", () => _ = CopyAsync());
+        AddButton("Cancel", Close, isCancel: true);
+    }
+
+    private async Task CopyAsync()
+    {
+        if (Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(_command.Text ?? string.Empty);
+        }
+    }
+
+    /// <summary>The command chosen (as edited); null when cancelled.</summary>
+    public string? Result { get; private set; }
+}

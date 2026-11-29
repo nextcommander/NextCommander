@@ -129,6 +129,7 @@ public sealed partial class TerminalView : DockPanel
         snippets.Tag = "snippets";
         snippets.Click += (_, _) => ShowSnippetMenu(snippets);
         buttons.Children.Add(snippets);
+        buttons.Children.Add(AiButton());
         var split = HeaderButton("Split ▾", "Two or four terminals side by side", () => { });
         split.Tag = "split";
         split.Click += (_, _) => ShowSplitMenu(split);
