@@ -1149,7 +1149,7 @@ public sealed class AppSettings
     /// <summary>The AI features are offered (a rename rule in words, explaining a connection error).</summary>
     public bool AiEnabled { get; set; }
 
-    /// <summary>The service that answers: the Claude API or a local model through Ollama.</summary>
+    /// <summary>The service that answers: Claude, Ollama, or an OpenAI-compatible service (OpenAI, Gemini, DeepSeek ...).</summary>
     public NextCommander.Core.Ai.AiProvider AiProvider { get; set; } = NextCommander.Core.Ai.AiProvider.Claude;
 
     /// <summary>The Claude model (its key is in the password store, secret <c>ai:claude</c>).</summary>
@@ -1160,6 +1160,45 @@ public sealed class AppSettings
 
     /// <summary>The Ollama model (a name pulled with "ollama pull").</summary>
     public string AiOllamaModel { get; set; } = string.Empty;
+
+    /// <summary>The model of each other service, by its id ("openai" → "gpt-..."); Claude's and Ollama's have fields of their own.</summary>
+    public Dictionary<string, string> AiServiceModels { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The address of the "Other (OpenAI-compatible)" service, its API's base (…/v1).</summary>
+    public string AiCustomUrl { get; set; } = string.Empty;
+
+    /// <summary>The model chosen for <paramref name="provider"/>.</summary>
+    public string AiModelFor(NextCommander.Core.Ai.AiProvider provider) => provider switch
+    {
+        NextCommander.Core.Ai.AiProvider.Claude => AiClaudeModel,
+        NextCommander.Core.Ai.AiProvider.Ollama => AiOllamaModel,
+        _ => AiServiceModels.GetValueOrDefault(NextCommander.Core.Ai.AiProviders.Of(provider).Id) ?? string.Empty,
+    };
+
+    public void SetAiModel(NextCommander.Core.Ai.AiProvider provider, string model)
+    {
+        model = model.Trim();
+        switch (provider)
+        {
+            case NextCommander.Core.Ai.AiProvider.Claude:
+                AiClaudeModel = model.Length > 0 ? model : NextCommander.Core.Ai.AiModels.DefaultClaudeModel;
+                break;
+            case NextCommander.Core.Ai.AiProvider.Ollama:
+                AiOllamaModel = model;
+                break;
+            default:
+                AiServiceModels[NextCommander.Core.Ai.AiProviders.Of(provider).Id] = model;
+                break;
+        }
+    }
+
+    /// <summary>The address of <paramref name="provider"/> (Ollama's and the custom one from the settings).</summary>
+    public string AiUrlFor(NextCommander.Core.Ai.AiProvider provider) => provider switch
+    {
+        NextCommander.Core.Ai.AiProvider.Ollama => AiOllamaUrl,
+        NextCommander.Core.Ai.AiProvider.Custom => AiCustomUrl,
+        _ => NextCommander.Core.Ai.AiProviders.Of(provider).BaseUrl,
+    };
 
     /// <summary>The assistant is offered (its panel, menu item and toolbar button) while the AI features are on.</summary>
     public bool AiAssistantEnabled { get; set; } = true;
@@ -1173,9 +1212,12 @@ public sealed class AppSettings
     /// <summary>The files a request of the assistant will touch are marked in the panel before it runs.</summary>
     public bool AiAssistantPreview { get; set; } = true;
 
-    /// <summary>A Claude API key typed in the settings window, on its way to the password store (never in settings.json).</summary>
+    /// <summary>
+    /// API keys typed in the settings window, by service id, on their way to the password store (never in settings.json);
+    /// an empty one: forget the saved key.
+    /// </summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public string? AiApiKeyChange { get; set; }
+    public Dictionary<string, string> AiApiKeyChanges { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>User entries of the Start menu (Configuration > Change start menu).</summary>
     public List<ButtonDefinition> StartMenu { get; set; } = [];

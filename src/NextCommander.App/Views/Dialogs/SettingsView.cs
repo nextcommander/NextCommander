@@ -376,7 +376,7 @@ public sealed partial class SettingsView : UserControl
         item.Copy(_work, working);
         item.Copy(_settings, live);
         // passwords typed here are not in the JSON (they go to the password store): compared on their own
-        if (working.ProxyPasswordChange != live.ProxyPasswordChange || working.AiApiKeyChange != live.AiApiKeyChange
+        if (working.ProxyPasswordChange != live.ProxyPasswordChange || !working.AiApiKeyChanges.OrderBy(k => k.Key, StringComparer.Ordinal).SequenceEqual(live.AiApiKeyChanges.OrderBy(k => k.Key, StringComparer.Ordinal))
             || !working.PluginSecretChanges.OrderBy(p => p.Key, StringComparer.Ordinal).SequenceEqual(live.PluginSecretChanges.OrderBy(p => p.Key, StringComparer.Ordinal)))
         {
             return true;

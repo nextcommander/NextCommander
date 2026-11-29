@@ -552,10 +552,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             _settings.ProxyPasswordChange = null;
             _ = StoreProxyPasswordAsync(proxyPassword);
         }
-        if (_settings.AiApiKeyChange is { } aiKey)
+        if (_settings.AiApiKeyChanges.Count > 0)
         {
-            _settings.AiApiKeyChange = null;
-            _ = StoreAiKeyAsync(aiKey);
+            var keys = _settings.AiApiKeyChanges.ToList();
+            _settings.AiApiKeyChanges.Clear();
+            foreach (var (service, key) in keys)
+            {
+                if (Core.Ai.AiProviders.ById(service) is { } provider)
+                {
+                    _ = StoreAiKeyAsync(provider.SecretId, key);
+                }
+            }
         }
         Views.Dialogs.CopyDialog.DefaultPolicy = _settings.DefaultConflictPolicy;
         Views.Connections.ConnectionDefaults.Passive = _settings.FtpPassiveDefault;
@@ -2739,7 +2746,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Views.Dialogs.SettingsView.CaptureWorkspace = () => CaptureWorkspace("Workspace");
         Views.Dialogs.SettingsView.PluginConfigurations = () => PluginConfigurations;
         Views.Dialogs.SettingsView.SecretSaved = id => _remote?.Secrets?.Contains(id) == true;
-        Views.Dialogs.SettingsView.AiKeySaved = () => _remote?.Secrets?.Contains(AiService.ClaudeKeySecretId) == true;
+        Views.Dialogs.SettingsView.AiKeySaved = secretId => _remote?.Secrets?.Contains(secretId) == true;
+        Views.Dialogs.SettingsView.ListAiModels = Ai.ListModelsAsync;
         Views.Dialogs.SettingsView.TestAi = Ai.TestAsync;
         await _dialogs.ShowSettingsAsync(_settings, ApplySettings, extras, search);
         // OK / Apply have applied the changes already (the view's Apply calls ApplySettings); applying everything again
@@ -4179,12 +4187,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>The AI features' service (a rename rule in words, explaining a connection error).</summary>
     public AiService Ai { get; }
 
-    /// <summary>The saved Claude API key (asked for once it is needed).</summary>
-    private async Task<string?> LoadAiKeyAsync() =>
-        _remote?.Secrets is { } store && store.Contains(AiService.ClaudeKeySecretId) ? await store.GetAsync(AiService.ClaudeKeySecretId) : null;
+    /// <summary>A service's saved API key, by its secret id (asked for once it is needed).</summary>
+    private async Task<string?> LoadAiKeyAsync(string secretId) =>
+        _remote?.Secrets is { } store && store.Contains(secretId) ? await store.GetAsync(secretId) : null;
 
-    /// <summary>A Claude API key typed in the settings: into the password store (empty: removed).</summary>
-    private async Task StoreAiKeyAsync(string key)
+    /// <summary>An API key typed in the settings: into the password store under the service's id (empty: removed).</summary>
+    private async Task StoreAiKeyAsync(string secretId, string key)
     {
         if (_remote?.Secrets is not { } store)
         {
@@ -4192,9 +4200,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         if (key.Length == 0)
         {
-            store.Remove(AiService.ClaudeKeySecretId);
+            store.Remove(secretId);
         }
-        else if (!await store.SetAsync(AiService.ClaudeKeySecretId, key))
+        else if (!await store.SetAsync(secretId, key))
         {
             await _dialogs.ShowMessageAsync("AI", "The API key could not be saved: the password store is locked.");
         }

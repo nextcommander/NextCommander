@@ -3,13 +3,6 @@ using System.Text.Json;
 
 namespace NextCommander.Core.Ai;
 
-/// <summary>Which AI service answers (user's request, 28 November 2026: the Claude API, or a local model through Ollama).</summary>
-public enum AiProvider
-{
-    Claude,
-    Ollama,
-}
-
 /// <summary>
 /// One question: the instructions (<paramref name="System"/>), the text that leaves the computer (<paramref name="User"/>,
 /// shown to the user before it is sent) and, for an answer as data, a JSON schema it must follow.
@@ -40,6 +33,9 @@ public interface IAiClient
 
     /// <summary>Sends the question; an <see cref="AiException"/> with a message for the user when the service refuses or cannot be reached.</summary>
     Task<AiAnswer> AskAsync(AiRequest request, CancellationToken cancellationToken);
+
+    /// <summary>The service's models (the settings' Get the models), sorted; an <see cref="AiException"/> when it cannot tell.</summary>
+    Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>An AI request that failed, with a message for the user.</summary>

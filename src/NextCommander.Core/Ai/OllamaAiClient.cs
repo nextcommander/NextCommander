@@ -58,6 +58,31 @@ public sealed class OllamaAiClient(string baseUrl, string model, HttpClient http
         }
     }
 
+    public async Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken cancellationToken)
+    {
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.GetAsync(new Uri(new Uri(baseUrl.TrimEnd('/') + "/"), "api/tags"), cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new AiException($"Ollama does not answer at {baseUrl}: start it (ollama serve) or correct the address in Configuration > Operation > AI.", ex);
+        }
+        using (response)
+        {
+            var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new AiException($"Ollama: {(int)response.StatusCode} {TryError(text) ?? response.ReasonPhrase}".Trim());
+            }
+            using var json = JsonDocument.Parse(text);
+            return json.RootElement.TryGetProperty("models", out var models) && models.ValueKind == JsonValueKind.Array
+                ? [.. models.EnumerateArray().Select(m => m.TryGetProperty("name", out var n) ? n.GetString() : null).Where(n => !string.IsNullOrEmpty(n)).Select(n => n!).Order(StringComparer.OrdinalIgnoreCase)]
+                : [];
+        }
+    }
+
     private static string? TryError(string text)
     {
         try
