@@ -484,8 +484,11 @@ Low risk, high value:
   press, answers without a placeholder left out, marked and listed to be checked before Save).
 
 Understanding content:
-- [ ] Lister / preview: summarize, translate or answer questions about a PDF, Office or text file; describe images,
-  read text in them (OCR).
+- [x] Lister / preview: summarize, translate or answer questions about a PDF, Office or text file; describe images,
+  read text in them (OCR). Done 29 November 2026 (the Lister's right-click menu, `ListerView.Ai.cs`; documents through
+  `DocumentText`; pictures as PNG at most 1568 px, `AiRequest.Image` for Claude and Ollama; `AiTasks.Lister.cs`).
+- [ ] To be tried by the user: the Lister's AI with a real Claude API key and a local Ollama model (a vision model
+  such as llava or qwen2.5vl for pictures).
 - [x] Compare window: explain the differences of two versions in plain words. Done 29 November 2026 (the *⋯* menu,
   `CompareWindow.Ai.cs`, `AiTasks.ExplainDifferences`: the patch, at most 12,000 characters).
 - [ ] To be tried by the user: these three with a real Claude API key and a local Ollama model.

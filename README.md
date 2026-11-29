@@ -55,7 +55,7 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
   described in words, *Explain* on a connection error and on the differences of two files, translations suggested in
   the language editor, build output and caches pointed out in Folder sizes and Duplicate files, the risks of a
   synchronize plan summed up, a command from a description (`? ...` on the command line, the terminal's AI menu)
-  and a terminal's error explained. What would be sent is always shown first.
+  and a terminal's error explained, a file summarized, translated or asked about in the Lister and a picture described. What would be sent is always shown first.
 
 ### Archives
 - Open zip, 7z, rar, tar and other archives, and .iso disc images, like folders; change zip files in place.

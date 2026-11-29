@@ -43,6 +43,11 @@ Lister shows a file without changing it. The number keys switch between its view
 - **N / P** go to the next / previous file of the panel (only the selected files, if there are any).
 - **W** turns word wrap on and off; Ctrl+mouse wheel changes the font size.
 - **F4** edits the file, **F2** reloads it. Lister also reloads by itself when the file changes.
+- **AI** (right-click menu, while the AI features are on, Configuration > Operation > AI): *Summarize*, *Translate*
+  (into the program's language) and *Ask about this file...* send the file's name and its text (of a PDF or an Office
+  document its text, not its bytes; at most 60,000 characters, 20,000 for a translation); for a picture *Describe the
+  picture* sends it (at most 1568 pixels on its longer side) and gives what it shows and the text in it, and *Ask about
+  this file...* asks about it. What goes is shown first, to send or to cancel; the answer opens in a window to copy.
 - **Previews** of HTML and Markdown do not load pictures from the internet; links open in your browser.
 - **Documents** open in the preview (also in the Quick View panel, Ctrl+Q):
   - **PDF:** the pages one below the other; only the pages near the view are drawn, so big PDFs open at once.

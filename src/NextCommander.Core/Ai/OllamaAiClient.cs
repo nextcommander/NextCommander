@@ -24,7 +24,9 @@ public sealed class OllamaAiClient(string baseUrl, string model, HttpClient http
             ["stream"] = false,
             ["messages"] = new JsonArray(
                 new JsonObject { ["role"] = "system", ["content"] = request.System },
-                new JsonObject { ["role"] = "user", ["content"] = request.User }),
+                request.Image is { } image
+                    ? new JsonObject { ["role"] = "user", ["content"] = request.User, ["images"] = new JsonArray(Convert.ToBase64String(image)) }
+                    : new JsonObject { ["role"] = "user", ["content"] = request.User }),
             ["options"] = new JsonObject { ["num_predict"] = request.MaxTokens },
         };
         if (request.Schema is { } schema)

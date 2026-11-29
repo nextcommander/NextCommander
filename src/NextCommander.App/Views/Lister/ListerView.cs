@@ -47,7 +47,7 @@ public enum ListerMode
 /// files as HTML, HTML / Markdown / RTF, other documents through LibreOffice when it is installed. Keys: 1-5 mode, W wrap, A/S/U/8 encoding, F7 find, F3 next,
 /// Ctrl+wheel zoom, L/R rotate, F fit.
 /// </summary>
-public sealed class ListerView : UserControl
+public sealed partial class ListerView : UserControl
 {
     private readonly ToolContext _context;
     private readonly TextEditor _editor;
@@ -1123,6 +1123,10 @@ public sealed class ListerView : UserControl
         ["Find previous"] = "lister.findprevious",
         ["Reload"] = "editor.reload",
         ["Open with system application"] = "nc_OpenWith",
+        ["Summarize (AI)"] = "lister.ai.summarize",
+        ["Translate (AI)"] = "lister.ai.translate",
+        ["Ask about this file (AI)..."] = "lister.ai.ask",
+        ["Describe the picture (AI)"] = "lister.ai.picture",
     };
 
     /// <summary>The icons, made each time the menu opens (icon pack, "icons in the menus"); Opened too: a menu opened in code gets no Opening.</summary>
@@ -1138,8 +1142,16 @@ public sealed class ListerView : UserControl
     private ContextMenu BuildContextMenu()
     {
         var menu = new ContextMenu();
-        menu.Opening += (_, _) => SetMenuIcons(menu);
-        menu.Opened += (_, _) => SetMenuIcons(menu);
+        menu.Opening += (_, _) =>
+        {
+            UpdateAiMenu();
+            SetMenuIcons(menu);
+        };
+        menu.Opened += (_, _) =>
+        {
+            UpdateAiMenu(); // a menu opened in code gets no Opening
+            SetMenuIcons(menu);
+        };
         MenuItem Item(string header, Action action, string? gesture = null)
         {
             var item = new MenuItem { Header = header };
@@ -1173,6 +1185,10 @@ public sealed class ListerView : UserControl
         menu.Items.Add(Item("Find previous", () => _ = FindAsync(false), "Shift+F3"));
         menu.Items.Add(Item("Reload", () => _ = ReloadAsync(), "F2"));
         menu.Items.Add(Item("Open with system application", OpenExternally));
+        foreach (var item in AiMenuItems())
+        {
+            menu.Items.Add(item);
+        }
         return menu;
     }
 
