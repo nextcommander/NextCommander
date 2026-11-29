@@ -21,7 +21,7 @@ public sealed class ClaudeAiClient(string apiKey, string model, HttpClient? http
             Model = model,
             MaxTokens = request.MaxTokens,
             System = request.System,
-            Messages = [new UserMessageParam { Content = request.User }],
+            Messages = [request.Image is { } image ? new UserMessageParam { Content = WithImage(request.User, image, request.ImageMediaType) } : new UserMessageParam { Content = request.User }],
             OutputConfig = request.Schema is { } schema
                 ? new OutputConfig { Effort = Effort.Low, Format = new JsonOutputFormat { Schema = Properties(schema) } }
                 : new OutputConfig { Effort = Effort.Low },
@@ -48,6 +48,20 @@ public sealed class ClaudeAiClient(string apiKey, string model, HttpClient? http
         var output = response.Usage.OutputTokens;
         return new AiAnswer(text, AiModels.NameOf(model), input, output, AiModels.Cost(model, input, output));
     }
+
+    /// <summary>The picture first, then the text (Claude reads a picture better before the question about it).</summary>
+    private static List<ContentBlockParam> WithImage(string text, byte[] image, string mediaType) =>
+    [
+        new ImageBlockParam
+        {
+            Source = new Base64ImageSource
+            {
+                Data = Convert.ToBase64String(image),
+                MediaType = mediaType == "image/jpeg" ? MediaType.ImageJpeg : MediaType.ImagePng,
+            },
+        },
+        new TextBlockParam { Text = text },
+    ];
 
     private static Dictionary<string, JsonElement> Properties(JsonElement schema) =>
         schema.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone());

@@ -95,6 +95,50 @@ public sealed class AiTests
     }
 
     [Fact]
+    public async Task A_picture_goes_before_the_text_to_Claude_and_as_images_to_Ollama()
+    {
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 1, 2, 3];
+        var request = AiTasks.DescribePicture("scan.png", 800, 600, png, "image/png", null, "Turkish");
+        Assert.Same(png, request.Image);
+        Assert.Contains("Picture: scan.png (800 × 600", request.User, StringComparison.Ordinal);
+        Assert.Contains("Text:", request.System, StringComparison.Ordinal);
+        Assert.Contains("question", AiTasks.DescribePicture("a.png", 1, 1, png, "image/png", "How many people?", "English").System, StringComparison.Ordinal);
+
+        var claude = new FakeServer(HttpStatusCode.OK, ClaudeReply);
+        await new ClaudeAiClient("k", "claude-opus-5-5", new HttpClient(claude)).AskAsync(request, CancellationToken.None);
+        using (var json = JsonDocument.Parse(claude.Requests.Single().Body))
+        {
+            var content = json.RootElement.GetProperty("messages")[0].GetProperty("content");
+            Assert.Equal(("image", "base64", "image/png", Convert.ToBase64String(png)),
+                (content[0].GetProperty("type").GetString(), content[0].GetProperty("source").GetProperty("type").GetString(),
+                 content[0].GetProperty("source").GetProperty("media_type").GetString(), content[0].GetProperty("source").GetProperty("data").GetString()));
+            Assert.Equal(("text", request.User), (content[1].GetProperty("type").GetString(), content[1].GetProperty("text").GetString()));
+        }
+
+        var ollama = new FakeServer(HttpStatusCode.OK, """{ "message": { "content": "a scan" } }""");
+        await new OllamaAiClient("http://h", "llava", new HttpClient(ollama)).AskAsync(request, CancellationToken.None);
+        using (var json = JsonDocument.Parse(ollama.Requests.Single().Body))
+        {
+            Assert.Equal(Convert.ToBase64String(png), json.RootElement.GetProperty("messages")[1].GetProperty("images")[0].GetString());
+        }
+    }
+
+    [Fact]
+    public void A_files_text_is_cut_at_a_whole_line_and_says_so()
+    {
+        var text = string.Join('\n', Enumerable.Range(1, 9000).Select(i => $"line {i} of the contract"));
+        var summary = AiTasks.Summarize("contract.pdf", text, "Turkish");
+        Assert.StartsWith("File: contract.pdf\n(only the first ", summary.User, StringComparison.Ordinal);
+        Assert.True(summary.User.Length < AiTasks.FileTextChars + 200);
+        Assert.EndsWith("of the contract", summary.User, StringComparison.Ordinal);
+        Assert.Contains("Turkish", summary.System, StringComparison.Ordinal);
+        Assert.True(AiTasks.Translate("a.txt", text, "German").User.Length < AiTasks.TranslateChars + 200);
+        var ask = AiTasks.AskAboutFile("notes.txt", "The meeting is on Friday.", " When is the meeting? ", "English");
+        Assert.Equal("Question: When is the meeting?\n\nFile: notes.txt\n\nThe meeting is on Friday.", ask.User);
+        Assert.Null(ask.Image);
+    }
+
+    [Fact]
     public async Task Ollama_failures_say_what_to_do()
     {
         var down = await Assert.ThrowsAsync<AiException>(() => new OllamaAiClient("http://localhost:11434", "m", new HttpClient(new FakeServer(HttpStatusCode.OK, "") { Unreachable = true }))

@@ -14,7 +14,14 @@ public enum AiProvider
 /// One question: the instructions (<paramref name="System"/>), the text that leaves the computer (<paramref name="User"/>,
 /// shown to the user before it is sent) and, for an answer as data, a JSON schema it must follow.
 /// </summary>
-public sealed record AiRequest(string System, string User, JsonElement? Schema = null, int MaxTokens = 4000);
+public sealed record AiRequest(string System, string User, JsonElement? Schema = null, int MaxTokens = 4000)
+{
+    /// <summary>A picture that goes with the text (PNG or JPEG bytes; <see cref="ImageMediaType"/>); named in <see cref="User"/> so the user sees it goes.</summary>
+    public byte[]? Image { get; init; }
+
+    /// <summary>"image/png" or "image/jpeg".</summary>
+    public string ImageMediaType { get; init; } = "image/png";
+}
 
 /// <summary>An answer with what it used: the model, the tokens in and out, and its price in US dollars (null: free / unknown).</summary>
 public sealed record AiAnswer(string Text, string Model, long InputTokens, long OutputTokens, decimal? CostUsd)

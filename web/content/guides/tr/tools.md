@@ -43,6 +43,11 @@ Lister, bir dosyayı değiştirmeden gösterir. Sayı tuşları görünümler ar
 - **N / P** panelin sonraki / önceki dosyasına geçer (seçili dosya varsa yalnızca seçili dosyalar arasında).
 - **W** sözcük kaydırmayı açar ve kapatır; Ctrl+fare tekerleği yazı boyutunu değiştirir.
 - **F4** dosyayı düzenler, **F2** yeniden yükler. Lister, dosya değiştiğinde kendiliğinden de yeniden yükler.
+- **Yapay zekâ** (sağ tık menüsü, yapay zekâ özellikleri açıkken, Yapılandırma > İşlem > Yapay zekâ): *Özetle*, *Çevir*
+  (programın diline) ve *Bu dosya hakkında sor...* dosyanın adını ve metnini gönderir (PDF ya da Office belgesinin
+  baytlarını değil metnini; en çok 60.000 karakter, çeviri için 20.000); bir resim için *Resmi açıkla* resmi (uzun kenarı en
+  çok 1568 piksel) gönderir ve ne gösterdiğini ve içindeki metni verir, *Bu dosya hakkında sor...* onun hakkında sorar.
+  Gönderilecekler önce gösterilir, gönderebilir veya iptal edebilirsiniz; yanıt kopyalanabileceği bir pencerede açılır.
 - HTML ve Markdown **önizlemeleri** internetten resim yüklemez; bağlantılar tarayıcınızda açılır.
 - **Belgeler** önizlemede açılır (Hızlı görünüm panelinde de, Ctrl+Q):
   - **PDF:** sayfalar alt alta gösterilir; yalnızca görünüme yakın sayfalar çizilir, bu yüzden büyük PDF'ler hemen açılır.

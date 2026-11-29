@@ -1,0 +1,73 @@
+// Light pastel theme "Mint" (soft mint tones).
+// Key = an area of the window, value = "#RRGGBB" or "#AARRGGBB". Areas left out use the light defaults.
+// For a theme of your own, copy this file under another name into the "themes" folder of the settings folder and change it.
+{
+  "Name": "Mint",
+  "Base": "Light",   // Light or Dark
+  "Colors": {
+    "Accent": "#4FA88A",                         // Accent color: selected items, focus frame, check boxes
+    "Window.Background": "#FAFDFB",              // Background of windows and dialog boxes
+    "Window.Text": "#2C3F38",                    // General text color
+    "Window.ErrorText": "#C8506A",               // Error messages
+    "Controls.Background": "#FFFFFF",            // Background of drop-down menus, input boxes and buttons
+    "Controls.HoverBackground": "#E1F1EA",       // Background of controls under the mouse
+    "Controls.Border": "#C9E3D8",                // Borders of controls
+    "Controls.SecondaryText": "#6F8A80",         // Secondary texts and icons
+    "Controls.DisabledBackground": "#EDF2EF",    // Background of disabled controls
+    "Controls.DisabledText": "#A3B5AE",          // Text of disabled controls
+    "Lists.HoverBackground": "#E6F4EE",          // Row under the mouse in lists (settings, dialog boxes)
+    "Lists.SelectedBackground": "#D3EDE2",       // Selected row in lists
+    "MenuBar.Background": "#FAFDFB",             // Background of the main menu bar (as the file list)
+    "MenuBar.Text": "#2C3F38",                   // Text of the main menu bar
+    "Menu.Background": "#EAF5F0",                // Background of drop-down and context menus
+    "Menu.Border": "#C9E3D8",                    // Frame of drop-down and context menus
+    "Menu.Text": "#2C3F38",                      // Text of menu items
+    "Menu.HoverBackground": "#FAFDFB",           // Menu item under the mouse (and an open submenu); the active tab's color
+    "Menu.HoverText": "#1F332C",                 // Text of the menu item under the mouse
+    "Menu.GestureText": "#6F8A80",               // Shortcut keys shown in menus
+    "Menu.DisabledText": "#A3B5AE",              // Disabled menu items
+    "ButtonBar.Background": "#FAFDFB",           // Background of the button bar (as the file list)
+    "Drives.Icon": "#7F998F",                    // Icons on the drive buttons
+    "Drives.Background": "#FAFDFB",              // Line of the drive box above the panel (as the file list)
+    "Bars.Line": "#D6E8E0",                      // Line under the menu bar, the button bar and the drive buttons
+    "Tabs.Background": "#EAF5F0",                // Folder tab strip
+    "Tabs.ActiveBackground": "#FAFDFB",          // Active tab
+    "Tabs.PassiveLine": "#8C4FA88A",             // Faint underline of the selected tab in the inactive panel
+    "Panel.HeaderBackground": "#EAF5F0",         // Panel header (free space line) and thumbnail boxes
+    "Panel.ActiveAccent": "#4FA88A",             // Marker color of the active panel
+    "Panel.ActivePathBackground": "#D3EDE2",     // Path line of the active panel
+    "Panel.StatusBackground": "#EAF5F0",         // Status line of the panel
+    "FileList.Background": "#FAFDFB",            // Background of the file list
+    "FileList.AlternateBackground": "#F4FAF7",   // Alternate rows of the file list
+    "FileList.Text": "#24352F",                  // Text of the file list
+    "FileList.MarkedText": "#D0607A",            // Marked (selected) files
+    "FileList.HiddenText": "#94A8A0",            // Hidden and system files
+    "FileList.FolderIcon": "#E5B05C",            // Folder icon
+    "FileList.FileIcon": "#8FA89F",              // File icon
+    "FileList.CursorBackground": "#C5E8DA",      // Cursor bar (active panel)
+    "FileList.CursorText": "#1F332C",            // Text on the cursor bar
+    "FileList.InactiveCursorBackground": "#E3ECE8", // Cursor bar (inactive panel)
+    "FileList.HoverBackground": "#E6F4EE",       // Row under the mouse
+    "FileList.HeaderBackground": "#EAF5F0",      // Column headers
+    "FileList.HeaderHoverBackground": "#DDEFE7", // Column header under the mouse
+    "FileList.HeaderText": "#4F665D",            // Text of the column headers
+    "FileList.GridLines": "#DCEBE4",             // Grid lines
+    "FunctionKeys.Border": "#D6E8E0",            // Line between the function keys (F3 ... F8)
+    "Lister.Background": "#FAFDFB",              // Background of Lister (F3) and the editor
+    "Lister.Text": "#24352F",                     // Text of Lister (F3) and the editor
+    "Compare.Added": "#E9F7EE",                 // Compare: background of added lines
+    "Compare.AddedMark": "#B4E6C3",             // Compare: added characters inside a changed line
+    "Compare.AddedText": "#1A7F37",             // Compare: + signs and the tag of the right file
+    "Compare.Removed": "#FDEDEF",               // Compare: background of removed lines
+    "Compare.RemovedMark": "#F6C0C7",           // Compare: removed characters inside a changed line
+    "Compare.RemovedText": "#C32A3D",           // Compare: − signs and the tag of the left file
+    "Compare.Changed": "#B7791F",               // Compare: changed differences in the overview strip
+    "Compare.Moved": "#F1ECFB",                 // Compare: background of moved lines
+    "Compare.MovedText": "#7A4FD6",             // Compare: ↕ signs of moved lines
+    "Compare.Current": "#1F6FEB",               // Compare: frame of the current difference
+    "Merge.Left": "#0F6CDB",                    // Merge: changes of the left side (the backgrounds are made lighter from it)
+    "Merge.Right": "#7A4FD6",                   // Merge: changes of the right side
+    "Merge.Both": "#17804F",                    // Merge: the same change on both sides, nothing left to resolve
+    "Merge.Conflict": "#B86E00"                 // Merge: conflicts
+  }
+}

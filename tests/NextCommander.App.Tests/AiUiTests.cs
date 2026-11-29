@@ -462,4 +462,85 @@ public sealed class AiUiTests : IDisposable
         Assert.Contains("bash: foo: command not found", _fx.Dialogs.AiSent.Last(), StringComparison.Ordinal);
         Assert.Equal("There is no program called foo.", _fx.Dialogs.AiAnswers.Single().Text);
     }
+
+    private async Task<Views.Lister.ListerWindow> OpenListerAsync(ViewModels.MainWindowViewModel vm, string path)
+    {
+        var entry = (await new NextCommander.Vfs.Local.LocalFileSystemProvider().GetEntryAsync(VfsPath.Local(path), CancellationToken.None))!;
+        var window = _fx.Track(new Views.Lister.ListerWindow(new Services.ListerRequest([entry], 0, vm.Tools)));
+        window.Show();
+        await WaitUntilAsync(() => window.View.Entry is not null && window.View.Loading is { IsCompleted: true });
+        await SettleAsync(2);
+        return window;
+    }
+
+    private static Dictionary<string, MenuItem> OpenMenu(Views.Lister.ListerWindow window)
+    {
+        var menu = window.View.ContextMenu!;
+        menu.Open(window.View);
+        var items = menu.Items.OfType<MenuItem>().Where(m => m.Header is string).ToDictionary(m => (string)m.Header!);
+        menu.Close();
+        return items;
+    }
+
+    [AvaloniaFact]
+    public async Task The_lister_summarizes_translates_and_answers_about_the_text_of_the_file()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        File.WriteAllText(_fx.L("notes.txt"), "Kickoff meeting on Friday at 10.\nBudget: 12,000 EUR.\n");
+        var window = await OpenListerAsync(vm, _fx.L("notes.txt"));
+        Assert.False(OpenMenu(window)["Summarize (AI)"].IsVisible); // AI off: not offered
+
+        vm.Settings.AiEnabled = true;
+        var items = OpenMenu(window);
+        Assert.True(items["Summarize (AI)"].IsVisible);
+        Assert.True(items["Ask about this file (AI)..."].IsVisible);
+        Assert.False(items["Describe the picture (AI)"].IsVisible);
+        Assert.True(items["Translate (AI)"].Icon is Control);
+
+        var ai = new FakeAi("A kickoff on Friday; budget 12,000 EUR.");
+        vm.Ai.ClientOverride = () => ai;
+        await window.View.SummarizeAsync();
+        Assert.Contains("Budget: 12,000 EUR.", _fx.Dialogs.AiSent.Last(), StringComparison.Ordinal);
+        Assert.StartsWith("File: notes.txt", ai.Asked.Last().User, StringComparison.Ordinal);
+        Assert.Equal("A kickoff on Friday; budget 12,000 EUR.", _fx.Dialogs.AiAnswers.Last().Text);
+
+        await window.View.TranslateAsync();
+        Assert.Contains("translate", ai.Asked.Last().System, StringComparison.Ordinal);
+
+        await window.View.AskAsync("When is the meeting?");
+        Assert.StartsWith("Question: When is the meeting?", ai.Asked.Last().User, StringComparison.Ordinal);
+        Assert.Equal(3, _fx.Dialogs.AiAnswers.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task The_lister_sends_a_documents_text_and_a_picture()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        vm.Settings.AiEnabled = true;
+        var ai = new FakeAi("ok");
+        vm.Ai.ClientOverride = () => ai;
+        if (Core.Documents.PdfDocument.IsAvailable)
+        {
+            File.WriteAllBytes(_fx.L("invoice.pdf"), NextCommander.Tests.Shared.TestDocuments.Pdf(2, text: page => $"Invoice page {page + 1}"));
+            var pdf = await OpenListerAsync(vm, _fx.L("invoice.pdf"));
+            await pdf.View.SummarizeAsync();
+            Assert.Contains("Invoice page 2", ai.Asked.Last().User, StringComparison.Ordinal); // the text, not the bytes
+            Assert.DoesNotContain("%PDF", ai.Asked.Last().User, StringComparison.Ordinal);
+        }
+
+        File.WriteAllBytes(_fx.L("dot.png"), Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="));
+        var picture = await OpenListerAsync(vm, _fx.L("dot.png"));
+        var items = OpenMenu(picture);
+        Assert.True(items["Describe the picture (AI)"].IsVisible);
+        Assert.False(items["Summarize (AI)"].IsVisible);
+        await picture.View.DescribePictureAsync(null);
+        var asked = ai.Asked.Last();
+        Assert.NotNull(asked.Image);
+        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, asked.Image!.Take(4));
+        Assert.Contains("Picture: dot.png (1 × 1", _fx.Dialogs.AiSent.Last(), StringComparison.Ordinal);
+
+        await picture.View.AskAsync("What color is it?");
+        Assert.StartsWith("Question: What color is it?", ai.Asked.Last().User, StringComparison.Ordinal);
+        Assert.NotNull(ai.Asked.Last().Image);
+    }
 }
