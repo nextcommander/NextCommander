@@ -85,8 +85,8 @@ gösterileceğini barındırır:
 - **Yukarı / Aşağı, Page Up / Page Down, Home / End** imleci hareket ettirir.
 - **Enter** imlecin altındaki klasörü (veya arşivi) açar ya da bir dosyayı kendi programıyla açar.
 - **Backspace** veya **Ctrl+Page Up** üst klasöre gider; **Ctrl+Backspace** köke gider. Yol satırının sonunda, sık
-  kullanılanlar ve klasör geçmişi düğmelerinden sonraki iki düğme aynı işi kendi panelleri için yapar: çizgiye uzanan
-  ok köke ("\"), dönen ok üst klasöre ("..") gider.
+  kullanılanlar ve klasör geçmişi düğmelerinden sonraki iki düğme aynı işi kendi panelleri için yapar: turuncu "\" köke,
+  yeşil ".." üst klasöre gider.
 - **Tab** diğer panele geçer.
 - **Alt+Left / Alt+Right** geri ve ileri gider; **Alt+Down** klasör geçmişini, **Alt+Shift+Down** ise en sık
   kullandığınız klasörleri gösterir.
