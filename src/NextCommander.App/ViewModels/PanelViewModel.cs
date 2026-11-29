@@ -2470,6 +2470,27 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     // ---------------------------------------------------------------- status
 
+    /// <summary>Marks exactly the items with these names (the assistant's preview); the cursor goes to the first one.</summary>
+    public void MarkNames(IReadOnlyCollection<string> names)
+    {
+        var set = names.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var first = -1;
+        for (var i = 0; i < Items.Count; i++)
+        {
+            var item = Items[i];
+            item.IsMarked = item.Entry is not null && set.Contains(item.FullName);
+            if (item.IsMarked && first < 0)
+            {
+                first = i;
+            }
+        }
+        if (first >= 0)
+        {
+            MoveCursorTo(first);
+        }
+        UpdateStatus();
+    }
+
     private void UpdateStatus()
     {
         if (_readError is not null)

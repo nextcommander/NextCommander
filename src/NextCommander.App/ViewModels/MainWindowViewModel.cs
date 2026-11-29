@@ -84,7 +84,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _store = store;
         _dialogs = dialogs;
         Ai = new AiService(settings, dialogs) { LoadKey = LoadAiKeyAsync };
-        Views.Dialogs.LanguageEditorDialog.Ai = Ai;
+        AiService.Shared = Ai; // not a static of a window class: view models are made off the UI thread in plain tests
         _jobs = jobs;
         _frequent = new FrequentDirectories(settings.FrequentDirectories) { MaxEntries = settings.FrequentMaxSaved };
         LoadIgnoreListFile();
@@ -1579,6 +1579,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_AddUserCommand", "Add user command (uc_)", _ => AddUserCommandAsync());
         c.Register("nc_CommandPalette", "Command palette", () => CommandPaletteRequested?.Invoke(this, EventArgs.Empty));
         c.Register("nc_SuggestCommand", "Suggest a command (AI)", SuggestCommandAsync);
+        c.Register("nc_ToggleAssistant", "Assistant (AI)", _ => ToggleAssistantAsync());
+        c.Register("nc_AskAssistant", "Ask the assistant (AI)", AskAssistantCommandAsync);
         c.Register("nc_Undo", "Undo the last file operation", _ => UndoAsync());
     }
 

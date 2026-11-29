@@ -126,6 +126,7 @@
         <MenuItem Header="Open command prompt window" InputGesture="Ctrl+Alt+T" Command="{Binding RunCommandCommand}" CommandParameter="nc_ExecuteTerminal" />
         <MenuItem Header="Internal terminal" InputGesture="Ctrl+OemTilde" Command="{Binding RunCommandCommand}" CommandParameter="nc_ToggleTerminal" />
         <MenuItem Header="Suggest a command (AI)..." IsVisible="{Binding AiOffered}" Command="{Binding RunCommandCommand}" CommandParameter="nc_SuggestCommand" />
+        <MenuItem Header="Assistant (AI)" InputGesture="Ctrl+Shift+I" IsVisible="{Binding AiOffered}" Command="{Binding RunCommandCommand}" CommandParameter="nc_ToggleAssistant" />
         <Separator />
         <MenuItem Header="Branch View (with subfolders)" InputGesture="Ctrl+B" Command="{Binding RunCommandCommand}" CommandParameter="nc_DirBranch" />
         <MenuItem Header="Open Desktop folder" Command="{Binding RunCommandCommand}" CommandParameter="nc_OpenDesktop" />
@@ -349,6 +350,10 @@
             BorderThickness="0,0,0,1" BorderBrush="{DynamicResource FmPanelHeaderBrush}">
       <StackPanel x:Name="WorkspaceTabs" Orientation="Horizontal" />
     </Border>
+
+    <!-- The assistant (AI) at the right, the whole height below the bars (MainWindow.Assistant.cs, Views/AssistantPanel) -->
+    <Border x:Name="AssistantHost" DockPanel.Dock="Right" IsVisible="False" Width="390" BorderThickness="1,0,0,0"
+            BorderBrush="{DynamicResource NcMwStrokeBrush}" Background="{DynamicResource FmToolBarBrush}" />
 
     <!-- Layout > one drive button bar (instead of one per panel): drives of the active panel -->
     <Border DockPanel.Dock="Top" IsVisible="{Binding ShowSharedDriveBar}" Background="{DynamicResource FmToolBarBrush}" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource FmBarLineBrush}">

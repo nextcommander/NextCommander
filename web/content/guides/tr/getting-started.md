@@ -298,6 +298,28 @@ Shift+Enter onu açık kalan bir terminal penceresinde çalıştırır.
 - Sondaki terminal düğmesi [dahili terminali](tools.md#built-in-terminal) panellerin altında açar (Ctrl+`
   onu kendi sekmesiyle bir sayfa olarak açar).
 
+## Asistan (yapay zekâ)
+
+Yapay zekâ özellikleri açıkken (Yapılandırma > İşlem > Yapay zekâ) asistan, kendi sözlerinizle herhangi bir dilde
+istediğinizi yapar: "bir yıldan eski kurulum dosyalarını seç", "seçili dosyaları diğer panele taşı", "bunları
+yedek.zip olarak sıkıştır", "buradaki en büyük dosyalar hangileri?", "yeniden adlandır: boşlukları tire yap",
+"İndirilenler klasörüne git".
+
+- **Ctrl+K** (ya da alt çubuğun başındaki **Sor**) komut satırını asistanın kutusuna çevirir; bir etiket klasörü ve
+  kaç dosyanın seçili olduğunu gösterir. **Komut** geri döner. **Ctrl+Shift+I** (*Komutlar > Asistan (yapay zekâ)*)
+  sağdaki panelini gösterir veya gizler.
+- Yalnızca iki panelin klasörleri ile etkin klasördeki adlar, boyutlar ve tarihler gönderilir (önce gösterilir,
+  gönderebilir veya iptal edebilirsiniz) — içerik asla. Dosyaları sonra programın kendisi bulur.
+- Bir değişiklik (yeni klasör, Geri Dönüşüm Kutusu'na silme, taşıma, kopyalama, zip, yeniden adlandırma) önce bir
+  kartta gösterilir: anlaşılan (her koşul × ile kaldırılabilir), dosyalar (yeniden adlandırmada eski ve yeni adlar),
+  üzerine yazılacak dosyalar gibi notlar; dosyalar panelde de işaretlenir. **Enter** (ya da kartın düğmesi)
+  çalıştırır, **Esc** iptal eder, *İsteği değiştir* isteği düzenlemek için geri koyar. Kartın **Geri al** düğmesi
+  değişikliği geri alır.
+- Seçme, en büyük dosyalar, aynı programın eski sürümleri, iki paneli karşılaştırma, sıralama, görünüm ve boş alan
+  onay gerektirmez; kartları sırada yapılabilecekleri sunar (Kopyala..., Taşı..., Zip..., Sil...).
+- Yapılandırma > İşlem > Yapay zekâ > *Asistan*: her değişiklikten önce sor (varsayılan) ya da yalnızca silme, taşıma
+  ve üzerine yazmada; bir değişiklik çalışmadan önce dosyaları panellerde işaretle.
+
 ## Dışarıdan dosya açma
 
 NextCommander'ı bir klasör ya da dosyayla başlatabilirsiniz: `NextCommander C:\Projects` veya

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -381,5 +382,83 @@ public sealed class AiTests
         Assert.EndsWith("bash: foo: command not found", tail, StringComparison.Ordinal);
         Assert.True(tail.Length <= AiTasks.ExplainOutputChars);
         Assert.Contains("Answer in German", request.System, StringComparison.Ordinal);
+    }
+
+    private static VfsEntry Entry(string name, long size, DateTime time, bool folder = false) =>
+        new() { Name = name, Path = VfsPath.Local(Path.Combine(Path.GetTempPath(), name)), Size = size, LastWriteTime = time, IsDirectory = folder };
+
+    [Fact]
+    public void The_assistant_gets_the_panels_and_the_names_but_no_contents()
+    {
+        var now = new DateTime(2026, 11, 29, 12, 0, 0);
+        var entries = Enumerable.Range(1, 320).Select(i => Entry($"file{i}.txt", i * 1000, now.AddDays(-i))).Prepend(Entry("src", 0, now, folder: true)).ToList();
+        var request = AiTasks.Assistant(" select old installers ", new AssistantContext(@"D:\Programs", @"C:\Temp", "right", 2, entries, now), "Turkish");
+        Assert.StartsWith("Request: select old installers\nToday: 2026-11-29\nActive panel (right): D:\\Programs, 2 selected\nOther panel: C:\\Temp", request.User.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("the first 300 of 321", request.User, StringComparison.Ordinal);
+        Assert.Contains("src/ | folder | 2026-11-29", request.User, StringComparison.Ordinal);
+        Assert.Contains("file1.txt | 1000 B | 2026-11-28", request.User, StringComparison.Ordinal);
+        Assert.DoesNotContain("file300.txt", request.User, StringComparison.Ordinal);
+        Assert.Contains("Turkish", request.System, StringComparison.Ordinal);
+        Assert.NotNull(request.Schema);
+    }
+
+    [Fact]
+    public void An_assistant_answer_becomes_a_plan()
+    {
+        var plan = AiTasks.ReadAssistantPlan("""
+            { "intent": "move", "reply": "Moving the old installers.", "useSelection": false, "source": "", "destination": "D:\\Archive",
+              "extensions": [".EXE", "msi", "exe"], "kindName": "Installers", "nameContains": "", "minSizeBytes": 0, "maxSizeBytes": 0,
+              "olderThanDays": 365, "newerThanDays": 0, "beforeYear": 0, "inYear": 0, "sortBy": "none", "view": "none", "name": "",
+              "renameKind": "none", "renameFind": "", "renameReplace": "" }
+            """);
+        Assert.Equal((AssistantIntent.Move, "Moving the old installers.", (string?)null, "D:\\Archive"), (plan.Intent, plan.Reply, plan.Source, plan.Destination));
+        Assert.Equal(["exe", "msi"], plan.Criteria.Extensions);
+        Assert.Equal(("Installers", 365), (plan.Criteria.KindName, plan.Criteria.OlderThanDays));
+        Assert.Null(plan.Criteria.MinSize);
+        Assert.True(plan.ChangesFiles && plan.IsRisky);
+        Assert.Equal(AssistantIntent.Unknown, AiTasks.ReadAssistantPlan("""{ "intent": "teleport" }""").Intent);
+        Assert.Throws<AiException>(() => AiTasks.ReadAssistantPlan("no plan"));
+        var rename = AiTasks.ReadAssistantPlan("""{ "intent": "rename", "useSelection": true, "renameKind": "replace", "renameFind": " ", "renameReplace": "-" }""");
+        Assert.Equal((AssistantRename.Replace, " ", "-", true), (rename.Rename, rename.RenameFind, rename.RenameReplace, rename.UseSelection));
+        Assert.False(rename.IsRisky);
+    }
+
+    [Fact]
+    public void File_criteria_match_describe_and_drop_conditions()
+    {
+        var now = new DateTime(2026, 11, 29);
+        var criteria = new FileCriteria { Extensions = ["exe", "msi"], KindName = "Installers", MinSize = 1 << 20, OlderThanDays = 365 };
+        Assert.True(criteria.Matches(Entry("setup.EXE", 5 << 20, now.AddDays(-400)), now));
+        Assert.False(criteria.Matches(Entry("setup.exe", 5 << 20, now.AddDays(-100)), now)); // too new
+        Assert.False(criteria.Matches(Entry("setup.exe", 1000, now.AddDays(-400)), now)); // too small
+        Assert.False(criteria.Matches(Entry("photo.jpg", 5 << 20, now.AddDays(-400)), now));
+        Assert.False(criteria.Matches(Entry("tools", 0, now.AddDays(-400), folder: true), now)); // folders only by name
+        Assert.True(new FileCriteria { NameContains = "VMware" }.Matches(Entry("vmware tools", 0, now, folder: true), now));
+        Assert.Equal(["Type: Installers", "Larger than 1 MB", "Older than 1 year"], criteria.Describe(b => b == 1 << 20 ? "1 MB" : b.ToString(CultureInfo.InvariantCulture)).Select(d => d.Text));
+        var wider = criteria.Without("older");
+        Assert.True(wider.Matches(Entry("setup.exe", 5 << 20, now.AddDays(-100)), now));
+        Assert.True(new FileCriteria().IsEmpty);
+        Assert.Equal("Older than 2 months", new FileCriteria { OlderThanDays = 60 }.Describe(b => "").Single().Text);
+    }
+
+    [Fact]
+    public void Older_versions_and_new_names_are_worked_out_here()
+    {
+        var day = new DateTime(2026, 1, 1);
+        VfsEntry[] files =
+        [
+            Entry("VMware-Workstation-17.5.exe", 300, day), Entry("VMware-Workstation-25H2.exe", 290, day.AddMonths(8)),
+            Entry("VMware Serial.txt", 1, day), Entry("7z2602-x64.exe", 2, day), Entry("Symantec_14.3.exe", 97, day), Entry("Symantec_14.4.exe", 1285, day.AddMonths(5)),
+        ];
+        var groups = AssistantFiles.OldVersionGroups(files);
+        Assert.Equal(2, groups.Count);
+        Assert.Equal("VMware-Workstation-25H2.exe", groups[0][0].Name); // the newest first; the largest older ones first
+        Assert.Equal(["VMware-Workstation-17.5.exe", "Symantec_14.3.exe"], groups.Select(g => g[1].Name));
+
+        var photo = Entry("My Photo.JPG", 1, new DateTime(2026, 7, 18));
+        Assert.Equal("My-Photo.JPG", AssistantFiles.NewName(photo, new AssistantPlan { Rename = AssistantRename.Replace, RenameFind = " ", RenameReplace = "-" }));
+        Assert.Equal("2026-07-18 My Photo.JPG", AssistantFiles.NewName(photo, new AssistantPlan { Rename = AssistantRename.DatePrefix }));
+        Assert.Equal("my photo.jpg", AssistantFiles.NewName(photo, new AssistantPlan { Rename = AssistantRename.Lower }));
+        Assert.Equal("MY PHOTO.JPG", AssistantFiles.NewName(photo, new AssistantPlan { Rename = AssistantRename.Upper }));
     }
 }

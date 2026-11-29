@@ -56,6 +56,12 @@ public sealed partial class SettingsView
                 row.Children.AddRange([box, forget]);
                 return row;
             }, (from, to) => to.AiApiKeyChange = from.AiApiKeyChange);
+        yield return Choice(page, "Assistant", "Ask before",
+            "The assistant (Ctrl+Shift+I, Ctrl+K) shows every change in a card first; this is when it waits for you before running it. Changes can be undone from the card.",
+            [("Every change to files (recommended)", true), ("Only deleting, moving and replacing files", false)],
+            s => s.AiAssistantAsksEveryChange, (s, v) => s.AiAssistantAsksEveryChange = v);
+        yield return Bool(page, "Assistant", "Preview in the panels", "The files a request will touch are marked in the panel before it runs.",
+            s => s.AiAssistantPreview, (s, v) => s.AiAssistantPreview = v);
         yield return Text(page, "Ollama", "Address", null, s => s.AiOllamaUrl, (s, v) => s.AiOllamaUrl = v ?? AiModels.DefaultOllamaUrl, AiModels.DefaultOllamaUrl);
         yield return Text(page, "Ollama", "Model", "The name of a model pulled with \"ollama pull\", for example llama3.2 or qwen2.5.",
             s => s.AiOllamaModel, (s, v) => s.AiOllamaModel = v ?? string.Empty, "llama3.2");

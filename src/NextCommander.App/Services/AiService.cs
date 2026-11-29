@@ -18,6 +18,9 @@ public sealed class AiService(AppSettings settings, IDialogService dialogs)
     /// <summary>Tests: the client to use instead of the one of the settings.</summary>
     public Func<IAiClient>? ClientOverride { get; set; }
 
+    /// <summary>The main window's service, for windows opened without it (the language editor).</summary>
+    public static AiService? Shared { get; set; }
+
     /// <summary>The features are offered.</summary>
     public bool Enabled => settings.AiEnabled;
 

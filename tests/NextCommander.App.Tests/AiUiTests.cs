@@ -543,4 +543,178 @@ public sealed class AiUiTests : IDisposable
         Assert.StartsWith("Question: What color is it?", ai.Asked.Last().User, StringComparison.Ordinal);
         Assert.NotNull(ai.Asked.Last().Image);
     }
+
+    private static string Plan(string intent, string extra = "") => "{ \"intent\": \"" + intent + "\", \"reply\": \"ok\"" + (extra.Length > 0 ? ", " + extra : string.Empty) + " }";
+
+    private async Task<ViewModels.MainWindowViewModel> AssistantAsync(Views.MainWindow? window = null)
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        vm.Settings.AiEnabled = true;
+        vm.ApplyOperationSettings();
+        vm.AssistantNow = () => new DateTime(2026, 11, 29, 12, 0, 0);
+        return vm;
+    }
+
+    private static void Setup(string folder)
+    {
+        File.WriteAllText(Path.Combine(folder, "old setup.exe"), new string('x', 3000));
+        File.SetLastWriteTime(Path.Combine(folder, "old setup.exe"), new DateTime(2024, 1, 1));
+        File.WriteAllText(Path.Combine(folder, "new setup.exe"), new string('x', 3000));
+        File.SetLastWriteTime(Path.Combine(folder, "new setup.exe"), new DateTime(2026, 11, 20));
+        File.WriteAllText(Path.Combine(folder, "My Photo.jpg"), "jpg");
+    }
+
+    [AvaloniaFact]
+    public async Task The_assistant_selects_by_conditions_and_changes_nothing()
+    {
+        var vm = await AssistantAsync();
+        Setup(_fx.L());
+        await vm.Left.RefreshAsync();
+        vm.Ai.ClientOverride = () => new FakeAi(Plan("select", "\"extensions\": [\"exe\"], \"kindName\": \"Installers\", \"olderThanDays\": 365"));
+        await vm.AskAssistantAsync("select installers older than a year");
+
+        var sent = _fx.Dialogs.AiSent.Single();
+        Assert.Contains("Request: select installers older than a year", sent, StringComparison.Ordinal);
+        Assert.Contains("old setup.exe | ", sent, StringComparison.Ordinal);
+        Assert.Equal(["old setup.exe"], vm.Left.MarkedFullNames());
+        var card = vm.Assistant.Messages.Last().Card!;
+        Assert.Equal(Services.AssistantCardStatus.Info, card.Status);
+        Assert.Contains(card.Actions, a => a.Text == "Move...");
+        Assert.True(File.Exists(_fx.L("old setup.exe")));
+
+        // a condition taken away: the newer one matches too
+        await vm.WidenCardAsync(card, "older");
+        Assert.Equal(2, card.Files.Count);
+        Assert.Equal(2, vm.Left.MarkedFullNames().Count);
+    }
+
+    [AvaloniaFact]
+    public async Task A_move_waits_for_the_user_runs_and_is_undone()
+    {
+        var vm = await AssistantAsync();
+        Setup(_fx.L());
+        await vm.Left.RefreshAsync();
+        vm.Ai.ClientOverride = () => new FakeAi(Plan("move", "\"extensions\": [\"exe\"], \"destination\": \"other\""));
+        await vm.AskAssistantAsync("move the installers to the other panel");
+        var card = vm.Assistant.Pending!;
+        Assert.Equal(2, card.Files.Count);
+        Assert.Equal(_fx.R(), card.Target!.Path);
+        Assert.True(File.Exists(_fx.L("old setup.exe"))); // nothing yet
+
+        await vm.RunCardAsync(card);
+        Assert.Equal(Services.AssistantCardStatus.Done, card.Status);
+        Assert.True(File.Exists(_fx.R("old setup.exe")));
+        Assert.False(File.Exists(_fx.L("old setup.exe")));
+        Assert.NotNull(card.Undo);
+
+        await vm.UndoCardAsync(card);
+        Assert.Equal(Services.AssistantCardStatus.Undone, card.Status);
+        Assert.True(File.Exists(_fx.L("old setup.exe")));
+        Assert.False(File.Exists(_fx.R("old setup.exe")));
+    }
+
+    [AvaloniaFact]
+    public async Task Rename_zip_and_a_cancelled_delete()
+    {
+        var vm = await AssistantAsync();
+        Setup(_fx.L());
+        await vm.Left.RefreshAsync();
+        vm.Ai.ClientOverride = () => new FakeAi(Plan("rename", "\"nameContains\": \"Photo\", \"renameKind\": \"replace\", \"renameFind\": \" \", \"renameReplace\": \"-\""));
+        await vm.AskAssistantAsync("replace spaces with dashes in My Photo");
+        var rename = vm.Assistant.Pending!;
+        Assert.Equal("My-Photo.jpg", rename.NewName!(rename.Files.Single()));
+        await vm.RunCardAsync(rename);
+        Assert.True(File.Exists(_fx.L("My-Photo.jpg")));
+        await vm.UndoCardAsync(rename);
+        Assert.True(File.Exists(_fx.L("My Photo.jpg")));
+
+        vm.Ai.ClientOverride = () => new FakeAi(Plan("zip", "\"extensions\": [\"exe\"], \"name\": \"installers\""));
+        await vm.AskAssistantAsync("zip the installers as installers");
+        var zip = vm.Assistant.Pending!;
+        Assert.Equal("installers.zip", zip.Name);
+        await vm.RunCardAsync(zip);
+        Assert.True(File.Exists(_fx.L("installers.zip")));
+        await vm.UndoCardAsync(zip);
+        Assert.False(File.Exists(_fx.L("installers.zip")));
+
+        vm.Ai.ClientOverride = () => new FakeAi(Plan("delete", "\"extensions\": [\"exe\"]"));
+        await vm.AskAssistantAsync("delete the installers");
+        var delete = vm.Assistant.Pending!;
+        vm.CancelCard(delete);
+        Assert.Equal(Services.AssistantCardStatus.Cancelled, delete.Status);
+        Assert.True(File.Exists(_fx.L("old setup.exe")));
+        Assert.Empty(vm.Left.MarkedFullNames());
+    }
+
+    [AvaloniaFact]
+    public async Task Only_risky_changes_wait_when_the_settings_say_so()
+    {
+        var vm = await AssistantAsync();
+        vm.Settings.AiAssistantAsksEveryChange = false;
+        vm.Ai.ClientOverride = () => new FakeAi(Plan("newFolder", "\"name\": \"Reports\""));
+        await vm.AskAssistantAsync("make a folder called Reports");
+        var card = vm.Assistant.Messages.Last().Card!;
+        Assert.Equal(Services.AssistantCardStatus.Done, card.Status); // ran at once
+        Assert.True(Directory.Exists(_fx.L("Reports")));
+        await vm.UndoCardAsync(card);
+        Assert.False(Directory.Exists(_fx.L("Reports")));
+
+        File.WriteAllText(_fx.L("x.tmp"), "x");
+        await vm.Left.RefreshAsync();
+        vm.Ai.ClientOverride = () => new FakeAi(Plan("delete", "\"extensions\": [\"tmp\"]"));
+        await vm.AskAssistantAsync("delete the tmp files");
+        Assert.Equal(Services.AssistantCardStatus.Pending, vm.Assistant.Messages.Last().Card!.Status); // deleting still waits
+    }
+
+    [AvaloniaFact]
+    public async Task The_window_shows_the_panel_and_the_ask_mode_while_the_AI_is_on()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        await SettleAsync(2);
+        Assert.False(w.FindControl<Border>("AssistantHost")!.IsVisible);
+        Assert.False(vm.AiOffered);
+        await vm.ExecuteAsync("nc_ToggleAssistant");
+        Assert.False(vm.AssistantOpen); // off: only a message
+        Assert.Contains("Configuration > Operation > AI", _fx.Dialogs.Messages.Last(), StringComparison.Ordinal);
+
+        vm.Settings.AiEnabled = true;
+        vm.ApplyOperationSettings();
+        await vm.ExecuteAsync("nc_AskAssistant");
+        await SettleAsync(2);
+        Assert.True(vm.AssistantAskMode);
+        Assert.True(w.FindControl<Border>("AssistantHost")!.IsVisible);
+        Assert.NotNull(w.Assistant);
+        w.Assistant!.Render();
+        Assert.Contains(w.Assistant.Buttons, b => b.Content is StackPanel s && s.Children.OfType<TextBlock>().Any(t => t.Text == "What are the biggest files here?"));
+        Assert.StartsWith("Tell NextCommander", w.FindControl<TextBox>("CommandLine")!.PlaceholderText, StringComparison.Ordinal);
+
+        vm.Ai.ClientOverride = () => new FakeAi(Plan("answer", "\"reply\": \"There are 4 files.\"").Replace("\"reply\": \"ok\", ", string.Empty, StringComparison.Ordinal));
+        vm.CommandLineText = "how many files are here?";
+        var box = w.FindControl<TextBox>("CommandLine")!;
+        box.Focus();
+        UiFixture.Press(w, Avalonia.Input.Key.Enter);
+        await WaitUntilAsync(() => vm.Assistant.Messages.Any(m => m.Text == "There are 4 files."));
+        Assert.Equal(string.Empty, vm.CommandLineText); // asked, nothing run
+
+        vm.Settings.AiEnabled = false;
+        vm.ApplyOperationSettings();
+        await SettleAsync(2);
+        Assert.False(vm.AssistantAskMode);
+        Assert.False(w.FindControl<Border>("AssistantHost")!.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public async Task A_question_mark_line_typed_in_the_window_asks_and_does_not_open_the_terminal()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        vm.Settings.AiEnabled = true;
+        vm.ApplyOperationSettings();
+        vm.Ai.ClientOverride = () => new FakeAi("""{ "kind": "shell", "command": "dir", "explanation": "Lists the files." }""");
+        vm.CommandLineText = "? list the files";
+        w.FindControl<TextBox>("CommandLine")!.Focus();
+        UiFixture.Press(w, Avalonia.Input.Key.Enter);
+        await WaitUntilAsync(() => _fx.Dialogs.AiCommands.Count == 1);
+        Assert.Equal("dir", vm.CommandLineText); // put on the line, not run in the terminal
+        Assert.False(w.FindControl<Border>("TerminalHost")!.IsVisible);
+    }
 }
