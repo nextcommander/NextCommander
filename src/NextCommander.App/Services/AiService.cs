@@ -4,16 +4,16 @@ using NextCommander.Core.Config;
 namespace NextCommander.App.Services;
 
 /// <summary>
-/// The AI features' one way out (user's request, 28 November 2026): the service of the settings (Claude API or Ollama),
+/// The AI features' one way out (user's requests, 28 and 29 November 2026): the service of the settings (Claude, Ollama or an OpenAI-compatible one),
 /// the exact text shown before it leaves the computer (Send / Cancel), errors as messages. Off: nothing is offered.
 /// </summary>
 public sealed class AiService(AppSettings settings, IDialogService dialogs)
 {
-    /// <summary>The Claude API key in the password store.</summary>
+    /// <summary>The Claude API key in the password store (the other services: <see cref="AiProviderInfo.SecretId"/>).</summary>
     public const string ClaudeKeySecretId = "ai:claude";
 
-    /// <summary>Reads the saved Claude key when it is first needed (the password store may ask for its master password then).</summary>
-    public Func<Task<string?>>? LoadKey { get; set; }
+    /// <summary>Reads a saved key (by secret id) when it is first needed (the password store may ask for its master password then).</summary>
+    public Func<string, Task<string?>>? LoadKey { get; set; }
 
     /// <summary>Tests: the client to use instead of the one of the settings.</summary>
     public Func<IAiClient>? ClientOverride { get; set; }
@@ -38,7 +38,10 @@ public sealed class AiService(AppSettings settings, IDialogService dialogs)
         return s_http;
     }
 
-    /// <summary>The client of <paramref name="from"/> (the settings in use, or the settings window's copy with a typed key).</summary>
+    /// <summary>
+    /// The client of <paramref name="from"/> (the settings in use, or the settings window's copy with typed keys): Claude,
+    /// Ollama or an OpenAI-compatible service with its key (typed, saved, or from its environment variable).
+    /// </summary>
     public async Task<IAiClient> ClientAsync(AppSettings? from = null)
     {
         if (ClientOverride is { } fake)
@@ -46,19 +49,46 @@ public sealed class AiService(AppSettings settings, IDialogService dialogs)
             return fake();
         }
         var s = from ?? settings;
-        if (s.AiProvider == AiProvider.Ollama)
+        var provider = AiProviders.Of(s.AiProvider);
+        var model = s.AiModelFor(provider.Provider).Trim();
+        if (provider.Provider == AiProvider.Ollama)
         {
-            return new OllamaAiClient(s.AiOllamaUrl, s.AiOllamaModel.Trim(), Http());
+            return new OllamaAiClient(s.AiOllamaUrl, model, Http());
         }
-        var key = s.AiApiKeyChange is { Length: > 0 } typed ? typed
-            : LoadKey is { } load ? await load().ConfigureAwait(true) : null;
-        key ??= Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY");
-        if (string.IsNullOrWhiteSpace(key))
+        var key = await KeyAsync(s, provider).ConfigureAwait(true);
+        if (string.IsNullOrWhiteSpace(key) && provider.NeedsKey)
         {
-            throw new AiException("No Claude API key: Configuration > Operation > AI (or the ANTHROPIC_API_KEY environment variable).");
+            throw new AiException(provider.EnvVar is { } env
+                ? $"No {provider.Name} API key: Configuration > Operation > AI (or the {env} environment variable)."
+                : $"No {provider.Name} API key: Configuration > Operation > AI.");
         }
-        return new ClaudeAiClient(key.Trim(), s.AiClaudeModel, Http());
+        if (provider.Provider == AiProvider.Claude)
+        {
+            return new ClaudeAiClient(key!.Trim(), model, Http());
+        }
+        var url = s.AiUrlFor(provider.Provider).Trim();
+        if (url.Length == 0)
+        {
+            throw new AiException("Other (OpenAI-compatible): no address. Configuration > Operation > AI: the API's address, for example http://localhost:1234/v1.");
+        }
+        return new OpenAiCompatibleClient(provider, url, key, model, Http());
     }
+
+    /// <summary>A service's key: the one typed in the settings window, else the saved one, else its environment variable.</summary>
+    private async Task<string?> KeyAsync(AppSettings s, AiProviderInfo provider)
+    {
+        if (s.AiApiKeyChanges.TryGetValue(provider.Id, out var typed) && typed.Length > 0)
+        {
+            return typed;
+        }
+        var saved = LoadKey is { } load ? await load(provider.SecretId).ConfigureAwait(true) : null;
+        return !string.IsNullOrWhiteSpace(saved) ? saved
+            : provider.EnvVar is { } env ? Environment.GetEnvironmentVariable(env) : null;
+    }
+
+    /// <summary>The settings window's Get the models: the models of the service of <paramref name="working"/>.</summary>
+    public async Task<IReadOnlyList<string>> ListModelsAsync(AppSettings working) =>
+        await (await ClientAsync(working).ConfigureAwait(true)).ListModelsAsync(CancellationToken.None).ConfigureAwait(true);
 
     /// <summary>
     /// Shows what leaves the computer, sends it when the user agrees and returns the answer; null when cancelled or

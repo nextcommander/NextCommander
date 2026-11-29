@@ -1,0 +1,67 @@
+namespace NextCommander.Core.Ai;
+
+/// <summary>
+/// Which AI service answers (user's requests, 28 and 29 November 2026). Claude and Ollama keep their numbers (settings
+/// files store the name, but the order stays anyway); the others speak the OpenAI chat completions API.
+/// </summary>
+public enum AiProvider
+{
+    Claude,
+    Ollama,
+    OpenAI,
+    Gemini,
+    DeepSeek,
+    Mistral,
+    Groq,
+    XAi,
+    OpenRouter,
+    /// <summary>Any OpenAI-compatible server at an address of the settings (LM Studio, a company server, Azure OpenAI ...).</summary>
+    Custom,
+}
+
+/// <summary>How a service is asked for an answer as data.</summary>
+public enum AiJsonMode
+{
+    /// <summary><c>response_format: json_schema</c> (strict): the service keeps to the schema itself.</summary>
+    Schema,
+
+    /// <summary><c>response_format: json_object</c>, the schema written into the instructions (services without schemas).</summary>
+    JsonObject,
+}
+
+/// <summary>A service of the table: its name, address, key and how it answers with data.</summary>
+/// <param name="Id">The short name in the settings and the key's secret id ("openai" → "ai:openai").</param>
+/// <param name="BaseUrl">The API's base address (chat/completions and models below it); empty for Custom (the settings').</param>
+/// <param name="EnvVar">The environment variable a key may come from when none is saved.</param>
+/// <param name="KeyUrl">Where a key is made (the settings' Get a key... button).</param>
+public sealed record AiProviderInfo(AiProvider Provider, string Id, string Name, string BaseUrl, string? EnvVar, string? KeyUrl, AiJsonMode JsonMode,
+    bool NeedsKey = true)
+{
+    /// <summary>The key's id in the password store.</summary>
+    public string SecretId => "ai:" + Id;
+
+    /// <summary>Spoken to through <see cref="OpenAiCompatibleClient"/>.</summary>
+    public bool IsOpenAiCompatible => Provider is not (AiProvider.Claude or AiProvider.Ollama);
+}
+
+/// <summary>The services the AI features can use (the settings' list, in this order).</summary>
+public static class AiProviders
+{
+    public static readonly IReadOnlyList<AiProviderInfo> All =
+    [
+        new(AiProvider.Claude, "claude", "Claude (Anthropic)", "https://api.anthropic.com", "ANTHROPIC_API_KEY", "https://console.anthropic.com/settings/keys", AiJsonMode.Schema),
+        new(AiProvider.OpenAI, "openai", "OpenAI", "https://api.openai.com/v1", "OPENAI_API_KEY", "https://platform.openai.com/api-keys", AiJsonMode.Schema),
+        new(AiProvider.Gemini, "gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY", "https://aistudio.google.com/apikey", AiJsonMode.Schema),
+        new(AiProvider.DeepSeek, "deepseek", "DeepSeek", "https://api.deepseek.com", "DEEPSEEK_API_KEY", "https://platform.deepseek.com/api_keys", AiJsonMode.JsonObject),
+        new(AiProvider.Mistral, "mistral", "Mistral", "https://api.mistral.ai/v1", "MISTRAL_API_KEY", "https://console.mistral.ai/api-keys", AiJsonMode.Schema),
+        new(AiProvider.Groq, "groq", "Groq", "https://api.groq.com/openai/v1", "GROQ_API_KEY", "https://console.groq.com/keys", AiJsonMode.JsonObject),
+        new(AiProvider.XAi, "xai", "xAI (Grok)", "https://api.x.ai/v1", "XAI_API_KEY", "https://console.x.ai", AiJsonMode.Schema),
+        new(AiProvider.OpenRouter, "openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY", "https://openrouter.ai/keys", AiJsonMode.JsonObject),
+        new(AiProvider.Ollama, "ollama", "Ollama (a model on this computer)", AiModels.DefaultOllamaUrl, null, null, AiJsonMode.Schema, NeedsKey: false),
+        new(AiProvider.Custom, "custom", "Other (OpenAI-compatible address)", string.Empty, null, null, AiJsonMode.JsonObject, NeedsKey: false),
+    ];
+
+    public static AiProviderInfo Of(AiProvider provider) => All.First(p => p.Provider == provider);
+
+    public static AiProviderInfo? ById(string id) => All.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
+}

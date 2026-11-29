@@ -305,6 +305,11 @@ istediğinizi yapar: "bir yıldan eski kurulum dosyalarını seç", "seçili dos
 yedek.zip olarak sıkıştır", "buradaki en büyük dosyalar hangileri?", "yeniden adlandır: boşlukları tire yap",
 "İndirilenler klasörüne git".
 
+Yapay zekâ özellikleri Claude, OpenAI, Google Gemini, DeepSeek, Mistral, Groq, xAI (Grok), OpenRouter, Ollama ile bu
+bilgisayardaki bir model ya da başka herhangi bir OpenAI uyumlu sunucuyla çalışabilir (Yapılandırma > İşlem > Yapay
+zekâ > *Servis*). Her servis kendi API anahtarını parola deposunda tutar (*Anahtar al...* anahtarın oluşturulduğu
+sayfayı açar); *Modelleri getir* servisin modellerini listeler, ya da bir model adı yazabilirsiniz.
+
 - Sağdaki paneli **araç çubuğundaki asistan düğmesi**, **Ctrl+Shift+I** (*Komutlar > Asistan (yapay zekâ)*) ya da
   **Ctrl+K** (imleci kutusuna koyar) açar. İstekler panelin altındaki kutuya yazılır (komut satırı komut satırı olarak
   kalır): Enter gönderir, Shift+Enter yeni satır açar, boş kutuda ↑ son isteği geri getirir. Kutuyu yükseltmek veya

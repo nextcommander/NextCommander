@@ -299,6 +299,11 @@ While the AI features are on (Configuration > Operation > AI), the assistant doe
 any language: "select installers older than a year", "move the selected files to the other panel", "zip these as
 backup.zip", "what are the biggest files here?", "rename: replace spaces with dashes", "go to the Downloads folder".
 
+The AI features can use Claude, OpenAI, Google Gemini, DeepSeek, Mistral, Groq, xAI (Grok), OpenRouter, a model on
+this computer through Ollama, or any other OpenAI-compatible server (Configuration > Operation > AI > *Service*). Each
+service keeps its own API key in the password store (*Get a key...* opens the page where it is made); *Get the
+models* lists the service's models, or type a model's name.
+
 - Its panel at the right opens with the **toolbar's assistant button**, **Ctrl+Shift+I** (*Commands > Assistant (AI)*)
   or **Ctrl+K** (which puts the cursor in its box). Requests are typed in the box at the bottom of the panel (the
   command line stays a command line): Enter sends, Shift+Enter starts a new line, ↑ in an empty box brings the last

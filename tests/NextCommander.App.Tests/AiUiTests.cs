@@ -20,6 +20,7 @@ public sealed class AiUiTests : IDisposable
     {
         SettingsView.StartAt = null;
         SettingsView.AiKeySaved = null;
+        SettingsView.ListAiModels = null;
         SettingsView.TestAi = null;
         LanguageEditorDialog.Ai = null;
         Services.UiLocalization.UserDirectory = null;
@@ -38,6 +39,8 @@ public sealed class AiUiTests : IDisposable
             Asked.Add(request);
             return Task.FromResult(new AiAnswer(reply, "Fake model", 1200, 80, 0.006m));
         }
+
+        public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>(["fake-1", "fake-2"]);
     }
 
     private const string RenameReply = """
@@ -137,13 +140,13 @@ public sealed class AiUiTests : IDisposable
         var window = _fx.Track(new SettingsWindow(settings, () => { }, []));
         window.Show();
         await SettleAsync(4);
-        foreach (var label in new[] { "Offer the AI features", "Service", "Model", "API key", "Address", "Test the service" })
+        foreach (var label in new[] { "Offer the AI features", "Service", "Test the service" })
         {
             Assert.Contains(label, window.VisibleLabels);
         }
 
         var keyBox = window.GetLogicalDescendants().OfType<TextBox>().Single(t => t.PasswordChar == '•');
-        Assert.Equal("sk-ant-...", keyBox.PlaceholderText);
+        Assert.Equal("Not set", keyBox.PlaceholderText);
         keyBox.Text = "sk-ant-secret";
         window.GetLogicalDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "Offer the AI features")).IsChecked = true;
         await SettleAsync();
@@ -152,30 +155,103 @@ public sealed class AiUiTests : IDisposable
         var test = window.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, "Test"));
         test.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         await SettleAsync(2);
-        Assert.Equal("sk-ant-secret", tested!.AiApiKeyChange); // the typed key, before Apply
+        Assert.Equal("sk-ant-secret", tested!.AiApiKeyChanges["claude"]); // the typed key, before Apply
         Assert.Contains(window.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "✓ It works");
 
         window.Apply();
         Assert.True(settings.AiEnabled);
-        Assert.Equal("sk-ant-secret", settings.AiApiKeyChange);
+        Assert.Equal("sk-ant-secret", settings.AiApiKeyChanges["claude"]);
         Assert.DoesNotContain("sk-ant-secret", System.Text.Json.JsonSerializer.Serialize(settings, SettingsStore.JsonOptions), StringComparison.Ordinal);
     }
 
     [AvaloniaFact]
-    public async Task The_main_window_moves_a_typed_key_to_the_password_store()
+    public async Task The_service_rows_follow_the_chosen_service_and_list_its_models()
+    {
+        var settings = new AppSettings();
+        AppSettings? asked = null;
+        SettingsView.ListAiModels = s =>
+        {
+            asked = s;
+            return Task.FromResult<IReadOnlyList<string>>(["gpt-a", "gpt-b"]);
+        };
+        SettingsView.AiKeySaved = id => id == "ai:openai";
+        SettingsView.StartAt = (SettingsView.AiPage, "Service");
+        var window = _fx.Track(new SettingsWindow(settings, () => { }, []));
+        window.Show();
+        await SettleAsync(4);
+        var combo = window.GetLogicalDescendants().OfType<ComboBox>().Single(c => Avalonia.Automation.AutomationProperties.GetName(c) == "Service");
+        TextBox Named(string name) => window.GetLogicalDescendants().OfType<TextBox>().Single(t => Avalonia.Automation.AutomationProperties.GetName(t) == name);
+        bool RowShown(Control c) => c.GetLogicalAncestors().OfType<StackPanel>().First().IsVisible;
+        Assert.Equal("Claude (Anthropic)", combo.SelectedItem);
+        Assert.False(RowShown(Named("Address")));
+
+        // OpenAI: a saved key, no address; its models listed from the service with the window's settings
+        combo.SelectedIndex = AiProviders.All.ToList().FindIndex(p => p.Provider == AiProvider.OpenAI);
+        await SettleAsync();
+        Assert.Equal("saved (type to change)", Named("API key").PlaceholderText);
+        Assert.False(RowShown(Named("Address")));
+        window.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, "Get the models")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await SettleAsync(2);
+        Assert.Equal(AiProvider.OpenAI, asked!.AiProvider);
+        var model = window.GetLogicalDescendants().OfType<AutoCompleteBox>().Single();
+        Assert.Equal(["gpt-a", "gpt-b"], model.ItemsSource!.Cast<string>());
+        model.Text = "gpt-b";
+        Named("API key").Text = "sk-openai";
+        await SettleAsync();
+
+        // Ollama: no key, an address; Other: an address and an optional key
+        combo.SelectedIndex = AiProviders.All.ToList().FindIndex(p => p.Provider == AiProvider.Ollama);
+        await SettleAsync();
+        Assert.False(RowShown(Named("API key")));
+        Assert.True(RowShown(Named("Address")));
+        combo.SelectedIndex = AiProviders.All.ToList().FindIndex(p => p.Provider == AiProvider.Custom);
+        await SettleAsync();
+        Assert.True(RowShown(Named("API key")));
+        Assert.Equal("Optional", Named("API key").PlaceholderText);
+        Named("Address").Text = "http://localhost:1234/v1";
+        await SettleAsync(); // TextChanged comes after the change
+
+        window.Apply();
+        Assert.Equal(AiProvider.Custom, settings.AiProvider);
+        Assert.Equal("gpt-b", settings.AiModelFor(AiProvider.OpenAI));
+        Assert.Equal("http://localhost:1234/v1", settings.AiCustomUrl);
+        Assert.Equal("sk-openai", settings.AiApiKeyChanges["openai"]);
+        SettingsView.ListAiModels = null;
+    }
+
+    [AvaloniaFact]
+    public async Task The_main_window_keeps_one_key_per_service_and_makes_its_client()
     {
         var (_, vm) = await _fx.OpenAsync();
         var secrets = new NextCommander.Platform.SecretStore(Path.Combine(_fx.Root, "secrets"));
         vm.Remote = new Services.RemoteSession(vm.Settings, secrets, _fx.Dialogs);
-        vm.Settings.AiApiKeyChange = "sk-ant-moved";
+        vm.Settings.AiApiKeyChanges["claude"] = "sk-ant-moved";
+        vm.Settings.AiApiKeyChanges["gemini"] = "gm-key";
         vm.ApplyOperationSettings();
-        Assert.Null(vm.Settings.AiApiKeyChange);
-        await WaitUntilAsync(() => secrets.Contains(Services.AiService.ClaudeKeySecretId));
+        Assert.Empty(vm.Settings.AiApiKeyChanges);
+        await WaitUntilAsync(() => secrets.Contains(Services.AiService.ClaudeKeySecretId) && secrets.Contains("ai:gemini"));
         Assert.Equal("Claude (Claude Opus 5.5)", (await vm.Ai.ClientAsync()).Description); // the saved key is used
 
-        vm.Settings.AiApiKeyChange = string.Empty; // Forget
+        vm.Settings.AiProvider = AiProvider.Gemini;
+        vm.Settings.SetAiModel(AiProvider.Gemini, "gemini-x");
+        Assert.Equal("Google Gemini (gemini-x)", (await vm.Ai.ClientAsync()).Description);
+        Assert.IsType<OpenAiCompatibleClient>(await vm.Ai.ClientAsync());
+
+        vm.Settings.AiProvider = AiProvider.DeepSeek; // no key saved (nor in the environment of the test)
+        if (Environment.GetEnvironmentVariable("DEEPSEEK_API_KEY") is null)
+        {
+            var error = await Assert.ThrowsAsync<AiException>(() => vm.Ai.ClientAsync());
+            Assert.Contains("DEEPSEEK_API_KEY", error.Message, StringComparison.Ordinal);
+        }
+        vm.Settings.AiProvider = AiProvider.Custom;
+        Assert.Contains("no address", (await Assert.ThrowsAsync<AiException>(() => vm.Ai.ClientAsync())).Message, StringComparison.Ordinal);
+        vm.Settings.AiCustomUrl = "http://localhost:1234/v1";
+        Assert.IsType<OpenAiCompatibleClient>(await vm.Ai.ClientAsync()); // a key is optional
+
+        vm.Settings.AiApiKeyChanges["claude"] = string.Empty; // Forget
         vm.ApplyOperationSettings();
         await WaitUntilAsync(() => !secrets.Contains(Services.AiService.ClaudeKeySecretId));
+        Assert.True(secrets.Contains("ai:gemini"));
     }
 
     private const string SearchReply = """

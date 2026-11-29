@@ -63,6 +63,24 @@ public sealed class ClaudeAiClient(string apiKey, string model, HttpClient? http
         new TextBlockParam { Text = text },
     ];
 
+    public async Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken cancellationToken)
+    {
+        var client = http is null ? new AnthropicClient { ApiKey = apiKey } : new AnthropicClient { ApiKey = apiKey, HttpClient = http };
+        try
+        {
+            var page = await client.Models.List(new Anthropic.Models.Models.ModelListParams { Limit = 1000 }, cancellationToken).ConfigureAwait(false);
+            return [.. page.Items.Select(m => m.ID).Order(StringComparer.OrdinalIgnoreCase)];
+        }
+        catch (AnthropicApiException ex)
+        {
+            throw new AiException("Claude: " + ex.Message, ex);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new AiException($"Claude could not be reached: {ex.Message}", ex);
+        }
+    }
+
     private static Dictionary<string, JsonElement> Properties(JsonElement schema) =>
         schema.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone());
 }

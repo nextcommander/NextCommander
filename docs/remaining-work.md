@@ -460,6 +460,11 @@ Usability
 
 ## AI support (ideas, to be evaluated)
 
+- [x] More services (user's request, 29 November 2026): besides Claude and Ollama, OpenAI, Google Gemini, DeepSeek,
+  Mistral, Groq, xAI, OpenRouter and any OpenAI-compatible address, through one client (`Core/Ai/OpenAiCompatibleClient`,
+  the table `AiProviders`); a key per service in the password store, models listed from the service or typed.
+- [ ] To be tried by the user: each service with a real key (structured answers, pictures in the Lister, Get the models).
+
 Collected on 19 November 2026 at the user's request; nothing decided yet. The idea throughout: AI fills in the options of
 the existing tools or makes suggestions; what changes files still goes through the tools' own preview and confirmation.
 

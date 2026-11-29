@@ -461,4 +461,126 @@ public sealed class AiTests
         Assert.Equal("my photo.jpg", AssistantFiles.NewName(photo, new AssistantPlan { Rename = AssistantRename.Lower }));
         Assert.Equal("MY PHOTO.JPG", AssistantFiles.NewName(photo, new AssistantPlan { Rename = AssistantRename.Upper }));
     }
+
+    private const string ChatReply = """
+        { "id": "c1", "object": "chat.completion", "model": "m",
+          "choices": [ { "index": 0, "message": { "role": "assistant", "content": "```json\n{\"a\":\"b\"}\n```" }, "finish_reason": "stop" } ],
+          "usage": { "prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150 } }
+        """;
+
+    [Fact]
+    public async Task OpenAI_gets_a_strict_schema_and_the_key_and_the_answer_is_read()
+    {
+        var server = new FakeServer(HttpStatusCode.OK, ChatReply);
+        var openai = AiProviders.Of(AiProvider.OpenAI);
+        var client = new OpenAiCompatibleClient(openai, openai.BaseUrl, "sk-o", "gpt-x", new HttpClient(server));
+        Assert.Equal("OpenAI (gpt-x)", client.Description);
+        var answer = await client.AskAsync(new AiRequest("sys", "usr", s_schema, 700), CancellationToken.None);
+        Assert.Equal(("""{"a":"b"}""", 120L, 30L, (decimal?)null), (answer.Text, answer.InputTokens, answer.OutputTokens, answer.CostUsd)); // the fence taken off
+
+        var (request, body) = Assert.Single(server.Requests);
+        Assert.Equal("https://api.openai.com/v1/chat/completions", request.RequestUri!.ToString());
+        Assert.Equal(("Bearer", "sk-o"), (request.Headers.Authorization!.Scheme, request.Headers.Authorization.Parameter));
+        using var json = JsonDocument.Parse(body);
+        var root = json.RootElement;
+        Assert.Equal("gpt-x", root.GetProperty("model").GetString());
+        Assert.Equal(700, root.GetProperty("max_completion_tokens").GetInt32());
+        Assert.Equal("sys", root.GetProperty("messages")[0].GetProperty("content").GetString());
+        var format = root.GetProperty("response_format");
+        Assert.Equal(("json_schema", true), (format.GetProperty("type").GetString(), format.GetProperty("json_schema").GetProperty("strict").GetBoolean()));
+        Assert.Equal("object", format.GetProperty("json_schema").GetProperty("schema").GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task DeepSeek_gets_a_json_object_with_the_schema_in_the_instructions_and_Gemini_its_own_address()
+    {
+        var server = new FakeServer(HttpStatusCode.OK, ChatReply);
+        var deepseek = AiProviders.Of(AiProvider.DeepSeek);
+        await new OpenAiCompatibleClient(deepseek, deepseek.BaseUrl, "k", "deepseek-chat", new HttpClient(server)).AskAsync(new AiRequest("sys", "usr", s_schema), CancellationToken.None);
+        var (request, body) = server.Requests.Single();
+        Assert.Equal("https://api.deepseek.com/chat/completions", request.RequestUri!.ToString());
+        using (var json = JsonDocument.Parse(body))
+        {
+            Assert.Equal("json_object", json.RootElement.GetProperty("response_format").GetProperty("type").GetString());
+            Assert.Contains("\"additionalProperties\"", json.RootElement.GetProperty("messages")[0].GetProperty("content").GetString(), StringComparison.Ordinal);
+            Assert.True(json.RootElement.TryGetProperty("max_tokens", out _));
+        }
+
+        var gemini = AiProviders.Of(AiProvider.Gemini);
+        var geminiServer = new FakeServer(HttpStatusCode.OK, ChatReply);
+        await new OpenAiCompatibleClient(gemini, gemini.BaseUrl, "g", "gemini-x", new HttpClient(geminiServer)).AskAsync(new AiRequest("s", "u"), CancellationToken.None);
+        Assert.Equal("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", geminiServer.Requests.Single().Request.RequestUri!.ToString());
+        Assert.False(JsonElement.Parse(geminiServer.Requests.Single().Body).TryGetProperty("response_format", out _)); // no schema: plain text
+    }
+
+    [Fact]
+    public async Task A_picture_goes_as_a_data_url_and_a_custom_server_may_have_no_key()
+    {
+        var server = new FakeServer(HttpStatusCode.OK, ChatReply);
+        var custom = AiProviders.Of(AiProvider.Custom);
+        var client = new OpenAiCompatibleClient(custom, "http://localhost:1234/v1/", null, "local", new HttpClient(server));
+        Assert.Equal("Other (OpenAI-compatible address) (local) http://localhost:1234/v1/", client.Description);
+        await client.AskAsync(AiTasks.DescribePicture("a.png", 1, 1, [1, 2, 3], "image/png", null, "English"), CancellationToken.None);
+        var (request, body) = server.Requests.Single();
+        Assert.Equal("http://localhost:1234/v1/chat/completions", request.RequestUri!.ToString());
+        Assert.Null(request.Headers.Authorization);
+        using var json = JsonDocument.Parse(body);
+        var parts = json.RootElement.GetProperty("messages")[1].GetProperty("content");
+        Assert.Equal("text", parts[0].GetProperty("type").GetString());
+        Assert.Equal("data:image/png;base64,AQID", parts[1].GetProperty("image_url").GetProperty("url").GetString());
+    }
+
+    [Fact]
+    public async Task Service_errors_say_what_to_change()
+    {
+        var mistral = AiProviders.Of(AiProvider.Mistral);
+        async Task<string> Error(HttpStatusCode status, string reply, string model = "m") =>
+            (await Assert.ThrowsAsync<AiException>(() => new OpenAiCompatibleClient(mistral, mistral.BaseUrl, "k", model, new HttpClient(new FakeServer(status, reply)))
+                .AskAsync(new AiRequest("s", "u"), CancellationToken.None))).Message;
+        Assert.Contains("API key was refused", await Error(HttpStatusCode.Unauthorized, """{ "error": { "message": "bad key" } }"""), StringComparison.Ordinal);
+        Assert.Contains("“mistral-x”", await Error(HttpStatusCode.NotFound, """{ "error": "no such model" }""", "mistral-x"), StringComparison.Ordinal);
+        Assert.Contains("too many requests", await Error((HttpStatusCode)429, "[{ \"error\": { \"message\": \"quota\" } }]"), StringComparison.Ordinal);
+        Assert.Contains("Mistral: 500 boom", await Error(HttpStatusCode.InternalServerError, """{ "error": { "message": "boom" } }"""), StringComparison.Ordinal);
+        Assert.Contains("no model is chosen", await Error(HttpStatusCode.OK, ChatReply, " "), StringComparison.Ordinal);
+        var down = await Assert.ThrowsAsync<AiException>(() => new OpenAiCompatibleClient(mistral, mistral.BaseUrl, "k", "m", new HttpClient(new FakeServer(HttpStatusCode.OK, "") { Unreachable = true }))
+            .AskAsync(new AiRequest("s", "u"), CancellationToken.None));
+        Assert.Contains("could not be reached at https://api.mistral.ai/v1", down.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_services_list_their_models()
+    {
+        var groq = AiProviders.Of(AiProvider.Groq);
+        var server = new FakeServer(HttpStatusCode.OK, """{ "object": "list", "data": [ { "id": "zeta" }, { "id": "models/alpha" }, { "id": "Beta" }, { "id": "zeta" } ] }""");
+        var models = await new OpenAiCompatibleClient(groq, groq.BaseUrl, "k", "m", new HttpClient(server)).ListModelsAsync(CancellationToken.None);
+        Assert.Equal(["alpha", "Beta", "zeta"], models);
+        Assert.Equal("https://api.groq.com/openai/v1/models", server.Requests.Single().Request.RequestUri!.ToString());
+
+        var ollama = new FakeServer(HttpStatusCode.OK, """{ "models": [ { "name": "qwen2.5:7b" }, { "name": "llama3.2:latest" } ] }""");
+        Assert.Equal(["llama3.2:latest", "qwen2.5:7b"], await new OllamaAiClient("http://localhost:11434", "", new HttpClient(ollama)).ListModelsAsync(CancellationToken.None));
+        Assert.Equal("http://localhost:11434/api/tags", ollama.Requests.Single().Request.RequestUri!.ToString());
+
+        var claude = new FakeServer(HttpStatusCode.OK, """{ "data": [ { "type": "model", "id": "claude-sonnet-5-5", "display_name": "Claude Sonnet 5.5", "created_at": "2026-09-01T00:00:00Z" }, { "type": "model", "id": "claude-opus-5-5", "display_name": "Claude Opus 5.5", "created_at": "2026-09-01T00:00:00Z" } ], "has_more": false, "first_id": "a", "last_id": "b" }""");
+        Assert.Equal(["claude-opus-5-5", "claude-sonnet-5-5"], await new ClaudeAiClient("k", "claude-opus-5-5", new HttpClient(claude)).ListModelsAsync(CancellationToken.None));
+        Assert.EndsWith("/v1/models", claude.Requests.Single().Request.RequestUri!.AbsolutePath, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_service_table_and_the_settings_give_each_service_its_model_key_and_address()
+    {
+        Assert.Equal(10, AiProviders.All.Count);
+        Assert.All(AiProviders.All.Where(p => p.Provider is not (AiProvider.Ollama or AiProvider.Custom)), p => Assert.True(p.NeedsKey && p.EnvVar is not null && p.KeyUrl is not null));
+        Assert.Equal("ai:claude", AiProviders.Of(AiProvider.Claude).SecretId); // the key saved before stays
+        Assert.Equal(AiProvider.XAi, AiProviders.ById("XAI")!.Provider);
+        var settings = new Config.AppSettings();
+        settings.SetAiModel(AiProvider.OpenAI, " gpt-x ");
+        settings.SetAiModel(AiProvider.Ollama, "llama3.2");
+        Assert.Equal(("gpt-x", "llama3.2", AiModels.DefaultClaudeModel), (settings.AiModelFor(AiProvider.OpenAI), settings.AiOllamaModel, settings.AiModelFor(AiProvider.Claude)));
+        settings.AiCustomUrl = "http://x/v1";
+        Assert.Equal(("http://x/v1", "https://api.x.ai/v1"), (settings.AiUrlFor(AiProvider.Custom), settings.AiUrlFor(AiProvider.XAi)));
+        settings.AiApiKeyChanges["openai"] = "secret";
+        var json = System.Text.Json.JsonSerializer.Serialize(settings, Config.SettingsStore.JsonOptions);
+        Assert.DoesNotContain("secret", json, StringComparison.Ordinal);
+        Assert.Contains("\"openai\": \"gpt-x\"", json, StringComparison.Ordinal);
+    }
 }
