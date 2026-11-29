@@ -71,7 +71,7 @@ public sealed class AiService(AppSettings settings, IDialogService dialogs)
         {
             throw new AiException("Other (OpenAI-compatible): no address. Configuration > Operation > AI: the API's address, for example http://localhost:1234/v1.");
         }
-        return new OpenAiCompatibleClient(provider, url, key, model, Http());
+        return new OpenAiCompatibleClient(provider, url, key, model, Http()) { SpeechModel = s.AiSpeechModelFor(provider.Provider) };
     }
 
     /// <summary>A service's key: the one typed in the settings window, else the saved one, else its environment variable.</summary>
@@ -84,6 +84,37 @@ public sealed class AiService(AppSettings settings, IDialogService dialogs)
         var saved = LoadKey is { } load ? await load(provider.SecretId).ConfigureAwait(true) : null;
         return !string.IsNullOrWhiteSpace(saved) ? saved
             : provider.EnvVar is { } env ? Environment.GetEnvironmentVariable(env) : null;
+    }
+
+    /// <summary>The service of the settings turns speech into text (the assistant's microphone is offered).</summary>
+    public bool CanTranscribe => ClientOverride is { } fake ? fake() is IAiTranscriber { CanTranscribe: true } : AiProviders.Of(settings.AiProvider).Speech != AiSpeechMode.None;
+
+    /// <summary>
+    /// The words of a recording (user's request, 29 November 2026): asks first, as the recording leaves the computer
+    /// (how long it is and where it goes); null when cancelled or failed (the failure is shown).
+    /// </summary>
+    public async Task<string?> TranscribeAsync(byte[] wav, TimeSpan length, string? language)
+    {
+        try
+        {
+            var client = await ClientAsync().ConfigureAwait(true);
+            if (client is not IAiTranscriber { CanTranscribe: true } transcriber)
+            {
+                throw new AiException($"{AiProviders.Of(settings.AiProvider).Name} does not turn speech into text: choose OpenAI, Gemini, Groq, Mistral or an OpenAI-compatible server in Configuration > Operation > AI.");
+            }
+            var seconds = Math.Max(1, (int)Math.Round(length.TotalSeconds));
+            if (!await dialogs.ConfirmAsync("Speech to text",
+                Core.Localization.Localizer.T($"The recording ({seconds} s) goes to {client.Description} to be written down. Nothing else is sent."), "Send").ConfigureAwait(true))
+            {
+                return null;
+            }
+            return await transcriber.TranscribeAsync(wav, language, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (AiException ex)
+        {
+            await dialogs.ShowMessageAsync("AI", ex.Message).ConfigureAwait(true);
+            return null;
+        }
     }
 
     /// <summary>The settings window's Get the models: the models of the service of <paramref name="working"/>.</summary>

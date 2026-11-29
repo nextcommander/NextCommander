@@ -314,6 +314,11 @@ sayfayı açar); *Modelleri getir* servisin modellerini listeler, ya da bir mode
   **Ctrl+K** (imleci kutusuna koyar) açar. İstekler panelin altındaki kutuya yazılır (komut satırı komut satırı olarak
   kalır): Enter gönderir, Shift+Enter yeni satır açar, boş kutuda ↑ son isteği geri getirir. Kutuyu yükseltmek veya
   alçaltmak için üstündeki çizgiyi sürükleyin. Kutunun üstündeki satır klasörü ve kaç dosyanın seçili olduğunu gösterir.
+- Kutunun yanındaki **mikrofon** (Ctrl+Space; seçili servis konuşmayı yazıya dökebiliyorsa görünür: OpenAI, Gemini,
+  Groq, Mistral ya da OpenAI uyumlu bir sunucu) söylediklerinizi kaydeder; ikinci tık ya da Enter durdurur, Esc kaydı
+  atar. Kayıt servise gider (önce süresiyle birlikte sorulur) ve söylenenler kutuya eklenir; Enter ile siz gönderirsiniz.
+  Kayıt için mikrofon gerekir; Linux'ta pw-record, parecord ya da arecord, macOS'ta sox ya da ffmpeg. Servisin konuşma
+  modeli Yapılandırma > İşlem > Yapay zekâ altında (*Konuşma modeli*) değiştirilebilir.
 - **Geçmiş** (panel başlığındaki saat) saklanan konuşmaları en yenisi önce listeler; bir tık birini geri okur, *Sil*
   kaldırır, *Geçmişi temizle* hepsini kaldırır. Yalnızca bu bilgisayarda saklanırlar.
 - Yalnızca iki panelin klasörleri ile etkin klasördeki adlar, boyutlar ve tarihler gönderilir (önce gösterilir,

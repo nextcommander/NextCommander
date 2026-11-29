@@ -38,6 +38,16 @@ public interface IAiClient
     Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>A service that turns speech into text (the assistant's microphone).</summary>
+public interface IAiTranscriber
+{
+    /// <summary>The service of the settings can do it.</summary>
+    bool CanTranscribe { get; }
+
+    /// <summary>The words of a WAV recording; <paramref name="language"/> a two-letter hint ("tr") or null.</summary>
+    Task<string> TranscribeAsync(byte[] wav, string? language, CancellationToken cancellationToken);
+}
+
 /// <summary>An AI request that failed, with a message for the user.</summary>
 public sealed class AiException : Exception
 {

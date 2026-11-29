@@ -12,8 +12,13 @@ namespace NextCommander.Core.Ai;
 /// question (not streamed); an answer as data through <c>response_format</c> (a strict schema, or a JSON object with the
 /// schema in the instructions: <see cref="AiJsonMode"/>); a picture as a data URL. Prices are not built in: tokens only.
 /// </summary>
-public sealed class OpenAiCompatibleClient(AiProviderInfo provider, string baseUrl, string? apiKey, string model, HttpClient http) : IAiClient
+public sealed class OpenAiCompatibleClient(AiProviderInfo provider, string baseUrl, string? apiKey, string model, HttpClient http) : IAiClient, IAiTranscriber
 {
+    /// <summary>The speech-to-text model (<see cref="AiSpeechMode.Transcriptions"/>); empty: the table's default.</summary>
+    public string? SpeechModel { get; init; }
+
+    public bool CanTranscribe => provider.Speech != AiSpeechMode.None;
+
     public string Description => provider.Name + " (" + model + ")" + (provider.Provider == AiProvider.Custom ? " " + baseUrl : string.Empty);
 
     private Uri Endpoint(string path) => new(new Uri(baseUrl.TrimEnd('/') + "/"), path);
@@ -107,7 +112,64 @@ public sealed class OpenAiCompatibleClient(AiProviderInfo provider, string baseU
             .Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase)];
     }
 
-    private async Task<string> SendAsync(HttpRequestMessage message, CancellationToken cancellationToken)
+    /// <summary>
+    /// The words of a recording (user's request, 29 November 2026): <c>audio/transcriptions</c> with the WAV as a file, or
+    /// for Gemini a chat request with the recording as <c>input_audio</c>.
+    /// </summary>
+    public async Task<string> TranscribeAsync(byte[] wav, string? language, CancellationToken cancellationToken)
+    {
+        switch (provider.Speech)
+        {
+            case AiSpeechMode.Transcriptions:
+                var speechModel = string.IsNullOrWhiteSpace(SpeechModel) ? provider.SpeechModel ?? "whisper-1" : SpeechModel.Trim();
+                using (var message = Request(HttpMethod.Post, "audio/transcriptions"))
+                {
+                    var form = new MultipartFormDataContent();
+                    var file = new ByteArrayContent(wav);
+                    file.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
+                    form.Add(file, "file", "speech.wav");
+                    form.Add(new StringContent(speechModel), "model");
+                    form.Add(new StringContent("json"), "response_format");
+                    if (!string.IsNullOrWhiteSpace(language))
+                    {
+                        form.Add(new StringContent(language), "language");
+                    }
+                    message.Content = form;
+                    var text = await SendAsync(message, cancellationToken, speechModel).ConfigureAwait(false);
+                    using var json = Parse(text);
+                    return json.RootElement.TryGetProperty("text", out var t) ? (t.GetString() ?? string.Empty).Trim() : string.Empty;
+                }
+            case AiSpeechMode.ChatAudio:
+                if (string.IsNullOrWhiteSpace(model))
+                {
+                    throw new AiException($"{provider.Name}: no model is chosen. Configuration > Operation > AI: Get the models, or type a model's name.");
+                }
+                using (var message = Request(HttpMethod.Post, "chat/completions"))
+                {
+                    var body = new JsonObject
+                    {
+                        ["model"] = model,
+                        ["messages"] = new JsonArray(new JsonObject
+                        {
+                            ["role"] = "user",
+                            ["content"] = new JsonArray(
+                                new JsonObject { ["type"] = "text", ["text"] = "Write down exactly what is said in this recording, in the language it is spoken in. Answer with the spoken words only, nothing else." },
+                                new JsonObject { ["type"] = "input_audio", ["input_audio"] = new JsonObject { ["data"] = Convert.ToBase64String(wav), ["format"] = "wav" } }),
+                        }),
+                    };
+                    message.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+                    var text = await SendAsync(message, cancellationToken).ConfigureAwait(false);
+                    using var json = Parse(text);
+                    var root = json.RootElement;
+                    return root.TryGetProperty("choices", out var choices) && choices.ValueKind == JsonValueKind.Array && choices.GetArrayLength() > 0
+                        && choices[0].TryGetProperty("message", out var m) && m.TryGetProperty("content", out var c) ? (c.GetString() ?? string.Empty).Trim() : string.Empty;
+                }
+            default:
+                throw new AiException($"{provider.Name} does not turn speech into text: choose OpenAI, Gemini, Groq, Mistral or an OpenAI-compatible server in Configuration > Operation > AI.");
+        }
+    }
+
+    private async Task<string> SendAsync(HttpRequestMessage message, CancellationToken cancellationToken, string? modelInError = null)
     {
         HttpResponseMessage response;
         try
@@ -134,7 +196,7 @@ public sealed class OpenAiCompatibleClient(AiProviderInfo provider, string baseU
             {
                 HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
                     $"{provider.Name}: the API key was refused. Check it in Configuration > Operation > AI.{(detail is null ? string.Empty : " (" + detail + ")")}",
-                HttpStatusCode.NotFound => $"{provider.Name}: not found — is the model “{model}” right?{(detail is null ? string.Empty : " (" + detail + ")")}",
+                HttpStatusCode.NotFound => $"{provider.Name}: not found — is the model “{modelInError ?? model}” right?{(detail is null ? string.Empty : " (" + detail + ")")}",
                 HttpStatusCode.TooManyRequests => $"{provider.Name}: too many requests or no credit left; try again later.{(detail is null ? string.Empty : " (" + detail + ")")}",
                 _ => $"{provider.Name}: {(int)response.StatusCode} {detail ?? response.ReasonPhrase}",
             });

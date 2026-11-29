@@ -526,8 +526,12 @@ Commands and help:
   shown in a card, marked in the panel, run after the user agrees and undone from the card; only folder paths and the
   active folder's names, sizes and dates are sent (`MainWindowViewModel.Assistant.cs`, `Views/AssistantPanel`,
   `Views/MainWindow.Assistant.cs`, `Core/Ai/AssistantPlan.cs`, `AiTasks.Assistant`).
-- [ ] The assistant: voice input (the template's microphone, Ctrl+Space) — left out at the user's choice: Claude and
-  Ollama take no audio; the options are Windows' speech recognition (Windows only) or a local Whisper model.
+- [x] The assistant: voice input (the template's microphone, Ctrl+Space; user's request, 29 November 2026) through the
+  chosen service: `audio/transcriptions` (OpenAI, Groq, Mistral, OpenAI-compatible servers) or Gemini's chat with
+  `input_audio`; recorded by `Platform/Audio/AudioRecorder` (Windows winmm; Linux pw-record / parecord / arecord; macOS
+  sox / ffmpeg); asked before the recording leaves, the words put into the box, not sent.
+- [ ] Voice input with Claude, DeepSeek, xAI, OpenRouter or Ollama chosen (they take no audio): a local Whisper model.
+- [ ] To be tried by the user: the microphone with a real key on Windows, Linux and macOS (only fakes so far).
 - [ ] To be tried by the user: the assistant with a real Claude API key and a local Ollama model (English and Turkish
   requests).
 - [ ] Theme editor: a theme from a description ("navy, high-contrast dark theme"); the readability checks are there.
