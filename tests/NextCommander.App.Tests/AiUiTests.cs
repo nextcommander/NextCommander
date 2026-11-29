@@ -28,8 +28,20 @@ public sealed class AiUiTests : IDisposable
     }
 
     /// <summary>Answers every question with one text and keeps the questions.</summary>
-    private sealed class FakeAi(string reply) : IAiClient
+    private sealed class FakeAi(string reply) : IAiClient, IAiTranscriber
     {
+        public bool CanTranscribe { get; init; } = true;
+
+        public string Spoken { get; init; } = "spoken words";
+
+        public List<byte[]> Heard { get; } = [];
+
+        public Task<string> TranscribeAsync(byte[] wav, string? language, CancellationToken cancellationToken)
+        {
+            Heard.Add(wav);
+            return Task.FromResult(Spoken);
+        }
+
         public List<AiRequest> Asked { get; } = [];
 
         public string Description => "Fake AI";
@@ -190,6 +202,8 @@ public sealed class AiUiTests : IDisposable
         await SettleAsync();
         Assert.Equal("saved (type to change)", Named("API key").PlaceholderText);
         Assert.False(RowShown(Named("Address")));
+        Assert.True(RowShown(Named("Speech model"))); // OpenAI writes speech down
+        Assert.Equal("whisper-1", Named("Speech model").PlaceholderText);
         window.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, "Get the models")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         await SettleAsync(2);
         Assert.Equal(AiProvider.OpenAI, asked!.AiProvider);
@@ -871,5 +885,95 @@ public sealed class AiUiTests : IDisposable
         await WaitUntilAsync(() => _fx.Dialogs.AiCommands.Count == 1);
         Assert.Equal("dir", vm.CommandLineText); // put on the line, not run in the terminal
         Assert.False(w.FindControl<Border>("TerminalHost")!.IsVisible);
+    }
+
+    /// <summary>Records one second of silence, or what the test sets.</summary>
+    private sealed class FakeRecorder : NextCommander.Platform.Audio.IAudioRecorder
+    {
+        public string Name => "Fake";
+
+        public bool IsRecording { get; private set; }
+
+        public int Cancelled { get; private set; }
+
+        public byte[] Recording { get; set; } = NextCommander.Platform.Audio.Wav.FromPcm(new byte[32000]);
+
+        public void Start() => IsRecording = true;
+
+        public Task<byte[]> StopAsync()
+        {
+            IsRecording = false;
+            return Task.FromResult(Recording);
+        }
+
+        public void Cancel()
+        {
+            IsRecording = false;
+            Cancelled++;
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task The_microphone_writes_speech_into_the_box_after_asking()
+    {
+        var recorder = new FakeRecorder();
+        var previous = Views.AssistantPanel.RecorderFactory;
+        Views.AssistantPanel.RecorderFactory = () => recorder;
+        try
+        {
+            var (w, vm) = await _fx.OpenAsync();
+            vm.Settings.AiEnabled = true;
+            vm.Settings.AiProvider = AiProvider.DeepSeek; // no speech
+            vm.ApplyOperationSettings();
+            await vm.ExecuteAsync("nc_ToggleAssistant");
+            await SettleAsync(2);
+            var panel = w.Assistant!;
+            Button Mic() => panel.Buttons.Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Speak");
+            panel.Render();
+            Assert.False(Mic().IsVisible);
+
+            var ai = new FakeAi("unused") { Spoken = "move the old installers" };
+            vm.Ai.ClientOverride = () => ai;
+            panel.Render();
+            Assert.True(Mic().IsVisible);
+
+            // speaking: the recording, asked about (how long, where to), written into the box, not sent
+            panel.InputText = "please";
+            await panel.ToggleRecordingAsync();
+            Assert.True(panel.IsRecording);
+            await panel.ToggleRecordingAsync();
+            Assert.False(panel.IsRecording);
+            Assert.Equal("please move the old installers", panel.InputText);
+            Assert.Contains("(1 s) goes to Fake AI", _fx.Dialogs.ConfirmMessages.Last(), StringComparison.Ordinal);
+            Assert.Single(ai.Heard);
+            Assert.DoesNotContain(vm.Assistant.Messages, m => m.FromUser);
+
+            // said no: nothing written; Esc while recording: thrown away, nothing asked
+            _fx.Dialogs.ConfirmAnswer = false;
+            await panel.ToggleRecordingAsync();
+            await panel.ToggleRecordingAsync();
+            Assert.Single(ai.Heard);
+            Assert.Equal("please move the old installers", panel.InputText);
+            _fx.Dialogs.ConfirmAnswer = true;
+            var asked = _fx.Dialogs.ConfirmMessages.Count;
+            await panel.ToggleRecordingAsync();
+            panel.CancelRecording();
+            Assert.Equal(1, recorder.Cancelled);
+            Assert.Equal(asked, _fx.Dialogs.ConfirmMessages.Count);
+
+            // too short to be speech: not sent
+            recorder.Recording = NextCommander.Platform.Audio.Wav.FromPcm(new byte[1000]);
+            await panel.ToggleRecordingAsync();
+            await panel.ToggleRecordingAsync();
+            Assert.Single(ai.Heard);
+        }
+        finally
+        {
+            Views.AssistantPanel.RecorderFactory = previous;
+        }
     }
 }

@@ -89,6 +89,8 @@ public sealed partial class SettingsView
             var getKey = new Button { Content = "Get a key...", VerticalAlignment = VerticalAlignment.Center };
             var address = new TextBox { MinWidth = 300, MaxWidth = 420, Classes = { "noloc" } };
             Avalonia.Automation.AutomationProperties.SetName(address, "Address");
+            var speech = new TextBox { MinWidth = 300, MaxWidth = 420, Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(speech, "Speech model");
             var keyHint = new TextBlock { FontSize = 12, Opacity = 0.65, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 520 };
 
             static Control Row(string label, params Control[] controls)
@@ -101,6 +103,8 @@ public sealed partial class SettingsView
             var modelRow = Row("Model", model, getModels);
             var keyRow = Row("API key", key, forget, getKey);
             var addressRow = Row("Address", address);
+            var speechRow = Row("Speech model", speech);
+            ToolTip.SetTip(speech, "The model that writes down what is said into the assistant's microphone; empty: the one shown.");
             var loading = false;
             AiProviderInfo Current() => AiProviders.Of(s.AiProvider);
 
@@ -124,6 +128,9 @@ public sealed partial class SettingsView
                     ? Core.Localization.Localizer.T($"Kept in the password store. Empty: the {env} environment variable, when it is set.")
                     : Core.Localization.Localizer.T("Kept in the password store.");
                 addressRow.IsVisible = p.Provider is AiProvider.Ollama or AiProvider.Custom;
+                speechRow.IsVisible = p.Speech == AiSpeechMode.Transcriptions;
+                speech.Text = s.AiSpeechModelFor(p.Provider);
+                speech.PlaceholderText = p.SpeechModel;
                 address.Text = s.AiUrlFor(p.Provider);
                 address.PlaceholderText = p.Provider == AiProvider.Ollama ? AiModels.DefaultOllamaUrl : "http://localhost:1234/v1";
                 loading = false;
@@ -143,6 +150,15 @@ public sealed partial class SettingsView
                 if (!loading && !string.Equals(model.Text?.Trim() ?? string.Empty, s.AiModelFor(Current().Provider), StringComparison.Ordinal))
                 {
                     s.SetAiModel(Current().Provider, model.Text ?? string.Empty);
+                    changed();
+                }
+            };
+            speech.TextChanged += (_, _) =>
+            {
+                if (!loading && Current().Speech == AiSpeechMode.Transcriptions
+                    && !string.Equals(speech.Text?.Trim() ?? string.Empty, s.AiSpeechModelFor(Current().Provider), StringComparison.Ordinal))
+                {
+                    s.SetAiSpeechModel(Current().Provider, speech.Text ?? string.Empty);
                     changed();
                 }
             };
@@ -232,7 +248,7 @@ public sealed partial class SettingsView
             };
             Show();
             var panel = new StackPanel { Spacing = 8 };
-            panel.Children.AddRange([combo, modelRow, modelStatus, keyRow, keyHint, addressRow]);
+            panel.Children.AddRange([combo, modelRow, modelStatus, keyRow, keyHint, addressRow, speechRow]);
             return panel;
         },
         (from, to) =>

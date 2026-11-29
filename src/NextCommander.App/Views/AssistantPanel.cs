@@ -44,6 +44,20 @@ public sealed class AssistantPanel : UserControl
     private readonly RowDefinition _inputRow = new(new GridLength(110));
     private bool _renderQueued;
 
+    // the microphone (user's request, 29 November 2026): speech written into the box by the service of the settings
+    private readonly Button _mic;
+    private Platform.Audio.IAudioRecorder? _recorder;
+    private bool _recorderTried;
+    private DispatcherTimer? _recordTimer;
+    private DateTime _recordStarted;
+    private bool _transcribing;
+
+    /// <summary>Makes the recorder (tests: a fake one); null when the system has none.</summary>
+    public static Func<Platform.Audio.IAudioRecorder?> RecorderFactory { get; set; } = () => Platform.Audio.AudioRecorder.Create(out _);
+
+    /// <summary>A recording is longer than this: stopped by itself.</summary>
+    private static readonly TimeSpan MaxRecording = TimeSpan.FromMinutes(2);
+
     /// <summary>The history is shown instead of the conversation; <see cref="_viewing"/>: one kept conversation.</summary>
     private bool _showingHistory;
     private AssistantConversation? _viewing;
@@ -89,9 +103,14 @@ public sealed class AssistantPanel : UserControl
         ToolTip.SetTip(send, "Send (Enter)");
         Avalonia.Automation.AutomationProperties.SetName(send, "Send");
         send.Click += (_, _) => _ = SendAsync();
+        _mic = new Button { Content = MicIcon(), Width = 32, Height = 32, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6, 0, 0, 0), Classes = { "tb" }, IsVisible = false };
+        ToolTip.SetTip(_mic, "Speak (Ctrl+Space): the words are written into the box");
+        Avalonia.Automation.AutomationProperties.SetName(_mic, "Speak");
+        _mic.Click += (_, _) => _ = ToggleRecordingAsync();
         var inputLine = new DockPanel();
         DockPanel.SetDock(send, Dock.Right);
-        inputLine.Children.AddRange([send, _input]);
+        DockPanel.SetDock(_mic, Dock.Right);
+        inputLine.Children.AddRange([send, _mic, _input]);
         var hint = new TextBlock { Text = "Enter sends · Shift+Enter: a new line · Enter in an empty box runs the waiting change · Esc cancels it", FontSize = 10.5, Opacity = 0.55, TextWrapping = TextWrapping.Wrap };
         var inputArea = new DockPanel { Margin = new Thickness(12, 6, 12, 8) };
         DockPanel.SetDock(_context, Dock.Top);
@@ -183,8 +202,27 @@ public sealed class AssistantPanel : UserControl
 
     private async void OnInputKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
     {
+        if (IsRecording)
+        {
+            switch (e.Key)
+            {
+                case Avalonia.Input.Key.Enter:
+                case Avalonia.Input.Key.Space when (e.KeyModifiers & Avalonia.Input.KeyModifiers.Control) != 0:
+                    e.Handled = true;
+                    await ToggleRecordingAsync();
+                    return;
+                case Avalonia.Input.Key.Escape:
+                    e.Handled = true;
+                    CancelRecording();
+                    return;
+            }
+        }
         switch (e.Key)
         {
+            case Avalonia.Input.Key.Space when (e.KeyModifiers & Avalonia.Input.KeyModifiers.Control) != 0 && _mic.IsVisible:
+                e.Handled = true;
+                await ToggleRecordingAsync();
+                break;
             case Avalonia.Input.Key.Enter when (e.KeyModifiers & Avalonia.Input.KeyModifiers.Shift) == 0:
                 e.Handled = true;
                 if (InputText.Trim().Length > 0)
@@ -219,8 +257,126 @@ public sealed class AssistantPanel : UserControl
         }
     }
 
+    /// <summary>A recording is running (tests).</summary>
+    public bool IsRecording => _recorder?.IsRecording == true;
+
+    /// <summary>The microphone is offered: the service of the settings writes speech down and the system can record.</summary>
+    private void UpdateMic()
+    {
+        if (!_vm.Ai.CanTranscribe)
+        {
+            _mic.IsVisible = false;
+            return;
+        }
+        if (!_recorderTried)
+        {
+            _recorderTried = true;
+            _recorder = RecorderFactory();
+        }
+        _mic.IsVisible = _recorder is not null;
+    }
+
+    /// <summary>Starts recording, or stops it and writes the words into the box (the service is asked first).</summary>
+    public async Task ToggleRecordingAsync()
+    {
+        if (_recorder is not { } recorder || _transcribing)
+        {
+            return;
+        }
+        if (!recorder.IsRecording)
+        {
+            try
+            {
+                recorder.Start();
+            }
+            catch (InvalidOperationException ex)
+            {
+                await _vm.Tools.Dialogs.ShowMessageAsync("Speech to text", ex.Message);
+                return;
+            }
+            _recordStarted = DateTime.UtcNow;
+            _mic.Content = StopIcon();
+            _mic.Background = s_danger;
+            ToolTip.SetTip(_mic, "Stop and write it down (Enter); Esc throws it away");
+            _recordTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => ShowRecordingTime());
+            _recordTimer.Start();
+            ShowRecordingTime();
+            _input.Focus();
+            return;
+        }
+        StopRecordingLook();
+        byte[] wav;
+        try
+        {
+            wav = await recorder.StopAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            UpdateContext();
+            await _vm.Tools.Dialogs.ShowMessageAsync("Speech to text", ex.Message);
+            return;
+        }
+        var length = Platform.Audio.Wav.Length(wav);
+        if (length < TimeSpan.FromSeconds(0.3))
+        {
+            _context.Text = Localizer.T("Nothing was recorded.");
+            return;
+        }
+        _transcribing = true;
+        _context.Text = Localizer.T("Writing it down ...");
+        try
+        {
+            var language = Localizer.CurrentLanguage is { Length: >= 2 } code ? code[..2] : null;
+            if (await _vm.Ai.TranscribeAsync(wav, length, language) is { Length: > 0 } words)
+            {
+                InputText = InputText.Length == 0 ? words : InputText.TrimEnd() + " " + words;
+                _input.CaretIndex = InputText.Length;
+            }
+        }
+        finally
+        {
+            _transcribing = false;
+            UpdateContext();
+            _input.Focus();
+        }
+    }
+
+    /// <summary>Stops recording and throws it away.</summary>
+    public void CancelRecording()
+    {
+        if (_recorder is { IsRecording: true } recorder)
+        {
+            recorder.Cancel();
+        }
+        StopRecordingLook();
+        UpdateContext();
+    }
+
+    private void StopRecordingLook()
+    {
+        _recordTimer?.Stop();
+        _recordTimer = null;
+        _mic.Content = MicIcon();
+        _mic.ClearValue(BackgroundProperty);
+        ToolTip.SetTip(_mic, "Speak (Ctrl+Space): the words are written into the box");
+    }
+
+    private void ShowRecordingTime()
+    {
+        var elapsed = DateTime.UtcNow - _recordStarted;
+        _context.Text = "● " + Localizer.T($"Listening {elapsed.ToString(@"m\:ss", System.Globalization.CultureInfo.InvariantCulture)} — Enter or the microphone stops, Esc throws it away");
+        if (elapsed >= MaxRecording)
+        {
+            _ = ToggleRecordingAsync();
+        }
+    }
+
     private void UpdateContext()
     {
+        if (IsRecording || _transcribing)
+        {
+            return;
+        }
         var panel = _vm.ActivePanel;
         var marked = panel.Items.Count(i => i.IsMarked);
         _context.Text = (panel.CurrentPath?.ToDisplayString() ?? string.Empty) + (marked > 0 ? " · " + Localizer.T($"{marked} selected") : string.Empty);
@@ -253,6 +409,7 @@ public sealed class AssistantPanel : UserControl
     {
         _subtitle.Text = Localizer.T(_vm.Settings.AiAssistantAsksEveryChange ? "asks before every change" : "asks before deleting and moving");
         _historyButton.IsVisible = _vm.Settings.AiAssistantKeepsHistory;
+        UpdateMic();
         UpdateContext();
         _messages.Children.Clear();
         if (_showingHistory && _vm.Settings.AiAssistantKeepsHistory)
@@ -363,6 +520,21 @@ public sealed class AssistantPanel : UserControl
             : new Panel();
         return new Viewbox { Width = size, Height = size, Child = icon, VerticalAlignment = VerticalAlignment.Center };
     }
+
+    /// <summary>A microphone (the icon pack has none): drawn with the theme's text color.</summary>
+    private static Control MicIcon()
+    {
+        var path = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse("M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"),
+            StrokeThickness = 1.8, StrokeLineCap = PenLineCap.Round, Stretch = Stretch.Uniform, Width = 14, Height = 14,
+        };
+        path[!Avalonia.Controls.Shapes.Shape.StrokeProperty] = new DynamicResourceExtension("SystemControlForegroundBaseHighBrush");
+        return path;
+    }
+
+    /// <summary>A stop square for a running recording.</summary>
+    private static Control StopIcon() => new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(2), Background = Brushes.White };
 
     private static Button HeaderButton(string tip, string glyph, Action click)
     {

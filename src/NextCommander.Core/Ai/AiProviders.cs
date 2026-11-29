@@ -29,13 +29,27 @@ public enum AiJsonMode
     JsonObject,
 }
 
+/// <summary>How a service turns speech into text (the assistant's microphone).</summary>
+public enum AiSpeechMode
+{
+    /// <summary>It does not.</summary>
+    None,
+
+    /// <summary><c>POST audio/transcriptions</c> with the recording as a file (OpenAI, Groq, Mistral, Whisper servers).</summary>
+    Transcriptions,
+
+    /// <summary>The recording as an <c>input_audio</c> part of a chat request (Gemini).</summary>
+    ChatAudio,
+}
+
 /// <summary>A service of the table: its name, address, key and how it answers with data.</summary>
 /// <param name="Id">The short name in the settings and the key's secret id ("openai" → "ai:openai").</param>
 /// <param name="BaseUrl">The API's base address (chat/completions and models below it); empty for Custom (the settings').</param>
 /// <param name="EnvVar">The environment variable a key may come from when none is saved.</param>
 /// <param name="KeyUrl">Where a key is made (the settings' Get a key... button).</param>
+/// <param name="Speech">How it turns speech into text; <paramref name="SpeechModel"/> the default model for <see cref="AiSpeechMode.Transcriptions"/>.</param>
 public sealed record AiProviderInfo(AiProvider Provider, string Id, string Name, string BaseUrl, string? EnvVar, string? KeyUrl, AiJsonMode JsonMode,
-    bool NeedsKey = true)
+    bool NeedsKey = true, AiSpeechMode Speech = AiSpeechMode.None, string? SpeechModel = null)
 {
     /// <summary>The key's id in the password store.</summary>
     public string SecretId => "ai:" + Id;
@@ -50,15 +64,20 @@ public static class AiProviders
     public static readonly IReadOnlyList<AiProviderInfo> All =
     [
         new(AiProvider.Claude, "claude", "Claude (Anthropic)", "https://api.anthropic.com", "ANTHROPIC_API_KEY", "https://console.anthropic.com/settings/keys", AiJsonMode.Schema),
-        new(AiProvider.OpenAI, "openai", "OpenAI", "https://api.openai.com/v1", "OPENAI_API_KEY", "https://platform.openai.com/api-keys", AiJsonMode.Schema),
-        new(AiProvider.Gemini, "gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY", "https://aistudio.google.com/apikey", AiJsonMode.Schema),
+        new(AiProvider.OpenAI, "openai", "OpenAI", "https://api.openai.com/v1", "OPENAI_API_KEY", "https://platform.openai.com/api-keys", AiJsonMode.Schema,
+            Speech: AiSpeechMode.Transcriptions, SpeechModel: "whisper-1"),
+        new(AiProvider.Gemini, "gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY", "https://aistudio.google.com/apikey", AiJsonMode.Schema,
+            Speech: AiSpeechMode.ChatAudio),
         new(AiProvider.DeepSeek, "deepseek", "DeepSeek", "https://api.deepseek.com", "DEEPSEEK_API_KEY", "https://platform.deepseek.com/api_keys", AiJsonMode.JsonObject),
-        new(AiProvider.Mistral, "mistral", "Mistral", "https://api.mistral.ai/v1", "MISTRAL_API_KEY", "https://console.mistral.ai/api-keys", AiJsonMode.Schema),
-        new(AiProvider.Groq, "groq", "Groq", "https://api.groq.com/openai/v1", "GROQ_API_KEY", "https://console.groq.com/keys", AiJsonMode.JsonObject),
+        new(AiProvider.Mistral, "mistral", "Mistral", "https://api.mistral.ai/v1", "MISTRAL_API_KEY", "https://console.mistral.ai/api-keys", AiJsonMode.Schema,
+            Speech: AiSpeechMode.Transcriptions, SpeechModel: "voxtral-mini-latest"),
+        new(AiProvider.Groq, "groq", "Groq", "https://api.groq.com/openai/v1", "GROQ_API_KEY", "https://console.groq.com/keys", AiJsonMode.JsonObject,
+            Speech: AiSpeechMode.Transcriptions, SpeechModel: "whisper-large-v3-turbo"),
         new(AiProvider.XAi, "xai", "xAI (Grok)", "https://api.x.ai/v1", "XAI_API_KEY", "https://console.x.ai", AiJsonMode.Schema),
         new(AiProvider.OpenRouter, "openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY", "https://openrouter.ai/keys", AiJsonMode.JsonObject),
         new(AiProvider.Ollama, "ollama", "Ollama (a model on this computer)", AiModels.DefaultOllamaUrl, null, null, AiJsonMode.Schema, NeedsKey: false),
-        new(AiProvider.Custom, "custom", "Other (OpenAI-compatible address)", string.Empty, null, null, AiJsonMode.JsonObject, NeedsKey: false),
+        new(AiProvider.Custom, "custom", "Other (OpenAI-compatible address)", string.Empty, null, null, AiJsonMode.JsonObject, NeedsKey: false,
+            Speech: AiSpeechMode.Transcriptions, SpeechModel: "whisper-1"),
     ];
 
     public static AiProviderInfo Of(AiProvider provider) => All.First(p => p.Provider == provider);

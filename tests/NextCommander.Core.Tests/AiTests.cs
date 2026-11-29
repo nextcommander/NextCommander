@@ -583,4 +583,70 @@ public sealed class AiTests
         Assert.DoesNotContain("secret", json, StringComparison.Ordinal);
         Assert.Contains("\"openai\": \"gpt-x\"", json, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Speech_goes_as_a_file_to_the_transcription_endpoint()
+    {
+        var server = new FakeServer(HttpStatusCode.OK, """{ "text": " Hello there " }""");
+        var openai = AiProviders.Of(AiProvider.OpenAI);
+        var client = new OpenAiCompatibleClient(openai, openai.BaseUrl, "sk", "gpt-x", new HttpClient(server));
+        Assert.True(client.CanTranscribe);
+        var wav = Platform.Audio.Wav.FromPcm(new byte[32000]);
+        Assert.Equal("Hello there", await client.TranscribeAsync(wav, "tr", CancellationToken.None));
+        var (request, body) = server.Requests.Single();
+        Assert.Equal("https://api.openai.com/v1/audio/transcriptions", request.RequestUri!.ToString());
+        Assert.Equal("Bearer", request.Headers.Authorization!.Scheme);
+        Assert.Equal("multipart/form-data", request.Content!.Headers.ContentType!.MediaType);
+        Assert.Contains("filename=speech.wav", body, StringComparison.Ordinal);
+        Assert.Contains("whisper-1", body, StringComparison.Ordinal); // the table's default
+        Assert.Contains("name=language", body, StringComparison.Ordinal);
+
+        var groq = AiProviders.Of(AiProvider.Groq);
+        var groqServer = new FakeServer(HttpStatusCode.OK, """{ "text": "x" }""");
+        await new OpenAiCompatibleClient(groq, groq.BaseUrl, "k", "m", new HttpClient(groqServer)) { SpeechModel = "my-whisper" }.TranscribeAsync(wav, null, CancellationToken.None);
+        Assert.Contains("my-whisper", groqServer.Requests.Single().Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=language", groqServer.Requests.Single().Body, StringComparison.Ordinal);
+
+        var missing = new FakeServer(HttpStatusCode.NotFound, """{ "error": { "message": "no such model" } }""");
+        var error = await Assert.ThrowsAsync<AiException>(() => new OpenAiCompatibleClient(groq, groq.BaseUrl, "k", "chat-model", new HttpClient(missing)) { SpeechModel = "wrong" }
+            .TranscribeAsync(wav, null, CancellationToken.None));
+        Assert.Contains("“wrong”", error.Message, StringComparison.Ordinal); // the speech model, not the chat model
+    }
+
+    [Fact]
+    public async Task Gemini_gets_the_recording_in_a_chat_and_services_without_speech_say_so()
+    {
+        var server = new FakeServer(HttpStatusCode.OK, """{ "choices": [ { "message": { "content": "Merhaba" }, "finish_reason": "stop" } ] }""");
+        var gemini = AiProviders.Of(AiProvider.Gemini);
+        Assert.Equal("Merhaba", await new OpenAiCompatibleClient(gemini, gemini.BaseUrl, "g", "gemini-x", new HttpClient(server)).TranscribeAsync([1, 2, 3], "tr", CancellationToken.None));
+        using (var json = JsonDocument.Parse(server.Requests.Single().Body))
+        {
+            var parts = json.RootElement.GetProperty("messages")[0].GetProperty("content");
+            Assert.Equal(("input_audio", "AQID", "wav"), (parts[1].GetProperty("type").GetString(),
+                parts[1].GetProperty("input_audio").GetProperty("data").GetString(), parts[1].GetProperty("input_audio").GetProperty("format").GetString()));
+        }
+        var deepseek = AiProviders.Of(AiProvider.DeepSeek);
+        var client = new OpenAiCompatibleClient(deepseek, deepseek.BaseUrl, "k", "m", new HttpClient(new FakeServer(HttpStatusCode.OK, "{}")));
+        Assert.False(client.CanTranscribe);
+        await Assert.ThrowsAsync<AiException>(() => client.TranscribeAsync([1], null, CancellationToken.None));
+        Assert.Equal([AiProvider.OpenAI, AiProvider.Gemini, AiProvider.Mistral, AiProvider.Groq, AiProvider.Custom],
+            AiProviders.All.Where(p => p.Speech != AiSpeechMode.None).Select(p => p.Provider));
+    }
+
+    [Fact]
+    public void Wav_files_are_made_put_right_and_measured()
+    {
+        var wav = Platform.Audio.Wav.FromPcm(new byte[16000]); // half a second at 16 kHz, 16 bit, mono
+        Assert.Equal(44 + 16000, wav.Length);
+        Assert.Equal(("RIFF", "WAVE", "data"), (Encoding.ASCII.GetString(wav, 0, 4), Encoding.ASCII.GetString(wav, 8, 4), Encoding.ASCII.GetString(wav, 36, 4)));
+        Assert.Equal(16000, BitConverter.ToInt32(wav, 40));
+        Assert.Equal(0.5, Platform.Audio.Wav.Length(wav).TotalSeconds, 3);
+
+        // a recorder stopped by a signal leaves the sizes at 0 or at a maximum: set again from the length
+        BitConverter.TryWriteBytes(wav.AsSpan(4, 4), int.MaxValue);
+        BitConverter.TryWriteBytes(wav.AsSpan(40, 4), 0);
+        var fixedWav = Platform.Audio.Wav.FixSizes(wav);
+        Assert.Equal((wav.Length - 8, 16000), (BitConverter.ToInt32(fixedWav, 4), BitConverter.ToInt32(fixedWav, 40)));
+        Assert.Equal(new byte[] { 1, 2 }, Platform.Audio.Wav.FixSizes([1, 2])); // not a WAV: left alone
+    }
 }

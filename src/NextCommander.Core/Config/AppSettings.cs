@@ -1192,6 +1192,13 @@ public sealed class AppSettings
         }
     }
 
+    /// <summary>The speech-to-text model of <paramref name="provider"/> (empty: the service table's default).</summary>
+    public string AiSpeechModelFor(NextCommander.Core.Ai.AiProvider provider) =>
+        AiServiceModels.GetValueOrDefault(NextCommander.Core.Ai.AiProviders.Of(provider).Id + ":speech") ?? string.Empty;
+
+    public void SetAiSpeechModel(NextCommander.Core.Ai.AiProvider provider, string model) =>
+        AiServiceModels[NextCommander.Core.Ai.AiProviders.Of(provider).Id + ":speech"] = model.Trim();
+
     /// <summary>The address of <paramref name="provider"/> (Ollama's and the custom one from the settings).</summary>
     public string AiUrlFor(NextCommander.Core.Ai.AiProvider provider) => provider switch
     {

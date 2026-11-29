@@ -309,6 +309,11 @@ models* lists the service's models, or type a model's name.
   command line stays a command line): Enter sends, Shift+Enter starts a new line, ↑ in an empty box brings the last
   request back. Drag the line above the box to make it higher or lower. The line over the box shows the folder and how
   many files are selected.
+- **The microphone** beside the box (Ctrl+Space; shown when the chosen service writes speech down: OpenAI, Gemini,
+  Groq, Mistral or an OpenAI-compatible server) records what you say; a second click or Enter stops, Esc throws it away.
+  The recording goes to the service (asked first, with its length) and the words are added to the box; you send them
+  with Enter. Recording needs a microphone; on Linux pw-record, parecord or arecord, on macOS sox or ffmpeg. The
+  service's speech model can be changed in Configuration > Operation > AI (*Speech model*).
 - **History** (the clock in the panel's header) lists the kept conversations, the newest first; a click reads one back,
   *Delete* removes it, *Clear the history* removes all. They are kept only on this computer.
 - Only the two panels' folders and the active folder's names, sizes and dates are sent (shown first, to send or to
