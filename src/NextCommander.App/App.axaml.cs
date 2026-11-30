@@ -44,8 +44,10 @@ public partial class App : Application
         // Headless tests have no desktop lifetime: they build their own view models and never touch user settings.
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            StartupTiming.Mark("Avalonia started");
             var store = new SettingsStore();
             var settings = store.Load();
+            StartupTiming.Mark("settings loaded");
             s_logDirectory = Path.Combine(store.Directory, "logs");
             ApplyProgramLog(settings.ProgramLog);
             NextCommander.App.Services.OperationLog.DefaultFile = Path.Combine(s_logDirectory, "operations.log");
@@ -65,12 +67,15 @@ public partial class App : Application
             NextCommander.App.Services.UiLocalization.UserDirectory = Path.Combine(store.Directory, "languages");
 
             Services = ConfigureServices(store, settings);
+            StartupTiming.Mark("services");
             ApplyAppearance(settings);
             NextCommander.App.Services.TitleBarTheme.Install(this);
             ApplyPanelFont(settings);
             ApplyIconSettings(settings);
             NextCommander.App.Services.UiFonts.Apply(this, settings);
+            StartupTiming.Mark("appearance");
             NextCommander.App.Services.UiLocalization.Load(settings.Language);
+            StartupTiming.Mark("language");
             NextCommander.Vfs.Archive.SevenZipCli.ExecutableOverride = string.IsNullOrWhiteSpace(settings.SevenZipPath) ? null : settings.SevenZipPath;
 
             if (TryStartStandalone(desktop, Services))
@@ -80,19 +85,25 @@ public partial class App : Application
             }
 
             var vm = Services.GetRequiredService<MainWindowViewModel>();
+            StartupTiming.Mark("main view model");
             vm.Remote = Services.GetRequiredService<RemoteSession>();
             var link = Services.GetRequiredService<NextCommander.App.Services.LinkService>();
             vm.Link = link;
             link.SaveSettings = vm.SaveSettings;
             _ = link.ApplyAsync(); // sharing again when it was on at the last exit
             LoadPlugins(vm, Services.GetRequiredService<ProviderRegistry>(), store, settings);
+            StartupTiming.Mark("plugins");
             if (NextCommander.App.Services.UiLocalization.PluginDirectories.Count > 0)
             {
                 NextCommander.App.Services.UiLocalization.Load(settings.Language); // again, with the plugins' translations
             }
+            StartupTiming.Mark("language with the plugins");
             NextCommander.App.Services.FileIndexService.Apply(settings, store.Directory); // the own file index, in the background
             NextCommander.App.Services.MediaSupport.Positions = new NextCommander.App.Services.MediaPositions(Path.Combine(store.Directory, "media-positions.json"));
+            StartupTiming.Mark("file index");
             var window = new MainWindow { DataContext = vm };
+            StartupTiming.Mark("main window made");
+            window.Opened += (_, _) => StartupTiming.Mark("window opened");
             Services.GetRequiredService<DialogService>().Owner = window;
             desktop.MainWindow = window;
             _ = vm.Tunnels.StartAutomaticAsync(); // the tunnels that start with the program (dialogs need the owner)
@@ -220,8 +231,11 @@ public partial class App : Application
             }, s_listen.Token));
         }
         await vm.InitializeAsync();
+        StartupTiming.Mark("panels listed");
         vm.StartDriveWatch();
+        StartupTiming.Mark("drive watch");
         vm.StartRules();
+        StartupTiming.Finish("rules");
         if (store.RestoredBackup is { } backup)
         {
             // the settings file was damaged: say which backup the settings came from

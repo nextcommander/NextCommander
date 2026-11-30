@@ -70,7 +70,22 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private IReadOnlyList<BreadcrumbSegment> _breadcrumbs = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BriefItems), nameof(ThumbnailItems))]
     private IReadOnlyList<FileItemViewModel> _items = [];
+
+    /// <summary>
+    /// The rows for the brief view, only while it is shown: the hidden drawn views subscribed to every row of every
+    /// new list and drew again on every change.
+    /// </summary>
+    public IReadOnlyList<FileItemViewModel>? BriefItems => IsBrief ? Items : null;
+
+    /// <summary>The full view's rows: the same object all the time, its contents follow <see cref="Items"/>.</summary>
+    public RowList GridItems { get; } = new();
+
+    partial void OnItemsChanged(IReadOnlyList<FileItemViewModel> value) => GridItems.Show(value);
+
+    /// <summary>The rows for the thumbnail view, only while it is shown (see <see cref="BriefItems"/>).</summary>
+    public IReadOnlyList<FileItemViewModel>? ThumbnailItems => IsThumbnails ? Items : null;
 
     [ObservableProperty]
     private FileItemViewModel? _cursorItem;
@@ -145,6 +160,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsBrief))]
     [NotifyPropertyChangedFor(nameof(IsFull))]
     [NotifyPropertyChangedFor(nameof(IsThumbnails))]
+    [NotifyPropertyChangedFor(nameof(BriefItems), nameof(ThumbnailItems))]
     private PanelViewMode _viewMode;
 
     /// <summary>Title of a virtual list ("Branch view", "List: x.txt"); null for a normal directory.</summary>
@@ -280,7 +296,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             var name = _panelSettings.Title;
             if (string.IsNullOrEmpty(name))
             {
-                var p = CurrentPath;
+                var p = ShownPath;
                 name = p is null ? "?" : p.IsRoot ? p.ToDisplayString() : DriveNameAt(p) ?? p.Name;
             }
             if (_settings.TabShowDriveLetter && CurrentPath is { IsLocal: true, IsRoot: false } local && OperatingSystem.IsWindows()
@@ -309,12 +325,12 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     public bool ShowTabIcon => _settings.ShowTabIcons || HasOwnTabIcon;
 
     /// <summary>The user folder of the system shown in the panel; null for any other folder.</summary>
-    public UserFolder? KnownFolderKind => CurrentPath is { IsLocal: true } path ? KnownFolders.KindOf(path.Path) : null;
+    public UserFolder? KnownFolderKind => ShownPath is { IsLocal: true } path ? KnownFolders.KindOf(path.Path) : null;
 
     public bool IsKnownFolder => KnownFolderKind is not null;
 
     /// <summary>The panel shows the root of a drive of this computer (C:\, /, a mounted disk's root).</summary>
-    public bool IsDriveRoot => CurrentPath is { IsLocal: true } path && (path.IsRoot || (SelectedDrive is { IsSpecial: false } d
+    public bool IsDriveRoot => ShownPath is { IsLocal: true } path && (path.IsRoot || (SelectedDrive is { IsSpecial: false } d
         && d.RootPath.Length > 0 && string.Equals(d.RootPath.TrimEnd('\\', '/'), path.Path.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>A drive or a user folder: the tab shows its own icon instead of the folder icon.</summary>
@@ -322,7 +338,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     /// <summary>The operating system's icon of the drive or user folder shown in the panel; null when it has none.</summary>
     public Avalonia.Media.Imaging.Bitmap? TabIcon => KnownFolderKind is { } kind ? SystemFolderIcons.Icon(kind)
-        : IsDriveRoot && CurrentPath is { } root ? (SelectedDrive is { IsSpecial: false } drive && drive.RootPath.Length > 0 ? DriveIconConverter.IconFor(drive) : DriveIconConverter.IconFor(root.Path))
+        : IsDriveRoot && ShownPath is { } root ? (SelectedDrive is { IsSpecial: false } drive && drive.RootPath.Length > 0 ? DriveIconConverter.IconFor(drive) : DriveIconConverter.IconFor(root.Path))
         : null;
 
     /// <summary>The built-in glyph of the drive or user folder when the system gives no icon.</summary>
@@ -513,7 +529,8 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         path.Scheme == NextCommander.Platform.Trash.TrashFileSystemProvider.TrashScheme && path.Path == "/" ? NextCommander.Platform.Trash.TrashColumns.ViewMode : null;
 
     /// <summary>Applies the chosen or (automatic mode) path-matching column set.</summary>
-    public void UpdateColumnSet()
+    /// <param name="rebuild">False when the caller builds the list next anyway (a folder just listed).</param>
+    public void UpdateColumnSet(bool rebuild = true)
     {
         var name = _panelSettings.ColumnSet;
         var set = name is null
@@ -541,7 +558,10 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             _panelSettings.SortField = null;
         }
         ColumnsChanged?.Invoke(this, EventArgs.Empty);
-        Reapply();
+        if (rebuild)
+        {
+            Reapply();
+        }
     }
 
     private string? _columnFingerprint;
@@ -590,6 +610,17 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             byEntry[item.Entry!] = item;
         }
+        // the rows filled in batches: one UI post per file was 100,000 posts for a big folder
+        var done = new System.Collections.Concurrent.ConcurrentQueue<(VfsEntry Entry, FileItemViewModel Item)>();
+        var flushQueued = 0;
+        void Flush()
+        {
+            Interlocked.Exchange(ref flushQueued, 0);
+            while (done.TryDequeue(out var row))
+            {
+                row.Item.Custom = CustomTexts(row.Entry);
+            }
+        }
         _ = Task.Run(async () =>
         {
             try
@@ -598,7 +629,11 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                 {
                     if (byEntry.TryGetValue(entry, out var item))
                     {
-                        Dispatcher.UIThread.Post(() => item.Custom = CustomTexts(entry), DispatcherPriority.Background);
+                        done.Enqueue((entry, item));
+                        if (Interlocked.Exchange(ref flushQueued, 1) == 0)
+                        {
+                            Dispatcher.UIThread.Post(Flush, DispatcherPriority.Background);
+                        }
                     }
                 }, cts.Token);
                 if (_panelSettings.SortField is not null && !cts.IsCancellationRequested)
@@ -873,6 +908,34 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         _suspended = true;
     }
 
+    /// <summary>The folder a tab not opened yet will open (its title and icon meanwhile).</summary>
+    private VfsPath? _deferredPath;
+
+    /// <summary>How a tab not opened yet opens when it is first shown (null: opened).</summary>
+    private Func<Task>? _deferredOpen;
+
+    /// <summary>The folder shown, or the one a tab not opened yet will show.</summary>
+    public VfsPath? ShownPath => CurrentPath ?? _deferredPath;
+
+    /// <summary>
+    /// A tab not shown at the start: listed when it is first shown, not at the start (every saved tab of both sides was
+    /// listed one after another before the panels were ready; a tab on a server could ask for a password).
+    /// </summary>
+    public void DeferOpen(VfsPath? path, Func<Task> open)
+    {
+        _deferredPath = path;
+        _deferredOpen = open;
+        _suspended = true;
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(KnownFolderKind));
+        OnPropertyChanged(nameof(IsKnownFolder));
+        OnPropertyChanged(nameof(IsDriveRoot));
+        OnPropertyChanged(nameof(HasOwnTabIcon));
+        OnPropertyChanged(nameof(ShowTabIcon));
+        OnPropertyChanged(nameof(TabIcon));
+        OnPropertyChanged(nameof(TabGlyph));
+    }
+
     /// <summary>Tab became visible again: catch up with changes and watch again.</summary>
     public async Task ResumeAsync()
     {
@@ -881,6 +944,13 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             return;
         }
         _suspended = false;
+        if (_deferredOpen is { } open)
+        {
+            _deferredOpen = null;
+            await open();
+            _deferredPath = null;
+            return;
+        }
         if (_panelSettings.LockMode == TabLockMode.LockedResetOnActivate && _panelSettings.LockedPath is { } locked
             && VfsPath.TryParse(locked, out var lockedPath) && lockedPath != CurrentPath)
         {
@@ -898,6 +968,8 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     public async Task<bool> NavigateAsync(VfsPath path, string? focusName = null, bool recordHistory = true)
     {
+        _deferredOpen = null; // a tab not opened yet that is sent somewhere: there, not to its saved folder later
+        _deferredPath = null;
         // a drive opened in the Computer view: its root
         if (ComputerFileSystemProvider.LocalRootOf(path) is { } driveRoot)
         {
@@ -1036,7 +1108,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             _hiddenNames = null;
         }
-        UpdateColumnSet();
+        UpdateColumnSet(rebuild: false);
         RebuildItems(focusName, marked: null);
         SyncDriveSelection();
         UpdateFreeSpace();
@@ -1785,7 +1857,16 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Re-applies visibility, colors and formatting settings.</summary>
-    public void Reapply() => RebuildItems(CursorItem?.FullName, MarkedNames(), CursorItem is null ? 0 : IndexOf(CursorItem));
+    public void Reapply()
+    {
+        if (_suspended && CurrentPath is not null && !IsVirtual)
+        {
+            // a hidden tab: built when it is shown again (ResumeAsync refreshes it); a tag or a theme change built every
+            // open tab of both sides
+            return;
+        }
+        RebuildItems(CursorItem?.FullName, MarkedNames(), CursorItem is null ? 0 : IndexOf(CursorItem));
+    }
 
     private HashSet<string> MarkedNames()
     {
@@ -1838,12 +1919,14 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var tagFilter = TagFilter;
         var tags = Tags;
         var ignored = IgnoreMatcher();
-        var visible = _entries.Where(e => (showHidden || !e.IsHidden) && (showSystem || !e.IsSystem) && (ignored is null || !ignored(e))
+        // sorted first (kept while the entries and the order stay), then filtered: a filter, a tag or a mark does not
+        // sort the folder again
+        var visible = SortedEntries().Where(e => (showHidden || !e.IsHidden) && (showSystem || !e.IsSystem) && (ignored is null || !ignored(e))
             && (filter is null || filter.IsMatch(DisplayNameOf(e))) && (hiddenNames is null || !hiddenNames.Contains(e.Name))
             && (typeFilter is null || e.IsDirectory || typeFilter.MatchesFile(e.Name))
             && (onlySelected is null || onlySelected.Contains(DisplayNameOf(e)))
             && (tagFilter is null || (tags is not null && tags.TagsOf(e.Path).Contains(tagFilter, StringComparer.OrdinalIgnoreCase))));
-        var sorted = Sort(visible);
+        var sorted = visible;
 
         var options = DisplayOptions.From(_settings);
         var colorize = BuildColorizer();
@@ -1974,8 +2057,8 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// <summary>Name comparer of a sort method (Configuration > Display > Sort method).</summary>
     public static IComparer<string> NameComparer(SortMethod method) => method switch
     {
-        SortMethod.Alphabetical => StringComparer.Create(CultureInfo.CurrentCulture, ignoreCase: true),
-        SortMethod.Ordinal => StringComparer.OrdinalIgnoreCase,
+        SortMethod.Alphabetical => SpanStringComparer.Culture(CultureInfo.CurrentCulture),
+        SortMethod.Ordinal => SpanStringComparer.OrdinalIgnoreCase,
         _ => NaturalStringComparer.Instance,
     };
 
@@ -1985,19 +2068,66 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// </summary>
     public static int CompareFileNames(IComparer<string> comparer, string a, string b)
     {
-        static (string Stem, string Extension) Split(string name)
+        var dotA = a.LastIndexOf('.');
+        var dotB = b.LastIndexOf('.');
+        if (comparer is ISpanComparer spans)
         {
-            var dot = name.LastIndexOf('.');
-            return dot > 0 ? (name[..dot], name[(dot + 1)..]) : (name, string.Empty);
+            // the parts compared in place: sorting a big folder made millions of strings (a split per comparison)
+            var c = spans.Compare(dotA > 0 ? a.AsSpan(0, dotA) : a, dotB > 0 ? b.AsSpan(0, dotB) : b);
+            if (c == 0)
+            {
+                c = spans.Compare(dotA > 0 ? a.AsSpan(dotA + 1) : default, dotB > 0 ? b.AsSpan(dotB + 1) : default);
+            }
+            return c != 0 ? c : spans.Compare(a, b);
         }
-        var (stemA, extA) = Split(a);
-        var (stemB, extB) = Split(b);
-        var c = comparer.Compare(stemA, stemB);
-        if (c == 0)
+        var stem = comparer.Compare(dotA > 0 ? a[..dotA] : a, dotB > 0 ? b[..dotB] : b);
+        if (stem == 0)
         {
-            c = comparer.Compare(extA, extB);
+            stem = comparer.Compare(dotA > 0 ? a[(dotA + 1)..] : string.Empty, dotB > 0 ? b[(dotB + 1)..] : string.Empty);
         }
-        return c != 0 ? c : comparer.Compare(a, b);
+        return stem != 0 ? stem : comparer.Compare(a, b);
+    }
+
+    /// <summary>A file's extension as <see cref="VfsEntry.Extension"/> gives it, without making a string.</summary>
+    private static ReadOnlySpan<char> ExtensionOf(VfsEntry entry)
+    {
+        if (entry.IsDirectory)
+        {
+            return default;
+        }
+        var name = entry.Name;
+        var dot = name.LastIndexOf('.');
+        return dot <= 0 || dot == name.Length - 1 ? default : name.AsSpan(dot + 1);
+    }
+
+    /// <summary>What the kept order was sorted for (null: nothing kept).</summary>
+    private (List<VfsEntry> Entries, SortColumn Column, bool Descending, SortMethod Method, bool DirectoriesByName,
+        Dictionary<VfsEntry, string>? Names, VfsPath? Path)? _sortedFor;
+
+    private List<VfsEntry> _sorted = [];
+
+    /// <summary>
+    /// <see cref="_entries"/> in the panel's order, sorted again only when the entries or the order changed. Not kept
+    /// for a custom column: its values arrive later and are not part of the key.
+    /// </summary>
+    private List<VfsEntry> SortedEntries()
+    {
+        if (_panelSettings.SortField is not null)
+        {
+            _sortedFor = null;
+            return [.. Sort(_entries)];
+        }
+        var key = (_entries, _panelSettings.SortColumn, _panelSettings.SortDescending, _settings.SortMethod,
+            _settings.SortDirectoriesByNameOnly, _virtualNames, CurrentPath);
+        if (_sortedFor is { } kept && ReferenceEquals(kept.Entries, key._entries) && kept.Column == key.SortColumn
+            && kept.Descending == key.SortDescending && kept.Method == key.SortMethod && kept.DirectoriesByName == key.SortDirectoriesByNameOnly
+            && ReferenceEquals(kept.Names, key._virtualNames) && kept.Path == key.CurrentPath)
+        {
+            return _sorted;
+        }
+        _sorted = [.. Sort(_entries)];
+        _sortedFor = key;
+        return _sorted;
     }
 
     private IEnumerable<VfsEntry> Sort(IEnumerable<VfsEntry> entries)
@@ -2020,7 +2150,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         // Primary key only; ties are always broken by ascending name.
         Comparison<VfsEntry> filePrimary = col switch
         {
-            SortColumn.Extension => (a, b) => natural.Compare(a.Extension, b.Extension),
+            SortColumn.Extension => natural is ISpanComparer spans
+                ? (a, b) => spans.Compare(ExtensionOf(a), ExtensionOf(b))
+                : (a, b) => natural.Compare(a.Extension, b.Extension),
             SortColumn.Size => (a, b) => a.Size.CompareTo(b.Size),
             SortColumn.Date => (a, b) => a.LastWriteTime.CompareTo(b.LastWriteTime),
             SortColumn.Attributes => (a, b) => a.Attributes.CompareTo(b.Attributes),
@@ -2389,20 +2521,32 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var targets = Items.Where(i => i.Entry is { IsDirectory: true, IsLink: false }).ToList();
         _ = Task.Run(async () =>
         {
+            // the footer counted again at most every 250 ms (it goes through every row), not after each folder
+            var lastStatus = Environment.TickCount64;
             foreach (var item in targets)
             {
                 if (cts.IsCancellationRequested)
                 {
                     return;
                 }
-                await Dispatcher.UIThread.InvokeAsync(() => CalculateDirectorySizeAsync(item, cts.Token));
+                await Dispatcher.UIThread.InvokeAsync(() => CalculateDirectorySizeAsync(item, cts.Token, updateStatus: false));
+                if (Environment.TickCount64 - lastStatus >= 250)
+                {
+                    lastStatus = Environment.TickCount64;
+                    await Dispatcher.UIThread.InvokeAsync(UpdateStatus);
+                }
+            }
+            if (!cts.IsCancellationRequested)
+            {
+                await Dispatcher.UIThread.InvokeAsync(UpdateStatus);
             }
         });
     }
 
     private static readonly Lazy<NextCommander.Core.Search.EverythingIndex> s_everything = new(() => new NextCommander.Core.Search.EverythingIndex());
 
-    public async Task CalculateDirectorySizeAsync(FileItemViewModel item, CancellationToken cancellationToken)
+    /// <param name="updateStatus">False when the caller counts the footer again itself (many folders in a row).</param>
+    public async Task CalculateDirectorySizeAsync(FileItemViewModel item, CancellationToken cancellationToken, bool updateStatus = true)
     {
         if (item.Entry is not { IsDirectory: true } entry)
         {
@@ -2412,7 +2556,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         long total = 0;
         try
         {
-            if (entry.Path.IsLocal && _settings.FolderSizeFromEverything && NextCommander.Core.Search.FileIndexes.Local?.FolderSize(entry.Path.Path) is { } own)
+            // the own index walks the folder's whole subtree: on a worker thread (a drive root held the window)
+            if (entry.Path.IsLocal && _settings.FolderSizeFromEverything && NextCommander.Core.Search.FileIndexes.Local is { } index
+                && await Task.Run(() => index.FolderSize(entry.Path.Path), cancellationToken) is { } own)
             {
                 total = own; // the application's own index: instant
             }
@@ -2455,7 +2601,10 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
         item.DirectorySize = total;
         _directorySizes[entry.Name] = total;
-        UpdateStatus();
+        if (updateStatus)
+        {
+            UpdateStatus();
+        }
     }
 
     private static async Task<long> SumAsync(IFileSystemProvider provider, VfsPath dir, CancellationToken ct)
@@ -2581,28 +2730,46 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             SetSpace(fixedSpace.Free, fixedSpace.Total);
             return;
         }
-        try
+        _ = ShowDriveSpaceAsync(CurrentPath!, path.Path);
+    }
+
+    /// <summary>
+    /// The footer's label and free space of a local drive, read on a worker thread, each value once: it was five volume
+    /// calls on the UI thread after every listing (a network drive or a sleeping disk held the window).
+    /// </summary>
+    private async Task ShowDriveSpaceAsync(VfsPath shown, string localPath)
+    {
+        var space = await Task.Run<(string Label, long Free, long Total)?>(() =>
         {
-            var root = OperatingSystem.IsWindows() ? Path.GetPathRoot(path.Path)! : path.Path;
-            var drive = new DriveInfo(root);
-            // "[label] 413.214.872 k / 998.987.772 k free" (k = 1024 bytes)
-            string label;
             try
             {
-                label = string.IsNullOrEmpty(drive.VolumeLabel) ? "_none_" : drive.VolumeLabel;
+                var root = OperatingSystem.IsWindows() ? Path.GetPathRoot(localPath)! : localPath;
+                var drive = new DriveInfo(root);
+                string label;
+                try
+                {
+                    label = string.IsNullOrEmpty(drive.VolumeLabel) ? "_none_" : drive.VolumeLabel;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+                {
+                    label = "_none_";
+                }
+                return (label, drive.AvailableFreeSpace, drive.TotalSize);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                label = "_none_";
+                return null;
             }
-            FreeSpaceText = string.Format(CultureInfo.CurrentCulture, "[{0}] {1} of {2} free", label, FooterSize(drive.AvailableFreeSpace), FooterSize(drive.TotalSize));
-            SetSpace(drive.AvailableFreeSpace, drive.TotalSize);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        });
+        if (CurrentPath != shown)
         {
-            FreeSpaceText = string.Empty;
-            SetSpace(0, 0);
+            return; // navigated meanwhile
         }
+        // "[label] 413.214.872 k / 998.987.772 k free" (k = 1024 bytes)
+        FreeSpaceText = space is { } s
+            ? string.Format(CultureInfo.CurrentCulture, "[{0}] {1} of {2} free", s.Label, FooterSize(s.Free), FooterSize(s.Total))
+            : string.Empty;
+        SetSpace(space?.Free ?? 0, space?.Total ?? 0);
     }
 
     private IVolumeSpaceProvider? SpaceProviderOf(VfsPath path)
@@ -2693,9 +2860,39 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             RefreshPending = true;
             return;
         }
-        _changeRefresh = _settings.AddedFilesAtEnd;
-        _watchRefresh = true; // (in the network: the scan's new machines, not a new scan)
-        _ = RefreshAsync();
+        if (_watchRefreshing)
+        {
+            _watchAgain = true; // one more after the running one: a busy folder must not stack listings
+            return;
+        }
+        _ = RefreshFromWatchAsync();
+    }
+
+    private bool _watchRefreshing;
+    private bool _watchAgain;
+
+    private async Task RefreshFromWatchAsync()
+    {
+        _watchRefreshing = true;
+        try
+        {
+            do
+            {
+                _watchAgain = false;
+                _changeRefresh = _settings.AddedFilesAtEnd;
+                _watchRefresh = true; // (in the network: the scan's new machines, not a new scan)
+                await RefreshAsync();
+            }
+            while (_watchAgain && !(InBackground && _settings.NoRefreshInBackground));
+            if (_watchAgain)
+            {
+                RefreshPending = true;
+            }
+        }
+        finally
+        {
+            _watchRefreshing = false;
+        }
     }
 
     /// <summary>The next rebuild comes from a change in the folder: new files go to the end (Configuration > Refresh).</summary>
@@ -2717,9 +2914,12 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             _addedAtEnd.Clear();
             return sorted;
         }
-        var before = Items.Where(i => !i.IsParent && !_addedAtEnd.Contains(i.FullName)).Select(i => i.FullName).ToHashSet(StringComparer.Ordinal);
-        foreach (var item in sorted.Where(i => !i.IsParent && !before.Contains(i.FullName) && !_addedAtEnd.Contains(i.FullName)))
+        // a set beside the list (which keeps the order): List.Contains in these loops was O(n * m)
+        var added = _addedAtEnd.ToHashSet(StringComparer.Ordinal);
+        var before = Items.Where(i => !i.IsParent && !added.Contains(i.FullName)).Select(i => i.FullName).ToHashSet(StringComparer.Ordinal);
+        foreach (var item in sorted.Where(i => !i.IsParent && !before.Contains(i.FullName) && !added.Contains(i.FullName)))
         {
+            added.Add(item.FullName);
             _addedAtEnd.Add(item.FullName);
         }
         var byName = sorted.Where(i => !i.IsParent).ToDictionary(i => i.FullName, StringComparer.Ordinal);

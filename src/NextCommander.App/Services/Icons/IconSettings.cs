@@ -59,12 +59,31 @@ public static class IconSettings
             {
                 return true;
             }
-            var type = new DriveInfo(root).DriveType;
+            var type = DriveTypeOf(root);
             return !((type == DriveType.Network && NoExeIconsOnNetwork) || (type is DriveType.Removable or DriveType.CDRom && NoExeIconsOnRemovable));
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
             return true;
         }
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DriveType Type, long Ticks)> s_driveTypes =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A drive's type, asked again after 30 s (a letter may be mapped to another drive): asked for every .exe / .lnk file
+    /// of a folder (every file with overlay icons), it was a system call per file on the UI thread.
+    /// </summary>
+    private static DriveType DriveTypeOf(string root)
+    {
+        var now = Environment.TickCount64;
+        if (s_driveTypes.TryGetValue(root, out var known) && now - known.Ticks < 30_000)
+        {
+            return known.Type;
+        }
+        var type = new DriveInfo(root).DriveType;
+        s_driveTypes[root] = (type, now);
+        return type;
     }
 }

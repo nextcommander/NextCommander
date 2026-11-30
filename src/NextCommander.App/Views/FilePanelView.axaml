@@ -127,7 +127,7 @@
           <!-- Full view -->
           <DataGrid x:Name="Grid" Classes="files" Classes.inactive="{Binding !IsActive}" Classes.noheaders="{Binding !ShowColumnHeaders}" Classes.invsel="{Binding InvertedSelection}" IsVisible="{Binding IsFull}"
                     DragDrop.AllowDrop="True"
-                    ItemsSource="{Binding Items}" SelectedItem="{Binding CursorItem, Mode=TwoWay}">
+                    ItemsSource="{Binding GridItems}" SelectedItem="{Binding CursorItem, Mode=TwoWay}">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="Name" Width="*" MinWidth="120" SortMemberPath="Name" Tag="Name">
                 <DataGridTemplateColumn.CellTemplate>
@@ -193,7 +193,7 @@
                        Maximum="{Binding #Brief.MaxFirstColumn}" Value="{Binding #Brief.FirstColumn, Mode=TwoWay}"
                        AllowAutoHide="False" />
             <controls:BriefListControl x:Name="Brief" DragDrop.AllowDrop="True" Margin="0,2,0,0"
-                                       Items="{Binding Items}" CursorItem="{Binding CursorItem, Mode=TwoWay}"
+                                       Items="{Binding BriefItems}" CursorItem="{Binding CursorItem, Mode=TwoWay}"
                                        IsActivePanel="{Binding IsActive}" />
           </DockPanel>
 
@@ -203,7 +203,7 @@
                        Maximum="{Binding #Thumbs.MaxFirstRow}" Value="{Binding #Thumbs.FirstRow, Mode=TwoWay}"
                        AllowAutoHide="False" />
             <controls:ThumbnailListControl x:Name="Thumbs" DragDrop.AllowDrop="True"
-                                           Items="{Binding Items}" CursorItem="{Binding CursorItem, Mode=TwoWay}"
+                                           Items="{Binding ThumbnailItems}" CursorItem="{Binding CursorItem, Mode=TwoWay}"
                                            IsActivePanel="{Binding IsActive}" />
           </DockPanel>
 

@@ -115,7 +115,28 @@ public static class UiLocalization
             return setting;
         }
         var code = culture.TwoLetterISOLanguageName;
-        return Available().Any(l => l.Code == code) ? code : Localizer.BaseLanguage;
+        return HasLanguage(code) ? code : Localizer.BaseLanguage;
+    }
+
+    /// <summary>
+    /// Whether <see cref="Available"/> would list the language, without reading the files: it parsed every language file
+    /// (each ~350 KB) at every start only to tell whether one was there.
+    /// </summary>
+    private static bool HasLanguage(string code)
+    {
+        if (code == Localizer.BaseLanguage)
+        {
+            return true;
+        }
+        foreach (var dir in new[] { BuiltInDirectory, UserDirectory })
+        {
+            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)
+                && Directory.EnumerateFiles(dir, "*.json").Any(f => string.Equals(Path.GetFileNameWithoutExtension(f), code, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+        return code == "tr" && typeof(UiLocalization).Assembly.GetManifestResourceInfo("NextCommander.App.Localization.tr.json") is not null;
     }
 
     /// <summary>The languages there are files for (code and own name), English (the language of the code) first.</summary>

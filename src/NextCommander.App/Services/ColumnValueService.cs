@@ -9,11 +9,14 @@ public sealed class ColumnValueService(ColumnRegistry columns, ProviderRegistry 
 {
     private const int MaxCached = 100_000;
 
-    private readonly ConcurrentDictionary<string, object?> _cache = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<ValueKey, object?> _cache = new();
 
     public ColumnRegistry Columns { get; } = columns;
 
-    private static string Key(VfsEntry e, string field) => $"{e.Path}|{e.Size}|{e.LastWriteTime.Ticks}|{field}";
+    /// <summary>A value of one version of a file (a struct: sorting by a custom column asks for two values per comparison).</summary>
+    private readonly record struct ValueKey(VfsPath Path, long Size, long Ticks, string Field);
+
+    private static ValueKey Key(VfsEntry e, string field) => new(e.Path, e.Size, e.LastWriteTime.Ticks, field);
 
     public bool TryGet(VfsEntry entry, string field, out object? value) => _cache.TryGetValue(Key(entry, field), out value);
 

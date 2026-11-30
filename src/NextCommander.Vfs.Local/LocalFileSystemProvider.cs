@@ -249,13 +249,18 @@ public sealed partial class LocalFileSystemProvider : IFileSystemProvider, ILink
         var attributes = SafeAttributes(info);
         var isDirectory = info is DirectoryInfo || attributes.HasFlag(FileAttributes.Directory);
         string? linkTarget = null;
-        try
+        // LinkTarget opens the file (Windows: CreateFile + DeviceIoControl, Unix: readlink) even when it is no link;
+        // the listing's attributes already tell links apart (Unix reports a symbolic link as a reparse point too)
+        if ((attributes & FileAttributes.ReparsePoint) != 0)
         {
-            linkTarget = info.LinkTarget;
-        }
-        catch (IOException)
-        {
-            // unreadable reparse point
+            try
+            {
+                linkTarget = info.LinkTarget;
+            }
+            catch (IOException)
+            {
+                // unreadable reparse point
+            }
         }
 
         long size = 0;

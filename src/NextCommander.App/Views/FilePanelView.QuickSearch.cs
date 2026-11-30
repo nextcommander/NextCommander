@@ -13,6 +13,23 @@ public partial class FilePanelView
     private bool _quickUpdating;
     private string _quickLastGood = string.Empty;
 
+    /// <summary>Lists longer than this wait for a pause in the typing before the quick filter builds them again.</summary>
+    internal const int QuickFilterDelayFrom = 2000;
+
+    private Avalonia.Threading.DispatcherTimer? _quickFilterTimer;
+    private string? _quickPendingFilter;
+
+    /// <summary>Applies a quick filter still waiting for the pause in the typing.</summary>
+    private void FlushQuickFilter()
+    {
+        _quickFilterTimer?.Stop();
+        if (_quickPendingFilter is { } text && _vm is not null)
+        {
+            _quickPendingFilter = null;
+            _vm.Filter = text;
+        }
+    }
+
     public bool IsQuickSearchOpen => QuickBox.IsVisible;
 
     private void InitializeQuickSearch()
@@ -57,6 +74,15 @@ public partial class FilePanelView
             return;
         }
         QuickBox.IsVisible = false;
+        if (clearFilter)
+        {
+            _quickFilterTimer?.Stop();
+            _quickPendingFilter = null;
+        }
+        else
+        {
+            FlushQuickFilter();
+        }
         if (clearFilter && _vm is not null)
         {
             _vm.Filter = null;
@@ -76,7 +102,21 @@ public partial class FilePanelView
         var text = QuickText.Text ?? string.Empty;
         if (_quickFilterMode)
         {
-            _vm.Filter = text;
+            if (_vm.Items.Count <= QuickFilterDelayFrom)
+            {
+                _quickFilterTimer?.Stop();
+                _vm.Filter = text;
+                return;
+            }
+            // a big list is built again only after a short pause in the typing, not for every key
+            _quickPendingFilter = text;
+            if (_quickFilterTimer is null)
+            {
+                _quickFilterTimer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+                _quickFilterTimer.Tick += (_, _) => FlushQuickFilter();
+            }
+            _quickFilterTimer.Stop();
+            _quickFilterTimer.Start();
             return;
         }
         if (text.Length == 0 || _vm.QuickSearch(text))
@@ -122,6 +162,7 @@ public partial class FilePanelView
                 break;
             case Key.Down or Key.Up:
                 e.Handled = true;
+                FlushQuickFilter();
                 _vm.MoveCursorBy(e.Key == Key.Down ? 1 : -1);
                 break;
             case Key.S when e.KeyModifiers == KeyModifiers.Control && !_quickFilterMode:
