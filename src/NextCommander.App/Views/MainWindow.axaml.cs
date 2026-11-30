@@ -33,8 +33,11 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        Services.StartupTiming.Mark("main window: before its XAML");
         InitializeComponent();
+        Services.StartupTiming.Mark("main window: XAML");
         Services.MenuIcons.Apply(MainMenu.Items);
+        Services.StartupTiming.Mark("main window: menu icons");
         // Taskbar button progress while jobs run (Windows).
         var taskbarTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(500), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
         {
@@ -201,6 +204,7 @@ public partial class MainWindow : Window
         // Progress of long jobs in the title (visible in the task bar / dock too).
         _titleTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => UpdateTitle());
         _titleTimer.Start();
+        Services.StartupTiming.Mark("main window: constructor");
     }
 
     public FilePanelView LeftPanel => LeftSideView.Panel;
@@ -310,7 +314,9 @@ public partial class MainWindow : Window
 
     protected override void OnDataContextChanged(EventArgs e)
     {
+        Services.StartupTiming.Mark("main window: before its data context");
         base.OnDataContextChanged(e);
+        Services.StartupTiming.Mark("main window: bindings to the data context");
         if (_vm is not null)
         {
             _vm.PropertyChanged -= OnVmPropertyChanged;

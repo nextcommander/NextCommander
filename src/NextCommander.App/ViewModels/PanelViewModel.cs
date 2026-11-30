@@ -296,7 +296,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             var name = _panelSettings.Title;
             if (string.IsNullOrEmpty(name))
             {
-                var p = CurrentPath;
+                var p = ShownPath;
                 name = p is null ? "?" : p.IsRoot ? p.ToDisplayString() : DriveNameAt(p) ?? p.Name;
             }
             if (_settings.TabShowDriveLetter && CurrentPath is { IsLocal: true, IsRoot: false } local && OperatingSystem.IsWindows()
@@ -325,12 +325,12 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     public bool ShowTabIcon => _settings.ShowTabIcons || HasOwnTabIcon;
 
     /// <summary>The user folder of the system shown in the panel; null for any other folder.</summary>
-    public UserFolder? KnownFolderKind => CurrentPath is { IsLocal: true } path ? KnownFolders.KindOf(path.Path) : null;
+    public UserFolder? KnownFolderKind => ShownPath is { IsLocal: true } path ? KnownFolders.KindOf(path.Path) : null;
 
     public bool IsKnownFolder => KnownFolderKind is not null;
 
     /// <summary>The panel shows the root of a drive of this computer (C:\, /, a mounted disk's root).</summary>
-    public bool IsDriveRoot => CurrentPath is { IsLocal: true } path && (path.IsRoot || (SelectedDrive is { IsSpecial: false } d
+    public bool IsDriveRoot => ShownPath is { IsLocal: true } path && (path.IsRoot || (SelectedDrive is { IsSpecial: false } d
         && d.RootPath.Length > 0 && string.Equals(d.RootPath.TrimEnd('\\', '/'), path.Path.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>A drive or a user folder: the tab shows its own icon instead of the folder icon.</summary>
@@ -338,7 +338,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     /// <summary>The operating system's icon of the drive or user folder shown in the panel; null when it has none.</summary>
     public Avalonia.Media.Imaging.Bitmap? TabIcon => KnownFolderKind is { } kind ? SystemFolderIcons.Icon(kind)
-        : IsDriveRoot && CurrentPath is { } root ? (SelectedDrive is { IsSpecial: false } drive && drive.RootPath.Length > 0 ? DriveIconConverter.IconFor(drive) : DriveIconConverter.IconFor(root.Path))
+        : IsDriveRoot && ShownPath is { } root ? (SelectedDrive is { IsSpecial: false } drive && drive.RootPath.Length > 0 ? DriveIconConverter.IconFor(drive) : DriveIconConverter.IconFor(root.Path))
         : null;
 
     /// <summary>The built-in glyph of the drive or user folder when the system gives no icon.</summary>
@@ -908,6 +908,34 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         _suspended = true;
     }
 
+    /// <summary>The folder a tab not opened yet will open (its title and icon meanwhile).</summary>
+    private VfsPath? _deferredPath;
+
+    /// <summary>How a tab not opened yet opens when it is first shown (null: opened).</summary>
+    private Func<Task>? _deferredOpen;
+
+    /// <summary>The folder shown, or the one a tab not opened yet will show.</summary>
+    public VfsPath? ShownPath => CurrentPath ?? _deferredPath;
+
+    /// <summary>
+    /// A tab not shown at the start: listed when it is first shown, not at the start (every saved tab of both sides was
+    /// listed one after another before the panels were ready; a tab on a server could ask for a password).
+    /// </summary>
+    public void DeferOpen(VfsPath? path, Func<Task> open)
+    {
+        _deferredPath = path;
+        _deferredOpen = open;
+        _suspended = true;
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(KnownFolderKind));
+        OnPropertyChanged(nameof(IsKnownFolder));
+        OnPropertyChanged(nameof(IsDriveRoot));
+        OnPropertyChanged(nameof(HasOwnTabIcon));
+        OnPropertyChanged(nameof(ShowTabIcon));
+        OnPropertyChanged(nameof(TabIcon));
+        OnPropertyChanged(nameof(TabGlyph));
+    }
+
     /// <summary>Tab became visible again: catch up with changes and watch again.</summary>
     public async Task ResumeAsync()
     {
@@ -916,6 +944,13 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             return;
         }
         _suspended = false;
+        if (_deferredOpen is { } open)
+        {
+            _deferredOpen = null;
+            await open();
+            _deferredPath = null;
+            return;
+        }
         if (_panelSettings.LockMode == TabLockMode.LockedResetOnActivate && _panelSettings.LockedPath is { } locked
             && VfsPath.TryParse(locked, out var lockedPath) && lockedPath != CurrentPath)
         {
@@ -933,6 +968,8 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     public async Task<bool> NavigateAsync(VfsPath path, string? focusName = null, bool recordHistory = true)
     {
+        _deferredOpen = null; // a tab not opened yet that is sent somewhere: there, not to its saved folder later
+        _deferredPath = null;
         // a drive opened in the Computer view: its root
         if (ComputerFileSystemProvider.LocalRootOf(path) is { } driveRoot)
         {

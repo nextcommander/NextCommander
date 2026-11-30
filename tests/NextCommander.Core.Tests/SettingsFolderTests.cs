@@ -9,6 +9,29 @@ public sealed class SettingsFolderTests : IDisposable
 
     public void Dispose() => _dir.Dispose();
 
+    /// <summary>
+    /// The settings' build-time JSON metadata writes and reads the settings as the reflection did (the file of an earlier
+    /// version keeps loading, nothing lost on saving).
+    /// </summary>
+    [Fact]
+    public void Build_time_metadata_writes_and_reads_the_settings_as_reflection_did()
+    {
+        var reflection = new System.Text.Json.JsonSerializerOptions(SettingsStore.JsonOptions)
+        {
+            TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver(),
+        };
+        var settings = new AppSettings();
+        settings.Connections.Add(new RemoteConnection { Name = "Server", Host = "example.org", Port = 2222 });
+        settings.Hotlist.Add(new HotlistEntry());
+        settings.Workspaces.Add(new Workspace { Name = "Work" });
+        var byReflection = System.Text.Json.JsonSerializer.Serialize(settings, reflection);
+        Assert.Equal(byReflection, System.Text.Json.JsonSerializer.Serialize(settings, SettingsStore.JsonOptions));
+
+        var read = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(byReflection, SettingsStore.JsonOptions)!;
+        Assert.Equal(byReflection, System.Text.Json.JsonSerializer.Serialize(read, reflection));
+        Assert.Same(SettingsJsonContext.Default.AppSettings.Type, typeof(AppSettings));
+    }
+
     [Fact]
     public void Old_settings_folder_is_copied_once()
     {

@@ -41,13 +41,28 @@ public sealed class TrashFileSystemProvider(ITrashStore store) : IFileSystemProv
         {
             return null;
         }
-        IReadOnlyList<TrashItem> items;
+        Dictionary<string, TrashItem> byId;
         lock (_lock)
         {
-            items = _items;
+            // by id, made once per listing: the "Original location" column asks for every row (a search per row was O(n²))
+            if (!ReferenceEquals(_indexed, _items))
+            {
+                _byId = new Dictionary<string, TrashItem>(StringComparer.Ordinal);
+                foreach (var item in _items)
+                {
+                    _byId.TryAdd(item.Id, item); // the first one, as a search found it
+                }
+                _indexed = _items;
+            }
+            byId = _byId;
         }
-        return items.FirstOrDefault(i => i.Id == id) ?? Fresh().FirstOrDefault(i => i.Id == id);
+        return byId.GetValueOrDefault(id) ?? Fresh().FirstOrDefault(i => i.Id == id);
     }
+
+    /// <summary>The listing <see cref="_byId"/> was made of.</summary>
+    private IReadOnlyList<TrashItem>? _indexed;
+
+    private Dictionary<string, TrashItem> _byId = [];
 
     /// <summary>The file or folder on disk of a path below an item (the item's content for the item itself).</summary>
     private string? PhysicalPath(VfsPath path, out TrashItem? item)

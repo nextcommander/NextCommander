@@ -238,16 +238,35 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         AddBackForwardButtons();
         ApplyOperationSettings();
         Views.Dialogs.SettingsView.OpenUrl = _platform.OpenWithDefaultApp; // a secret setting's Get a token... button
-        foreach (var side in new[] { LeftSide, RightSide })
+        var sides = new[] { LeftSide, RightSide };
+        foreach (var side in sides)
         {
             side.ActiveTab.RefreshDrives();
+            Services.StartupTiming.Mark("drives of a side");
             var drives = side.ActiveTab.Drives;
             foreach (var tab in side.Tabs)
             {
                 tab.Drives = drives;
-                await OpenInitialAsync(tab, tab.State.Path);
             }
         }
+        // the panels shown, both sides at once; the other tabs when they are first shown
+        await Task.WhenAll(sides.Select(async side =>
+        {
+            foreach (var tab in side.Tabs)
+            {
+                if (side.IsShown(tab))
+                {
+                    await OpenInitialAsync(tab, tab.State.Path);
+                    Services.StartupTiming.Mark("tab " + tab.State.Path);
+                }
+                else
+                {
+                    var panel = tab;
+                    tab.DeferOpen(panel.State.Path is { } saved && VfsPath.TryParse(saved, out var path) ? path : null,
+                        () => OpenInitialAsync(panel, panel.State.Path));
+                }
+            }
+        }));
         // the phones there at the start are not "new" at the first drive change (a tab on a phone that was unplugged
         // would follow one of them as if it were the same phone shown another way)
         _knownPhones = PhonesOf(LeftSide.ActiveTab.Drives);
@@ -1940,7 +1959,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             var sideName = ReferenceEquals(side, LeftSide) ? "Left" : "Right";
             foreach (var tab in side.Tabs)
             {
-                items.Add(new QuickListItem(tab.Title, $"{sideName}: {tab.CurrentPath?.ToDisplayString()}", tab));
+                items.Add(new QuickListItem(tab.Title, $"{sideName}: {tab.ShownPath?.ToDisplayString()}", tab));
             }
         }
         var result = await _dialogs.ShowQuickListAsync("Tabs", items, ["Close"]);
@@ -2917,8 +2936,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public void UpdateTaskbar(IntPtr windowHandle)
     {
         var progress = TaskbarProgress();
+        var state = (windowHandle, progress?.Fraction, progress?.Paused ?? false);
+        if (_taskbarShown == state)
+        {
+            return; // unchanged: no call to the taskbar (a call to Explorer twice a second while nothing ran)
+        }
+        _taskbarShown = state;
         _platform.SetTaskbarProgress(windowHandle, progress?.Fraction, progress?.Paused ?? false);
     }
+
+    private (IntPtr Handle, double? Fraction, bool Paused)? _taskbarShown;
 
     private async Task ChooseColumnSetAsync()
     {
@@ -4738,7 +4765,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Add(Dir(targetDir));
         foreach (var tab in OtherSide.Tabs.Concat(ActiveSide.Tabs))
         {
-            if (tab.CurrentPath is { } p)
+            if (tab.ShownPath is { } p)
             {
                 Add(Dir(p)); // open tabs
             }
