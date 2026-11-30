@@ -76,6 +76,52 @@ public sealed class AiTests
         Assert.StartsWith("Claude", error.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>Answers the requests in turn with the given replies (the last one again when they run out).</summary>
+    private sealed class SequenceServer(params (HttpStatusCode Status, string Reply)[] replies) : HttpMessageHandler
+    {
+        public List<HttpRequestMessage> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            var (status, reply) = replies[Math.Min(Requests.Count, replies.Length) - 1];
+            var response = new HttpResponseMessage(status) { Content = new StringContent(reply, Encoding.UTF8, "application/json") };
+            response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromMilliseconds(1));
+            return Task.FromResult(response);
+        }
+    }
+
+    [Fact]
+    public async Task Claude_is_asked_again_when_busy_and_sends_the_key_and_version()
+    {
+        var overloaded = """{ "type": "error", "error": { "type": "overloaded_error", "message": "Overloaded" } }""";
+        var server = new SequenceServer(((HttpStatusCode)529, overloaded), (HttpStatusCode.TooManyRequests, overloaded), (HttpStatusCode.OK, ClaudeReply));
+        var answer = await new ClaudeAiClient("sk-ant-test", "claude-opus-5-5", new HttpClient(server)).AskAsync(new AiRequest("s", "u"), CancellationToken.None);
+        Assert.Equal("""{"a":"b"}""", answer.Text);
+        Assert.Equal(3, server.Requests.Count);
+        Assert.All(server.Requests, r => Assert.Equal(("sk-ant-test", "2026-10-21"), (r.Headers.GetValues("x-api-key").Single(), r.Headers.GetValues("anthropic-version").Single())));
+
+        var busy = new SequenceServer(((HttpStatusCode)529, overloaded));
+        var error = await Assert.ThrowsAsync<AiException>(() => new ClaudeAiClient("k", "claude-opus-5-5", new HttpClient(busy)).AskAsync(new AiRequest("s", "u"), CancellationToken.None));
+        Assert.Equal("Claude: 529 Overloaded", error.Message);
+        Assert.Equal(3, busy.Requests.Count); // tried twice more, then given up
+
+        var bad = new SequenceServer((HttpStatusCode.BadRequest, """{ "type": "error", "error": { "type": "invalid_request_error", "message": "max_tokens: too large" } }"""));
+        error = await Assert.ThrowsAsync<AiException>(() => new ClaudeAiClient("k", "claude-opus-5-5", new HttpClient(bad)).AskAsync(new AiRequest("s", "u"), CancellationToken.None));
+        Assert.Equal("Claude: 400 max_tokens: too large", error.Message);
+        Assert.Single(bad.Requests); // not tried again
+    }
+
+    [Fact]
+    public async Task Claudes_models_are_read_page_by_page()
+    {
+        var server = new SequenceServer(
+            (HttpStatusCode.OK, """{ "data": [ { "id": "claude-sonnet-5-5" } ], "has_more": true, "first_id": "claude-sonnet-5-5", "last_id": "claude-sonnet-5-5" }"""),
+            (HttpStatusCode.OK, """{ "data": [ { "id": "claude-haiku-5-5" } ], "has_more": false, "first_id": "claude-haiku-5-5", "last_id": "claude-haiku-5-5" }"""));
+        Assert.Equal(["claude-haiku-5-5", "claude-sonnet-5-5"], await new ClaudeAiClient("k", "m", new HttpClient(server)).ListModelsAsync(CancellationToken.None));
+        Assert.Equal(["?limit=1000", "?limit=1000&after_id=claude-sonnet-5-5"], server.Requests.Select(r => r.RequestUri!.Query));
+    }
+
     [Fact]
     public async Task Ollama_gets_the_chat_with_the_schema_as_its_format()
     {
