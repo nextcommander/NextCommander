@@ -80,6 +80,10 @@ public sealed partial class LanguageEditorDialog : Window
         };
         var head = new StackPanel { Spacing = 8, Margin = new Thickness(16, 14, 16, 8) };
         head.Children.AddRange([top, filters, hint, _error]);
+        if (AiControls() is { } ai)
+        {
+            head.Children.Insert(2, ai);
+        }
 
         var save = new Button { Content = "Save", IsDefault = true, Classes = { "dialog" } };
         save.Click += (_, _) => Save();
@@ -168,6 +172,9 @@ public sealed partial class LanguageEditorDialog : Window
         {
             row.Translation = translations.GetValueOrDefault(row.Key) ?? string.Empty;
         }
+        _suggested.Clear();
+        _onlySuggested.IsChecked = false;
+        _onlySuggested.IsVisible = false;
         _loading = false;
         Filter();
     }
@@ -179,7 +186,7 @@ public sealed partial class LanguageEditorDialog : Window
             return;
         }
         var text = (_search.Text ?? string.Empty).Trim();
-        var shown = _rows.Where(r => (_onlyMissing.IsChecked != true || !r.IsTranslated)
+        var shown = _rows.Where(r => (_onlySuggested.IsChecked == true ? _suggested.Contains(r.Key) : _onlyMissing.IsChecked != true || !r.IsTranslated)
             && (text.Length == 0 || r.English.Contains(text, StringComparison.CurrentCultureIgnoreCase)
                 || r.Translation.Contains(text, StringComparison.CurrentCultureIgnoreCase) || r.Key.Contains(text, StringComparison.OrdinalIgnoreCase))).ToList();
         _list.ItemsSource = shown;
@@ -199,6 +206,10 @@ public sealed partial class LanguageEditorDialog : Window
         var english = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         english.Children.Add(new SelectableTextBlock { Text = row.English, TextWrapping = TextWrapping.Wrap, Classes = { "noloc" } });
         english.Children.Add(new TextBlock { Text = row.Key, FontSize = 11, Opacity = 0.5, Classes = { "noloc" } });
+        if (_suggested.Contains(row.Key))
+        {
+            english.Children.Add(new TextBlock { Text = "AI suggestion: check it", FontSize = 11, Foreground = Brushes.DarkOrange });
+        }
         var box = new TextBox { AcceptsReturn = row.English.Contains('\n', StringComparison.Ordinal), TextWrapping = TextWrapping.Wrap, Classes = { "noloc" } };
         box.Bind(TextBox.TextProperty, new Binding(nameof(Row.Translation)) { Mode = BindingMode.TwoWay });
         box.LostFocus += (_, _) => UpdateCount();

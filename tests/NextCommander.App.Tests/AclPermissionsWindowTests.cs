@@ -105,4 +105,31 @@ public sealed class AclPermissionsWindowTests : IDisposable
         window.Accept();
         Assert.Equal((false, 0), (window.Result!.Inherit, window.Result.ReplaceRules!.Count));
     }
+
+    [AvaloniaFact]
+    public async Task An_smb_shares_list_checks_users_with_the_share_and_offers_no_reset_inside()
+    {
+        var smb = new FilePermissions
+        {
+            Kind = PermissionKind.Acl,
+            Owner = @"BUILTIN\Administrators",
+            Acl = [new AclEntry("Everyone", true, AclRights.Read) { Mask = AclMask.Read }],
+            CanReplaceChildren = false,
+            KnowsIdentity = name => name == "Everyone" || name.StartsWith("S-1-5-21-", StringComparison.Ordinal),
+        };
+        var folder = new VfsEntry { Name = "docs", Path = VfsPath.Parse("smb://nas/share/docs"), IsDirectory = true };
+        var window = _fx.Track(new AclPermissionsWindow(folder, smb));
+        window.Show();
+        await SettleAsync(4);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<CheckBox>(), c => c.IsEffectivelyVisible && Equals(c.Content, "Also replace on all subfolders and files"));
+        Assert.Equal(string.Empty, window.EffectiveText); // this computer's groups say nothing about the server's
+
+        window.AddRule(@"PC\nobody"); // not known to the share
+        Assert.Single(window.Rules);
+        window.AddRule("S-1-5-21-1-2-3-1001");
+        await SettleAsync();
+        Assert.Equal(2, window.Rules.Count);
+        window.Accept();
+        Assert.False(window.Result!.ReplaceChildren);
+    }
 }

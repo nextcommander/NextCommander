@@ -26,6 +26,32 @@ public partial class FilePanelView
     public IReadOnlyList<DriveItem> DriveBoxEntries =>
         [.. DriveList.Items.OfType<ListBoxItem>().Select(i => i.DataContext).OfType<DriveItem>()];
 
+    /// <summary>
+    /// A button of the path row's end that takes this panel somewhere; its icon (<paramref name="icon"/>, a key of
+    /// <see cref="Services.MenuIcons"/>) is set with the hotlist's and the history's, in their size and colors.
+    /// </summary>
+    private Button PathJumpButton(string name, string tip, string icon, Func<ViewModels.PanelViewModel, Task> go)
+    {
+        var button = new Button { Name = name, Tag = icon, Focusable = false, Classes = { "pathbtn", "pathend" } };
+        ToolTip.SetTip(button, tip);
+        Avalonia.Automation.AutomationProperties.SetName(button, tip);
+        button.Click += async (_, _) =>
+        {
+            Activated?.Invoke(this, EventArgs.Empty);
+            if (DataContext is ViewModels.PanelViewModel panel)
+            {
+                await go(panel);
+            }
+            FocusList();
+        };
+        return button;
+    }
+
+    /// <summary>The root and parent buttons of the path row (tests).</summary>
+    public Button RootButton => PathEndButtons.Children.OfType<Button>().Single(b => b.Name == "RootButton");
+
+    public Button ParentButton => PathEndButtons.Children.OfType<Button>().Single(b => b.Name == "ParentButton");
+
     private void InitializeDriveBox()
     {
         // the card's bars (drive chips at the top, status at the bottom) follow its rounded corners: ClipToBounds of
@@ -40,13 +66,18 @@ public partial class FilePanelView
             button.Tag = command;
             PathEndButtons.Children.Add(button);
         }
+        // beside the history: the root ("\") and the parent ("..") of the folder shown (user's request, 29 November 2026)
+        PathEndButtons.Children.Add(PathJumpButton("RootButton", "Root folder (Ctrl+Backspace)", "path.root", panel => panel.GoToRootAsync()));
+        PathEndButtons.Children.Add(PathJumpButton("ParentButton", "Parent folder (Ctrl+PageUp)", "path.parent", panel => panel.GoUpAsync()));
         void SetPathEndIcons()
         {
             foreach (var button in PathEndButtons.Children.OfType<Button>())
             {
+                // "\" and ".." a little smaller than the history and hotlist icons (user's request, 29 November 2026)
+                var size = button.Tag is "path.root" or "path.parent" ? 13 : 16;
                 button.Content = button.Tag is string command && Services.MenuIcons.Create(command) is { } icon
-                    ? new Viewbox { Width = 16, Height = 16, Child = icon }
-                    : Equals(button.Tag, "nc_DirectoryHotlist") ? "*" : "▾";
+                    ? new Viewbox { Width = size, Height = size, Child = icon }
+                    : button.Tag switch { "nc_DirectoryHotlist" => "*", "path.root" => "\\", "path.parent" => "..", _ => "▾" };
             }
         }
         SetPathEndIcons();

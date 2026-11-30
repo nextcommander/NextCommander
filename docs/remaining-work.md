@@ -247,6 +247,9 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 
 ## Other
 - [x] New application icon (dark package) verified on Windows (exe, window, taskbar; the old icon came from Windows' icon cache).
+- [x] The taskbar showed Windows' default icon while the window was open (user's report, 28 November 2026): from the one
+  256 px PNG Avalonia made a single 171 x 170 icon at 150 %, which the taskbar did not take. Every window now gets the
+  .ico with all its sizes on Windows (`App.LoadAppIcon`, a style for every Window): 48 / 24 px at 150 %, measured.
 - [-] Master password lock with Windows Hello / Touch ID — not planned (user's decision, 20 November 2026; it would need a separate Windows-specific build target of the application).
 - [x] plocate tried in a real environment (WSL Ubuntu 24.04, plocate 1.1.19): indexed search results match a folder scan. With several masks (`*.bin *.txt`) nothing was returned because plocate combines patterns with AND; each pattern is now a separate query.
 - [x] The application's own file index (Settings > Operation > File index): fast search, duplicate files and folder size without Everything / plocate / Spotlight; search in ~1 million files takes 20–80 ms.
@@ -323,25 +326,30 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   Linux udisks, macOS hdiutil; `Platform/DiskImages`). Tried on Windows with a real mount (`FM_TEST_MOUNT=1`); the
   Linux and macOS commands are tested with recorded output, to be tried on those systems.
 - [x] Other images DiscUtils reads: VHD / VHDX / VMDK / VDI / DMG as the disk image plugin (read-only, 22 November 2026); Windows mounts .vhd / .vhdx.
-- [ ] Disk image plugin and Windows mounting of .vhd / .vhdx (consent dialog, drive letters) to be tried with real
-  virtual machine disks; tested with disks made by DiscUtils.
+- [x] Disk image plugin and Windows mounting of .vhd / .vhdx (consent dialog, drive letters): tried by the user with
+  real disks (28 November 2026): they work. Tested with disks made by DiscUtils too.
 
 ## Shipped plugins (22 November 2026)
 - [x] Plugin settings drawn by the program (`IConfigurablePlugin`): **Configure...** in the plugins window tried by
   the user on Windows (22 November 2026).
 - [x] Secret settings (`PluginSettingKind.Secret`, password store): the GitHub / GitLab repositories plugin keeps its
   access tokens as secrets (25 November 2026).
-- [ ] GitHub / GitLab repositories plugin to be tried in the app: a token typed in the settings and used, a private
-  repository, GitHub Enterprise / a self-hosted GitLab, Open in browser and Clone on Linux / macOS. Tested with fake
-  APIs and the public github.com (`FM_TEST_GITHUB=1`).
+- [x] GitHub / GitLab repositories plugin: tokens typed in the settings and used, tried by the user in the app
+  (28 November 2026): they work.
+- [x] GitHub / GitLab repositories plugin: a private repository, a self-hosted server, Open in browser and Clone on
+  Linux / macOS tried by the user (28 November 2026): they work.
 - [x] Docker: volumes tried by the user on Windows (22 November 2026). Containers, files in and out, a stopped
   container (read-only through docker cp) and the container menu are tested against a real Docker (`FM_TEST_DOCKER=1`).
 - [x] Docker: the container menu (start / stop / restart / pause / resume) and a stopped container tried by the user
   in the app (24 November 2026): they work.
 - [x] Viewers: CSV / TSV table, JSON tree and programs (.exe / .dll) tried by the user on Windows (22 November 2026).
-- [ ] Viewers still to be tried in the app: XML / YAML trees, .eml / .msg (a real Outlook message), .epub, .ipynb,
-  certificates, fonts, .vcf / .ics. Tested with files made in the tests.
-- [ ] SQLite plugin to be tried in the app with real databases (Enter, F3, copying a table out as CSV / JSON).
+- [x] Viewers: XML / YAML trees, .eml / .msg, .epub, .ipynb, certificates, fonts, .vcf / .ics and the other shipped
+  plugins tried by the user in the app (28 November 2026): they work.
+- [ ] Kubernetes plugin to be tried in the app with a real cluster (contexts, namespaces, pods, files in and out, logs,
+  describe, delete, rollout restart). Tested with a fake kubectl (a real pod with `FM_TEST_K8S=1`).
+- [x] SQLite plugin with real databases: user's report (28 November 2026): in a table's folder the data seemed
+  missing; the CSV / JSON were listed with size 0 (made only when read), now with their real sizes, counted once
+  per database time (`Sizes`, up to `SizedRowsLimit` rows). Tried again by the user: the rows come.
 
 ## Feature ideas (to be evaluated)
 
@@ -374,7 +382,19 @@ File management
 - [x] Permissions over SCP and in Docker containers / volumes (28 November 2026): stat in their shell (owner and group by
   name), chmod (five octal digits) / chown / chgrp (`PosixShell.PermissionsCommand` / `ParsePermissions` /
   `ChangePermissionsCommand`). Tested with a fake docker and the commands in a real shell.
-- [ ] Permissions on SMB shares (their access lists).
+- [x] Permissions on SMB shares (28 November 2026): the server's security descriptor (owner, DACL) read and written
+  (`SmbAcl`, `SmbFileSystemProvider.Permissions.cs`) in the Windows permissions window. Users: well-known groups by
+  name, accounts this Windows computer can name (its domain), else the SID; a rule's user typed the same ways or as a
+  SID. Inheritance off / on (the parent's inheritable rules made again); "Also replace on all subfolders and files" is
+  not offered on SMB (it would walk the whole tree). Tested in code (descriptors written to bytes and read back).
+- [ ] To be tried by the user: permissions on a real SMB share (Windows server, Samba, a NAS).
+- [x] SMB: names of the server's own accounts through the server (28 November 2026): LsarOpenPolicy2 / LookupSids /
+  LookupNames / Close over IPC$ \PIPE\lsarpc, NDR by hand (`SmbLsa`, `LsaMessages`; SMBLibrary's `NamedPipeHelper` and
+  RPC PDUs). Checked byte for byte against impacket's encoding of the same calls; a server without LSA (or not for
+  this login) falls back to SIDs, written to the connection log.
+- [ ] To be tried by the user: account names from a real server's LSA (Windows, Samba, a NAS): the test
+  `SmbLsaTests.A_real_servers_lsa_names_accounts` with `FM_TEST_SMB_LSA=host|DOMAIN\user|password` (this computer refuses
+  anonymous logins).
 - [ ] To be tried by the user: permissions over SCP against a real server and in a real Docker container.
 - [ ] To be tried by the user: permissions on Linux / macOS (owner by name) and against a real SFTP server.
 
@@ -440,41 +460,80 @@ Usability
 
 ## AI support (ideas, to be evaluated)
 
+- [x] More services (user's request, 29 November 2026): besides Claude and Ollama, OpenAI, Google Gemini, DeepSeek,
+  Mistral, Groq, xAI, OpenRouter and any OpenAI-compatible address, through one client (`Core/Ai/OpenAiCompatibleClient`,
+  the table `AiProviders`); a key per service in the password store, models listed from the service or typed.
+- [ ] To be tried by the user: each service with a real key (structured answers, pictures in the Lister, Get the models).
+
 Collected on 19 November 2026 at the user's request; nothing decided yet. The idea throughout: AI fills in the options of
 the existing tools or makes suggestions; what changes files still goes through the tools' own preview and confirmation.
 
 Suggested start (small, results visible at once, no risk; they build the groundwork for the rest: provider setting,
 key storage, sending a request, preview):
-- [ ] Multi-rename: a rule described in words ("date first, spaces to underscores, add a counter") becomes the
-  rename options (mask, search / replace, regex, counter); the user checks it in the preview.
-- [ ] Connection errors: "Explain" next to "Show the log" reads the connection log and the error's causes and says in
-  plain words what to change.
+- [x] Multi-rename: a rule described in words ("date first, spaces to underscores, add a counter") becomes the
+  rename options (mask, search / replace, regex, counter); the user checks it in the preview. Done 28 November 2026
+  (`MultiRenameWindow.Ai.cs`, `Core/Ai/AiTasks.RenameRule`).
+- [x] Connection errors: "Explain" next to "Show the log" reads the connection log and the error's causes and says in
+  plain words what to change. Done 28 November 2026 (`MainWindowViewModel.ExplainConnectionErrorAsync`).
+- [ ] To be tried by the user: both with a real Claude API key and with a local Ollama model (tested only against
+  fake servers). The groundwork is there for the rest: Configuration > Operation > AI (service, Claude model with
+  prices, API key in the password store, Ollama address and model, Test), `Services/AiService` (the text shown before
+  it leaves: `AiSendDialog`; the use and cost under every answer).
 
 Low risk, high value:
-- [ ] Find files (Alt+F7): a search described in words ("PDFs over 100 MB changed in the last 7 days") fills in the
-  search form; the program itself searches.
-- [ ] Language editor: suggest translations for missing keys (keeping `{0}` holes and menu access keys); the user
-  accepts them.
+- [x] Find files (Alt+F7): a search described in words ("PDFs over 100 MB changed in the last 7 days") fills in the
+  search form; the program itself searches. Done 29 November 2026 (`FindFilesWindow.Ai.cs`, `AiTasks.SearchRule`;
+  only the description and today's date are sent).
+- [x] Language editor: suggest translations for missing keys (keeping `{0}` holes and menu access keys); the user
+  accepts them. Done 29 November 2026 (`LanguageEditorDialog.Ai.cs`, `AiTasks.SuggestTranslations`: 40 texts a
+  press, answers without a placeholder left out, marked and listed to be checked before Save).
 
 Understanding content:
-- [ ] Lister / preview: summarize, translate or answer questions about a PDF, Office or text file; describe images,
-  read text in them (OCR).
-- [ ] Compare window: explain the differences of two versions in plain words.
+- [x] Lister / preview: summarize, translate or answer questions about a PDF, Office or text file; describe images,
+  read text in them (OCR). Done 29 November 2026 (the Lister's right-click menu, `ListerView.Ai.cs`; documents through
+  `DocumentText`; pictures as PNG at most 1568 px, `AiRequest.Image` for Claude and Ollama; `AiTasks.Lister.cs`).
+- [ ] To be tried by the user: the Lister's AI with a real Claude API key and a local Ollama model (a vision model
+  such as llava or qwen2.5vl for pictures).
+- [x] Compare window: explain the differences of two versions in plain words. Done 29 November 2026 (the *⋯* menu,
+  `CompareWindow.Ai.cs`, `AiTasks.ExplainDifferences`: the patch, at most 12,000 characters).
+- [ ] To be tried by the user: these three with a real Claude API key and a local Ollama model.
 - [ ] Meaning-based search ("rental contracts", "2025 invoices") on top of the program's own file index (summaries or
   a vector index of the contents).
 - [ ] File comments: suggest descript.ion comments for the selected files.
 
 Tidying up:
-- [ ] Folder sizes / duplicate files: point out what is probably build output or cache; deleting stays the user's
-  choice, to the Recycle Bin.
+- [x] Folder sizes / duplicate files: point out what is probably build output or cache; deleting stays the user's
+  choice, to the Recycle Bin. Done 29 November 2026 (`DiskUsageView.Ai.cs`: the 200 largest folders, relative paths,
+  the findings listed and highlighted in the map; `DuplicatesView.Ai.cs`: Smart mark marks the copies in the folders
+  found, one copy of each group kept; `AiTasks.FindCleanupFolders`).
 - [ ] Downloads folder: a plan of folders by kind and content, carried out by the move job with a preview.
-- [ ] Synchronize directories: sum up the risks of the plan ("12 files deleted for good, 3 of them newer on the right").
+- [x] Synchronize directories: sum up the risks of the plan ("12 files deleted for good, 3 of them newer on the right").
+  Done 29 November 2026 (the summary before Start, `SyncDirsView.Ai.cs`; the risks counted by `AiTasks.SyncRisks`,
+  only the facts with relative paths are sent).
+- [ ] To be tried by the user: these two with a real Claude API key and a local Ollama model.
 
 Commands and help:
-- [ ] Command line / internal terminal: a shell command or a chain of `nc_` commands from a description, shown before
-  it runs; explain a shell's error message.
+- [x] Command line / internal terminal: a shell command or a chain of `nc_` commands from a description, shown before
+  it runs; explain a shell's error message. Done 29 November 2026 (`? description` / `nc_SuggestCommand` on the
+  command line, the terminal's **AI ▾** menu; `AiTasks.SuggestCommand` / `ExplainTerminalOutput`; the suggestion is
+  only put on the line or typed without Enter).
+- [ ] To be tried by the user: these with a real Claude API key and a local Ollama model (cmd, PowerShell, bash).
 - [ ] Settings search in plain words ("dark theme", "deleted files not to the Recycle Bin") goes to the setting.
 - [ ] Help: answer "how do I ..." questions from the user guide (docs/guide).
+- [x] The assistant after the user's main-window template (29 November 2026): a panel at the right (Ctrl+Shift+I, the
+  toolbar's button; its own resizable prompt box at the bottom, Ctrl+K; the conversation history), requests in words become plans (select, go, sort, view, biggest, free
+  space, older versions, compare, new folder, delete to the Recycle Bin, move, copy, zip, rename, undo); changes are
+  shown in a card, marked in the panel, run after the user agrees and undone from the card; only folder paths and the
+  active folder's names, sizes and dates are sent (`MainWindowViewModel.Assistant.cs`, `Views/AssistantPanel`,
+  `Views/MainWindow.Assistant.cs`, `Core/Ai/AssistantPlan.cs`, `AiTasks.Assistant`).
+- [x] The assistant: voice input (the template's microphone, Ctrl+Space; user's request, 29 November 2026) through the
+  chosen service: `audio/transcriptions` (OpenAI, Groq, Mistral, OpenAI-compatible servers) or Gemini's chat with
+  `input_audio`; recorded by `Platform/Audio/AudioRecorder` (Windows winmm; Linux pw-record / parecord / arecord; macOS
+  sox / ffmpeg); asked before the recording leaves, the words put into the box, not sent.
+- [ ] Voice input with Claude, DeepSeek, xAI, OpenRouter or Ollama chosen (they take no audio): a local Whisper model.
+- [ ] To be tried by the user: the microphone with a real key on Windows, Linux and macOS (only fakes so far).
+- [ ] To be tried by the user: the assistant with a real Claude API key and a local Ollama model (English and Turkish
+  requests).
 - [ ] Theme editor: a theme from a description ("navy, high-contrast dark theme"); the readability checks are there.
 
 Design rules (to keep with the project's rules):

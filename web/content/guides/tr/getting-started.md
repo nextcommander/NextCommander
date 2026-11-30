@@ -84,7 +84,9 @@ gösterileceğini barındırır:
 
 - **Yukarı / Aşağı, Page Up / Page Down, Home / End** imleci hareket ettirir.
 - **Enter** imlecin altındaki klasörü (veya arşivi) açar ya da bir dosyayı kendi programıyla açar.
-- **Backspace** veya **Ctrl+Page Up** üst klasöre gider; **Ctrl+Backspace** köke gider.
+- **Backspace** veya **Ctrl+Page Up** üst klasöre gider; **Ctrl+Backspace** köke gider. Yol satırının sonunda, sık
+  kullanılanlar ve klasör geçmişi düğmelerinden sonraki iki düğme aynı işi kendi panelleri için yapar: turuncu "\" köke,
+  yeşil ".." üst klasöre gider.
 - **Tab** diğer panele geçer.
 - **Alt+Left / Alt+Right** geri ve ileri gider; **Alt+Down** klasör geçmişini, **Alt+Shift+Down** ise en sık
   kullandığınız klasörleri gösterir.
@@ -291,8 +293,48 @@ Shift+Enter onu açık kalan bir terminal penceresinde çalıştırır.
 - Tab dosya ve klasör adlarını tamamlar.
 - Ctrl+Enter imlecin altındaki adı komut satırına ekler, Ctrl+Shift+Enter tam yolu ekler.
 - Satırın sonundaki ok (veya Alt+F8) son komutlarınızı listeler.
+- Yapay zekâ özellikleri açıkken (Yapılandırma > İşlem > Yapay zekâ) `? ne istediğiniz` + Enter (veya *Komutlar > Komut
+  öner (yapay zekâ)...*) bir komut ister: tarifiniz, kabuk, sistem ve NextCommander'ın kendi komutları gönderilir (önce
+  gösterilir; klasör veya dosya adı gönderilmez). Öneri, bir kabuk komutu ya da `nc_SelectAll, nc_Copy` gibi bir zincir,
+  kontrol edip düzenlemeniz için bir pencerede açılır, sonra komut satırına konur; ancak Enter'a bastığınızda çalışır.
 - Sondaki terminal düğmesi [dahili terminali](tools.md#built-in-terminal) panellerin altında açar (Ctrl+`
   onu kendi sekmesiyle bir sayfa olarak açar).
+
+## Asistan (yapay zekâ)
+
+Yapay zekâ özellikleri açıkken (Yapılandırma > İşlem > Yapay zekâ) asistan, kendi sözlerinizle herhangi bir dilde
+istediğinizi yapar: "bir yıldan eski kurulum dosyalarını seç", "seçili dosyaları diğer panele taşı", "bunları
+yedek.zip olarak sıkıştır", "buradaki en büyük dosyalar hangileri?", "yeniden adlandır: boşlukları tire yap",
+"İndirilenler klasörüne git".
+
+Yapay zekâ özellikleri Claude, OpenAI, Google Gemini, DeepSeek, Mistral, Groq, xAI (Grok), OpenRouter, Ollama ile bu
+bilgisayardaki bir model ya da başka herhangi bir OpenAI uyumlu sunucuyla çalışabilir (Yapılandırma > İşlem > Yapay
+zekâ > *Servis*). Her servis kendi API anahtarını parola deposunda tutar (*Anahtar al...* anahtarın oluşturulduğu
+sayfayı açar); *Modelleri getir* servisin modellerini listeler, ya da bir model adı yazabilirsiniz.
+
+- Sağdaki paneli **araç çubuğundaki asistan düğmesi**, **Ctrl+Shift+I** (*Komutlar > Asistan (yapay zekâ)*) ya da
+  **Ctrl+K** (imleci kutusuna koyar) açar. İstekler panelin altındaki kutuya yazılır (komut satırı komut satırı olarak
+  kalır): Enter gönderir, Shift+Enter yeni satır açar, boş kutuda ↑ son isteği geri getirir. Kutuyu yükseltmek veya
+  alçaltmak için üstündeki çizgiyi sürükleyin. Kutunun üstündeki satır klasörü ve kaç dosyanın seçili olduğunu gösterir.
+- Kutunun yanındaki **mikrofon** (Ctrl+Space; seçili servis konuşmayı yazıya dökebiliyorsa görünür: OpenAI, Gemini,
+  Groq, Mistral ya da OpenAI uyumlu bir sunucu) söylediklerinizi kaydeder; ikinci tık ya da Enter durdurur, Esc kaydı
+  atar. Kayıt servise gider (önce süresiyle birlikte sorulur) ve söylenenler kutuya eklenir; Enter ile siz gönderirsiniz.
+  Kayıt için mikrofon gerekir; Linux'ta pw-record, parecord ya da arecord, macOS'ta sox ya da ffmpeg. Servisin konuşma
+  modeli Yapılandırma > İşlem > Yapay zekâ altında (*Konuşma modeli*) değiştirilebilir.
+- **Geçmiş** (panel başlığındaki saat) saklanan konuşmaları en yenisi önce listeler; bir tık birini geri okur, *Sil*
+  kaldırır, *Geçmişi temizle* hepsini kaldırır. Yalnızca bu bilgisayarda saklanırlar.
+- Yalnızca iki panelin klasörleri ile etkin klasördeki adlar, boyutlar ve tarihler gönderilir (önce gösterilir,
+  gönderebilir veya iptal edebilirsiniz) — içerik asla. Dosyaları sonra programın kendisi bulur.
+- Bir değişiklik (yeni klasör, Geri Dönüşüm Kutusu'na silme, taşıma, kopyalama, zip, yeniden adlandırma) önce bir
+  kartta gösterilir: anlaşılan (her koşul × ile kaldırılabilir), dosyalar (yeniden adlandırmada eski ve yeni adlar),
+  üzerine yazılacak dosyalar gibi notlar; dosyalar panelde de işaretlenir. **Enter** (ya da kartın düğmesi)
+  çalıştırır, **Esc** iptal eder, *İsteği değiştir* isteği düzenlemek için geri koyar. Kartın **Geri al** düğmesi
+  değişikliği geri alır.
+- Seçme, en büyük dosyalar, aynı programın eski sürümleri, iki paneli karşılaştırma, sıralama, görünüm ve boş alan
+  onay gerektirmez; kartları sırada yapılabilecekleri sunar (Kopyala..., Taşı..., Zip..., Sil...).
+- Yapılandırma > İşlem > Yapay zekâ, *Yapay zekâ özelliklerini sun* altında (kapalıyken bunlar da devre dışıdır):
+  *Asistanı sun*, her değişiklikten önce sor (varsayılan) ya da yalnızca silme, taşıma ve üzerine yazmada, bir
+  değişiklik çalışmadan önce dosyaları panellerde işaretle, konuşma geçmişini sakla.
 
 ## Dışarıdan dosya açma
 

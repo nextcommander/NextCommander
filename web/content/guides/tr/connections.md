@@ -190,6 +190,9 @@ aşan `.old.log` olarak ayrılır); hatalar program günlüğü açıksa oraya d
   kayıtları izler; yanında *Yenile*, *Kopyala* ve *Günlüğü temizle* vardır.
 - Bir sunucu açılamadığında ileti bağlantıyı (ad ve adres), nerede olduğunu, hatayı nedenleriyle ve günlük dosyasını
   belirtir; **Günlüğü göster** günlüğü Lister'da açar. *Dene* de nedenlerin tüm zincirini gösterir.
+  Yapay zekâ özellikleri açıkken (Yapılandırma > İşlem > Yapay zekâ) **Açıkla**, bağlantının türünü ve adresini,
+  hatanın nedenlerini ve günlüğünün sonunu gönderir (önce gösterilir, gönderebilir veya iptal edebilirsiniz; parola
+  asla gönderilmez) ve sorunun büyük olasılıkla ne olduğunu, neyin değişmesi gerektiğini sade bir dille söyler.
 - Terminal oturumları (SSH, Telnet, rsh, seri port) nedenlerini ve günlük dosyasını terminale yazar; bir uzak
   masaüstü sekmesi bitiş iletisinin altına yazar.
 

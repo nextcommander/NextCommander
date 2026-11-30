@@ -305,6 +305,10 @@ public sealed partial class FindFilesWindow : Window
             Margin = new Thickness(16, 14, 16, 16),
             Children = { hero, hintRow, cards, _advanced },
         };
+        if (AiRow() is { } aiRow)
+        {
+            query.Children.Insert(2, aiRow);
+        }
 
         // results: the tool bar, the table head, the rows
         var feed = Nc.Button("Feed to panel", "sm");

@@ -107,6 +107,12 @@ public sealed class AclPermissionsWindow : Window
     private readonly Grid _overlay = new() { IsVisible = false };
     private readonly CheckBox _recurse = new() { Content = "Also replace on all subfolders and files", FontSize = 12.5 };
 
+    /// <summary>Another computer's access list (SMB): its own check of a typed user; null: this computer's accounts.</summary>
+    private readonly Func<string, bool>? _knowsIdentity;
+
+    /// <summary>What is inside a folder can be reset to inherit from it (not on SMB shares).</summary>
+    private readonly bool _canReplaceChildren;
+
     public AclPermissionsWindow(VfsEntry entry, FilePermissions current)
     {
         _entry = entry;
@@ -116,6 +122,8 @@ public sealed class AclPermissionsWindow : Window
         _originalInherit = _inherit = !current.InheritanceProtected;
         _originalOwner = _owner = current.Owner;
         _selected = _rules.Count > 0 ? _rules[0].Id : 0;
+        _knowsIdentity = current.KnowsIdentity;
+        _canReplaceChildren = current.CanReplaceChildren;
 
         Title = "Permissions";
         Width = 1000;
@@ -140,7 +148,7 @@ public sealed class AclPermissionsWindow : Window
         DockPanel.SetDock(_footer, Dock.Bottom);
         page.Children.AddRange([_head, _footer, mainBox]);
         Content = new Panel { Children = { page, _overlay } };
-        _recurse.IsVisible = entry.IsDirectory;
+        _recurse.IsVisible = entry.IsDirectory && _canReplaceChildren;
         _recurse.IsCheckedChanged += (_, _) => RenderFooter();
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         Render();
@@ -640,7 +648,10 @@ public sealed class AclPermissionsWindow : Window
         }
         body.Children.Add(new Expander { Header = "Advanced rights included", Content = advanced, Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch });
 
-        body.Children.Add(EffectiveAccess());
+        if (_knowsIdentity is null)
+        {
+            body.Children.Add(EffectiveAccess()); // this computer's user and groups: not those of another computer's share
+        }
         _right.Content = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     }
 
@@ -802,9 +813,11 @@ public sealed class AclPermissionsWindow : Window
         {
             return;
         }
-        if (OperatingSystem.IsWindows() && !WindowsAccounts.Exists(name))
+        if (_knowsIdentity is { } knows ? !knows(name) : OperatingSystem.IsWindows() && !WindowsAccounts.Exists(name))
         {
-            _pickerError = Localizer.T($"No user or group named “{name}” on this computer or domain.");
+            _pickerError = _knowsIdentity is not null
+                ? Localizer.T($"No user or group named “{name}” is known here: type its SID (S-1-5-21-...), which the server's own tools show.")
+                : Localizer.T($"No user or group named “{name}” on this computer or domain.");
             RenderLeft();
             return;
         }
@@ -890,7 +903,7 @@ public sealed class AclPermissionsWindow : Window
                 : null,
             Inherit = _inherit != _originalInherit ? _inherit : null,
             Owner = !string.Equals(_owner, _originalOwner, StringComparison.OrdinalIgnoreCase) ? _owner : null,
-            ReplaceChildren = _entry.IsDirectory && _recurse.IsChecked == true,
+            ReplaceChildren = _entry.IsDirectory && _canReplaceChildren && _recurse.IsChecked == true,
         };
         if (change.IsEmpty)
         {

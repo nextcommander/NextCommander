@@ -73,6 +73,9 @@ public sealed class ButtonDefinition
     /// <summary>The plugins' drop-down menu (shown only while plugins are loaded and the setting is on).</summary>
     public static ButtonDefinition PluginsMenu() => new() { Command = "nc_PluginsMenu", Tooltip = "Plugins" };
 
+    /// <summary>The assistant's panel (shown only while the AI features and the assistant are on).</summary>
+    public static ButtonDefinition Assistant() => new() { Command = "nc_ToggleAssistant", Tooltip = "Assistant (AI) (Ctrl+Shift+I)" };
+
     /// <summary>The internal terminal, opened maximized (in place of the panels).</summary>
     public static ButtonDefinition InternalTerminal() => new() { Command = "nc_MaximizeTerminal", Tooltip = "Internal terminal, maximized" };
 
@@ -84,6 +87,7 @@ public sealed class ButtonDefinition
     [
         new() { Command = "nc_RemoteConnection", Tooltip = "Connection manager (Ctrl+F)" },
         PluginsMenu(),
+        Assistant(),
         new() { Command = "nc_Config", Tooltip = "Settings" },
     ];
 

@@ -71,6 +71,8 @@ Developed with Claude Code in November 2026. This file keeps the information fro
 - Non-ASCII passwords on FTP: the client encoding was set to UTF-8.
 - Remote connection errors showed `<Read error!>`: the IOException is shown as the message, an authorization error becomes a read error line.
 - Single window "pipe busy" log flood: listening stops on ERROR_PIPE_BUSY; the forwarding handler runs in the background.
+- Process left after its window closed, slow next start (30 November 2026): on exit `LocalFileIndex.Dispose` read new folder trees in full (`Flush` → `RefreshNewFolders`, no cancellation) for minutes while holding the single-window mutex; the next start waited 10 s for a pipe that never came. Now the exit reads for `ExitFlushLimit` (2 s) at most, the rest stays reported for the next start (the journal's safe place is not moved then), the timers' reads stop on `_closing`; the mutex is given up before the index is saved (`Program.ReleasePrimary`), and a start that finds the mutex taken polls for the pipe or the mutex and takes over as soon as it is free.
+- Release packages carried 100 MB of symbol files (SkiaSharp / HarfBuzzSharp `.pdb`, which `DebugType=none` does not cover): `NcPublishWithoutSymbols` removes `.pdb` from the publish list (win-x64 zip 87.8 → 62.6 MB).
 - "editor" did not find "editör" in the settings search: accent folding (`SettingsWindow.Fold`).
 - Converting UI texts to English: interpolated strings and nested string literals need a real C# scanner; regular expressions are not enough.
 - Running a text-conversion script more than once re-converts test data: data files must be excluded.

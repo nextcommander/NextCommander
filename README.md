@@ -28,8 +28,8 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - Tags with color labels on files and folders, a Tags column and a filter by tag.
 - Rules carried out while the program runs: arriving files moved or copied, folders synchronized every night.
 - Delete securely: files overwritten with random data before they are deleted.
-- Permissions: Unix mode, owner and group (also over SFTP, SCP and in Docker containers) and Windows access lists in
-  one dialog.
+- Permissions: Unix mode, owner and group (also over SFTP, SCP and in Docker containers) and Windows access lists
+  (also on SMB shares) in one dialog.
 - Copy share link (Files menu): a link others can open without your login. On S3 it is a presigned address and on
   Azure a SAS (both signed with the account key, valid for 1 hour, 1 day or 7 days). On Google Drive, OneDrive,
   Dropbox and Box it is the service's own view link, made for the organization only when the account allows no
@@ -51,6 +51,13 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - An optional file index makes searches and folder sizes nearly instant.
 - Multi-Rename Tool, Synchronize directories, Compare by content, Duplicate files, Folder sizes with a treemap,
   checksums, split and combine, and a built-in terminal.
+- Optional AI help (off by default; Claude, OpenAI, Gemini, DeepSeek, Mistral, Groq, xAI, OpenRouter, a local Ollama
+  model or any OpenAI-compatible server): a Multi-Rename rule or a search
+  described in words, *Explain* on a connection error and on the differences of two files, translations suggested in
+  the language editor, build output and caches pointed out in Folder sizes and Duplicate files, the risks of a
+  synchronize plan summed up, a command from a description (`? ...` on the command line, the terminal's AI menu)
+  and a terminal's error explained, a file summarized, translated or asked about in the Lister and a picture described, and an assistant that does what
+  you ask in words (a panel with its own prompt box and history, Ctrl+K): it shows each change in a card and the panel, runs it after you agree and can undo it. What would be sent is always shown first.
 
 ### Archives
 - Open zip, 7z, rar, tar and other archives, and .iso disc images, like folders; change zip files in place.
@@ -141,7 +148,8 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 
 ## Download and start
 
-Packages are made for each platform; see the Releases page.
+Packages are made for each platform; see the Releases page. NextCommander checks that page once a day at start
+and says when a newer version is published (Configuration > Operation > Updates; Help > Check for updates).
 
 - **Windows:** a setup program (`-setup.exe`), a zip and a portable zip. The setup program installs for your user
   without administrator rights (or for all users, if you choose), adds a Start menu entry, optionally a desktop icon

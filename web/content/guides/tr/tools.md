@@ -43,6 +43,11 @@ Lister, bir dosyayı değiştirmeden gösterir. Sayı tuşları görünümler ar
 - **N / P** panelin sonraki / önceki dosyasına geçer (seçili dosya varsa yalnızca seçili dosyalar arasında).
 - **W** sözcük kaydırmayı açar ve kapatır; Ctrl+fare tekerleği yazı boyutunu değiştirir.
 - **F4** dosyayı düzenler, **F2** yeniden yükler. Lister, dosya değiştiğinde kendiliğinden de yeniden yükler.
+- **Yapay zekâ** (sağ tık menüsü, yapay zekâ özellikleri açıkken, Yapılandırma > İşlem > Yapay zekâ): *Özetle*, *Çevir*
+  (programın diline) ve *Bu dosya hakkında sor...* dosyanın adını ve metnini gönderir (PDF ya da Office belgesinin
+  baytlarını değil metnini; en çok 60.000 karakter, çeviri için 20.000); bir resim için *Resmi açıkla* resmi (uzun kenarı en
+  çok 1568 piksel) gönderir ve ne gösterdiğini ve içindeki metni verir, *Bu dosya hakkında sor...* onun hakkında sorar.
+  Gönderilecekler önce gösterilir, gönderebilir veya iptal edebilirsiniz; yanıt kopyalanabileceği bir pencerede açılır.
 - HTML ve Markdown **önizlemeleri** internetten resim yüklemez; bağlantılar tarayıcınızda açılır.
 - **Belgeler** önizlemede açılır (Hızlı görünüm panelinde de, Ctrl+Q):
   - **PDF:** sayfalar alt alta gösterilir; yalnızca görünüme yakın sayfalar çizilir, bu yüzden büyük PDF'ler hemen açılır.
@@ -164,6 +169,10 @@ F4 yerleşik metin düzenleyiciyi açar; Shift+F4 yeni bir dosya oluşturur.
   - **Panele aktar** tüm sonuçları bir panelde gösterir; orada bunları normal dosyalar gibi kopyalayabilir, taşıyabilir veya silebilirsiniz.
 - **Kayıtlı aramalar:** bir aramayı kaydedin ve daha sonra yeniden çalıştırın.
 - [Dosya indeksi](#file-index) açıkken ad aramaları neredeyse anında yanıtlanır.
+- **Aramayı tarif edin (yapay zekâ)**, yapay zekâ özellikleri açıkken (Yapılandırma > İşlem > Yapay zekâ): aramayı
+  sözle yazın ("son 7 günde değişen 100 MB'tan büyük PDF'ler") ve *Doldur*'a basın. Yalnızca tarif ve bugünün tarihi
+  gönderilir (önce gösterilir, gönderebilir veya iptal edebilirsiniz; klasör adı gönderilmez); yanıt formu doldurur,
+  aranacak klasörler kalır ve arama ancak siz başlattığınızda başlar.
 
 *Komutlar > Ayrı süreçte dosya bul...* (Alt+Shift+F7) siz çalışmaya devam ederken aramayı kendi penceresinde çalıştırır.
 
@@ -183,6 +192,10 @@ Birçok dosyayı bir seferde yeniden adlandırır. Liste, siz yazarken eski ve y
 - Çakışacak, zaten var olan veya geçersiz adlar işaretlenir ve atlanır.
 - Yeni addaki bir `/` dosyayı o alt klasöre taşır.
 - **Geri al** son yeniden adlandırmayı geri alır. Ayarlar kaydedilip yüklenebilir.
+- **Kuralı tarif edin (yapay zekâ)**, yapay zekâ özellikleri açıkken (Yapılandırma > İşlem > Yapay zekâ): kuralı sözle
+  yazın ("önce tarih, boşluklar alt çizgi olsun, sayaç ekle") ve *Doldur*'a basın. Gönderilecek metin (kuralınız ve
+  tarihleriyle ilk 20 ad) önce gösterilir; gönderebilir veya iptal edebilirsiniz. Yanıt yukarıdaki seçenekleri doldurur,
+  önizleme de bir şey yeniden adlandırılmadan önce ne yapacaklarını gösterir.
 
 ## Klasörleri eşitle
 
@@ -222,6 +235,11 @@ sağ üstteki `×` veya Esc onu kapatır.
 - Aşağıda plan, her tarafa ne kadarının gittiğini ve ne kadarının silindiğini söyler. **Eşitle** önce bir özet gösterir
   (silinen dosyaları Geri Dönüşüm Kutusu'na gönderme seçeneğiyle), işlemleri çalıştırır ve yeniden karşılaştırır; ardından
   aynı hâle gelen dosyalar gösterilir.
+- Yapay zekâ özellikleri açıkken (Yapılandırma > İşlem > Yapay zekâ) özette **Riskleri özetle (yapay zekâ)** bulunur:
+  veri kaybettirebilecekleri program sayar (kalıcı veya Geri Dönüşüm Kutusu'na silinen dosyalar; eskisiyle değiştirilen
+  daha yeni dosyalar; yerine geçtiği dosyanın yarısından küçük kopyalar; aynı zamanlı ama içeriği farklı dosyalar) ve
+  bunları göreli yollar, boyutlar ve tarihlerle gönderir (önce gösterilir, gönderebilir veya iptal edebilirsiniz);
+  yanıt *Başlat*'tan önce neye bakmanız gerektiğini sade bir dille söyler.
 
 ## İçeriğe göre karşılaştır
 
@@ -261,6 +279,9 @@ altındaki dosyaları.
 - **Karşılaştır** (F5) kaydedilmemiş bir şey yokken dosyaları yeniden okur, aksi hâlde metinleri şu anki hâlleriyle karşılaştırır.
 - *⋯* menüsü farkları bir **yama** (birleşik fark: sol dosya eski, sağ dosya
   yeni) veya **HTML raporu** (yan yana, değişen karakterler işaretli) olarak kaydeder.
+- Yapay zekâ özellikleri açıkken *⋯* menüsündeki **Farkları açıkla (yapay zekâ)** farkları iki dosya adıyla birlikte
+  yama olarak gönderir (önce gösterilir, gönderebilir veya iptal edebilirsiniz) ve neyin değiştiğini, neden önemli
+  olduğunu sade bir dille söyler.
 - Durum satırı iki dosyanın satır sayısını, imlecin satır ve sütununu, dili ve
   kodlamayı gösterir. Esc pencereyi (veya aramayı) kapatır.
 - **İkili dosyalar** yan yana hex dökümü olarak gösterilir: iki tarafta aynı ofsette satır başına 16 bayt, farklı
@@ -316,6 +337,10 @@ panellere geri götürür; ✕ düğmesi, sekmesinin × düğmesi veya Esc onu k
 - Dosyaları elle ya da **Akıllı işaretle** ile işaretleyin: her grupta en yeniyi, en eskiyi, en kısa yolu veya en uzun yolu
   tut gibi. Her dosya *Kalsın* veya *Kaldır* gösterir. Kurallar her dosyanın en az bir kopyasını her zaman bırakır; bir grubun
   tüm kopyalarını kendiniz işaretlediyseniz uyarılırsınız.
+- Yapay zekâ özellikleri açıkken **Akıllı işaretle** menüsünde **Derleme çıktısı veya önbelleklerdeki kopyaları işaretle
+  (yapay zekâ)...** de bulunur: kopyaları içeren klasörler (kaç kopya ve ne kadar yer tuttuklarıyla) gönderilir (önce
+  gösterilir); yapay zekânın derleme çıktısı veya önbellek saydığı klasörlerdeki kopyalar işaretlenir, her gruptan bir
+  kopya her zaman kalır ve bir pencere bu klasörleri nedenleriyle listeler. Siz silmeden hiçbir şey silinmez.
 - Sonra **Çöp kutusuna taşı**, **Kalıcı sil**, **Klasöre taşı** veya **Panele aktar**.
 
 ## Klasör boyutları
@@ -342,6 +367,11 @@ düğme) onu yeniden diğer panelin üstüne koyar; sekmesinin ×, ✕ veya Esc 
 - **Harita** (altta): her dosya, türünün renginde bir dikdörtgendir ve ne kadar büyük olduğuna göre boyutlandırılır; yeterince büyük klasörlerin
   adını ve boyutunu içeren bir şeridi vardır. Ağaçta bulmak için bir dikdörtgene tıklayın; çift tık
   klasörüne yakınlaşır, *Yukarı ...* geri gider. Araç ipucu ve alt bilgi işaretçinin altındaki öğeyi gösterir.
+- **Derleme çıktısı ve önbellekleri bul (yapay zekâ)**, yapay zekâ özellikleri açıkken: gösterilen klasörün en büyük
+  klasörleri (ona göre göreli yollar, boyutlar, dosya sayıları, tarihler) gönderilir (önce gösterilir, gönderebilir
+  veya iptal edebilirsiniz). Yapay zekânın derleme çıktısı, önbellek, geçici dosya, günlük veya indirilmiş paket saydığı
+  klasörler eylem çubuğunun altında nedeniyle listelenir ve haritada vurgulanır; tıklamak birini seçer. Silmek size
+  kalır (*Çöp kutusuna taşı*, önce sorulur).
 
 ## Sağlama toplamları
 
@@ -432,6 +462,10 @@ orada odaktayken Ctrl+` onu gizler (kabuk çalışmaya devam eder).
 - **Parçacıklar ▾** kayıtlı komutlarınızı listeler: bir tık birini etkin sekmeye yazar (Enter ile, ya da *Ardından Enter'a bas* kapalıysa
   satırı bitirmeniz için satırda bırakılır; *Hepsine yaz* ile işaretli her sekmeye). *Kayıtlı komutları düzenle...*
   listeyi Yapılandırma penceresinin *Çeşitli* sayfasında açar (menüdeki ad, komut, Enter).
+- **AI ▾** (yapay zekâ özellikleri açıkken): *Komut öner...* tarifinizden sekmenin kabuğu için bir komut ister (önce
+  gösterilir; yol gönderilmez) ve kabul ettiğinizi kontrol edip çalıştırmanız için sekmeye Enter'sız yazar; *Çıktıyı
+  açıkla* sekmenin çıktısının sonunu gönderir (önce gösterilir) ve son hatanın ne anlama geldiğini, neyin denenebileceğini
+  söyler.
 - **İzle** (bir SSH sekmesi) sunucusunun işlemci, bellek ve kök disk kullanımını, ağ hızlarını, yükü
   ve çalışma süresini gösteren bir çubuk gösterir; oturumun oturum açma bilgisiyle ikinci bir SSH bağlantısı üzerinden her 3 saniyede okunur (Linux sunucuları:
   /proc okunur; diğerleri sayaç olmadığını söyler). Her SSH sekmesinin kendi çubuğu vardır; çubuk etkin sekmeyi izler.

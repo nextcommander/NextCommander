@@ -1221,6 +1221,10 @@ public sealed partial class SyncDirsView : UserControl
             new TextBlock { Text = $"{left.ToDisplayString()}  ⇄  {right.ToDisplayString()}", FontSize = 13, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16), Classes = { "noloc" } },
             opsBorder, _toTrash,
         ]);
+        if (RiskRow(work) is { } risks)
+        {
+            body.Children.Add(risks);
+        }
         var start = new Button { Content = "Start", IsDefault = true, Classes = { "dialog" } };
         var cancel = new Button { Content = "Cancel", Classes = { "dialog" } };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(24, 14) };

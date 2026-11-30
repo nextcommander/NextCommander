@@ -81,7 +81,9 @@ shown:
 
 - **Up / Down, Page Up / Page Down, Home / End** move the cursor.
 - **Enter** opens the folder (or archive) under the cursor, or opens a file with its program.
-- **Backspace** or **Ctrl+Page Up** goes to the parent folder; **Ctrl+Backspace** goes to the root.
+- **Backspace** or **Ctrl+Page Up** goes to the parent folder; **Ctrl+Backspace** goes to the root. The two buttons
+  after the hotlist and the folder history at the end of the path row do the same for their panel: the orange "\" goes to the
+  root, the green ".." to the parent folder.
 - **Tab** switches to the other panel.
 - **Alt+Left / Alt+Right** go back and forward; **Alt+Down** shows the folder history, and
   **Alt+Shift+Down** your most frequently used folders.
@@ -285,8 +287,48 @@ folder; Shift+Enter runs it in a terminal window that stays open.
 - Tab completes file and folder names.
 - Ctrl+Enter adds the name under the cursor to the command line, Ctrl+Shift+Enter adds the full path.
 - The arrow at the end of the line (or Alt+F8) lists your last commands.
+- While the AI features are on (Configuration > Operation > AI), `? what you want` + Enter (or *Commands > Suggest a
+  command (AI)...*) asks for a command: your description, the shell, the system and NextCommander's own commands are
+  sent (shown first; no folder or file names). The suggestion, a shell command or a chain such as
+  `nc_SelectAll, nc_Copy`, opens in a window to check and edit, then goes on the command line; it runs only when you
+  press Enter.
 - The terminal button at the end opens the [built-in terminal](tools.md#built-in-terminal) below the panels (Ctrl+`
   opens it as a page with its tab).
+
+## The assistant (AI)
+
+While the AI features are on (Configuration > Operation > AI), the assistant does what you ask in your own words, in
+any language: "select installers older than a year", "move the selected files to the other panel", "zip these as
+backup.zip", "what are the biggest files here?", "rename: replace spaces with dashes", "go to the Downloads folder".
+
+The AI features can use Claude, OpenAI, Google Gemini, DeepSeek, Mistral, Groq, xAI (Grok), OpenRouter, a model on
+this computer through Ollama, or any other OpenAI-compatible server (Configuration > Operation > AI > *Service*). Each
+service keeps its own API key in the password store (*Get a key...* opens the page where it is made); *Get the
+models* lists the service's models, or type a model's name.
+
+- Its panel at the right opens with the **toolbar's assistant button**, **Ctrl+Shift+I** (*Commands > Assistant (AI)*)
+  or **Ctrl+K** (which puts the cursor in its box). Requests are typed in the box at the bottom of the panel (the
+  command line stays a command line): Enter sends, Shift+Enter starts a new line, ↑ in an empty box brings the last
+  request back. Drag the line above the box to make it higher or lower. The line over the box shows the folder and how
+  many files are selected.
+- **The microphone** beside the box (Ctrl+Space; shown when the chosen service writes speech down: OpenAI, Gemini,
+  Groq, Mistral or an OpenAI-compatible server) records what you say; a second click or Enter stops, Esc throws it away.
+  The recording goes to the service (asked first, with its length) and the words are added to the box; you send them
+  with Enter. Recording needs a microphone; on Linux pw-record, parecord or arecord, on macOS sox or ffmpeg. The
+  service's speech model can be changed in Configuration > Operation > AI (*Speech model*).
+- **History** (the clock in the panel's header) lists the kept conversations, the newest first; a click reads one back,
+  *Delete* removes it, *Clear the history* removes all. They are kept only on this computer.
+- Only the two panels' folders and the active folder's names, sizes and dates are sent (shown first, to send or to
+  cancel) — never contents. The program then finds the files itself.
+- A change (new folder, delete to the Recycle Bin, move, copy, zip, rename) is shown in a card first: what is
+  understood (each condition can be taken away with its ×), the files (a rename shows old and new names), notes such
+  as files that would be replaced, and the files are marked in the panel. **Enter** (or the card's button) runs it,
+  **Esc** cancels it, *Change request* puts the request back to edit. A card's **Undo** reverts the change.
+- Selecting, the biggest files, older versions of the same program, comparing the two panels, sorting, the view and
+  free space need no confirmation; their cards offer what can be done next (Copy..., Move..., Zip..., Delete...).
+- Configuration > Operation > AI, under *Offer the AI features* (off: these are disabled too): *Offer the assistant*,
+  ask before every change (default) or only before deleting, moving and replacing, mark the files in the panels before
+  a change runs, keep the conversation history.
 
 ## Opening files from outside
 

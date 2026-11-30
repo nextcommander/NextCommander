@@ -27,8 +27,21 @@ public sealed class SmbSession : IDisposable
 
     internal Dictionary<string, ISMBFileStore> Shares { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The server's LSA (names of its own accounts), opened on first use; null when it offers none.</summary>
+    internal SmbLsa? Lsa { get; set; }
+
+    /// <summary>Opening the LSA was tried (it is not tried again in this session).</summary>
+    internal bool LsaTried { get; set; }
+
     public void Dispose()
     {
+        try
+        {
+            Lsa?.Dispose();
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or InvalidOperationException)
+        {
+        }
         foreach (var share in Shares.Values)
         {
             try
@@ -70,7 +83,7 @@ public sealed class SmbStatusException(NTStatus status, string message) : IOExce
 /// of the machine; an empty user logs in as guest. Windows opens \\host\share paths itself; this is the way on the
 /// other systems (network view, connection manager).
 /// </summary>
-public sealed class SmbFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<SmbSession>(hooks)
+public sealed partial class SmbFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<SmbSession>(hooks)
 {
     public override string Scheme => "smb";
 

@@ -500,8 +500,8 @@ public sealed class AppSettings
     /// the settings. 6: the saved connections menu next to the connection manager. 7: the connection manager's button
     /// has the saved connections itself; the plugins' button in place of the connections menu. 8: icons on the folder
     /// tabs (a plain folder's too) are on. 9: no system terminal button. 10: "show hidden files on FTP" belongs to each
-    /// FTP connection.</summary>
-    public const int CurrentSettingsVersion = 10;
+    /// FTP connection. 11: the update check of the project's GitHub releases, once a day at start.</summary>
+    public const int CurrentSettingsVersion = 12;
 
     /// <summary>Default changes for files written by older versions.</summary>
     public void Upgrade()
@@ -536,6 +536,19 @@ public sealed class AppSettings
                 connection.FtpShowHidden = false;
             }
         }
+        if (SettingsVersion < 11)
+        {
+            // the project's releases checked by default (user's request, 28 November 2026); an address of the user's own stays
+            if (string.IsNullOrWhiteSpace(UpdateCheckUrl))
+            {
+                UpdateCheckUrl = DefaultUpdateCheckUrl;
+                CheckUpdatesOnStart = true; // it could do nothing without an address
+            }
+        }
+        if (SettingsVersion < 12)
+        {
+            AddAssistantButton(); // the assistant's button (user's request, 29 November 2026)
+        }
         FtpShowHidden = null;
         SettingsVersion = CurrentSettingsVersion;
     }
@@ -550,7 +563,7 @@ public sealed class AppSettings
             ButtonBar.Insert(terminal < 0 ? ButtonBar.Count : terminal + 1, ButtonDefinition.InternalTerminal());
         }
         // the plugins' button is placed by AddPluginsMenuButton (version 7), next to the connection manager
-        var missing = ButtonDefinition.WindowsAtTheEnd().Where(b => !Has(b.Command) && b.Command != "nc_PluginsMenu").ToList();
+        var missing = ButtonDefinition.WindowsAtTheEnd().Where(b => !Has(b.Command) && b.Command is not ("nc_PluginsMenu" or "nc_ToggleAssistant")).ToList();
         if (missing.Count > 0)
         {
             if (ButtonBar.Count > 0 && !ButtonBar[^1].IsSeparator)
@@ -575,6 +588,19 @@ public sealed class AppSettings
         }
         var manager = ButtonBar.FindIndex(b => Is(b, "nc_RemoteConnection"));
         ButtonBar.Insert(manager < 0 ? ButtonBar.Count : manager + 1, ButtonDefinition.PluginsMenu());
+    }
+
+    /// <summary>Version 12: the assistant's button after the plugins' (before the settings' without it; at the end without both).</summary>
+    private void AddAssistantButton()
+    {
+        bool Is(ButtonDefinition b, string command) => string.Equals(b.Command, command, StringComparison.OrdinalIgnoreCase);
+        if (ButtonBar.Exists(b => Is(b, "nc_ToggleAssistant")))
+        {
+            return;
+        }
+        var plugins = ButtonBar.FindIndex(b => Is(b, "nc_PluginsMenu"));
+        var settings = ButtonBar.FindIndex(b => Is(b, "nc_Config"));
+        ButtonBar.Insert(plugins >= 0 ? plugins + 1 : settings >= 0 ? settings : ButtonBar.Count, ButtonDefinition.Assistant());
     }
 
     /// <summary>
@@ -1118,6 +1144,88 @@ public sealed class AppSettings
     /// <summary>The lifetime last chosen for an expiring share link (Files > Copy share link...; S3, Azure), in hours.</summary>
     public int ShareLinkLifetimeHours { get; set; } = 24;
 
+    // ---- AI (user's request, 28 November 2026): off until turned on; what is sent is shown before every request
+
+    /// <summary>The AI features are offered (a rename rule in words, explaining a connection error).</summary>
+    public bool AiEnabled { get; set; }
+
+    /// <summary>The service that answers: Claude, Ollama, or an OpenAI-compatible service (OpenAI, Gemini, DeepSeek ...).</summary>
+    public NextCommander.Core.Ai.AiProvider AiProvider { get; set; } = NextCommander.Core.Ai.AiProvider.Claude;
+
+    /// <summary>The Claude model (its key is in the password store, secret <c>ai:claude</c>).</summary>
+    public string AiClaudeModel { get; set; } = NextCommander.Core.Ai.AiModels.DefaultClaudeModel;
+
+    /// <summary>Ollama's address.</summary>
+    public string AiOllamaUrl { get; set; } = NextCommander.Core.Ai.AiModels.DefaultOllamaUrl;
+
+    /// <summary>The Ollama model (a name pulled with "ollama pull").</summary>
+    public string AiOllamaModel { get; set; } = string.Empty;
+
+    /// <summary>The model of each other service, by its id ("openai" → "gpt-..."); Claude's and Ollama's have fields of their own.</summary>
+    public Dictionary<string, string> AiServiceModels { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The address of the "Other (OpenAI-compatible)" service, its API's base (…/v1).</summary>
+    public string AiCustomUrl { get; set; } = string.Empty;
+
+    /// <summary>The model chosen for <paramref name="provider"/>.</summary>
+    public string AiModelFor(NextCommander.Core.Ai.AiProvider provider) => provider switch
+    {
+        NextCommander.Core.Ai.AiProvider.Claude => AiClaudeModel,
+        NextCommander.Core.Ai.AiProvider.Ollama => AiOllamaModel,
+        _ => AiServiceModels.GetValueOrDefault(NextCommander.Core.Ai.AiProviders.Of(provider).Id) ?? string.Empty,
+    };
+
+    public void SetAiModel(NextCommander.Core.Ai.AiProvider provider, string model)
+    {
+        model = model.Trim();
+        switch (provider)
+        {
+            case NextCommander.Core.Ai.AiProvider.Claude:
+                AiClaudeModel = model.Length > 0 ? model : NextCommander.Core.Ai.AiModels.DefaultClaudeModel;
+                break;
+            case NextCommander.Core.Ai.AiProvider.Ollama:
+                AiOllamaModel = model;
+                break;
+            default:
+                AiServiceModels[NextCommander.Core.Ai.AiProviders.Of(provider).Id] = model;
+                break;
+        }
+    }
+
+    /// <summary>The speech-to-text model of <paramref name="provider"/> (empty: the service table's default).</summary>
+    public string AiSpeechModelFor(NextCommander.Core.Ai.AiProvider provider) =>
+        AiServiceModels.GetValueOrDefault(NextCommander.Core.Ai.AiProviders.Of(provider).Id + ":speech") ?? string.Empty;
+
+    public void SetAiSpeechModel(NextCommander.Core.Ai.AiProvider provider, string model) =>
+        AiServiceModels[NextCommander.Core.Ai.AiProviders.Of(provider).Id + ":speech"] = model.Trim();
+
+    /// <summary>The address of <paramref name="provider"/> (Ollama's and the custom one from the settings).</summary>
+    public string AiUrlFor(NextCommander.Core.Ai.AiProvider provider) => provider switch
+    {
+        NextCommander.Core.Ai.AiProvider.Ollama => AiOllamaUrl,
+        NextCommander.Core.Ai.AiProvider.Custom => AiCustomUrl,
+        _ => NextCommander.Core.Ai.AiProviders.Of(provider).BaseUrl,
+    };
+
+    /// <summary>The assistant is offered (its panel, menu item and toolbar button) while the AI features are on.</summary>
+    public bool AiAssistantEnabled { get; set; } = true;
+
+    /// <summary>The assistant's conversations are kept on this computer (assistant/history.json in the settings folder).</summary>
+    public bool AiAssistantKeepsHistory { get; set; } = true;
+
+    /// <summary>The assistant asks before every change to files (default), or only before deleting, moving and overwriting.</summary>
+    public bool AiAssistantAsksEveryChange { get; set; } = true;
+
+    /// <summary>The files a request of the assistant will touch are marked in the panel before it runs.</summary>
+    public bool AiAssistantPreview { get; set; } = true;
+
+    /// <summary>
+    /// API keys typed in the settings window, by service id, on their way to the password store (never in settings.json);
+    /// an empty one: forget the saved key.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Dictionary<string, string> AiApiKeyChanges { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>User entries of the Start menu (Configuration > Change start menu).</summary>
     public List<ButtonDefinition> StartMenu { get; set; } = [];
 
@@ -1228,11 +1336,14 @@ public sealed class AppSettings
     /// <summary>Text files up to this size open in the full text view (selection, highlighting); larger ones in the streaming view.</summary>
     public long ListerMaxTextBytes { get; set; } = 16L * 1024 * 1024;
 
+    /// <summary>The project's own GitHub releases (user's request, 28 November 2026): the default update check address.</summary>
+    public const string DefaultUpdateCheckUrl = "https://api.github.com/repos/nextcommander/NextCommander/releases/latest";
+
     /// <summary>Update check address (manifest JSON or GitHub releases/latest); empty: never checked.</summary>
-    public string UpdateCheckUrl { get; set; } = string.Empty;
+    public string UpdateCheckUrl { get; set; } = DefaultUpdateCheckUrl;
 
     /// <summary>Check <see cref="UpdateCheckUrl"/> once a day at startup.</summary>
-    public bool CheckUpdatesOnStart { get; set; }
+    public bool CheckUpdatesOnStart { get; set; } = true;
 
     /// <summary>Last automatic update check (UTC).</summary>
     public DateTime? LastUpdateCheck { get; set; }

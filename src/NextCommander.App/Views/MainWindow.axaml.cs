@@ -332,6 +332,7 @@ public partial class MainWindow : Window
         _vm.CommandLineHistoryRequested += (_, _) => ShowCommandHistory();
         _vm.TerminalToggleRequested += (_, _) => ToggleTerminalPage();
         WireWorkspaces();
+        WireAssistant();
         _vm.PaneFocusRequested += (_, _) => ActiveView.FocusList();
         _vm.CommandPaletteRequested += (_, _) => OpenCommandPalette();
         _vm.TerminalMaximizeRequested += (_, _) => ToggleTerminalMaximized();
@@ -1491,7 +1492,8 @@ public partial class MainWindow : Window
     private bool RunsInTerminal(string commandLine)
     {
         var text = commandLine.Trim();
-        if (text.Length == 0 || _vm is null || _vm.Commands.IsCommand(text))
+        if (text.Length == 0 || _vm is null || _vm.Commands.IsCommand(text)
+            || (_vm.Ai.Enabled && text.StartsWith('?'))) // "? description": a suggested command, not a shell line
         {
             return false;
         }
@@ -1615,6 +1617,16 @@ public partial class MainWindow : Window
             _terminal.FilesRequested += (_, e) => _ = _vm.OpenSshFilesAsync(e.Connection, e.Folder);
             _terminal.UploadRequested += (_, drop) => _ = _vm.UploadToSshAsync(drop);
             _terminal.Snippets = () => _vm.Settings.TerminalSnippets;
+            _terminal.Ai = _vm.Ai;
+            _terminal.AiDialogs = _vm.Tools.Dialogs;
+            _terminal.RefreshAi();
+            _vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ViewModels.MainWindowViewModel.AiOffered))
+                {
+                    _terminal?.RefreshAi();
+                }
+            };
             _terminal.ProbeFactory = c => new NextCommander.Vfs.Remote.SshServerProbe(c.Clone(), _vm.Remote?.Hooks ?? new NextCommander.Vfs.Remote.RemoteHooks());
             _terminal.EditSnippetsRequested += (_, _) => _ = _vm.EditTerminalSnippetsAsync();
             _terminal.LogFolderRequested += (_, folder) =>

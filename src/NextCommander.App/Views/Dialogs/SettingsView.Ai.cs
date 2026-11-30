@@ -1,0 +1,264 @@
+using Avalonia.Controls;
+using Avalonia.Layout;
+using NextCommander.Core.Ai;
+using NextCommander.Core.Config;
+
+namespace NextCommander.App.Views.Dialogs;
+
+/// <summary>
+/// The AI page (user's requests, 28 and 29 November 2026): on / off with the assistant's options, the service (Claude,
+/// OpenAI, Gemini, DeepSeek, Mistral, Groq, xAI, OpenRouter, Ollama or any OpenAI-compatible address) with its model
+/// (listed from the service or typed), its API key (to the password store, one per service) and address, and a test.
+/// </summary>
+public sealed partial class SettingsView
+{
+    internal const string AiPage = "Operation/AI";
+
+    /// <summary>Whether a service's API key is saved in the password store, by its secret id (set by the main window).</summary>
+    public static Func<string, bool>? AiKeySaved { get; set; }
+
+    /// <summary>Tests the service of the working settings (typed keys: <see cref="AppSettings.AiApiKeyChanges"/>); a message (set by the main window).</summary>
+    public static Func<AppSettings, Task<string>>? TestAi { get; set; }
+
+    /// <summary>The models of the service of the working settings (Get the models; set by the main window).</summary>
+    public static Func<AppSettings, Task<IReadOnlyList<string>>>? ListAiModels { get; set; }
+
+    private static IEnumerable<SettingItem> AiItems()
+    {
+        const string page = AiPage;
+        yield return Bool(page, "AI", "Offer the AI features",
+            "A rename rule described in words (Multi-Rename) and \"Explain\" in a connection's error. Off: nothing is ever sent. Before every request the text that leaves the computer is shown, to send or to cancel.",
+            s => s.AiEnabled, (s, v) => s.AiEnabled = v);
+        // the assistant under the AI features: disabled while they are off (user's request, 29 November 2026)
+        yield return Bool(page, "AI", "Offer the assistant",
+            "A panel at the right (Ctrl+Shift+I, Ctrl+K, its toolbar button) that does what you ask in words; it shows every change in a card first and can undo it.",
+            s => s.AiAssistantEnabled, (s, v) => s.AiAssistantEnabled = v, indent: true);
+        yield return Choice(page, "AI", "Ask before",
+            "When the assistant waits for you before running a change.",
+            [("Every change to files (recommended)", true), ("Only deleting, moving and replacing files", false)],
+            s => s.AiAssistantAsksEveryChange, (s, v) => s.AiAssistantAsksEveryChange = v) with { Indent = true };
+        yield return Bool(page, "AI", "Preview in the panels", "The files a request will touch are marked in the panel before it runs.",
+            s => s.AiAssistantPreview, (s, v) => s.AiAssistantPreview = v, indent: true);
+        yield return Bool(page, "AI", "Keep the conversation history",
+            "The assistant's conversations are kept on this computer (assistant/history.json in the settings folder) and shown by its History button.",
+            s => s.AiAssistantKeepsHistory, (s, v) => s.AiAssistantKeepsHistory = v, indent: true);
+        yield return ServiceItem(page);
+        yield return new SettingItem(page, "Test", "Test the service",
+            "Sends one short fixed question (no file names, no logs) and shows the answer and what it used.", (s, _) =>
+            {
+                var result = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 560, VerticalAlignment = VerticalAlignment.Center, Classes = { "noloc" } };
+                var test = new Button { Content = "Test", VerticalAlignment = VerticalAlignment.Center, IsEnabled = TestAi is not null };
+                test.Click += async (_, _) =>
+                {
+                    test.IsEnabled = false;
+                    result.Text = Core.Localization.Localizer.T("Asking ...");
+                    try
+                    {
+                        result.Text = await TestAi!(s);
+                    }
+                    finally
+                    {
+                        test.IsEnabled = true;
+                    }
+                };
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+                row.Children.AddRange([test, result]);
+                return row;
+            }, (_, _) => { });
+    }
+
+    /// <summary>
+    /// The service and what it needs, in one group whose rows follow the chosen service: the model (typed, or picked from
+    /// the list Get the models reads from the service), the API key (one per service, to the password store; Get a key...
+    /// opens where it is made; none for Ollama, optional for the custom address) and the address (Ollama, custom).
+    /// </summary>
+    private static SettingItem ServiceItem(string page) => new(page, "Service", "Service",
+        "Claude, OpenAI, Gemini, DeepSeek, Mistral, Groq, xAI and OpenRouter need an account and an API key of their own; Ollama runs a model on this computer (nothing leaves it); \"Other\" is any OpenAI-compatible server.",
+        (s, changed) =>
+        {
+            var services = AiProviders.All;
+            var combo = new ComboBox { ItemsSource = services.Select(p => p.Name).ToList(), MinWidth = 300 }; // brand names have no keys: they stay
+            Avalonia.Automation.AutomationProperties.SetName(combo, "Service");
+            var model = new AutoCompleteBox { MinWidth = 300, MaxWidth = 420, MinimumPrefixLength = 0, FilterMode = AutoCompleteFilterMode.Contains, Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(model, "Model");
+            var getModels = new Button { Content = "Get the models", VerticalAlignment = VerticalAlignment.Center, IsEnabled = ListAiModels is not null };
+            var modelStatus = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 420, VerticalAlignment = VerticalAlignment.Center, Classes = { "noloc" } };
+            var key = new TextBox { PasswordChar = '•', MinWidth = 300, MaxWidth = 420 };
+            Avalonia.Automation.AutomationProperties.SetName(key, "API key");
+            var forget = new Button { Content = "Forget", VerticalAlignment = VerticalAlignment.Center };
+            var getKey = new Button { Content = "Get a key...", VerticalAlignment = VerticalAlignment.Center };
+            var address = new TextBox { MinWidth = 300, MaxWidth = 420, Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(address, "Address");
+            var speech = new TextBox { MinWidth = 300, MaxWidth = 420, Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(speech, "Speech model");
+            var keyHint = new TextBlock { FontSize = 12, Opacity = 0.65, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 520 };
+
+            static Control Row(string label, params Control[] controls)
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row.Children.Add(new TextBlock { Text = label, Width = 90, VerticalAlignment = VerticalAlignment.Center });
+                row.Children.AddRange(controls);
+                return row;
+            }
+            var modelRow = Row("Model", model, getModels);
+            var keyRow = Row("API key", key, forget, getKey);
+            var addressRow = Row("Address", address);
+            var speechRow = Row("Speech model", speech);
+            ToolTip.SetTip(speech, "The model that writes down what is said into the assistant's microphone; empty: the one shown.");
+            var loading = false;
+            AiProviderInfo Current() => AiProviders.Of(s.AiProvider);
+
+            void Show()
+            {
+                loading = true;
+                var p = Current();
+                combo.SelectedIndex = services.ToList().FindIndex(x => x.Provider == p.Provider);
+                model.Text = s.AiModelFor(p.Provider);
+                model.ItemsSource = p.Provider == AiProvider.Claude ? AiModels.Claude.Select(m => m.Id).ToList() : null;
+                model.PlaceholderText = p.Provider == AiProvider.Ollama ? "llama3.2" : null;
+                modelStatus.Text = string.Empty;
+                var saved = AiKeySaved?.Invoke(p.SecretId) == true;
+                key.Text = s.AiApiKeyChanges.TryGetValue(p.Id, out var typed) ? typed : null;
+                key.PlaceholderText = Core.Localization.Localizer.T(saved ? "saved (type to change)" : p.NeedsKey ? "Not set" : "Optional");
+                forget.IsEnabled = saved || (typed?.Length ?? 0) > 0;
+                keyRow.IsVisible = p.Provider != AiProvider.Ollama;
+                getKey.IsVisible = p.KeyUrl is not null;
+                keyHint.IsVisible = keyRow.IsVisible;
+                keyHint.Text = p.EnvVar is { } env
+                    ? Core.Localization.Localizer.T($"Kept in the password store. Empty: the {env} environment variable, when it is set.")
+                    : Core.Localization.Localizer.T("Kept in the password store.");
+                addressRow.IsVisible = p.Provider is AiProvider.Ollama or AiProvider.Custom;
+                speechRow.IsVisible = p.Speech == AiSpeechMode.Transcriptions;
+                speech.Text = s.AiSpeechModelFor(p.Provider);
+                speech.PlaceholderText = p.SpeechModel;
+                address.Text = s.AiUrlFor(p.Provider);
+                address.PlaceholderText = p.Provider == AiProvider.Ollama ? AiModels.DefaultOllamaUrl : "http://localhost:1234/v1";
+                loading = false;
+            }
+            combo.SelectionChanged += (_, _) =>
+            {
+                if (loading || combo.SelectedIndex < 0)
+                {
+                    return;
+                }
+                s.AiProvider = services[combo.SelectedIndex].Provider;
+                Show();
+                changed();
+            };
+            model.TextChanged += (_, _) =>
+            {
+                if (!loading && !string.Equals(model.Text?.Trim() ?? string.Empty, s.AiModelFor(Current().Provider), StringComparison.Ordinal))
+                {
+                    s.SetAiModel(Current().Provider, model.Text ?? string.Empty);
+                    changed();
+                }
+            };
+            speech.TextChanged += (_, _) =>
+            {
+                if (!loading && Current().Speech == AiSpeechMode.Transcriptions
+                    && !string.Equals(speech.Text?.Trim() ?? string.Empty, s.AiSpeechModelFor(Current().Provider), StringComparison.Ordinal))
+                {
+                    s.SetAiSpeechModel(Current().Provider, speech.Text ?? string.Empty);
+                    changed();
+                }
+            };
+            address.TextChanged += (_, _) =>
+            {
+                // TextChanged may come after Show() filled the box: only a typed change of Ollama's / the custom address
+                if (loading || Current().Provider is not (AiProvider.Ollama or AiProvider.Custom)
+                    || string.Equals(address.Text?.Trim() ?? string.Empty, s.AiUrlFor(Current().Provider), StringComparison.Ordinal))
+                {
+                    return;
+                }
+                if (Current().Provider == AiProvider.Ollama)
+                {
+                    s.AiOllamaUrl = string.IsNullOrWhiteSpace(address.Text) ? AiModels.DefaultOllamaUrl : address.Text.Trim();
+                }
+                else
+                {
+                    s.AiCustomUrl = address.Text?.Trim() ?? string.Empty;
+                }
+                changed();
+            };
+            key.TextChanged += (_, _) =>
+            {
+                var id = Current().Id;
+                var typed = s.AiApiKeyChanges.TryGetValue(id, out var t) ? t : null;
+                if (loading || string.Equals(key.Text ?? string.Empty, typed ?? string.Empty, StringComparison.Ordinal))
+                {
+                    return; // filled by Show() (TextChanged may come late)
+                }
+                if (string.IsNullOrEmpty(key.Text))
+                {
+                    s.AiApiKeyChanges.Remove(id);
+                }
+                else
+                {
+                    s.AiApiKeyChanges[id] = key.Text.Trim();
+                }
+                forget.IsEnabled = true;
+                changed();
+            };
+            forget.Click += (_, _) =>
+            {
+                loading = true;
+                key.Text = null;
+                loading = false;
+                s.AiApiKeyChanges[Current().Id] = string.Empty; // removed from the store with Apply / OK
+                key.PlaceholderText = Core.Localization.Localizer.T(Current().NeedsKey ? "Not set" : "Optional");
+                forget.IsEnabled = false;
+                changed();
+            };
+            getKey.Click += (_, _) =>
+            {
+                if (Current().KeyUrl is { } url)
+                {
+                    OpenUrl?.Invoke(url);
+                }
+            };
+            getModels.Click += async (_, _) =>
+            {
+                if (ListAiModels is not { } list)
+                {
+                    return;
+                }
+                getModels.IsEnabled = false;
+                modelStatus.Text = Core.Localization.Localizer.T("Asking ...");
+                try
+                {
+                    var models = await list(s);
+                    model.ItemsSource = models;
+                    modelStatus.Text = models.Count == 0
+                        ? Core.Localization.Localizer.T("The service listed no models.")
+                        : Core.Localization.Localizer.T($"{models.Count} models: pick one or type a name.");
+                    if (models.Count > 0)
+                    {
+                        model.Focus();
+                        model.IsDropDownOpen = true;
+                    }
+                }
+                catch (AiException ex)
+                {
+                    modelStatus.Text = "✗ " + ex.Message;
+                }
+                finally
+                {
+                    getModels.IsEnabled = true;
+                }
+            };
+            Show();
+            var panel = new StackPanel { Spacing = 8 };
+            panel.Children.AddRange([combo, modelRow, modelStatus, keyRow, keyHint, addressRow, speechRow]);
+            return panel;
+        },
+        (from, to) =>
+        {
+            to.AiProvider = from.AiProvider;
+            to.AiClaudeModel = from.AiClaudeModel;
+            to.AiOllamaModel = from.AiOllamaModel;
+            to.AiOllamaUrl = from.AiOllamaUrl;
+            to.AiCustomUrl = from.AiCustomUrl;
+            to.AiServiceModels = new Dictionary<string, string>(from.AiServiceModels, StringComparer.OrdinalIgnoreCase);
+            to.AiApiKeyChanges = new Dictionary<string, string>(from.AiApiKeyChanges, StringComparer.OrdinalIgnoreCase);
+        });
+}

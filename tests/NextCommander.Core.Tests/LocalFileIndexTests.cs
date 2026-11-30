@@ -171,6 +171,32 @@ public sealed class LocalFileIndexTests : IDisposable
     }
 
     [Fact]
+    public async Task Exit_leaves_unread_changes_to_the_next_start()
+    {
+        MakeTree();
+        var limit = LocalFileIndex.ExitFlushLimit;
+        try
+        {
+            LocalFileIndex.ExitFlushLimit = TimeSpan.Zero; // no time to read on exit
+            using (var first = new LocalFileIndex([Root], IndexFile, ["node_modules"]) { WatchDelay = TimeSpan.FromHours(1) })
+            {
+                await first.StartAsync();
+                Directory.CreateDirectory(Path.Combine(Root, "Yeni ağaç", "a", "b"));
+                _dir.Write(Path.Combine("kök", "Yeni ağaç", "a", "b", "son.txt"), "s");
+                await WaitAsync(() => first.PendingCount > 0); // reported, not read (the timer waits an hour)
+                Assert.Empty(first.Query(Root, ["son.txt"]));
+            }
+            using var second = Create();
+            await second.StartAsync();
+            Assert.Single(second.Query(Root, ["son.txt"]));
+        }
+        finally
+        {
+            LocalFileIndex.ExitFlushLimit = limit;
+        }
+    }
+
+    [Fact]
     public async Task Follows_changes_while_running()
     {
         MakeTree();

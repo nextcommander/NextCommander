@@ -1,0 +1,161 @@
+using NextCommander.Core.Ai;
+using NextCommander.Core.Config;
+
+namespace NextCommander.App.Services;
+
+/// <summary>
+/// The AI features' one way out (user's requests, 28 and 29 November 2026): the service of the settings (Claude, Ollama or an OpenAI-compatible one),
+/// the exact text shown before it leaves the computer (Send / Cancel), errors as messages. Off: nothing is offered.
+/// </summary>
+public sealed class AiService(AppSettings settings, IDialogService dialogs)
+{
+    /// <summary>The Claude API key in the password store (the other services: <see cref="AiProviderInfo.SecretId"/>).</summary>
+    public const string ClaudeKeySecretId = "ai:claude";
+
+    /// <summary>Reads a saved key (by secret id) when it is first needed (the password store may ask for its master password then).</summary>
+    public Func<string, Task<string?>>? LoadKey { get; set; }
+
+    /// <summary>Tests: the client to use instead of the one of the settings.</summary>
+    public Func<IAiClient>? ClientOverride { get; set; }
+
+    /// <summary>The main window's service, for windows opened without it (the language editor).</summary>
+    public static AiService? Shared { get; set; }
+
+    /// <summary>The features are offered.</summary>
+    public bool Enabled => settings.AiEnabled;
+
+    private static HttpClient? s_http;
+    private static int s_httpProxyVersion;
+
+    /// <summary>One client with the program's proxy (made again when it changes); answers may take a while.</summary>
+    private static HttpClient Http()
+    {
+        if (s_http is null || s_httpProxyVersion != Core.Net.WebProxyConfig.Version)
+        {
+            s_httpProxyVersion = Core.Net.WebProxyConfig.Version;
+            s_http = new HttpClient(Core.Net.WebProxyConfig.CreateHandler()) { Timeout = TimeSpan.FromMinutes(3) };
+        }
+        return s_http;
+    }
+
+    /// <summary>
+    /// The client of <paramref name="from"/> (the settings in use, or the settings window's copy with typed keys): Claude,
+    /// Ollama or an OpenAI-compatible service with its key (typed, saved, or from its environment variable).
+    /// </summary>
+    public async Task<IAiClient> ClientAsync(AppSettings? from = null)
+    {
+        if (ClientOverride is { } fake)
+        {
+            return fake();
+        }
+        var s = from ?? settings;
+        var provider = AiProviders.Of(s.AiProvider);
+        var model = s.AiModelFor(provider.Provider).Trim();
+        if (provider.Provider == AiProvider.Ollama)
+        {
+            return new OllamaAiClient(s.AiOllamaUrl, model, Http());
+        }
+        var key = await KeyAsync(s, provider).ConfigureAwait(true);
+        if (string.IsNullOrWhiteSpace(key) && provider.NeedsKey)
+        {
+            throw new AiException(provider.EnvVar is { } env
+                ? $"No {provider.Name} API key: Configuration > Operation > AI (or the {env} environment variable)."
+                : $"No {provider.Name} API key: Configuration > Operation > AI.");
+        }
+        if (provider.Provider == AiProvider.Claude)
+        {
+            return new ClaudeAiClient(key!.Trim(), model, Http());
+        }
+        var url = s.AiUrlFor(provider.Provider).Trim();
+        if (url.Length == 0)
+        {
+            throw new AiException("Other (OpenAI-compatible): no address. Configuration > Operation > AI: the API's address, for example http://localhost:1234/v1.");
+        }
+        return new OpenAiCompatibleClient(provider, url, key, model, Http()) { SpeechModel = s.AiSpeechModelFor(provider.Provider) };
+    }
+
+    /// <summary>A service's key: the one typed in the settings window, else the saved one, else its environment variable.</summary>
+    private async Task<string?> KeyAsync(AppSettings s, AiProviderInfo provider)
+    {
+        if (s.AiApiKeyChanges.TryGetValue(provider.Id, out var typed) && typed.Length > 0)
+        {
+            return typed;
+        }
+        var saved = LoadKey is { } load ? await load(provider.SecretId).ConfigureAwait(true) : null;
+        return !string.IsNullOrWhiteSpace(saved) ? saved
+            : provider.EnvVar is { } env ? Environment.GetEnvironmentVariable(env) : null;
+    }
+
+    /// <summary>The service of the settings turns speech into text (the assistant's microphone is offered).</summary>
+    public bool CanTranscribe => ClientOverride is { } fake ? fake() is IAiTranscriber { CanTranscribe: true } : AiProviders.Of(settings.AiProvider).Speech != AiSpeechMode.None;
+
+    /// <summary>
+    /// The words of a recording (user's request, 29 November 2026): asks first, as the recording leaves the computer
+    /// (how long it is and where it goes); null when cancelled or failed (the failure is shown).
+    /// </summary>
+    public async Task<string?> TranscribeAsync(byte[] wav, TimeSpan length, string? language)
+    {
+        try
+        {
+            var client = await ClientAsync().ConfigureAwait(true);
+            if (client is not IAiTranscriber { CanTranscribe: true } transcriber)
+            {
+                throw new AiException($"{AiProviders.Of(settings.AiProvider).Name} does not turn speech into text: choose OpenAI, Gemini, Groq, Mistral or an OpenAI-compatible server in Configuration > Operation > AI.");
+            }
+            var seconds = Math.Max(1, (int)Math.Round(length.TotalSeconds));
+            if (!await dialogs.ConfirmAsync("Speech to text",
+                Core.Localization.Localizer.T($"The recording ({seconds} s) goes to {client.Description} to be written down. Nothing else is sent."), "Send").ConfigureAwait(true))
+            {
+                return null;
+            }
+            return await transcriber.TranscribeAsync(wav, language, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (AiException ex)
+        {
+            await dialogs.ShowMessageAsync("AI", ex.Message).ConfigureAwait(true);
+            return null;
+        }
+    }
+
+    /// <summary>The settings window's Get the models: the models of the service of <paramref name="working"/>.</summary>
+    public async Task<IReadOnlyList<string>> ListModelsAsync(AppSettings working) =>
+        await (await ClientAsync(working).ConfigureAwait(true)).ListModelsAsync(CancellationToken.None).ConfigureAwait(true);
+
+    /// <summary>
+    /// Shows what leaves the computer, sends it when the user agrees and returns the answer; null when cancelled or
+    /// failed (the failure is shown).
+    /// </summary>
+    public async Task<AiAnswer?> AskAsync(AiRequest request, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var client = await ClientAsync().ConfigureAwait(true);
+            if (!await dialogs.ConfirmAiSendAsync(client.Description, request.User).ConfigureAwait(true))
+            {
+                return null;
+            }
+            return await client.AskAsync(request, cancellationToken).ConfigureAwait(true);
+        }
+        catch (AiException ex)
+        {
+            await dialogs.ShowMessageAsync("AI", ex.Message).ConfigureAwait(true);
+            return null;
+        }
+    }
+
+    /// <summary>The settings window's Test: one short fixed question to the service of <paramref name="working"/>.</summary>
+    public async Task<string> TestAsync(AppSettings working)
+    {
+        try
+        {
+            var client = await ClientAsync(working).ConfigureAwait(true);
+            var answer = await client.AskAsync(new AiRequest("Answer with one short sentence.", "Say that the connection works.", MaxTokens: 200), CancellationToken.None)
+                .ConfigureAwait(true);
+            return "✓ " + answer.Text.Trim() + "\n" + answer.UsageText;
+        }
+        catch (AiException ex)
+        {
+            return "✗ " + ex.Message;
+        }
+    }
+}

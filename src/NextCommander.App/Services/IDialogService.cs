@@ -61,6 +61,18 @@ public interface IDialogService
 
     Task<bool> ConfirmAsync(string title, string message, string okText = "OK");
 
+    /// <summary>A message with several buttons: the index of the one clicked (-1: closed).</summary>
+    Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons);
+
+    /// <summary>Before an AI request: the exact text that leaves the computer and where it goes; true: Send.</summary>
+    Task<bool> ConfirmAiSendAsync(string destination, string text);
+
+    /// <summary>An AI's answer with what it used.</summary>
+    Task ShowAiAnswerAsync(string title, NextCommander.Core.Ai.AiAnswer answer);
+
+    /// <summary>A suggested command, editable, with what it does; returns the command to use (put on the command line or typed), null: cancelled.</summary>
+    Task<string?> ChooseAiCommandAsync(string command, string explanation, NextCommander.Core.Ai.AiAnswer answer, string useText);
+
     /// <summary>Text input. <paramref name="selectBaseName"/> selects the name without extension.</summary>
     Task<string?> PromptAsync(string title, string message, string initialText, bool selectBaseName = false);
 

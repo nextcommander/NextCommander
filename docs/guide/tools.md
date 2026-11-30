@@ -43,6 +43,11 @@ Lister shows a file without changing it. The number keys switch between its view
 - **N / P** go to the next / previous file of the panel (only the selected files, if there are any).
 - **W** turns word wrap on and off; Ctrl+mouse wheel changes the font size.
 - **F4** edits the file, **F2** reloads it. Lister also reloads by itself when the file changes.
+- **AI** (right-click menu, while the AI features are on, Configuration > Operation > AI): *Summarize*, *Translate*
+  (into the program's language) and *Ask about this file...* send the file's name and its text (of a PDF or an Office
+  document its text, not its bytes; at most 60,000 characters, 20,000 for a translation); for a picture *Describe the
+  picture* sends it (at most 1568 pixels on its longer side) and gives what it shows and the text in it, and *Ask about
+  this file...* asks about it. What goes is shown first, to send or to cancel; the answer opens in a window to copy.
 - **Previews** of HTML and Markdown do not load pictures from the internet; links open in your browser.
 - **Documents** open in the preview (also in the Quick View panel, Ctrl+Q):
   - **PDF:** the pages one below the other; only the pages near the view are drawn, so big PDFs open at once.
@@ -163,6 +168,10 @@ F4 opens the built-in text editor; Shift+F4 creates a new file.
   - **Feed to panel** shows all results in a panel, where you can copy, move or delete them like normal files.
 - **Saved searches:** save a search and run it again later.
 - With the [file index](#file-index) on, name searches answer almost at once.
+- **Describe the search (AI)**, while the AI features are on (Configuration > Operation > AI): type the search in
+  words ("PDFs over 100 MB changed in the last 7 days") and press *Fill in*. Only the description and today's date
+  are sent (shown first, to send or to cancel; no folder names); the answer fills in the form, the folders to search
+  stay, and the search starts only when you start it.
 
 *Commands > Find files in separate process...* (Alt+Shift+F7) runs a search in its own window while you keep
 working.
@@ -183,6 +192,10 @@ Renames many files at once. The list shows the old and new names live as you typ
 - Names that would clash, already exist or are invalid are marked and skipped.
 - A `/` in the new name moves the file into that subfolder.
 - **Undo** reverts the last renaming. Settings can be saved and loaded.
+- **Describe the rule (AI)**, while the AI features are on (Configuration > Operation > AI): type the rule in words
+  ("date first, spaces to underscores, add a counter") and press *Fill in*. The text that would be sent (your rule and
+  the first 20 names with their dates) is shown first, to send or to cancel; the answer fills in the options above,
+  and the preview shows what they do before anything is renamed.
 
 ## Synchronize directories
 
@@ -222,6 +235,11 @@ comparison stays open; the tab's `×`, the `×` at its top right or Esc close it
 - Below, the plan tells how much goes to each side and how much is deleted. **Synchronize** shows a summary first
   (with the choice to send deleted files to the Recycle Bin), runs the operations and compares again; the files
   made identical are then shown.
+- While the AI features are on (Configuration > Operation > AI), the summary has **Sum up the risks (AI)**: what can
+  lose data is counted by the program (files deleted, for good or to the Recycle Bin; newer files replaced by older
+  ones; copies less than half the size of the file they replace; same time but other contents) and sent with
+  relative paths, sizes and dates (shown first, to send or to cancel); the answer says in plain words what to look
+  at before *Start*.
 
 ## Compare by content
 
@@ -262,6 +280,8 @@ two panels.
 - **Compare** (F5) reads the files again when nothing is unsaved, otherwise compares the texts as they are now.
 - The *⋯* menu saves the differences as a **patch** (a unified diff: the left file the old one, the right one the
   new one) or as an **HTML report** (side by side, the changed characters marked).
+- While the AI features are on, the *⋯* menu's **Explain the differences (AI)** sends the differences as a patch with
+  the two file names (shown first, to send or to cancel) and says in plain words what changed and why it matters.
 - The status line shows the number of lines of both files, the caret's line and column, the language and the
   encoding. Esc closes the window (or the search).
 - **Binary files** are shown as hex dumps side by side: 16 bytes a row at the same offset on both sides, the differing
@@ -317,6 +337,10 @@ panels while it stays open; its ✕, its tab's × or Esc closes it. **Go to file
 - Mark files by hand, or with **Smart mark**: keep the newest, oldest, shortest path or longest path in each group,
   and so on. Every file shows *Keep* or *Remove*. Rules always leave at least one copy of each file; you are warned
   if you marked all copies of a group yourself.
+- While the AI features are on, **Smart mark** also has **Mark the copies in build output or caches (AI)...**: the
+  folders holding duplicates (with how many copies and how much) are sent (shown first); the copies inside the folders
+  the AI takes for build output or caches are marked, one copy of every group always stays, and a window lists those
+  folders with the reasons. Nothing is deleted until you delete it.
 - Then **Move to trash**, **Delete permanently**, **Move to folder**, or **Feed to panel**.
 
 ## Folder sizes
@@ -345,6 +369,10 @@ panel is next to it, *Folder...* scans another folder (chosen in the folder tree
 - **The map** (bottom): every file is a rectangle in the color of its type, sized by how big it is; folders large
   enough have a strip with their name and size. Click a rectangle to find it in the tree; a double click zooms into
   its folder, *Up to ...* goes back. The tooltip and the footer show the item under the pointer.
+- **Find build output and caches (AI)**, while the AI features are on: the largest folders of the folder shown (paths
+  relative to it, sizes, file counts, dates) are sent (shown first, to send or to cancel). The folders the AI takes for
+  build output, caches, temporary files, logs or downloaded packages are listed under the action bar with the reason
+  and highlighted in the map; a click selects one. Deleting stays yours (*Move to trash*, asked first).
 
 ## Checksums
 
@@ -437,6 +465,10 @@ instead; while it has the focus there, Ctrl+` hides it (the shell keeps running)
 - **Snippets ▾** lists your saved commands: a click types one into the active tab (with Enter, or left on the line
   to finish when *Press Enter after it* is off; with *Type in all* into every checked tab). *Edit saved commands...*
   opens the list on the *Misc.* page of the Configuration window (name in the menu, command, Enter).
+- **AI ▾** (while the AI features are on): *Suggest a command...* asks for a command for the tab's shell from your
+  description (shown first; no paths) and types the one you accept into the tab without Enter, for you to check and
+  run; *Explain the output* sends the end of the tab's output (shown first) and says what the last error means and
+  what to try.
 - **Monitor** (an SSH tab) shows a bar with its server's CPU, memory and root disk use, the network rates, the load
   and the uptime, read every 3 seconds over a second SSH connection with the session's login (Linux servers: it reads
   /proc; others say there are no counters). Each SSH tab has its own; the bar follows the active tab.
