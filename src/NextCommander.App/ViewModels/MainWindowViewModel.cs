@@ -473,14 +473,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     };
 
     /// <summary>Whether the active panel has files or folders selected (marked ones, or the one under the cursor that is not [..]).</summary>
-    public bool HasSelection => ActivePanel.GetSelectedEntries().Count > 0;
+    /// <remarks>The cursor on a file is enough; only on [..] are the marks looked for (no list made).</remarks>
+    public bool HasSelection => ActivePanel.CursorItem?.Entry is not null || ActivePanel.Items.Any(i => i.IsMarked && i.Entry is not null);
 
     private bool CanRunCommand(string? commandLine) =>
         commandLine is null || !SelectionCommands.Contains(commandLine.Split(' ', 2)[0]) || HasSelection;
 
-    /// <summary>The cursor, the marks or the active panel changed: menu items that need a selection are enabled again or disabled.</summary>
+    private bool? _hadSelection;
+
+    /// <summary>
+    /// The cursor, the marks or the active panel changed: menu items that need a selection are enabled again or disabled.
+    /// Only when "has a selection" really changes: every cursor move asked each of the ~200 bound menu items again.
+    /// </summary>
     private void SelectionMayHaveChanged()
     {
+        var now = HasSelection;
+        if (now == _hadSelection)
+        {
+            return;
+        }
+        _hadSelection = now;
         RunCommandCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(HasSelection));
     }

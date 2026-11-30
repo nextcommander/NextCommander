@@ -70,7 +70,22 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private IReadOnlyList<BreadcrumbSegment> _breadcrumbs = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BriefItems), nameof(ThumbnailItems))]
     private IReadOnlyList<FileItemViewModel> _items = [];
+
+    /// <summary>
+    /// The rows for the brief view, only while it is shown: the hidden drawn views subscribed to every row of every
+    /// new list and drew again on every change.
+    /// </summary>
+    public IReadOnlyList<FileItemViewModel>? BriefItems => IsBrief ? Items : null;
+
+    /// <summary>The full view's rows: the same object all the time, its contents follow <see cref="Items"/>.</summary>
+    public RowList GridItems { get; } = new();
+
+    partial void OnItemsChanged(IReadOnlyList<FileItemViewModel> value) => GridItems.Show(value);
+
+    /// <summary>The rows for the thumbnail view, only while it is shown (see <see cref="BriefItems"/>).</summary>
+    public IReadOnlyList<FileItemViewModel>? ThumbnailItems => IsThumbnails ? Items : null;
 
     [ObservableProperty]
     private FileItemViewModel? _cursorItem;
@@ -145,6 +160,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsBrief))]
     [NotifyPropertyChangedFor(nameof(IsFull))]
     [NotifyPropertyChangedFor(nameof(IsThumbnails))]
+    [NotifyPropertyChangedFor(nameof(BriefItems), nameof(ThumbnailItems))]
     private PanelViewMode _viewMode;
 
     /// <summary>Title of a virtual list ("Branch view", "List: x.txt"); null for a normal directory.</summary>
@@ -1804,7 +1820,16 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Re-applies visibility, colors and formatting settings.</summary>
-    public void Reapply() => RebuildItems(CursorItem?.FullName, MarkedNames(), CursorItem is null ? 0 : IndexOf(CursorItem));
+    public void Reapply()
+    {
+        if (_suspended && CurrentPath is not null && !IsVirtual)
+        {
+            // a hidden tab: built when it is shown again (ResumeAsync refreshes it); a tag or a theme change built every
+            // open tab of both sides
+            return;
+        }
+        RebuildItems(CursorItem?.FullName, MarkedNames(), CursorItem is null ? 0 : IndexOf(CursorItem));
+    }
 
     private HashSet<string> MarkedNames()
     {
@@ -1857,12 +1882,14 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var tagFilter = TagFilter;
         var tags = Tags;
         var ignored = IgnoreMatcher();
-        var visible = _entries.Where(e => (showHidden || !e.IsHidden) && (showSystem || !e.IsSystem) && (ignored is null || !ignored(e))
+        // sorted first (kept while the entries and the order stay), then filtered: a filter, a tag or a mark does not
+        // sort the folder again
+        var visible = SortedEntries().Where(e => (showHidden || !e.IsHidden) && (showSystem || !e.IsSystem) && (ignored is null || !ignored(e))
             && (filter is null || filter.IsMatch(DisplayNameOf(e))) && (hiddenNames is null || !hiddenNames.Contains(e.Name))
             && (typeFilter is null || e.IsDirectory || typeFilter.MatchesFile(e.Name))
             && (onlySelected is null || onlySelected.Contains(DisplayNameOf(e)))
             && (tagFilter is null || (tags is not null && tags.TagsOf(e.Path).Contains(tagFilter, StringComparer.OrdinalIgnoreCase))));
-        var sorted = Sort(visible);
+        var sorted = visible;
 
         var options = DisplayOptions.From(_settings);
         var colorize = BuildColorizer();
@@ -2034,6 +2061,36 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var name = entry.Name;
         var dot = name.LastIndexOf('.');
         return dot <= 0 || dot == name.Length - 1 ? default : name.AsSpan(dot + 1);
+    }
+
+    /// <summary>What the kept order was sorted for (null: nothing kept).</summary>
+    private (List<VfsEntry> Entries, SortColumn Column, bool Descending, SortMethod Method, bool DirectoriesByName,
+        Dictionary<VfsEntry, string>? Names, VfsPath? Path)? _sortedFor;
+
+    private List<VfsEntry> _sorted = [];
+
+    /// <summary>
+    /// <see cref="_entries"/> in the panel's order, sorted again only when the entries or the order changed. Not kept
+    /// for a custom column: its values arrive later and are not part of the key.
+    /// </summary>
+    private List<VfsEntry> SortedEntries()
+    {
+        if (_panelSettings.SortField is not null)
+        {
+            _sortedFor = null;
+            return [.. Sort(_entries)];
+        }
+        var key = (_entries, _panelSettings.SortColumn, _panelSettings.SortDescending, _settings.SortMethod,
+            _settings.SortDirectoriesByNameOnly, _virtualNames, CurrentPath);
+        if (_sortedFor is { } kept && ReferenceEquals(kept.Entries, key._entries) && kept.Column == key.SortColumn
+            && kept.Descending == key.SortDescending && kept.Method == key.SortMethod && kept.DirectoriesByName == key.SortDirectoriesByNameOnly
+            && ReferenceEquals(kept.Names, key._virtualNames) && kept.Path == key.CurrentPath)
+        {
+            return _sorted;
+        }
+        _sorted = [.. Sort(_entries)];
+        _sortedFor = key;
+        return _sorted;
     }
 
     private IEnumerable<VfsEntry> Sort(IEnumerable<VfsEntry> entries)
@@ -2427,20 +2484,32 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var targets = Items.Where(i => i.Entry is { IsDirectory: true, IsLink: false }).ToList();
         _ = Task.Run(async () =>
         {
+            // the footer counted again at most every 250 ms (it goes through every row), not after each folder
+            var lastStatus = Environment.TickCount64;
             foreach (var item in targets)
             {
                 if (cts.IsCancellationRequested)
                 {
                     return;
                 }
-                await Dispatcher.UIThread.InvokeAsync(() => CalculateDirectorySizeAsync(item, cts.Token));
+                await Dispatcher.UIThread.InvokeAsync(() => CalculateDirectorySizeAsync(item, cts.Token, updateStatus: false));
+                if (Environment.TickCount64 - lastStatus >= 250)
+                {
+                    lastStatus = Environment.TickCount64;
+                    await Dispatcher.UIThread.InvokeAsync(UpdateStatus);
+                }
+            }
+            if (!cts.IsCancellationRequested)
+            {
+                await Dispatcher.UIThread.InvokeAsync(UpdateStatus);
             }
         });
     }
 
     private static readonly Lazy<NextCommander.Core.Search.EverythingIndex> s_everything = new(() => new NextCommander.Core.Search.EverythingIndex());
 
-    public async Task CalculateDirectorySizeAsync(FileItemViewModel item, CancellationToken cancellationToken)
+    /// <param name="updateStatus">False when the caller counts the footer again itself (many folders in a row).</param>
+    public async Task CalculateDirectorySizeAsync(FileItemViewModel item, CancellationToken cancellationToken, bool updateStatus = true)
     {
         if (item.Entry is not { IsDirectory: true } entry)
         {
@@ -2450,7 +2519,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         long total = 0;
         try
         {
-            if (entry.Path.IsLocal && _settings.FolderSizeFromEverything && NextCommander.Core.Search.FileIndexes.Local?.FolderSize(entry.Path.Path) is { } own)
+            // the own index walks the folder's whole subtree: on a worker thread (a drive root held the window)
+            if (entry.Path.IsLocal && _settings.FolderSizeFromEverything && NextCommander.Core.Search.FileIndexes.Local is { } index
+                && await Task.Run(() => index.FolderSize(entry.Path.Path), cancellationToken) is { } own)
             {
                 total = own; // the application's own index: instant
             }
@@ -2493,7 +2564,10 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
         item.DirectorySize = total;
         _directorySizes[entry.Name] = total;
-        UpdateStatus();
+        if (updateStatus)
+        {
+            UpdateStatus();
+        }
     }
 
     private static async Task<long> SumAsync(IFileSystemProvider provider, VfsPath dir, CancellationToken ct)

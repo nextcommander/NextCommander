@@ -257,6 +257,36 @@ public sealed class Phase2Tests : IDisposable
         Assert.Equal(6, vm.Left.Items.Count);
     }
 
+    /// <summary>A big list is filtered after a pause in the typing, not for every key; Enter applies it at once.</summary>
+    [AvaloniaFact]
+    public async Task QuickFilter_on_a_big_list_waits_for_a_pause_in_the_typing()
+    {
+        var mem = new MemoryProvider();
+        for (var i = 0; i < FilePanelView.QuickFilterDelayFrom + 500; i++)
+        {
+            mem.Add("/big", i % 10 == 0 ? $"report{i}.log" : $"file{i}.dat", size: i);
+        }
+        var (w, vm) = await _fx.OpenAsync(mem);
+        Assert.True(await vm.Left.NavigateAsync(VfsPath.Create("mem", "host", "/big")));
+        var all = vm.Left.Items.Count;
+        Press(w, Key.S, RawInputModifiers.Control);
+        await SettleAsync(2);
+        w.KeyTextInput("rep");
+        Assert.Equal(all, vm.Left.Items.Count); // not yet: the typing goes on
+        Press(w, Key.Enter);
+        Assert.Equal("rep", vm.Left.Filter);
+        Assert.Equal(1 + 250, vm.Left.Items.Count); // [..] and the reports
+
+        Press(w, Key.S, RawInputModifiers.Control);
+        await SettleAsync(2);
+        Press(w, Key.Back);
+        Press(w, Key.Back);
+        Press(w, Key.Back);
+        await WaitUntilAsync(() => vm.Left.Filter is null);
+        Assert.Equal(all, vm.Left.Items.Count);
+        Press(w, Key.Escape);
+    }
+
     // ------------------------------------------------------------------ branch view, LOADLIST, sync
 
     [AvaloniaFact]
