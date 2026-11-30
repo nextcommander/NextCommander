@@ -271,6 +271,48 @@ public sealed class SettingsStore
         return new AppSettings();
     }
 
+    /// <summary>
+    /// <see cref="AppSettings.SingleInstance"/> of the settings file without reading the rest: the check before the
+    /// window starts (the whole file is read once the program starts). The default when the file is missing, or damaged
+    /// before the setting, as <see cref="Load"/> gives then.
+    /// </summary>
+    public bool PeekSingleInstance()
+    {
+        var fallback = new AppSettings().SingleInstance;
+        try
+        {
+            if (!File.Exists(FilePath))
+            {
+                return fallback;
+            }
+            var reader = new Utf8JsonReader(File.ReadAllBytes(FilePath), new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+            {
+                return fallback;
+            }
+            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+            {
+                var name = reader.ValueTextEquals(nameof(AppSettings.SingleInstance));
+                reader.Read();
+                if (name)
+                {
+                    return reader.TokenType switch
+                    {
+                        JsonTokenType.True => true,
+                        JsonTokenType.False => false,
+                        _ => fallback,
+                    };
+                }
+                reader.Skip(); // a value of another setting (objects and lists whole)
+            }
+            return fallback;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return fallback;
+        }
+    }
+
     /// <summary>Reads a settings file, converting what earlier versions wrote.</summary>
     private AppSettings Read(string path)
     {
