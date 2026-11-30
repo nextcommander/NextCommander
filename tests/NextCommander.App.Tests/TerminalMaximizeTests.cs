@@ -119,11 +119,11 @@ public sealed class TerminalMaximizeTests : IDisposable
         var bar = w.GetVisualDescendants().OfType<NextCommander.App.Controls.ButtonBarControl>().Single(b => !b.IsVertical);
         var commands = bar.GetVisualDescendants().OfType<Button>().Select(b => (b.Tag as Core.Config.ButtonDefinition)?.Command).ToList();
         // the internal terminal only (the system terminal's button left the default bar); the connection manager, the
-        // plugins and the settings at the end
+        // plugins, the assistant and the settings at the end
         Assert.DoesNotContain("nc_ExecuteTerminal", commands);
         Assert.Equal(commands.IndexOf("nc_SwitchHidSys") + 1, commands.IndexOf("nc_MaximizeTerminal"));
-        Assert.Equal(["nc_RemoteConnection", "nc_PluginsMenu", "nc_Config"], commands[^3..]);
-        Assert.True(vm.Settings.ButtonBar[^4].IsSeparator);
+        Assert.Equal(["nc_RemoteConnection", "nc_PluginsMenu", "nc_ToggleAssistant", "nc_Config"], commands[^4..]);
+        Assert.True(vm.Settings.ButtonBar[^5].IsSeparator);
 
         var button = bar.GetVisualDescendants().OfType<Button>().Single(b => (b.Tag as Core.Config.ButtonDefinition)?.Command == "nc_MaximizeTerminal");
         button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
