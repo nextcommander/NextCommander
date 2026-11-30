@@ -36,12 +36,35 @@ internal static class Program
         }
         finally
         {
+            ReleasePrimary();
+        }
+    }
+
+    /// <summary>
+    /// Gives up being the primary instance: a start from now on opens its own window instead of waiting for this one.
+    /// Called when the main window has closed, before the slower clean-up of the exit (user's report, 30 November 2026:
+    /// a process still saving its file index held the lock, and the next start waited up to 10 s for it to answer).
+    /// On the thread that took the mutex (the UI thread is the main thread).
+    /// </summary>
+    internal static void ReleasePrimary()
+    {
+        if (s_primary is not { } primary)
+        {
+            return;
+        }
+        s_primary = null;
+        try
+        {
             if (PrimaryPipe is not null)
             {
-                s_primary?.ReleaseMutex();
+                primary.ReleaseMutex();
             }
-            s_primary?.Dispose();
         }
+        catch (ApplicationException)
+        {
+            // not owned by this thread: the mutex goes with the process
+        }
+        primary.Dispose();
     }
 
     /// <summary>
@@ -62,23 +85,55 @@ internal static class Program
                 return false;
             }
             var name = Services.SingleInstance.PipeName(store.Directory);
-            s_primary = new Mutex(initiallyOwned: true, name, out var createdNew);
+            var mutex = new Mutex(initiallyOwned: true, name, out var createdNew);
+            s_primary = mutex;
             if (createdNew)
             {
                 PrimaryPipe = name;
                 return false;
             }
             // Another instance owns it: it may still be starting, so allow its listener some time to appear. It answers
-            // once its window has shown itself; without an answer this start opens its own window.
-            var handed = Services.SingleInstance.TrySend(name, args, timeoutMs: 10_000, answerMs: 15_000);
-            Note(handed
-                ? "Handed over to the running instance."
-                : "A running instance did not answer (no window, or its window hangs): this start opens its own window.");
-            return handed;
+            // once its window has shown itself; without an answer this start opens its own window. It may also be
+            // closing (its window gone, the listener stopped): it gives the mutex up, and this start takes over at once
+            // instead of waiting for a listener that never comes (user's report, 30 November 2026).
+            var until = DateTime.UtcNow.AddSeconds(10);
+            while (DateTime.UtcNow < until)
+            {
+                if (Services.SingleInstance.IsRunning(name))
+                {
+                    var handed = Services.SingleInstance.TrySend(name, args, timeoutMs: 2_000, answerMs: 15_000);
+                    Note(handed
+                        ? "Handed over to the running instance."
+                        : "A running instance did not answer (no window, or its window hangs): this start opens its own window.");
+                    return handed;
+                }
+                if (TakeOver(mutex))
+                {
+                    PrimaryPipe = name;
+                    Note("The previous instance was closing: this start took over.");
+                    return false;
+                }
+                Thread.Sleep(50);
+            }
+            Note("A running instance did not start listening: this start opens its own window.");
+            return false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or WaitHandleCannotBeOpenedException)
         {
             return false;
+        }
+    }
+
+    /// <summary>The mutex given up by the instance that owned it (released, or left by a process that ended).</summary>
+    private static bool TakeOver(Mutex mutex)
+    {
+        try
+        {
+            return mutex.WaitOne(0);
+        }
+        catch (AbandonedMutexException)
+        {
+            return true; // its owner ended without releasing it: owned by this thread now
         }
     }
 

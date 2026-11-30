@@ -121,6 +121,7 @@ public partial class App : Application
                     disposable.Dispose(); // e.g. the rclone plugin stops its API server
                 }
                 s_listen.Cancel();
+                Program.ReleasePrimary(); // a new start need not wait for the index to be saved
                 NextCommander.App.Services.FileIndexService.Stop();
                 Log.CloseAndFlush();
             };
