@@ -57,8 +57,11 @@ $name = "NextCommander-$version-$Rid"
 Remove-Item -Recurse -Force $out -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $dist | Out-Null
 
+# The native libraries (Skia, PDFium, ANGLE, HarfBuzz ...) stay next to the program instead of inside it: bundled, they
+# were written out to a temp folder at the first start of every version (30 November 2026: a slower first start, and
+# ~25 MB more in the user's temp folder for each version).
 dotnet publish "$root/src/NextCommander.App" -c $Configuration -r $Rid --self-contained true `
-    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o $out
+    -p:PublishSingleFile=true -p:DebugType=none -o $out
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
 
 # Zip of a folder's contents. Compress-Archive (Windows PowerShell 5.1) opens files without sharing and fails when a

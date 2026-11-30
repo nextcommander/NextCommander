@@ -183,7 +183,7 @@ public static class UiLocalization
             {
                 return Localizer.FromJson(language, text);
             }
-            var pairs = Localizer.Join(Localizer.ParseFile(source), Localizer.ParseFile(text));
+            var pairs = new Dictionary<string, string>(JoinedProgramTexts(language, source, text), StringComparer.Ordinal);
             foreach (var (pluginSource, pluginTarget) in PluginFiles(language))
             {
                 foreach (var (english, translated) in Localizer.Join(Localizer.ParseFile(pluginSource), Localizer.ParseFile(pluginTarget)))
@@ -197,6 +197,25 @@ public static class UiLocalization
         {
             return null;
         }
+    }
+
+    /// <summary>The program's own texts of the last language read (en.json and the language file as they were then).</summary>
+    private static (string Language, string Source, string Text, Dictionary<string, string> Pairs)? s_joined;
+
+    /// <summary>
+    /// The program's English → translated texts; the same files again (the start reads the language a second time to
+    /// add the plugins' translations) are not parsed and joined again.
+    /// </summary>
+    private static Dictionary<string, string> JoinedProgramTexts(string language, string source, string text)
+    {
+        if (s_joined is { } last && last.Language == language && string.Equals(last.Source, source, StringComparison.Ordinal)
+            && string.Equals(last.Text, text, StringComparison.Ordinal))
+        {
+            return last.Pairs;
+        }
+        var pairs = Localizer.Join(Localizer.ParseFile(source), Localizer.ParseFile(text));
+        s_joined = (language, source, text, pairs);
+        return pairs;
     }
 
     /// <summary>
