@@ -110,6 +110,16 @@
   <Target Name="NcCopyPlugins" AfterTargets="CopyFilesToOutputDirectory" DependsOnTargets="NcPluginFiles">
     <Copy SourceFiles="@(_NcPluginFile)" DestinationFiles="@(_NcPluginFile->'$(OutDir)%(RelativePath)')" SkipUnchangedFiles="true" />
   </Target>
+  <!--
+    Packages without symbols (DebugType=none, as build/publish.ps1 publishes): DebugType does not cover the symbol files
+    packages bring along, e.g. SkiaSharp's libSkiaSharp.pdb (80 MB) and HarfBuzzSharp's (20 MB) next to the program
+    (30 November 2026: two thirds of the publish folder).
+  -->
+  <Target Name="NcPublishWithoutSymbols" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(DebugType)' == 'none'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
   <Target Name="NcPublishPlugins" AfterTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="NcPluginFiles">
     <ItemGroup>
       <ResolvedFileToPublish Include="@(_NcPluginFile)" RelativePath="%(_NcPluginFile.RelativePath)"

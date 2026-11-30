@@ -59,6 +59,27 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
     private int _busy;
     private bool _dirty;
     private volatile bool _disposed;
+    /// <summary>Cancelled when closing: the timers' reads stop at once instead of holding up the exit.</summary>
+    private readonly CancellationTokenSource _closing = new();
+
+    /// <summary>
+    /// How long the exit may read the folders reported in the last moments. What is left is read by the next start
+    /// (user's report, 30 November 2026: a new folder tree read in full on exit kept the process alive for minutes after
+    /// its window closed, and the next start waited for it as for a running instance).
+    /// </summary>
+    internal static TimeSpan ExitFlushLimit { get; set; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>Folders reported and not read yet (tests).</summary>
+    internal int PendingCount
+    {
+        get
+        {
+            lock (_pendingLock)
+            {
+                return _pending.Count;
+            }
+        }
+    }
 
     /// <param name="roots">Folders to index (whole drives or the home folder).</param>
     /// <param name="file">Where the index is kept between runs (null: memory only).</param>
@@ -218,7 +239,8 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
                 _startMethods[root] = full || fresh ? "full" : "times";
                 Refresh(root, ct, full);
             }
-            Flush(); // the folders the journal named
+            Flush(ct); // the folders the journal named
+            ct.ThrowIfCancellationRequested();
             if (fresh || full)
             {
                 LastFullCheck = DateTime.UtcNow;
@@ -595,7 +617,7 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
         }
         _periodicTimer?.Dispose();
         _periodicTimer = failed || _watchers.Count == 0 ? new Timer(_ => Guarded(RefreshAllQuietly), null, PeriodicRefresh, PeriodicRefresh) : null;
-        _flushTimer ??= new Timer(_ => Guarded(Flush), null, Timeout.Infinite, Timeout.Infinite);
+        _flushTimer ??= new Timer(_ => Guarded(() => Flush(_closing.Token)), null, Timeout.Infinite, Timeout.Infinite);
         _saveTimer ??= new Timer(_ => Guarded(SaveIfDirty), null, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
         // a long-running window does the full checks too; asked every hour (or as often as the interval, if shorter)
         var every = FullCheckInterval > TimeSpan.Zero && FullCheckInterval < TimeSpan.FromHours(1) ? FullCheckInterval : TimeSpan.FromHours(1);
@@ -831,7 +853,13 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
     }
 
     /// <summary>Reads the reported folders again (new subfolders completely).</summary>
-    public void Flush()
+    public void Flush() => Flush(CancellationToken.None);
+
+    /// <summary>
+    /// <see cref="Flush()"/> that stops when <paramref name="ct"/> is cancelled; the folders not read yet stay reported
+    /// (true: every reported folder was read).
+    /// </summary>
+    internal bool Flush(CancellationToken ct)
     {
         List<string> paths;
         lock (_pendingLock)
@@ -841,16 +869,19 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
         }
         if (paths.Count == 0 || _nodes.Count == 0)
         {
-            return;
+            return true;
         }
         Interlocked.Increment(ref _busy);
+        var done = 0;
         try
         {
-            foreach (var path in paths)
+            for (; done < paths.Count; done++)
             {
+                ct.ThrowIfCancellationRequested();
+                var path = paths[done];
                 if (path.StartsWith('*'))
                 {
-                    Refresh(path[1..], CancellationToken.None);
+                    Refresh(path[1..], ct);
                     continue;
                 }
                 int node;
@@ -870,15 +901,27 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
                 if (Directory.Exists(path))
                 {
                     ReadDirectory(node, path, Directory.GetLastWriteTimeUtc(path).Ticks);
-                    RefreshNewFolders(node, path);
+                    RefreshNewFolders(node, path, ct);
                 }
             }
             LastUpdated = DateTime.Now;
             Changed?.Invoke(this, EventArgs.Empty);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            // the rest (the one being read too) stays reported: the next flush or start reads it; folders left half
+            // read keep their "never read" time, which a start's time comparison reads
+            lock (_pendingLock)
+            {
+                _pending.UnionWith(paths.Skip(done));
+            }
+            return false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // the folder went away meanwhile: its parent's report removes it
+            return true;
         }
         finally
         {
@@ -887,7 +930,7 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
     }
 
     /// <summary>Folders under a node never read yet (time -1: added by a change report) are read with all their subfolders.</summary>
-    private void RefreshNewFolders(int node, string path)
+    private void RefreshNewFolders(int node, string path, CancellationToken ct)
     {
         List<(int Node, string Path)> fresh;
         _lock.EnterReadLock();
@@ -908,6 +951,7 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
             stack.Push((child, childPath));
             while (stack.Count > 0)
             {
+                ct.ThrowIfCancellationRequested();
                 var (n, p) = stack.Pop();
                 try
                 {
@@ -947,10 +991,14 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
         {
             foreach (var root in Roots)
             {
-                Refresh(root, CancellationToken.None);
+                Refresh(root, _closing.Token);
             }
             LastUpdated = DateTime.Now;
             Changed?.Invoke(this, EventArgs.Empty);
+        }
+        catch (OperationCanceledException)
+        {
+            // closing
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -1282,6 +1330,7 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
         }
         _disposed = true;
         _cts?.Cancel();
+        _closing.Cancel(); // a timer's read in progress stops
         StopWatching();
         _flushTimer?.Dispose();
         _periodicTimer?.Dispose();
@@ -1295,8 +1344,20 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
         }
         if (Volatile.Read(ref _busy) == 0)
         {
-            Flush(); // changes reported in the last second
-            PromoteJournal();
+            // changes reported in the last moments, for a short while at most; when they do not all fit, the journal's
+            // safe place stays where it was so the next start reads them from there
+            using var limit = new CancellationTokenSource(ExitFlushLimit);
+            if (Flush(limit.Token))
+            {
+                PromoteJournal();
+            }
+            else
+            {
+                lock (_stateLock)
+                {
+                    _journalCandidate = null; // Save would promote it
+                }
+            }
             if (_dirty)
             {
                 Save();
