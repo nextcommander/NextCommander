@@ -120,6 +120,44 @@
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
     </ItemGroup>
   </Target>
+  <!--
+    Partial ReadyToRun (PublishReadyToRun=true, as build/publish.ps1 publishes): only the assemblies the start runs through
+    are compiled ahead of time, mostly Avalonia's (30 November 2026, win-x64: the window 3.4 → 1.9 s; the program 122 →
+    166 MB, the zip +17 MB). Everything (Jint, SSH.NET, Anthropic ...) took 345 MB for ~the same start; only our own
+    assemblies gave ~0.1 s. .NET's own assemblies come compiled already. The platform's Avalonia backend by the RID.
+  -->
+  <PropertyGroup>
+    <NcReadyToRunAssemblies>NextCommander|NextCommander\.Core|Avalonia|Avalonia\.(Base|Controls|Markup|Markup\.Xaml|Desktop|Skia|Themes\.Fluent|Controls\.DataGrid|HarfBuzz|MicroCom)|SkiaSharp|HarfBuzzSharp|MicroCom\.Runtime|Microsoft\.Extensions\.DependencyInjection(\.Abstractions)?|CommunityToolkit\.Mvvm|Serilog(\.Sinks\.File)?</NcReadyToRunAssemblies>
+    <NcReadyToRunAssemblies Condition="$(RuntimeIdentifier.StartsWith('win'))">$(NcReadyToRunAssemblies)|Avalonia\.Win32|Avalonia\.Win32\.Automation</NcReadyToRunAssemblies>
+    <NcReadyToRunAssemblies Condition="$(RuntimeIdentifier.StartsWith('linux'))">$(NcReadyToRunAssemblies)|Avalonia\.X11|Avalonia\.FreeDesktop|Avalonia\.OpenGL|Tmds\.DBus\.Protocol</NcReadyToRunAssemblies>
+    <NcReadyToRunAssemblies Condition="$(RuntimeIdentifier.StartsWith('osx'))">$(NcReadyToRunAssemblies)|Avalonia\.Native</NcReadyToRunAssemblies>
+  </PropertyGroup>
+  <Target Name="NcHidePluginsFromReadyToRun" BeforeTargets="_PrepareForReadyToRunCompilation" Condition="'$(PublishReadyToRun)' == 'true'">
+    <ItemGroup>
+      <!-- the plugins' own copies (DiscUtils in plugins/diskimage) clash with the program's ("Multiple input files
+           matching same simple name"); plugins load at run time and stay as they are -->
+      <_NcHiddenFromReadyToRun Include="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').StartsWith('plugins'))" />
+      <ResolvedFileToPublish Remove="@(_NcHiddenFromReadyToRun)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="NcSelectReadyToRun" BeforeTargets="_PrepareForReadyToRunCompilation" DependsOnTargets="NcHidePluginsFromReadyToRun" Condition="'$(PublishReadyToRun)' == 'true'">
+    <ItemGroup>
+      <_NcReadyToRunCandidate Include="@(ResolvedFileToPublish->WithMetadataValue('PostprocessAssembly', 'true'))"
+                              Condition="!$([System.String]::Copy('%(ResolvedFileToPublish.NuGetPackageId)').StartsWith('Microsoft.NETCore.App.Runtime'))" />
+      <_NcReadyToRunKept Include="@(_NcReadyToRunCandidate)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^($(NcReadyToRunAssemblies))$'))" />
+      <_NcReadyToRunLeft Include="@(_NcReadyToRunCandidate)" Exclude="@(_NcReadyToRunKept)" />
+      <PublishReadyToRunExclude Include="@(_NcReadyToRunLeft->'%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <!-- left out of the compilation, but still references of the compiled ones (base types may live there) -->
+    <PropertyGroup>
+      <PublishReadyToRunCrossgen2ExtraArgs>$(PublishReadyToRunCrossgen2ExtraArgs);@(_NcReadyToRunLeft->'-r:%(FullPath)', ';')</PublishReadyToRunCrossgen2ExtraArgs>
+    </PropertyGroup>
+  </Target>
+  <Target Name="NcRestorePluginsAfterReadyToRun" AfterTargets="_PrepareForReadyToRunCompilation" Condition="'$(PublishReadyToRun)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="@(_NcHiddenFromReadyToRun)" />
+    </ItemGroup>
+  </Target>
   <Target Name="NcPublishPlugins" AfterTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="NcPluginFiles">
     <ItemGroup>
       <ResolvedFileToPublish Include="@(_NcPluginFile)" RelativePath="%(_NcPluginFile.RelativePath)"
