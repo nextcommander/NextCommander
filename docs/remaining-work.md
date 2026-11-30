@@ -351,6 +351,33 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   missing; the CSV / JSON were listed with size 0 (made only when read), now with their real sizes, counted once
   per database time (`Sizes`, up to `SizedRowsLimit` rows). Tried again by the user: the rows come.
 
+## Performance (user's request, 30 November 2026)
+
+Measured with 20,000 local files (`FM_PERF_FILES=20000`, `PerformanceTests.Local_folder_timings`) and the start's steps
+(`FM_STARTUP_TIMING=<file>`, a published ReadyToRun build in portable mode).
+
+- [x] Folder lists: the link target read only for reparse points (listing 3.2 s → 0.15 s), the sort without new strings
+  (`ISpanComparer`), the grid's rows kept between lists (`RowList`: ~250 ms per listing → a few ms), the sorted order
+  kept while the entries and the order stay, the quick filter of big lists after a pause, watched refreshes one at a
+  time with at most 2 s of waiting, free space and folder sizes off the UI thread.
+- [x] Start: hidden tabs listed when first shown, the language without parsing every file, the settings' JSON metadata
+  made at build time (106 → 34 ms).
+- [ ] The grid's first rows: each panel's DataGrid takes 220-340 ms (ReadyToRun) to make its first rows at the start,
+  about 40 controls a row, most of them the DataGrid's own templates. Drawing the icon part (Path, Image, link and
+  hidden marks) in one control would save about 15 %; a full view drawn by the program itself (like the brief view)
+  would save most of it, but is a big change (columns, headers, sorting by a click, resizing, selection, rename in
+  place, drag and drop).
+- [ ] The main window's XAML: 115-145 ms at the start; the menu icons another 55-75 ms (could be set when a menu first
+  opens).
+- [ ] The drive list on the UI thread: 30-60 ms at the start and at every drive change (each drive's label and free
+  space, phones through WPD, the ADB server's port; a disconnected network drive can hold it for seconds). Show the
+  letters first, fill the rest on a worker.
+- [ ] Git columns: `git status --untracked-files=all` every 3 s in a big repository; `normal` would be cheaper but the
+  files inside untracked folders would lose their status in the column.
+- [ ] Not measured: the MTP folder re-read every 3 s (adaptive, or the device's events), the assistant history written
+  on every change (wait a second, write on a worker), the brief / thumbnail views' text layouts and brushes made on
+  every frame, the per-row icon requests of a whole folder (the visible rows first).
+
 ## Feature ideas (to be evaluated)
 
 Proposed on 23 November 2026 at the user's request. Undo (Ctrl+Z), the command palette (Ctrl+Shift+P) and the Quick
