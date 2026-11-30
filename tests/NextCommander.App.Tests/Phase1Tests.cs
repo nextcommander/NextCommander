@@ -359,6 +359,62 @@ public sealed class PerformanceTests(ITestOutputHelper output) : IDisposable
         Assert.True(briefMs < 3000, $"brief rendering took {briefMs} ms");
     }
 
+    /// <summary>A real folder on the disk (the memory provider skips the per-file system calls): FM_PERF_FILES=20000
+    /// runs it; timings only, no limits.</summary>
+    [AvaloniaFact]
+    public async Task Local_folder_timings()
+    {
+        if (!int.TryParse(Environment.GetEnvironmentVariable("FM_PERF_FILES"), out var count) || count <= 0)
+        {
+            Assert.Skip("Set FM_PERF_FILES=<number of files> to measure a local folder.");
+        }
+        var folder = _fx.L("perf");
+        Directory.CreateDirectory(folder);
+        for (var i = 0; i < count; i++)
+        {
+            File.WriteAllBytes(Path.Combine(folder, $"file {i % 97} - copy{i}.{(i % 5) switch { 0 => "txt", 1 => "jpg", 2 => "cs", 3 => "dat", _ => "pdf" }}"), []);
+        }
+        var (_, vm) = await _fx.OpenAsync();
+        var path = VfsPath.Local(folder);
+        var provider = new NextCommander.Vfs.Local.LocalFileSystemProvider();
+
+        var times = new List<string>();
+        for (var round = 0; round < 3; round++)
+        {
+            var sw = Stopwatch.StartNew();
+            var list = await provider.ListAsync(path, CancellationToken.None);
+            var listMs = sw.ElapsedMilliseconds;
+            Assert.Equal(count, list.Count);
+
+            sw.Restart();
+            Assert.True(await vm.Left.NavigateAsync(path));
+            var navigateMs = sw.ElapsedMilliseconds;
+            sw.Restart();
+            vm.Left.SetSort(SortColumn.Extension);
+            var extMs = sw.ElapsedMilliseconds;
+            sw.Restart();
+            vm.Left.SetSort(SortColumn.Name);
+            var nameMs = sw.ElapsedMilliseconds;
+            sw.Restart();
+            Dispatcher.UIThread.RunJobs();
+            var jobsMs = sw.ElapsedMilliseconds;
+            sw.Restart();
+            vm.Left.Reapply();
+            var rebuildMs = sw.ElapsedMilliseconds;
+            Dispatcher.UIThread.RunJobs();
+            sw.Restart();
+            await vm.Left.RefreshAsync();
+            var refreshMs = sw.ElapsedMilliseconds;
+            await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()));
+            times.Add($"round {round}: provider list {listMs} ms, navigate {navigateMs} ms, sort ext {extMs} ms, sort name {nameMs} ms, "
+                + $"queued UI jobs {jobsMs} ms, rebuild {rebuildMs} ms, refresh {refreshMs} ms");
+        }
+        foreach (var line in times)
+        {
+            output.WriteLine(line);
+        }
+    }
+
     [AvaloniaFact]
     public async Task Screenshots()
     {

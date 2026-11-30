@@ -513,7 +513,8 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         path.Scheme == NextCommander.Platform.Trash.TrashFileSystemProvider.TrashScheme && path.Path == "/" ? NextCommander.Platform.Trash.TrashColumns.ViewMode : null;
 
     /// <summary>Applies the chosen or (automatic mode) path-matching column set.</summary>
-    public void UpdateColumnSet()
+    /// <param name="rebuild">False when the caller builds the list next anyway (a folder just listed).</param>
+    public void UpdateColumnSet(bool rebuild = true)
     {
         var name = _panelSettings.ColumnSet;
         var set = name is null
@@ -541,7 +542,10 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             _panelSettings.SortField = null;
         }
         ColumnsChanged?.Invoke(this, EventArgs.Empty);
-        Reapply();
+        if (rebuild)
+        {
+            Reapply();
+        }
     }
 
     private string? _columnFingerprint;
@@ -590,6 +594,17 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             byEntry[item.Entry!] = item;
         }
+        // the rows filled in batches: one UI post per file was 100,000 posts for a big folder
+        var done = new System.Collections.Concurrent.ConcurrentQueue<(VfsEntry Entry, FileItemViewModel Item)>();
+        var flushQueued = 0;
+        void Flush()
+        {
+            Interlocked.Exchange(ref flushQueued, 0);
+            while (done.TryDequeue(out var row))
+            {
+                row.Item.Custom = CustomTexts(row.Entry);
+            }
+        }
         _ = Task.Run(async () =>
         {
             try
@@ -598,7 +613,11 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                 {
                     if (byEntry.TryGetValue(entry, out var item))
                     {
-                        Dispatcher.UIThread.Post(() => item.Custom = CustomTexts(entry), DispatcherPriority.Background);
+                        done.Enqueue((entry, item));
+                        if (Interlocked.Exchange(ref flushQueued, 1) == 0)
+                        {
+                            Dispatcher.UIThread.Post(Flush, DispatcherPriority.Background);
+                        }
                     }
                 }, cts.Token);
                 if (_panelSettings.SortField is not null && !cts.IsCancellationRequested)
@@ -1036,7 +1055,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             _hiddenNames = null;
         }
-        UpdateColumnSet();
+        UpdateColumnSet(rebuild: false);
         RebuildItems(focusName, marked: null);
         SyncDriveSelection();
         UpdateFreeSpace();
@@ -1974,8 +1993,8 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// <summary>Name comparer of a sort method (Configuration > Display > Sort method).</summary>
     public static IComparer<string> NameComparer(SortMethod method) => method switch
     {
-        SortMethod.Alphabetical => StringComparer.Create(CultureInfo.CurrentCulture, ignoreCase: true),
-        SortMethod.Ordinal => StringComparer.OrdinalIgnoreCase,
+        SortMethod.Alphabetical => SpanStringComparer.Culture(CultureInfo.CurrentCulture),
+        SortMethod.Ordinal => SpanStringComparer.OrdinalIgnoreCase,
         _ => NaturalStringComparer.Instance,
     };
 
@@ -1985,19 +2004,36 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// </summary>
     public static int CompareFileNames(IComparer<string> comparer, string a, string b)
     {
-        static (string Stem, string Extension) Split(string name)
+        var dotA = a.LastIndexOf('.');
+        var dotB = b.LastIndexOf('.');
+        if (comparer is ISpanComparer spans)
         {
-            var dot = name.LastIndexOf('.');
-            return dot > 0 ? (name[..dot], name[(dot + 1)..]) : (name, string.Empty);
+            // the parts compared in place: sorting a big folder made millions of strings (a split per comparison)
+            var c = spans.Compare(dotA > 0 ? a.AsSpan(0, dotA) : a, dotB > 0 ? b.AsSpan(0, dotB) : b);
+            if (c == 0)
+            {
+                c = spans.Compare(dotA > 0 ? a.AsSpan(dotA + 1) : default, dotB > 0 ? b.AsSpan(dotB + 1) : default);
+            }
+            return c != 0 ? c : spans.Compare(a, b);
         }
-        var (stemA, extA) = Split(a);
-        var (stemB, extB) = Split(b);
-        var c = comparer.Compare(stemA, stemB);
-        if (c == 0)
+        var stem = comparer.Compare(dotA > 0 ? a[..dotA] : a, dotB > 0 ? b[..dotB] : b);
+        if (stem == 0)
         {
-            c = comparer.Compare(extA, extB);
+            stem = comparer.Compare(dotA > 0 ? a[(dotA + 1)..] : string.Empty, dotB > 0 ? b[(dotB + 1)..] : string.Empty);
         }
-        return c != 0 ? c : comparer.Compare(a, b);
+        return stem != 0 ? stem : comparer.Compare(a, b);
+    }
+
+    /// <summary>A file's extension as <see cref="VfsEntry.Extension"/> gives it, without making a string.</summary>
+    private static ReadOnlySpan<char> ExtensionOf(VfsEntry entry)
+    {
+        if (entry.IsDirectory)
+        {
+            return default;
+        }
+        var name = entry.Name;
+        var dot = name.LastIndexOf('.');
+        return dot <= 0 || dot == name.Length - 1 ? default : name.AsSpan(dot + 1);
     }
 
     private IEnumerable<VfsEntry> Sort(IEnumerable<VfsEntry> entries)
@@ -2020,7 +2056,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         // Primary key only; ties are always broken by ascending name.
         Comparison<VfsEntry> filePrimary = col switch
         {
-            SortColumn.Extension => (a, b) => natural.Compare(a.Extension, b.Extension),
+            SortColumn.Extension => natural is ISpanComparer spans
+                ? (a, b) => spans.Compare(ExtensionOf(a), ExtensionOf(b))
+                : (a, b) => natural.Compare(a.Extension, b.Extension),
             SortColumn.Size => (a, b) => a.Size.CompareTo(b.Size),
             SortColumn.Date => (a, b) => a.LastWriteTime.CompareTo(b.LastWriteTime),
             SortColumn.Attributes => (a, b) => a.Attributes.CompareTo(b.Attributes),
@@ -2581,28 +2619,46 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             SetSpace(fixedSpace.Free, fixedSpace.Total);
             return;
         }
-        try
+        _ = ShowDriveSpaceAsync(CurrentPath!, path.Path);
+    }
+
+    /// <summary>
+    /// The footer's label and free space of a local drive, read on a worker thread, each value once: it was five volume
+    /// calls on the UI thread after every listing (a network drive or a sleeping disk held the window).
+    /// </summary>
+    private async Task ShowDriveSpaceAsync(VfsPath shown, string localPath)
+    {
+        var space = await Task.Run<(string Label, long Free, long Total)?>(() =>
         {
-            var root = OperatingSystem.IsWindows() ? Path.GetPathRoot(path.Path)! : path.Path;
-            var drive = new DriveInfo(root);
-            // "[label] 413.214.872 k / 998.987.772 k free" (k = 1024 bytes)
-            string label;
             try
             {
-                label = string.IsNullOrEmpty(drive.VolumeLabel) ? "_none_" : drive.VolumeLabel;
+                var root = OperatingSystem.IsWindows() ? Path.GetPathRoot(localPath)! : localPath;
+                var drive = new DriveInfo(root);
+                string label;
+                try
+                {
+                    label = string.IsNullOrEmpty(drive.VolumeLabel) ? "_none_" : drive.VolumeLabel;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+                {
+                    label = "_none_";
+                }
+                return (label, drive.AvailableFreeSpace, drive.TotalSize);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                label = "_none_";
+                return null;
             }
-            FreeSpaceText = string.Format(CultureInfo.CurrentCulture, "[{0}] {1} of {2} free", label, FooterSize(drive.AvailableFreeSpace), FooterSize(drive.TotalSize));
-            SetSpace(drive.AvailableFreeSpace, drive.TotalSize);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        });
+        if (CurrentPath != shown)
         {
-            FreeSpaceText = string.Empty;
-            SetSpace(0, 0);
+            return; // navigated meanwhile
         }
+        // "[label] 413.214.872 k / 998.987.772 k free" (k = 1024 bytes)
+        FreeSpaceText = space is { } s
+            ? string.Format(CultureInfo.CurrentCulture, "[{0}] {1} of {2} free", s.Label, FooterSize(s.Free), FooterSize(s.Total))
+            : string.Empty;
+        SetSpace(space?.Free ?? 0, space?.Total ?? 0);
     }
 
     private IVolumeSpaceProvider? SpaceProviderOf(VfsPath path)
@@ -2693,9 +2749,39 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             RefreshPending = true;
             return;
         }
-        _changeRefresh = _settings.AddedFilesAtEnd;
-        _watchRefresh = true; // (in the network: the scan's new machines, not a new scan)
-        _ = RefreshAsync();
+        if (_watchRefreshing)
+        {
+            _watchAgain = true; // one more after the running one: a busy folder must not stack listings
+            return;
+        }
+        _ = RefreshFromWatchAsync();
+    }
+
+    private bool _watchRefreshing;
+    private bool _watchAgain;
+
+    private async Task RefreshFromWatchAsync()
+    {
+        _watchRefreshing = true;
+        try
+        {
+            do
+            {
+                _watchAgain = false;
+                _changeRefresh = _settings.AddedFilesAtEnd;
+                _watchRefresh = true; // (in the network: the scan's new machines, not a new scan)
+                await RefreshAsync();
+            }
+            while (_watchAgain && !(InBackground && _settings.NoRefreshInBackground));
+            if (_watchAgain)
+            {
+                RefreshPending = true;
+            }
+        }
+        finally
+        {
+            _watchRefreshing = false;
+        }
     }
 
     /// <summary>The next rebuild comes from a change in the folder: new files go to the end (Configuration > Refresh).</summary>
@@ -2717,9 +2803,12 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             _addedAtEnd.Clear();
             return sorted;
         }
-        var before = Items.Where(i => !i.IsParent && !_addedAtEnd.Contains(i.FullName)).Select(i => i.FullName).ToHashSet(StringComparer.Ordinal);
-        foreach (var item in sorted.Where(i => !i.IsParent && !before.Contains(i.FullName) && !_addedAtEnd.Contains(i.FullName)))
+        // a set beside the list (which keeps the order): List.Contains in these loops was O(n * m)
+        var added = _addedAtEnd.ToHashSet(StringComparer.Ordinal);
+        var before = Items.Where(i => !i.IsParent && !added.Contains(i.FullName)).Select(i => i.FullName).ToHashSet(StringComparer.Ordinal);
+        foreach (var item in sorted.Where(i => !i.IsParent && !before.Contains(i.FullName) && !added.Contains(i.FullName)))
         {
+            added.Add(item.FullName);
             _addedAtEnd.Add(item.FullName);
         }
         var byName = sorted.Where(i => !i.IsParent).ToDictionary(i => i.FullName, StringComparer.Ordinal);

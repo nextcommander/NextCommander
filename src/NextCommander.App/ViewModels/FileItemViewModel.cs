@@ -105,8 +105,6 @@ public sealed partial class FileItemViewModel : ObservableObject
         Kind = kind;
         Name = name;
         Extension = string.Empty;
-        DateText = string.Empty;
-        AttrText = string.Empty;
         ErrorMessage = errorMessage;
         _options = s_defaultOptions;
     }
@@ -119,10 +117,9 @@ public sealed partial class FileItemViewModel : ObservableObject
         Kind = FileKinds.Classify(entry);
         _displayName = displayName;
         var shown = displayName ?? entry.Name;
-        Name = entry.IsDirectory || entry.Extension.Length == 0 ? shown : shown[..^(entry.Extension.Length + 1)];
-        Extension = entry.Extension;
-        DateText = entry.LastWriteTime == DateTime.MinValue ? string.Empty : entry.LastWriteTime.ToString(_options.DateFormat, _options.Culture);
-        AttrText = FormatAttributes(entry);
+        var extension = entry.Extension;
+        Name = entry.IsDirectory || extension.Length == 0 ? shown : shown[..^(extension.Length + 1)];
+        Extension = extension;
         RuleBrush = ruleBrush;
     }
 
@@ -215,9 +212,15 @@ public sealed partial class FileItemViewModel : ObservableObject
 
     public string Extension { get; }
 
-    public string DateText { get; }
+    // made when first shown: a big folder builds every row, the grid shows a screenful
+    private string? _dateText;
+    private string? _attrText;
 
-    public string AttrText { get; }
+    public string DateText => _dateText ??= Entry is not { } entry || entry.LastWriteTime == DateTime.MinValue
+        ? string.Empty
+        : entry.LastWriteTime.ToString(_options.DateFormat, _options.Culture);
+
+    public string AttrText => _attrText ??= Entry is { } entry ? FormatAttributes(entry) : string.Empty;
 
     /// <summary>Color from "colors by file type" rules (null = default).</summary>
     public IBrush? RuleBrush { get; }

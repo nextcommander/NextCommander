@@ -56,4 +56,31 @@ public class MatchingTests
         var sorted = names.Order(NaturalStringComparer.Instance).ToArray();
         Assert.Equal(new[] { "File1", "file2", "file2a", "file02b", "file10" }, sorted);
     }
+
+    /// <summary>The span compare (sorting without making strings) orders as the string compare did.</summary>
+    [Fact]
+    public void Span_comparers_order_as_the_string_comparers()
+    {
+        string[] names = ["file10", "file2", "File1", "file02b", "file2a", "Ärger", "apfel", "zebra", "Çiçek", "cicek", "ılık", "İnci",
+            "inci", "日本", "a", "A", "", "a.txt", "a.TXT", "deneme1 - Copy", "deneme1", "0010", "10", "x007y", "x7y"];
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        var pairs = new (IComparer<string> Old, ISpanComparer New)[]
+        {
+            (StringComparer.OrdinalIgnoreCase, SpanStringComparer.OrdinalIgnoreCase),
+            (StringComparer.Create(culture, ignoreCase: true), SpanStringComparer.Culture(culture)),
+            (NaturalStringComparer.Instance, NaturalStringComparer.Instance),
+        };
+        foreach (var (old, spans) in pairs)
+        {
+            foreach (var a in names)
+            {
+                foreach (var b in names)
+                {
+                    var expected = Math.Sign(old.Compare(a, b));
+                    Assert.Equal(expected, Math.Sign(spans.Compare(a.AsSpan(), b.AsSpan())));
+                    Assert.Equal(expected, Math.Sign(spans.Compare(a, b)));
+                }
+            }
+        }
+    }
 }
