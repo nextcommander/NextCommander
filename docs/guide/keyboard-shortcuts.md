@@ -187,9 +187,18 @@ Operation > Selection (with Num +)* > *Also select directories* makes them take 
 | Key | What it does |
 |---|---|
 | Ctrl+S | Save |
+| Ctrl+Shift+S | Save as |
 | Ctrl+F | Find |
 | Ctrl+H | Replace |
 | Ctrl+G | Go to line |
+| Ctrl+D | Duplicate the line |
+| Ctrl+Shift+K | Delete the line |
+| Alt+↑ / Alt+↓ | Move the line up / down |
+| Ctrl+/ | Comment out / in |
+| Tab / Shift+Tab | Indent / outdent the selected lines |
+| F5 | Insert the date and time |
+| Alt+F5 / Shift+Alt+F5 | Next / previous change since the last save |
+| Ctrl+wheel, Ctrl+plus / minus | Font size |
 | Esc | Close the find panel, otherwise the editor (it asks about unsaved changes) |
 
 ## Changing shortcuts

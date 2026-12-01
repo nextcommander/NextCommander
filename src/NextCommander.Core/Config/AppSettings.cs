@@ -1333,6 +1333,41 @@ public sealed class AppSettings
     /// <summary>The editor's font size as used: its own, else the Lister's.</summary>
     public double GetEditorFontSize() => EditorFontSize > 0 ? EditorFontSize : ListerFontSize;
 
+    // ---- Editor (F4) view and editing (user's request, 1 December 2026; Configuration > Edit/View > Editor) ----
+
+    /// <summary>Long lines wrapped at the window's edge.</summary>
+    public bool EditorWordWrap { get; set; }
+
+    /// <summary>Line numbers in the left margin.</summary>
+    public bool EditorLineNumbers { get; set; } = true;
+
+    /// <summary>Spaces, tabs and line ends drawn as marks.</summary>
+    public bool EditorShowWhitespace { get; set; }
+
+    /// <summary>Blocks ({ } and XML elements) can be folded in the margin.</summary>
+    public bool EditorFolding { get; set; } = true;
+
+    /// <summary>Lines added or changed since the last save marked in the margin.</summary>
+    public bool EditorChangeMarkers { get; set; } = true;
+
+    /// <summary>Width of a tab and of one indentation step (1-16).</summary>
+    public int EditorTabSize { get; set; } = 4;
+
+    /// <summary>Tab and Indent put spaces instead of a tab.</summary>
+    public bool EditorUseSpaces { get; set; }
+
+    /// <summary>A vertical line at this column; 0 = none.</summary>
+    public int EditorRulerColumn { get; set; }
+
+    /// <summary>The previous version kept as name.bak next to the file at every save.</summary>
+    public bool EditorBackupOnSave { get; set; }
+
+    /// <summary>Files larger than this (MB) are asked about before they are loaded (offered in the Lister); 0 = never.</summary>
+    public int EditorLargeFileMB { get; set; } = 50;
+
+    /// <summary>The tab size as used (1-16).</summary>
+    public int GetEditorTabSize() => Math.Clamp(EditorTabSize, 1, 16);
+
     /// <summary>Text files up to this size open in the full text view (selection, highlighting); larger ones in the streaming view.</summary>
     public long ListerMaxTextBytes { get; set; } = 16L * 1024 * 1024;
 

@@ -132,8 +132,30 @@ F4 opens the built-in text editor; Shift+F4 creates a new file.
 
 ![The editor](../screenshots/editor.png)
 
-- It keeps the file's encoding and line endings; you can change both from its menu.
-- Ctrl+S saves, Ctrl+F finds, Ctrl+H replaces, Ctrl+G goes to a line.
+- It keeps the file's encoding and line endings; you can change both from its menu or by clicking them in the
+  status bar.
+- Ctrl+S saves, Ctrl+Shift+S saves under another name or path (servers and archives too), Ctrl+F finds, Ctrl+H
+  replaces, Ctrl+G goes to a line. A toolbar under the menu holds the most used commands.
+- **Lines:** Ctrl+D duplicates the line (or the selected lines), Ctrl+Shift+K deletes it, Alt+↑ / Alt+↓ move it,
+  Ctrl+/ comments it out or back in the way the file's language writes comments, F5 inserts the date and time.
+- **Edit > Text:** upper / lower / title case, sort (numbers in their order: "file2" before "file10"), remove
+  duplicate lines, reverse, trim trailing spaces, join lines, tabs to spaces and back. They work on the selected
+  lines, or on the whole text when nothing is selected; Ctrl+Z undoes each in one step.
+- **View:** word wrap, line numbers, spaces and line ends shown as marks, folding of `{ }` blocks and XML elements,
+  marks of the lines changed since the last save (green: added, orange: changed, red: deleted above), the
+  language of the syntax colors (also by clicking it in the status bar), a column ruler. Ctrl+wheel changes the
+  font size. These choices are kept for the next files; their defaults, the tab size and indenting with spaces are
+  on the *Edit and view* page of the Configuration window. The bracket next to the cursor and its partner are
+  marked.
+- **Tools:** format or compact JSON, format XML, Base64 and URL encode / decode (on the selection, else the whole
+  text; text that does not parse is left as it is), the next / previous change (Alt+F5 / Shift+Alt+F5), statistics
+  (lines, words, characters, bytes). *Files > Compare with saved* shows your changes in the compare window.
+- **Read only:** a read-only file (or one in a place that cannot be written) opens read only; Save then offers
+  Save as. *Files > Read only* also locks a file you only want to look at.
+- Larger files than the limit in the Configuration window (50 MB) are asked about first; they can open in the
+  Lister instead. A backup of the previous version (`name.bak`) can be kept at every save.
+- **AI** (when the AI features are on): explain the selection, rewrite it by an instruction, fix its mistakes or
+  translate it. The proposal is shown beside the current text and replaces it only when you choose *Replace*.
 - *View > Font...* picks the editor's font and size (fixed-width fonts first, with a preview); it is kept for the
   next files. The same setting is *Font > Editor font* in the Configuration window; left empty, the editor uses the
   Lister's font.
