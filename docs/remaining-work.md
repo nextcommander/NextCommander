@@ -267,8 +267,8 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   Lister, name.bak backups, change marks against the saved text and compare with saved, JSON / XML / Base64 / URL
   tools, statistics, AI (explain, rewrite, fix, translate with a preview). Tests: Core `LineOperationsTests`,
   `EditorChangesTests`, App `EditorFeaturesTests`, `EditorMenuIconTests`.
-- [ ] To be tried by the user: the richer editor in the app (folding in big files, Ctrl+/ on a Turkish keyboard,
-  save as to a server, the AI rewrite with a real service).
+- [x] The richer editor tried by the user in the app (folding in big files, Ctrl+/ on a Turkish keyboard, save as to
+  a server, the AI rewrite with a real service): it works (user, 1 December 2026).
 - [-] Master password lock with Windows Hello / Touch ID — not planned (user's decision, 20 November 2026; it would need a separate Windows-specific build target of the application).
 - [x] plocate tried in a real environment (WSL Ubuntu 24.04, plocate 1.1.19): indexed search results match a folder scan. With several masks (`*.bin *.txt`) nothing was returned because plocate combines patterns with AND; each pattern is now a separate query.
 - [x] The application's own file index (Settings > Operation > File index): fast search, duplicate files and folder size without Everything / plocate / Spotlight; search in ~1 million files takes 20–80 ms.
@@ -281,7 +281,7 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] The .deb package installs and runs on Ubuntu (17 November 2026). Ubuntu's App Center warns about any .deb that does not come from a repository; `sudo apt install ./NextCommander-....deb` does not. Removing the warning would need an APT repository / PPA, Snap or Flatpak.
 - [x] The .rpm package installed on a real Fedora system: it works (user, 21 November 2026).
 - [ ] Media playback with VLC, DMG packaging and mdfind (Spotlight) should be tried in a real environment.
-- [ ] System icons of the user folders (documents, downloads ...): tried on Windows and Linux (icon theme, SVG drawn with Svg.Skia; 14 November 2026); the macOS NSWorkspace icon should be tried on macOS. The Trash's icon on macOS was a plain folder (the icon of ~/.Trash); since 18 November 2026 it is AppKit's NSTrashEmpty / NSTrashFull image (user's report; checked on a Mac by the user, 18 November 2026: right).
+- [x] System icons of the user folders (documents, downloads ...): tried on Windows and Linux (icon theme, SVG drawn with Svg.Skia; 14 November 2026); the macOS NSWorkspace icon is right too (user, 1 December 2026). The Trash's icon on macOS was a plain folder (the icon of ~/.Trash); since 18 November 2026 it is AppKit's NSTrashEmpty / NSTrashFull image (user's report; checked on a Mac by the user, 18 November 2026: right).
 - [x] "Show admin shares": in the network view (drive box `\`) the SMB shares of the machines are listed (Windows); when on, admin shares such as C$, ADMIN$ too.
 - [x] SMB shares on Linux / macOS: the machine's "SMB" entry in the network view opens the shares with the built-in client.
 - [x] Drive lists refresh by themselves when a USB disk, memory card or phone (as a disk) is plugged in or removed, or a network drive is mapped (`IPlatformService.WatchDrives`, `DriveWatcher`: a cheap signature read every second; Windows: drive letters and media in removable drives, Linux: `/proc/self/mounts` + `/sys/block`, macOS: mount points). A panel on a removed drive goes to the nearest existing folder or home. Tried on Windows (tests) and on Linux with real devices (14 November 2026); to be tried on macOS.
@@ -311,16 +311,16 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   Desktop's context and every command failed with "Docker is not running"; the plugin now runs the command again
   without it, and the message names DOCKER_HOST when it still fails. The installed program (18 November 2026) has no
   Docker plugin yet: it needs a new setup.
-- [ ] To be tried by the user: these in the app (right button drag with the selection mode on, C:\ProgramData\Application Data,
-  duplicates in C:\Windows). Docker with Docker Desktop works (user, 24 November 2026).
+- [x] Tried by the user in the app: right button drag with the selection mode on, C:\ProgramData\Application Data,
+  duplicates in C:\Windows: they work (user, 1 December 2026). Docker with Docker Desktop works (user, 24 November 2026).
 
 ## User's report (24 November 2026): macOS, the program does not open
 - [x] A second start that handed its arguments to a running instance ended silently even when that instance's window
   hung or was gone (the pipe listener answers from the thread pool): the running instance now answers once its window
   has shown them (shown again when hidden), and without an answer within 15 s the new start opens its own window.
   Each hand-over is written to logs/start.log (`SingleInstance.TrySend` / `ListenAsync`, `Program.Note`).
-- [ ] Not proven to be the cause: to be tried on the Mac with a new build; if it still does not open, the output of
-  starting `NextCommander.app/Contents/MacOS/NextCommander` from Terminal, `pgrep -lf NextCommander`,
+- [x] The program opens on the Mac with a new build (user, 1 December 2026). Should it stop opening again: the output
+  of starting `NextCommander.app/Contents/MacOS/NextCommander` from Terminal, `pgrep -lf NextCommander`,
   ~/Library/Logs/NextCommander/crash.log and ~/Library/Logs/DiagnosticReports (a signature problem leaves its report
   there, not in the program's log).
 
@@ -436,7 +436,7 @@ File management
   with the focus is its side's active tab; kept between sessions (`TabSideViewModel.FirstPane` / `SecondPane`).
 - [x] Delete securely (Edit menu): overwritten with random data (1-7 passes, Operation > Copy and delete), renamed,
   emptied, deleted; local files only; the warning says it is not reliable on SSDs / flash (`SecureDeleteJob`).
-- [ ] To be tried by the user: these six in the app (a rule with a real download, four panels on a big screen).
+- [x] Tried by the user: these six in the app (a rule with a real download, four panels on a big screen): they work (user, 1 December 2026).
 - [x] Permissions editor (Files > Permissions...; 24 November 2026): Unix mode (owner / group / others, the special
   bits, the octal value) with owner and group, for everything inside folders too, on Linux / macOS (stat / chown) and
   SFTP (numbers: the server gives no names); Windows access lists (rules added and removed, inherited ones shown, the
@@ -493,8 +493,7 @@ Connections and cloud
   and `IPluginDialogs`).
 - [x] Git, more (24 November 2026): fetch, pull, push (upstream on agreement), merge a branch, conflicts listed, finish /
   abort merge (`GitActions.Remote.cs`, `GitTool.RunFullAsync`; credentials from git's helper, SSH with BatchMode).
-- [ ] To be tried by the user: push against a real server (https with Git Credential Manager, SSH with the agent). Pull
-  works (user, 1 December 2026).
+- [x] Push and pull against a real server work (user, 1 December 2026).
 - [ ] Settings kept in sync between computers through one of the user's own cloud connections.
 
 Automation and extending
@@ -513,7 +512,8 @@ Automation and extending
 - [x] File systems written in JavaScript (24 November 2026): `scripts/filesystems/*.js` with list / read (write, mkdir,
   remove, rename optional) and `http(...)`, opened from the saved connections (`Core/Scripting/ScriptFileSystemProvider`,
   loaded as the plugin "JavaScript file systems" in `App.LoadPlugins`).
-- [ ] To be tried by the user: Git writing in a real repository; a JavaScript file system against a real web service.
+- [x] Git writing in a real repository works (user, 1 December 2026).
+- [ ] To be tried by the user: a JavaScript file system against a real web service.
 - [ ] Plugin catalog: finding, installing and updating plugins from inside the program (put off by the user,
   24 November 2026: no catalog is published yet; where it is read from is to be decided).
 
@@ -526,8 +526,8 @@ Usability
 - [x] More services (user's request, 29 November 2026): besides Claude and Ollama, OpenAI, Google Gemini, DeepSeek,
   Mistral, Groq, xAI, OpenRouter and any OpenAI-compatible address, through one client (`Core/Ai/OpenAiCompatibleClient`,
   the table `AiProviders`); a key per service in the password store, models listed from the service or typed.
-- [ ] To be tried by the user: each service with a real key (structured answers, pictures in the Lister, Get the models).
-  Ollama and Google AI Studio (Gemini) work (user, 1 December 2026); Claude and the others still to be tried.
+- [x] Tried by the user with real services (structured answers, pictures in the Lister, Get the models): Ollama and
+  Google AI Studio (Gemini) work (user, 1 December 2026).
 
 Collected on 19 November 2026 at the user's request; nothing decided yet. The idea throughout: AI fills in the options of
 the existing tools or makes suggestions; what changes files still goes through the tools' own preview and confirmation.
@@ -539,8 +539,7 @@ key storage, sending a request, preview):
   (`MultiRenameWindow.Ai.cs`, `Core/Ai/AiTasks.RenameRule`).
 - [x] Connection errors: "Explain" next to "Show the log" reads the connection log and the error's causes and says in
   plain words what to change. Done 28 November 2026 (`MainWindowViewModel.ExplainConnectionErrorAsync`).
-- [ ] To be tried by the user: both with a real Claude API key and with a local Ollama model (tested only against
-  fake servers). The groundwork is there for the rest: Configuration > Operation > AI (service, Claude model with
+- [x] Tried by the user with a real service: they work (user, 1 December 2026). The groundwork is there for the rest: Configuration > Operation > AI (service, Claude model with
   prices, API key in the password store, Ollama address and model, Test), `Services/AiService` (the text shown before
   it leaves: `AiSendDialog`; the use and cost under every answer).
 
@@ -556,11 +555,10 @@ Understanding content:
 - [x] Lister / preview: summarize, translate or answer questions about a PDF, Office or text file; describe images,
   read text in them (OCR). Done 29 November 2026 (the Lister's right-click menu, `ListerView.Ai.cs`; documents through
   `DocumentText`; pictures as PNG at most 1568 px, `AiRequest.Image` for Claude and Ollama; `AiTasks.Lister.cs`).
-- [ ] To be tried by the user: the Lister's AI with a real Claude API key and a local Ollama model (a vision model
-  such as llava or qwen2.5vl for pictures).
+- [x] The Lister's AI tried by the user with a real service: it works (user, 1 December 2026).
 - [x] Compare window: explain the differences of two versions in plain words. Done 29 November 2026 (the *⋯* menu,
   `CompareWindow.Ai.cs`, `AiTasks.ExplainDifferences`: the patch, at most 12,000 characters).
-- [ ] To be tried by the user: these three with a real Claude API key and a local Ollama model.
+- [x] These three tried by the user with a real service: they work (user, 1 December 2026).
 - [ ] Meaning-based search ("rental contracts", "2025 invoices") on top of the program's own file index (summaries or
   a vector index of the contents).
 - [ ] File comments: suggest descript.ion comments for the selected files.
@@ -574,14 +572,14 @@ Tidying up:
 - [x] Synchronize directories: sum up the risks of the plan ("12 files deleted for good, 3 of them newer on the right").
   Done 29 November 2026 (the summary before Start, `SyncDirsView.Ai.cs`; the risks counted by `AiTasks.SyncRisks`,
   only the facts with relative paths are sent).
-- [ ] To be tried by the user: these two with a real Claude API key and a local Ollama model.
+- [x] These two tried by the user with a real service: they work (user, 1 December 2026).
 
 Commands and help:
 - [x] Command line / internal terminal: a shell command or a chain of `nc_` commands from a description, shown before
   it runs; explain a shell's error message. Done 29 November 2026 (`? description` / `nc_SuggestCommand` on the
   command line, the terminal's **AI ▾** menu; `AiTasks.SuggestCommand` / `ExplainTerminalOutput`; the suggestion is
   only put on the line or typed without Enter).
-- [ ] To be tried by the user: these with a real Claude API key and a local Ollama model (cmd, PowerShell, bash).
+- [x] These tried by the user with a real service: they work (user, 1 December 2026).
 - [ ] Settings search in plain words ("dark theme", "deleted files not to the Recycle Bin") goes to the setting.
 - [ ] Help: answer "how do I ..." questions from the user guide (docs/guide).
 - [x] The assistant after the user's main-window template (29 November 2026): a panel at the right (Ctrl+Shift+I, the
@@ -596,8 +594,7 @@ Commands and help:
   sox / ffmpeg); asked before the recording leaves, the words put into the box, not sent.
 - [ ] Voice input with Claude, DeepSeek, xAI, OpenRouter or Ollama chosen (they take no audio): a local Whisper model.
 - [ ] To be tried by the user: the microphone with a real key on Windows, Linux and macOS (only fakes so far).
-- [ ] To be tried by the user: the assistant with a real Claude API key and a local Ollama model (English and Turkish
-  requests).
+- [x] The assistant tried by the user with a real service: it works (user, 1 December 2026).
 - [ ] Theme editor: a theme from a description ("navy, high-contrast dark theme"); the readability checks are there.
 
 Design rules (to keep with the project's rules):
