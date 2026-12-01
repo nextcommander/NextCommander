@@ -2959,6 +2959,7 @@
   "LibreOffice.CouldNotConvertBecause": "LibreOffice 无法转换该文件：{0}",
   "ListerView.PasswordWrongEnterAgain": "密码不正确。请重新输入：",
   "ListerView.PdfProtectedItsPassword": "该 PDF 受保护。其密码：",
+  "ListerView.SearchTheWeb": "在网上搜索",
   "ListerView.SummarizeAI": "总结（AI）",
   "ListerView.TheDocumentIsTooLarge": "文档太大，无法为 AI 读取。",
   "ListerView.ThisFileHasNoText": "此文件没有可发送的文本（看起来是二进制数据）。",

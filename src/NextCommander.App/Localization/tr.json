@@ -2959,6 +2959,7 @@
   "LibreOffice.CouldNotConvertBecause": "LibreOffice dosyayı dönüştüremedi: {0}",
   "ListerView.PasswordWrongEnterAgain": "Parola doğru değil. Yeniden girin:",
   "ListerView.PdfProtectedItsPassword": "PDF korumalı. Parolası:",
+  "ListerView.SearchTheWeb": "Web'de ara",
   "ListerView.SummarizeAI": "Özetle (yapay zekâ)",
   "ListerView.TheDocumentIsTooLarge": "Belge yapay zekâ için okunamayacak kadar büyük.",
   "ListerView.ThisFileHasNoText": "Bu dosyada gönderilecek metin yok (ikili veri gibi görünüyor).",

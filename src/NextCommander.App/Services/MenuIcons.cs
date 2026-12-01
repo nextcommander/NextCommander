@@ -188,6 +188,7 @@ public static class MenuIcons
         ["lister.media"] = new("FmVideoIcon", Red),
         ["lister.encoding"] = new("T:Aä", Purple),
         ["lister.findprevious"] = new("MiSearch", Blue, "OvArrowLeft", Green),
+        ["lister.websearch"] = new("MiGlobe", Blue, "OvSearch", Blue),
         ["nc_MoveTabLeft"] = new("MiTabs", Teal, "OvArrowLeft", Blue),
         ["nc_MoveTabRight"] = new("MiTabs", Teal, "OvArrowRight", Blue),
         ["nc_ShowClosedTabs"] = new("MiHistory", Gray),

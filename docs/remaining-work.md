@@ -250,6 +250,15 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] The taskbar showed Windows' default icon while the window was open (user's report, 28 November 2026): from the one
   256 px PNG Avalonia made a single 171 x 170 icon at 150 %, which the taskbar did not take. Every window now gets the
   .ico with all its sizes on Windows (`App.LoadAppIcon`, a style for every Window): 48 / 24 px at 150 %, measured.
+- [x] The taskbar button still lost the icon now and then (user's report, 1 December 2026): Avalonia registers each
+  window's class without an icon and answers WM_GETICON only on the UI thread; when Explorer asks again (its button
+  made again) while the thread is busy, it falls back to the class icon, finds none and keeps Windows' default. Every
+  window's class now gets the program's icon (`Platform/Windows/WindowClassIcon`, from the exe at the window's DPI;
+  `App.Initialize` on `WindowOpenedEvent`). Checked: the class icons are set in the built program (the installed one
+  had none). To be watched in use.
+- [x] Lister (F3): *Search the web* in the right-click menu (user's request, 1 December 2026): Google, Bing, Yandex for
+  the selected text (text view, PDF pages, binary / hex view; shown only with a selection), opened in the system's
+  browser (`Core/Tools/WebSearch`, `ListerView.WebSearch.cs`). Tests: Core `WebSearchTests`, App `ListerWebSearchTests`.
 - [-] Master password lock with Windows Hello / Touch ID — not planned (user's decision, 20 November 2026; it would need a separate Windows-specific build target of the application).
 - [x] plocate tried in a real environment (WSL Ubuntu 24.04, plocate 1.1.19): indexed search results match a folder scan. With several masks (`*.bin *.txt`) nothing was returned because plocate combines patterns with AND; each pattern is now a separate query.
 - [x] The application's own file index (Settings > Operation > File index): fast search, duplicate files and folder size without Everything / plocate / Spotlight; search in ~1 million files takes 20–80 ms.
@@ -474,7 +483,8 @@ Connections and cloud
   and `IPluginDialogs`).
 - [x] Git, more (24 November 2026): fetch, pull, push (upstream on agreement), merge a branch, conflicts listed, finish /
   abort merge (`GitActions.Remote.cs`, `GitTool.RunFullAsync`; credentials from git's helper, SSH with BatchMode).
-- [ ] To be tried by the user: push / pull against a real server (https with Git Credential Manager, SSH with the agent).
+- [ ] To be tried by the user: push against a real server (https with Git Credential Manager, SSH with the agent). Pull
+  works (user, 1 December 2026).
 - [ ] Settings kept in sync between computers through one of the user's own cloud connections.
 
 Automation and extending
@@ -507,6 +517,7 @@ Usability
   Mistral, Groq, xAI, OpenRouter and any OpenAI-compatible address, through one client (`Core/Ai/OpenAiCompatibleClient`,
   the table `AiProviders`); a key per service in the password store, models listed from the service or typed.
 - [ ] To be tried by the user: each service with a real key (structured answers, pictures in the Lister, Get the models).
+  Ollama and Google AI Studio (Gemini) work (user, 1 December 2026); Claude and the others still to be tried.
 
 Collected on 19 November 2026 at the user's request; nothing decided yet. The idea throughout: AI fills in the options of
 the existing tools or makes suggestions; what changes files still goes through the tools' own preview and confirmation.

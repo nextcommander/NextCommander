@@ -2959,6 +2959,7 @@
   "LibreOffice.CouldNotConvertBecause": "LibreOffice konnte die Datei nicht umwandeln: {0}",
   "ListerView.PasswordWrongEnterAgain": "Das Passwort ist falsch. Geben Sie es erneut ein:",
   "ListerView.PdfProtectedItsPassword": "Das PDF ist geschützt. Sein Passwort:",
+  "ListerView.SearchTheWeb": "Im Web suchen",
   "ListerView.SummarizeAI": "Zusammenfassen (KI)",
   "ListerView.TheDocumentIsTooLarge": "Das Dokument ist zu groß, um es für die KI zu lesen.",
   "ListerView.ThisFileHasNoText": "Diese Datei hat keinen Text zum Senden (sie sieht nach Binärdaten aus).",

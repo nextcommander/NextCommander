@@ -2959,6 +2959,7 @@
   "LibreOffice.CouldNotConvertBecause": "LibreOffice could not convert the file: {0}",
   "ListerView.PasswordWrongEnterAgain": "The password is not right. Enter it again:",
   "ListerView.PdfProtectedItsPassword": "The PDF is protected. Its password:",
+  "ListerView.SearchTheWeb": "Search the web",
   "ListerView.SummarizeAI": "Summarize (AI)",
   "ListerView.TheDocumentIsTooLarge": "The document is too large to be read for the AI.",
   "ListerView.ThisFileHasNoText": "This file has no text to send (it looks like binary data).",
