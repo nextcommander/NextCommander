@@ -81,8 +81,8 @@ public sealed class GitColumns : IColumnProvider
     /// <summary>The last commit that touched a path.</summary>
     internal sealed record Commit(string Hash, string Author, DateTime Time, string Subject);
 
-    /// <summary>The changed paths of a repository (relative, with /) and the ignored ones.</summary>
-    internal sealed record Status(Dictionary<string, string> Files, List<string> IgnoredFolders);
+    /// <summary>The changed paths of a repository (relative, with /), the ignored folders and the untracked ones.</summary>
+    internal sealed record Status(Dictionary<string, string> Files, List<string> IgnoredFolders, List<string> UntrackedFolders);
 
     public async Task<IReadOnlyDictionary<string, object?>> GetValuesAsync(VfsEntry entry, IReadOnlyCollection<string> fieldIds, ProviderRegistry registry,
         CancellationToken cancellationToken)
@@ -153,7 +153,7 @@ public sealed class GitColumns : IColumnProvider
 
     private async Task<(DateTime, Status)> ReadStatusAsync(string repository)
     {
-        var text = await CurrentTool!.RunAsync(repository, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=matching"], CancellationToken.None).ConfigureAwait(false);
+        var text = await CurrentTool!.RunAsync(repository, ["status", "--porcelain=v1", "-z", "--untracked-files=normal", "--ignored=matching"], CancellationToken.None).ConfigureAwait(false);
         return (DateTime.UtcNow, ParseStatus(text));
     }
 
@@ -162,6 +162,7 @@ public sealed class GitColumns : IColumnProvider
     {
         var files = new Dictionary<string, string>(StringComparer.Ordinal);
         var ignored = new List<string>();
+        var untracked = new List<string>();
         var records = text.Split('\0');
         for (var i = 0; i < records.Length; i++)
         {
@@ -181,9 +182,16 @@ public sealed class GitColumns : IColumnProvider
                 ignored.Add(path.TrimEnd('/'));
                 continue;
             }
+            if (code == "??" && path.EndsWith('/'))
+            {
+                // --untracked-files=normal: one record for a folder instead of one per file inside (20,000 records read
+                // every 3 s in a repository with a big untracked folder); its ignored files are still listed one by one
+                untracked.Add(path.TrimEnd('/'));
+                continue;
+            }
             files[path] = code;
         }
-        return new Status(files, ignored);
+        return new Status(files, ignored, untracked);
     }
 
     /// <summary>A file's state, or a folder's: ignored, or changes inside it. Null: unchanged.</summary>
@@ -193,12 +201,14 @@ public sealed class GitColumns : IColumnProvider
         {
             return "Ignored";
         }
+        var inUntracked = status.UntrackedFolders.Any(f => relative == f || relative.StartsWith(f + "/", StringComparison.Ordinal));
         if (!directory)
         {
-            return status.Files.TryGetValue(relative, out var code) ? Describe(code) : null;
+            return status.Files.TryGetValue(relative, out var code) ? Describe(code) : inUntracked ? "Untracked" : null;
         }
         var prefix = relative + "/";
-        return status.Files.Any(f => f.Key.StartsWith(prefix, StringComparison.Ordinal) && f.Value != "!!") ? "Changes inside" : null;
+        return inUntracked || status.UntrackedFolders.Any(f => f.StartsWith(prefix, StringComparison.Ordinal))
+            || status.Files.Any(f => f.Key.StartsWith(prefix, StringComparison.Ordinal) && f.Value != "!!") ? "Changes inside" : null;
     }
 
     internal static string Describe(string code) => code switch

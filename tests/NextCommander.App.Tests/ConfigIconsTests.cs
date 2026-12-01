@@ -56,6 +56,7 @@ public sealed class ConfigIconsTests : IDisposable
     public async Task Menu_icons_frame_and_pressed_checks()
     {
         var (w, vm) = await _fx.OpenAsync();
+        w.EnsureAllMenuIcons();
         var vertical = w.GetLogicalDescendants().OfType<MenuItem>().First(m => m.CommandParameter as string == "nc_VerticalPanels");
         Assert.Contains("pressedcheck", vertical.Classes);
         Assert.IsType<Border>(vertical.Icon);
@@ -65,6 +66,7 @@ public sealed class ConfigIconsTests : IDisposable
         vm.Settings.MenuIconSize = 24;
         vm.ApplySettings();
         await SettleAsync();
+        w.EnsureAllMenuIcons(); // cleared by the settings, set again when a menu opens
         Assert.DoesNotContain("pressedcheck", vertical.Classes);
         Assert.Contains("framed", ((Border)vertical.Icon!).Classes);
         Assert.Equal(24d, App.Current!.Resources["FmMenuIconSize"]);

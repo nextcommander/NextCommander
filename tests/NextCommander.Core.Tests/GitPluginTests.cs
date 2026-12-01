@@ -142,5 +142,13 @@ public sealed class GitPluginTests : IDisposable
         Assert.Equal("Ignored", GitColumns.StateOf(status, "build/out.bin", false));
         Assert.Equal("Conflict", GitColumns.StateOf(status, "both.txt", false));
         Assert.Equal("Changed (staged)", GitColumns.Describe("M "));
+
+        // --untracked-files=normal: a folder's files take its state, its ignored files keep theirs
+        status = GitColumns.ParseStatus("?? new/\0!! new/c.log\0");
+        Assert.Equal("Untracked", GitColumns.StateOf(status, "new/sub/b.txt", false));
+        Assert.Equal("Ignored", GitColumns.StateOf(status, "new/c.log", false));
+        Assert.Equal("Changes inside", GitColumns.StateOf(status, "new", true));
+        Assert.Equal("Changes inside", GitColumns.StateOf(status, "new/sub", true));
+        Assert.Null(GitColumns.StateOf(status, "newer.txt", false));
     }
 }

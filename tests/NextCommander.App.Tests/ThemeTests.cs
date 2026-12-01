@@ -29,6 +29,8 @@ public sealed class ThemeTests : IDisposable
     public async Task Every_menu_command_has_an_icon()
     {
         var (w, _) = await _fx.OpenAsync();
+        Assert.Null(w.GetLogicalDescendants().OfType<MenuItem>().First(m => m.CommandParameter as string == "nc_Copy").Icon); // set when the menu opens
+        w.EnsureAllMenuIcons();
         var items = w.GetLogicalDescendants().OfType<MenuItem>().Where(m => m.CommandParameter is string).ToList();
         Assert.True(items.Count > 100);
         Assert.All(items.Where(m => !MenuIcons.WithoutIcon.Contains((string)m.CommandParameter!)),

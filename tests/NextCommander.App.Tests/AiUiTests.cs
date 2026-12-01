@@ -830,7 +830,9 @@ public sealed class AiUiTests : IDisposable
         Assert.Equal("how many files?", kept.Title);
         Assert.Contains(kept.Lines, l => !l.FromUser && l.Text == "Four files.");
         Assert.Contains(kept.Lines, l => !l.FromUser && l.Text.Contains("Cancelled", StringComparison.Ordinal));
-        Assert.True(File.Exists(Path.Combine(_fx.Root, "settings", "assistant", "history.json")));
+        var file = Path.Combine(_fx.Root, "settings", "assistant", "history.json");
+        vm.AssistantHistory.Flush(); // written a second later, on a worker
+        Assert.Contains("how many files?", File.ReadAllText(file), StringComparison.Ordinal);
 
         vm.NewAssistantConversation();
         vm.Ai.ClientOverride = () => new FakeAi("""{ "intent": "answer", "reply": "Yes." }""");

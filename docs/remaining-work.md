@@ -367,16 +367,19 @@ Measured with 20,000 local files (`FM_PERF_FILES=20000`, `PerformanceTests.Local
   hidden marks) in one control would save about 15 %; a full view drawn by the program itself (like the brief view)
   would save most of it, but is a big change (columns, headers, sorting by a click, resizing, selection, rename in
   place, drag and drop).
-- [ ] The main window's XAML: 115-145 ms at the start; the menu icons another 55-75 ms (could be set when a menu first
-  opens).
-- [ ] The drive list on the UI thread: 30-60 ms at the start and at every drive change (each drive's label and free
-  space, phones through WPD, the ADB server's port; a disconnected network drive can hold it for seconds). Show the
-  letters first, fill the rest on a worker.
-- [ ] Git columns: `git status --untracked-files=all` every 3 s in a big repository; `normal` would be cheaper but the
-  files inside untracked folders would lose their status in the column.
-- [ ] Not measured: the MTP folder re-read every 3 s (adaptive, or the device's events), the assistant history written
-  on every change (wait a second, write on a worker), the brief / thumbnail views' text layouts and brushes made on
-  every frame, the per-row icon requests of a whole folder (the visible rows first).
+- [ ] The main window's XAML: 115-145 ms at the start.
+- [x] The menu icons (55-75 ms at the start) are set when each top menu first opens (`MainWindow.EnsureMenuIcons`;
+  a settings change clears them and they are set again at the next opening). 1 December 2026.
+- [x] The drive list: read once for both sides (it was read per side); on Windows the letters come first
+  (`IPlatformService.GetDriveLetters`, with the last list's labels and sizes, `WithKnownDetails`) and the full list
+  (labels, free space, phones, ADB) from a worker (`MainWindowViewModel.RefreshDriveListsAsync`). Linux / macOS read
+  the full list at once as before. 1 December 2026.
+- [x] Git columns: `--untracked-files=normal`; an untracked folder is one record and its files take its state (git
+  still lists the ignored files inside one by one). With 20,000 untracked files git itself took the same time, but the
+  column no longer reads 20,000 records every 3 s and scans them for every folder. 1 December 2026.
+- [x] The assistant history is written a second after a change, on a worker (`AssistantHistory.Flush` at exit).
+- [ ] Not measured: the MTP folder re-read every 3 s (adaptive, or the device's events), the brief / thumbnail views'
+  text layouts and brushes made on every frame, the per-row icon requests of a whole folder (the visible rows first).
 
 ## Feature ideas (to be evaluated)
 

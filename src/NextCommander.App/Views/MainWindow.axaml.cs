@@ -36,8 +36,7 @@ public partial class MainWindow : Window
         Services.StartupTiming.Mark("main window: before its XAML");
         InitializeComponent();
         Services.StartupTiming.Mark("main window: XAML");
-        Services.MenuIcons.Apply(MainMenu.Items);
-        Services.StartupTiming.Mark("main window: menu icons");
+        WireLazyMenuIcons();
         // Taskbar button progress while jobs run (Windows).
         var taskbarTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(500), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
         {
@@ -625,6 +624,34 @@ public partial class MainWindow : Window
         _vm?.Dispose();
     }
 
+    /// <summary>The top menus whose icons are set; the rest get theirs when they first open (55-75 ms less at the start).</summary>
+    private readonly HashSet<MenuItem> _menusWithIcons = new();
+
+    private void WireLazyMenuIcons()
+    {
+        foreach (var top in MainMenu.Items.OfType<MenuItem>())
+        {
+            top.SubmenuOpened += (_, _) => EnsureMenuIcons(top);
+        }
+    }
+
+    private void EnsureMenuIcons(MenuItem top)
+    {
+        if (_vm?.ShowMenuIcons != false && _menusWithIcons.Add(top))
+        {
+            Services.MenuIcons.Apply([top]);
+        }
+    }
+
+    /// <summary>Sets the icons of every top menu now (tests look at closed menus).</summary>
+    internal void EnsureAllMenuIcons()
+    {
+        foreach (var top in MainMenu.Items.OfType<MenuItem>())
+        {
+            EnsureMenuIcons(top);
+        }
+    }
+
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_vm is null)
@@ -668,14 +695,12 @@ public partial class MainWindow : Window
                 _terminal?.SetFont(_vm.Settings.TerminalFont, _vm.Settings.TerminalFontSize);
                 break;
             case nameof(MainWindowViewModel.ShowMenuIcons):
-                Services.MenuIcons.Clear(MainMenu.Items); // rebuilt: frame / pressed style may have changed
-                if (_vm.ShowMenuIcons)
+                // rebuilt when each menu opens next: frame / pressed style / icon pack may have changed
+                Services.MenuIcons.Clear(MainMenu.Items);
+                _menusWithIcons.Clear();
+                foreach (var open in MainMenu.Items.OfType<MenuItem>().Where(m => m.IsSubMenuOpen))
                 {
-                    Services.MenuIcons.Apply(MainMenu.Items);
-                }
-                else
-                {
-                    Services.MenuIcons.Clear(MainMenu.Items);
+                    EnsureMenuIcons(open);
                 }
                 break;
         }
