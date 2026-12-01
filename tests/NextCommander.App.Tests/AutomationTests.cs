@@ -53,6 +53,58 @@ public sealed class AutomationTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Everything_done_while_recording_is_replayed_with_the_dialogs_answers()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        await vm.ExecuteAsync("nc_RecordMacro");
+
+        // done directly in the panel, not through commands: into a folder, the cursor, a mark
+        await vm.Left.NavigateAsync(Core.Vfs.VfsPath.Local(_fx.L("sub")));
+        var inner = vm.Left.Items.First(i => i.Entry?.Name == "inner.txt");
+        vm.Left.CursorItem = inner;
+        vm.Left.ToggleMark(inner);
+        await vm.ExecuteAsync("nc_Copy"); // the dialog answers: the other panel's folder
+        await WaitUntilAsync(() => File.Exists(_fx.R("inner.txt")));
+        await vm.Left.GoUpAsync(); // Backspace
+        vm.ActivateSide(vm.RightSide); // Tab
+        _fx.Dialogs.NextPrompt = "made, with a comma";
+        await vm.ExecuteAsync("nc_MkDir");
+        Assert.True(Directory.Exists(_fx.R("made, with a comma")));
+        _fx.Dialogs.NextPrompt = "Session";
+        await vm.ExecuteAsync("nc_RecordMacro");
+
+        var macro = vm.Settings.UserCommands["uc_Session"];
+        var steps = macro.Steps!;
+        Assert.Equal("nc_CdTree sub", steps[0]);
+        Assert.Contains("nc_MarkNames inner.txt", steps);
+        Assert.Contains("nc_FocusName inner.txt", steps);
+        // the suggested target taken as it was: "auto" (another file copied by the macro keeps its own name)
+        Assert.StartsWith("nc_Copy auto=1", steps.Single(s => s.StartsWith("nc_Copy", StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.Contains("policy=Overwrite", steps.Single(s => s.StartsWith("nc_Copy", StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.Contains("nc_GoToParent", steps);
+        Assert.Contains("nc_FocusSide right", steps);
+        Assert.Equal("nc_MkDir made, with a comma", steps.Single(s => s.StartsWith("nc_MkDir", StringComparison.Ordinal)));
+        Assert.True(steps.IndexOf("nc_GoToParent") < steps.IndexOf("nc_FocusSide right"));
+
+        // back to the start, then the macro: the same work, no dialog asked
+        File.Delete(_fx.R("inner.txt"));
+        Directory.Delete(_fx.R("made, with a comma"));
+        await vm.Right.RefreshAsync();
+        vm.ActivateSide(vm.LeftSide);
+        vm.Left.MarkAll(false);
+        var dialogs = _fx.Dialogs.CopyDialogsShown;
+        await vm.ExecuteAsync("uc_Session");
+        await WaitUntilAsync(() => File.Exists(_fx.R("inner.txt")) && Directory.Exists(_fx.R("made, with a comma")));
+        Assert.Equal(dialogs, _fx.Dialogs.CopyDialogsShown);
+        Assert.Same(vm.RightSide, vm.ActiveSide);
+        Assert.Equal(_fx.L(), vm.Left.CurrentPath?.Path);
+
+        // started in another folder, the relative steps work from there
+        Assert.Equal("nc_CdTree sub", ViewModels.MainWindowViewModel.FolderStep(Core.Vfs.VfsPath.Local(_fx.L()), Core.Vfs.VfsPath.Local(_fx.L("sub"))));
+        Assert.Equal("nc_CdTree " + _fx.R(), ViewModels.MainWindowViewModel.FolderStep(Core.Vfs.VfsPath.Local(_fx.L("sub")), Core.Vfs.VfsPath.Local(_fx.R())));
+    }
+
+    [AvaloniaFact]
     public async Task A_script_uses_the_panels_the_dialogs_and_the_files()
     {
         var (w, vm) = await _fx.OpenAsync();

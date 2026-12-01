@@ -20,6 +20,12 @@ public sealed class CommandRegistry
     /// </summary>
     public event EventHandler<(string Name, string? Parameter)>? Executing;
 
+    /// <summary>A command that no other command started has finished (its dialogs answered, its work started).</summary>
+    public event EventHandler<(string Name, string? Parameter)>? Executed;
+
+    /// <summary>A command is running in this flow (a change seen now was made by that command, not by the user directly).</summary>
+    public static bool IsRunningCommand => s_depth.Value > 0;
+
     public IReadOnlyCollection<CommandDefinition> All => _commands.Values;
 
     public void Register(string name, string description, Func<string?, Task> handler)
@@ -48,28 +54,48 @@ public sealed class CommandRegistry
         var allKnown = true;
         foreach (var (name, parameter) in Parse(commandLine))
         {
-            if (_commands.TryGetValue(LegacyNames.Command(name), out var command))
-            {
-                if (s_depth.Value == 0)
-                {
-                    Executing?.Invoke(this, (command.Name, parameter));
-                }
-                s_depth.Value++;
-                try
-                {
-                    await command.Handler(parameter).ConfigureAwait(true);
-                }
-                finally
-                {
-                    s_depth.Value--;
-                }
-            }
-            else
-            {
-                allKnown = false;
-            }
+            allKnown &= await ExecuteStepAsync(name, parameter).ConfigureAwait(true);
         }
         return allKnown;
+    }
+
+    /// <summary>
+    /// Executes one command with its parameter as it is (a comma in it does not split it: macro steps with paths and
+    /// names). False when the name is unknown.
+    /// </summary>
+    public async Task<bool> ExecuteStepAsync(string name, string? parameter)
+    {
+        if (!_commands.TryGetValue(LegacyNames.Command(name), out var command))
+        {
+            return false;
+        }
+        var outer = s_depth.Value == 0;
+        if (outer)
+        {
+            Executing?.Invoke(this, (command.Name, parameter));
+        }
+        s_depth.Value++;
+        try
+        {
+            await command.Handler(parameter).ConfigureAwait(true);
+        }
+        finally
+        {
+            s_depth.Value--;
+        }
+        if (outer)
+        {
+            Executed?.Invoke(this, (command.Name, parameter));
+        }
+        return true;
+    }
+
+    /// <summary>One step written as "name parameter" split at its first space.</summary>
+    public static (string Name, string? Parameter) ParseStep(string step)
+    {
+        step = step.Trim();
+        var space = step.IndexOf(' ', StringComparison.Ordinal);
+        return space < 0 ? (step, null) : (step[..space], step[(space + 1)..].Trim());
     }
 
     /// <summary>True if the text starts with a registered command name (used by the command line).</summary>

@@ -6,13 +6,22 @@ dosya listesinin sütunları olarak ya da dosya sistemleri (bir panelde açılan
 ## Makrolar
 
 1. **Araçlar > Makrolar > Makro kaydet** kaydı başlatır. Kayıt sürerken pencere başlığı ● ile başlar.
-2. Programı her zamanki gibi kullanın. Bir menüden, tuştan, düğmeden ya da komut satırından çalıştırılan her komut not edilir.
-   İmleci hareket ettirmek ya da bir pencerede yazı yazmak komut değildir ve kaydedilmez.
+2. Programı her zamanki gibi kullanın. Durdurana kadar yaptığınız her şeyi makro tekrarlar:
+   - bir menüden, tuştan, düğmeden ya da komut satırından çalıştırılan her komut;
+   - panellerde doğrudan yaptıklarınız: bir klasöre girme ya da yukarı çıkma, panel değiştirme (Tab ya da tıklama), imleç
+     ve işaretli dosyalar. Bunlar her komuttan önce ve kaydın sonunda panellerin durumu olarak saklanır (etkin panel,
+     klasörü, işaretli dosyalar, imlecin altındaki dosya);
+   - bir komutun penceresinde verdiğiniz cevaplar: kopyalama / taşıma hedefi ve seçenekleri, yeni klasörün adı, yeni ad
+     (dosya listesinde yazılan da), paketleme seçenekleri, seçim deseni. Makro bunları yeniden sormadan kullanır. Silme
+     silmeden önce yine sorar; bir arşivin parolası saklanmaz (paketleme penceresi açılır).
 3. **Araçlar > Makrolar > Makro kaydet** yeniden seçildiğinde kayıt durur. Makroya bir ad verin: `uc_<ad>` kullanıcı komutu olarak kaydedilir.
 
-Makroya **Yapılandırma > Komutlar ve kısayollar** bölümünden bir tuş, düğme çubuğunun düzenleyicisiyle de bir düğme verin. Makro,
-virgülle ayrılmış bir komut listesidir; bu yüzden parametresi virgül içeren bir komut makroya dahil edilemez; program
-kaç komutun dışarıda kaldığını söyler.
+Klasörler mümkün olduğunda göreli saklanır: `sub` klasörüne girmek ya da yukarı çıkmak, makro nerede başlarsa oradan bir
+adımdır; başka bir yere atlamak tam yoluyla saklanır. Diğer paneldeki bir kopyalama hedefi "diğer panel" olarak saklanır;
+makro, o panel hangi klasörü gösteriyorsa oraya kopyalar. Kopyalama penceresinin önerdiği ad öneri olarak kalır (başka bir
+dosya kendi adını korur).
+
+Makroya **Yapılandırma > Komutlar ve kısayollar** bölümünden bir tuş, düğme çubuğunun düzenleyicisiyle de bir düğme verin.
 
 **Araçlar > Makrolar**, kaydedilen makroları Makro kaydet'in altında listeler (tuşlarıyla birlikte; tıklamak birini çalıştırır). Sonundaki **Makrolar...**
 makrolar penceresini açar: ada, komuta ya da adıma göre arama; sağda seçili makronun komut kimliği (kopyalamak için) ve
