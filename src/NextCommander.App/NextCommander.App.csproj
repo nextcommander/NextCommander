@@ -137,8 +137,15 @@
       <!-- the plugins' own copies (DiscUtils in plugins/diskimage) clash with the program's ("Multiple input files
            matching same simple name"); plugins load at run time and stay as they are -->
       <_NcHiddenFromReadyToRun Include="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').StartsWith('plugins'))" />
-      <ResolvedFileToPublish Remove="@(_NcHiddenFromReadyToRun)" />
+      <_NcProgramFile Include="@(ResolvedFileToPublish)" Condition="!$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').StartsWith('plugins'))" />
+      <!-- by the published path, not by the source: a plugin's DiscUtils comes from the same NuGet file as the
+           program's, and removing by the item's path took the program's copy out of the single file too (1 December
+           2026: "Could not load DiscUtils.Core" when any archive was opened) -->
+      <ResolvedFileToPublish Remove="@(_NcHiddenFromReadyToRun)" MatchOnMetadata="RelativePath" MatchOnMetadataOptions="PathLike" />
+      <_NcProgramFileLeft Include="@(ResolvedFileToPublish)" />
+      <_NcProgramFileLost Include="@(_NcProgramFile->'%(RelativePath)')" Exclude="@(_NcProgramFileLeft->'%(RelativePath)')" />
     </ItemGroup>
+    <Error Condition="'@(_NcProgramFileLost)' != ''" Text="Hiding the plugins from ReadyToRun took program files out too: @(_NcProgramFileLost)" />
   </Target>
   <Target Name="NcSelectReadyToRun" BeforeTargets="_PrepareForReadyToRunCompilation" DependsOnTargets="NcHidePluginsFromReadyToRun" Condition="'$(PublishReadyToRun)' == 'true'">
     <ItemGroup>
