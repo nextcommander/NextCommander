@@ -507,7 +507,12 @@ Automation and extending
   asks. Steps kept as a list (`ButtonDefinition.Steps`, run by `CommandRegistry.ExecuteStepAsync`: commas in a
   parameter no longer split it). Not recorded: Enter on a file (it opens a program), the multi-rename window,
   drag and drop between programs. Tests: Core `StepParametersTests`, App `AutomationTests`.
-- [ ] To be tried by the user: a recorded session with copying, a new folder and renaming, replayed in another folder.
+- [x] A session typed on the keyboard (↓ Enter, ↓ Ins, F5, Backspace, F7, Tab, Shift+F6 typed in the list) recorded
+  and replayed in another pair of folders (1 December 2026, `AutomationTests.A_session_typed_on_the_keyboard_...`).
+  It found a fault: a long command (copying) told its end only after the user had gone on, so Backspace and Tab
+  were taken as the command's doing and lost. Folders and the active side are now steps the moment the user changes
+  them (`PanelViewModel.Navigated`, `ActiveSide`, told apart from a command's changes by
+  `CommandRegistry.IsRunningCommand`); the cursor and the marks the user changed are written before the next command.
 - [x] Macros listed and deleted (user's request, 25 November 2026): Tools > Macros (Record macro at its top, the macros:
   `ButtonDefinition.IsMacro` or an older one's "Macro: " tooltip), nc_Macros (`Views/Dialogs/MacrosDialog` after the
   user's template: search, steps, copy the command ID, delete asked in the window), nc_DeleteMacro (the uc_ command, its
