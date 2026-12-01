@@ -1123,6 +1123,7 @@ public sealed partial class ListerView : UserControl
         ["Find previous"] = "lister.findprevious",
         ["Reload"] = "editor.reload",
         ["Open with system application"] = "nc_OpenWith",
+        ["Search the web"] = "lister.websearch",
         ["Summarize (AI)"] = "lister.ai.summarize",
         ["Translate (AI)"] = "lister.ai.translate",
         ["Ask about this file (AI)..."] = "lister.ai.ask",
@@ -1137,6 +1138,10 @@ public sealed partial class ListerView : UserControl
         {
             item.Icon = show && item.Header is string header && s_menuIcons.TryGetValue(header, out var key) ? Services.MenuIcons.Create(key) : null;
         }
+        foreach (var engine in _webSearch?.Items.OfType<MenuItem>() ?? [])
+        {
+            engine.Icon = show ? Services.MenuIcons.Create("lister.websearch") : null;
+        }
     }
 
     private ContextMenu BuildContextMenu()
@@ -1145,11 +1150,13 @@ public sealed partial class ListerView : UserControl
         menu.Opening += (_, _) =>
         {
             UpdateAiMenu();
+            UpdateWebSearchMenu();
             SetMenuIcons(menu);
         };
         menu.Opened += (_, _) =>
         {
             UpdateAiMenu(); // a menu opened in code gets no Opening
+            UpdateWebSearchMenu();
             SetMenuIcons(menu);
         };
         MenuItem Item(string header, Action action, string? gesture = null)
@@ -1185,6 +1192,7 @@ public sealed partial class ListerView : UserControl
         menu.Items.Add(Item("Find previous", () => _ = FindAsync(false), "Shift+F3"));
         menu.Items.Add(Item("Reload", () => _ = ReloadAsync(), "F2"));
         menu.Items.Add(Item("Open with system application", OpenExternally));
+        menu.Items.Add(WebSearchMenu());
         foreach (var item in AiMenuItems())
         {
             menu.Items.Add(item);
