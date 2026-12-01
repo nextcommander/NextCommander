@@ -386,6 +386,10 @@ Measured with 20,000 local files (`FM_PERF_FILES=20000`, `Phase1Tests.Local_fold
   items drawn in the last frame are watched for changes (not every item of the folder). 1 December 2026.
 - [x] Icons are asked from a little above the cursor on (`PanelViewModel.FromCursor`): a folder returned to with the
   cursor far down no longer waits for the icons above it (one by one for programs, shortcuts, overlay icons).
+- [x] The file index's memory (user's report, 1 December 2026: 1 GB while idle with C:\ indexed, 2.9 million entries):
+  the nodes packed (`LocalFileIndex.Store.cs`: no string per name, no list per folder, no doubled array). The same
+  index file: heap 416 → 189 MB, loading 1.9 → 0.6 s; the published program after its start 1,125 → 538 MB working
+  set. A query decodes the names: `*.pdf` over 2.9 million names 60 → 115 ms.
 - [x] MTP: a watched folder is read again after the interval or five times the last reading, at most a minute
   (`MtpFileSystemProvider.NextWatchDelay`): a big DCIM folder no longer keeps the device busy all the time. The
   device's own events (WPD / libmtp) are not used.

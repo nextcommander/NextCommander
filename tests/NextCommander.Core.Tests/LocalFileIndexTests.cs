@@ -265,4 +265,52 @@ public sealed class LocalFileIndexTests : IDisposable
         Assert.Equal(expected, LocalFileIndex.NameMatcher(pattern)(name));
         Assert.Equal(expected, LocalFileIndex.PatternRegex(pattern).IsMatch(name)); // the same as the regex it replaces
     }
+
+    [Fact]
+    public async Task Names_of_every_kind_survive_saving_and_loading()
+    {
+        // the names are kept as UTF-8 in pages: letters of several bytes, a surrogate pair, a name longer than the
+        // stack buffer of an added name (more than 512 bytes)
+        var longName = new string('ş', 200) + ".txt"; // 404 bytes ...
+        var longer = new string('文', 180) + ".md"; // ... and 543
+        _dir.Write(Path.Combine("kök", "文件", "报告.txt"), "zh");
+        _dir.Write(Path.Combine("kök", "文件", "😀 gülen.txt"), "emoji");
+        _dir.Write(Path.Combine("kök", "文件", longName), "l");
+        _dir.Write(Path.Combine("kök", "文件", longer), "m");
+        _dir.Write(Path.Combine("kök", "Büyük Harf", "a.bin"), new string('a', 70));
+        using (var first = Create())
+        {
+            await first.StartAsync();
+            Assert.Equal([longName, "报告.txt", "😀 gülen.txt"], Names(first.Query(Root, ["*.txt"])));
+        }
+        using var second = Create();
+        await second.StartAsync();
+        Assert.Equal([longName, "报告.txt", "😀 gülen.txt"], Names(second.Query(Root, ["*.txt"])));
+        Assert.Equal([longer], Names(second.Query(Root, ["*文文*"])));
+        Assert.Equal(["😀 gülen.txt"], Names(second.Query(Root, ["*GÜLEN*"])));
+        Assert.Equal(2 + 5 + 1 + 1, second.FolderSize(Path.Combine(Root, "文件")));
+        if (!OperatingSystem.IsLinux())
+        {
+            Assert.Equal(70, second.FolderSize(Path.Combine(Root, "BÜYÜK HARF"))); // found name by name, any case
+        }
+    }
+
+    [Fact]
+    public async Task A_root_no_longer_chosen_is_dropped_when_loading()
+    {
+        MakeTree();
+        _dir.Write(Path.Combine("öteki", "b.txt"), "b");
+        var other = Path.Combine(_dir.Root, "öteki");
+        using (var both = new LocalFileIndex([Root, other], IndexFile, ["node_modules"]))
+        {
+            await both.StartAsync();
+            Assert.Equal(6, both.Files);
+        }
+        using var one = new LocalFileIndex([other], IndexFile);
+        await one.StartAsync();
+        Assert.Equal(1, one.Files);
+        Assert.Equal(0, one.Folders);
+        Assert.Equal(["b.txt"], Names(one.Query(other, [])));
+        Assert.Throws<IOException>(() => one.Query(Root, []));
+    }
 }
