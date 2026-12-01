@@ -336,6 +336,7 @@ public partial class MainWindow : Window
         _vm.CommandLineFocusRequested += (_, _) => FocusCommandLine();
         _vm.CommandLineHistoryRequested += (_, _) => ShowCommandHistory();
         _vm.TerminalToggleRequested += (_, _) => ToggleTerminalPage();
+        _vm.TerminalHereRequested += (_, _) => Dispatcher.UIThread.Post(OpenTerminalHere, DispatcherPriority.Background);
         WireWorkspaces();
         WireAssistant();
         _vm.PaneFocusRequested += (_, _) => ActiveView.FocusList();
@@ -1581,6 +1582,26 @@ public partial class MainWindow : Window
         {
             HideTerminal();
             return;
+        }
+        ShowTerminalPage();
+    }
+
+    /// <summary>
+    /// <c>--terminal &lt;folder&gt;</c> (Explorer's "Open in NextCommander Terminal"; user's request, 1 December 2026): a
+    /// shell in the active panel's folder (the given one, opened in a tab before) on the terminal's page. An open terminal
+    /// gets a new tab; a closed one opens with the last session's tabs, all of them starting there.
+    /// </summary>
+    internal void OpenTerminalHere()
+    {
+        if (_vm is null)
+        {
+            return;
+        }
+        EnsureTerminal();
+        ApplyTerminalSettings();
+        if (_terminal!.Consoles.Count > 0)
+        {
+            _terminal.NewTab();
         }
         ShowTerminalPage();
     }
