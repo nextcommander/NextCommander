@@ -1003,7 +1003,7 @@ public partial class FilePanelView : UserControl
             Grid.Focus();
             return;
         }
-        if (HandleIconClick(item, point, (e.Source as Visual)?.FindAncestorOfType<Panel>(includeSelf: true) is { } icon && icon.Classes.Contains("fileicon")))
+        if (HandleIconClick(item, point, (e.Source as Visual)?.FindAncestorOfType<Controls.FileIconControl>(includeSelf: true) is not null))
         {
             Grid.Focus();
             e.Handled = true;

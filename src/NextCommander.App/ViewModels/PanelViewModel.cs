@@ -1988,10 +1988,6 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                 }
             }
         }
-        if (Services.Icons.IconSettings.UseSystemIcons)
-        {
-            _icons.Request(CurrentPath?.Scheme == ComputerFileSystemProvider.ComputerScheme ? items.Where(i => i.SystemIcon is null).ToList() : items);
-        }
         StartColumnLoad();
         StartThumbnailCaptions();
 
@@ -2003,8 +1999,46 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
         cursor ??= items.Count == 0 ? null : items[Math.Clamp(fallbackIndex, 0, items.Count - 1)];
         CursorItem = cursor;
+        if (Services.Icons.IconSettings.UseSystemIcons)
+        {
+            // the rows around the cursor first: those in view (a folder returned to with the cursor far down waited
+            // for the icons above it, one by one where each file has its own: programs, shortcuts, overlay icons)
+            _icons.Request(FromCursor(CurrentPath?.Scheme == ComputerFileSystemProvider.ComputerScheme ? items.Where(i => i.SystemIcon is null).ToList() : items, cursor));
+        }
         UpdateStatus();
         CursorMoved?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The items from a little above the cursor to the end, then the ones before (the order icons are loaded in).</summary>
+    internal static IReadOnlyList<T> FromCursor<T>(IReadOnlyList<T> items, T? cursor, int before = 50) where T : class
+    {
+        var index = -1;
+        if (cursor is not null)
+        {
+            for (var i = 0; i < items.Count; i++)
+            {
+                if (ReferenceEquals(items[i], cursor))
+                {
+                    index = i;
+                    break;
+                }
+            }
+        }
+        if (index <= before)
+        {
+            return items;
+        }
+        var start = index - before;
+        var ordered = new List<T>(items.Count);
+        for (var i = start; i < items.Count; i++)
+        {
+            ordered.Add(items[i]);
+        }
+        for (var i = 0; i < start; i++)
+        {
+            ordered.Add(items[i]);
+        }
+        return ordered;
     }
 
     private Func<VfsEntry, IBrush?> BuildColorizer()
