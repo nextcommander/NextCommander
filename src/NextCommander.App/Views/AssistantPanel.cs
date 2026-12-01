@@ -41,7 +41,7 @@ public sealed class AssistantPanel : UserControl
     private readonly TextBox _input;
     private readonly TextBlock _context = new() { FontSize = 11, Opacity = 0.65, TextTrimming = TextTrimming.LeadingCharacterEllipsis, Classes = { "noloc" } };
     private readonly Button _historyButton;
-    private readonly RowDefinition _inputRow = new(new GridLength(110));
+    private readonly RowDefinition _inputRow = new(new GridLength(150));
     private bool _renderQueued;
 
     // the microphone (user's request, 29 November 2026): speech written into the box by the service of the settings
@@ -99,18 +99,20 @@ public sealed class AssistantPanel : UserControl
         };
         Avalonia.Automation.AutomationProperties.SetName(_input, "Ask the assistant");
         _input.AddHandler(KeyDownEvent, OnInputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        var send = new Button { Content = Glyph("MiArrowRight", 14, Brushes.White), Width = 32, Height = 32, Padding = new Thickness(0), Background = s_aiBrush, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6, 0, 0, 0) };
+        var send = new Button { Content = Glyph("MiArrowRight", 14, Brushes.White), Width = 32, Height = 32, Padding = new Thickness(0), Background = s_aiBrush };
         ToolTip.SetTip(send, "Send (Enter)");
         Avalonia.Automation.AutomationProperties.SetName(send, "Send");
         send.Click += (_, _) => _ = SendAsync();
-        _mic = new Button { Content = MicIcon(), Width = 32, Height = 32, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6, 0, 0, 0), Classes = { "tb" }, IsVisible = false };
+        _mic = new Button { Content = MicIcon(), Width = 32, Height = 32, Padding = new Thickness(0), Classes = { "tb" }, IsVisible = false };
         ToolTip.SetTip(_mic, "Speak (Ctrl+Space): the words are written into the box");
         Avalonia.Automation.AutomationProperties.SetName(_mic, "Speak");
         _mic.Click += (_, _) => _ = ToggleRecordingAsync();
+        // the microphone above the send button, both at the box's bottom right (user's request, 1 December 2026)
+        var inputButtons = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6, 0, 0, 0) };
+        inputButtons.Children.AddRange([_mic, send]);
         var inputLine = new DockPanel();
-        DockPanel.SetDock(send, Dock.Right);
-        DockPanel.SetDock(_mic, Dock.Right);
-        inputLine.Children.AddRange([send, _mic, _input]);
+        DockPanel.SetDock(inputButtons, Dock.Right);
+        inputLine.Children.AddRange([inputButtons, _input]);
         var hint = new TextBlock { Text = "Enter sends · Shift+Enter: a new line · Enter in an empty box runs the waiting change · Esc cancels it", FontSize = 10.5, Opacity = 0.55, TextWrapping = TextWrapping.Wrap };
         var inputArea = new DockPanel { Margin = new Thickness(12, 6, 12, 8) };
         DockPanel.SetDock(_context, Dock.Top);
@@ -133,7 +135,7 @@ public sealed class AssistantPanel : UserControl
         foot.Children.AddRange([shield, privacy, footText]);
         var footLine = Line(foot, new Thickness(0, 1, 0, 0));
 
-        _inputRow.MinHeight = 70;
+        _inputRow.MinHeight = 110; // room for the microphone above the send button
         _inputRow.MaxHeight = 420;
         var root = new Grid { RowDefinitions = new RowDefinitions { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), _inputRow, new(GridLength.Auto) } };
         Grid.SetRow(_scroll, 1);

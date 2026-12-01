@@ -1,6 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using NextCommander.App.Views.Dialogs;
 using NextCommander.App.Views.Tools;
 using NextCommander.Core.Ai;
@@ -942,6 +945,18 @@ public sealed class AiUiTests : IDisposable
             vm.Ai.ClientOverride = () => ai;
             panel.Render();
             Assert.True(Mic().IsVisible);
+
+            // the microphone sits above the send button, in the same column
+            await SettleAsync(3);
+            var send = panel.Buttons.Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Send");
+            var micAt = Mic().TranslatePoint(new Avalonia.Point(0, 0), panel)!.Value;
+            var sendAt = send.TranslatePoint(new Avalonia.Point(0, 0), panel)!.Value;
+            Assert.True(micAt.Y + Mic().Bounds.Height <= sendAt.Y, $"mic {micAt}, send {sendAt}");
+            Assert.Equal(micAt.X, sendAt.X, 1);
+            if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+            {
+                w.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "assistant-input.png"));
+            }
 
             // speaking: the recording, asked about (how long, where to), written into the box, not sent
             panel.InputText = "please";
