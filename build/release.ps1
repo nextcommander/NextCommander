@@ -113,7 +113,12 @@ try {
     $dist = Join-Path $worktree 'dist'
     $failed = @()
     foreach ($one in $Rid) {
-        & powershell -NoProfile -ExecutionPolicy Bypass -File "$worktree/build/publish.ps1" -Rid $one
+        # its exit code tells; a line a tool of it writes to stderr (curl, git) is not a failure (with 'Stop' Windows
+        # PowerShell 5.1 ended the whole release at the first one, 1 December 2026)
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try { & powershell -NoProfile -ExecutionPolicy Bypass -File "$worktree/build/publish.ps1" -Rid $one 2>&1 | ForEach-Object { "$_" } | Out-Host }
+        finally { $ErrorActionPreference = $previous }
         if ($LASTEXITCODE -ne 0) { $failed += $one }
     }
     if ($failed -and -not $AllowFailedPlatforms) {

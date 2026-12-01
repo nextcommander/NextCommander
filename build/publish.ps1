@@ -110,7 +110,11 @@ function Get-Download([string]$Uri, [string]$Destination, [hashtable]$Headers = 
         $curl = if (Get-Command curl.exe -ErrorAction SilentlyContinue) { 'curl.exe' } elseif (Get-Command curl -CommandType Application -ErrorAction SilentlyContinue) { 'curl' }
         if (-not $curl) { throw }
         $headerArgs = @($Headers.GetEnumerator() | ForEach-Object { '-H'; "$($_.Key): $($_.Value)" })
-        & $curl -sSfL @headerArgs -o $Destination $Uri
+        # Windows' curl (Schannel) refuses a site whose certificate revocation list it cannot reach (a company network:
+        # CRYPT_E_REVOCATION_OFFLINE for github.com, 1 December 2026); a certificate that is revoked is still refused,
+        # and every download here is checked against its published checksum
+        $revocationArgs = @(if ($env:OS -eq 'Windows_NT') { '--ssl-revoke-best-effort' })
+        & $curl -sSfL @revocationArgs @headerArgs -o $Destination $Uri
         if ($LASTEXITCODE -ne 0) { throw "download failed: $Uri" }
     }
 }
