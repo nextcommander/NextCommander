@@ -186,9 +186,18 @@ Tümünü seç, Num +, Num - ve Num * varsayılan olarak yalnızca dosyaları al
 | Tuş | Ne yapar |
 |---|---|
 | Ctrl+S | Kaydet |
+| Ctrl+Shift+S | Farklı kaydet |
 | Ctrl+F | Bul |
 | Ctrl+H | Değiştir |
 | Ctrl+G | Satıra git |
+| Ctrl+D | Satırı çoğalt |
+| Ctrl+Shift+K | Satırı sil |
+| Alt+↑ / Alt+↓ | Satırı yukarı / aşağı taşı |
+| Ctrl+/ | Yorum yap / yorumu kaldır |
+| Tab / Shift+Tab | Seçili satırların girintisini artır / azalt |
+| F5 | Tarih ve saat ekle |
+| Alt+F5 / Shift+Alt+F5 | Son kayıttan beri sonraki / önceki değişiklik |
+| Ctrl+tekerlek, Ctrl+artı / eksi | Yazı boyutu |
 | Esc | Bulma panelini kapat, aksi halde editörü (kaydedilmemiş değişiklikleri sorar) |
 
 ## Kısayolları değiştirme

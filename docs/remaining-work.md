@@ -259,6 +259,16 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Lister (F3): *Search the web* in the right-click menu (user's request, 1 December 2026): Google, Bing, Yandex for
   the selected text (text view, PDF pages, binary / hex view; shown only with a selection), opened in the system's
   browser (`Core/Tools/WebSearch`, `ListerView.WebSearch.cs`). Tests: Core `WebSearchTests`, App `ListerWebSearchTests`.
+- [x] The F4 editor made richer (user's request, 1 December 2026; no tabs, by the user's choice): line commands
+  (duplicate, delete, move, comment by language, indent), a Text menu (case, sort, unique, reverse, trim, join,
+  tabs <-> spaces), view options kept in the settings (wrap, line numbers, whitespace, folding, change markers,
+  ruler, tab size, spaces; Configuration > Edit and view > Internal editor), language picker, bracket matching,
+  toolbar, clickable status segments, save as (any provider), read-only files, a large-file question with the
+  Lister, name.bak backups, change marks against the saved text and compare with saved, JSON / XML / Base64 / URL
+  tools, statistics, AI (explain, rewrite, fix, translate with a preview). Tests: Core `LineOperationsTests`,
+  `EditorChangesTests`, App `EditorFeaturesTests`, `EditorMenuIconTests`.
+- [ ] To be tried by the user: the richer editor in the app (folding in big files, Ctrl+/ on a Turkish keyboard,
+  save as to a server, the AI rewrite with a real service).
 - [-] Master password lock with Windows Hello / Touch ID — not planned (user's decision, 20 November 2026; it would need a separate Windows-specific build target of the application).
 - [x] plocate tried in a real environment (WSL Ubuntu 24.04, plocate 1.1.19): indexed search results match a folder scan. With several masks (`*.bin *.txt`) nothing was returned because plocate combines patterns with AND; each pattern is now a separate query.
 - [x] The application's own file index (Settings > Operation > File index): fast search, duplicate files and folder size without Everything / plocate / Spotlight; search in ~1 million files takes 20–80 ms.

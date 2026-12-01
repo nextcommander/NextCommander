@@ -133,8 +133,31 @@ F4 yerleşik metin düzenleyiciyi açar; Shift+F4 yeni bir dosya oluşturur.
 
 ![Düzenleyici](../screenshots/editor.png)
 
-- Dosyanın kodlamasını ve satır sonlarını korur; ikisini de menüsünden değiştirebilirsiniz.
-- Ctrl+S kaydeder, Ctrl+F bulur, Ctrl+H değiştirir, Ctrl+G bir satıra gider.
+- Dosyanın kodlamasını ve satır sonlarını korur; ikisini de menüsünden ya da durum çubuğunda üzerlerine tıklayarak
+  değiştirebilirsiniz.
+- Ctrl+S kaydeder, Ctrl+Shift+S başka bir ad ya da yolla kaydeder (sunucularda ve arşivlerde de), Ctrl+F bulur, Ctrl+H
+  değiştirir, Ctrl+G bir satıra gider. Menünün altındaki araç çubuğunda en çok kullanılan komutlar vardır.
+- **Satırlar:** Ctrl+D satırı (ya da seçili satırları) çoğaltır, Ctrl+Shift+K siler, Alt+↑ / Alt+↓ taşır, Ctrl+/
+  dosyanın dilinin yorum biçimiyle yorum yapar ya da yorumu kaldırır, F5 tarih ve saati ekler.
+- **Düzen > Metin:** büyük / küçük / baş harfleri büyük, sıralama (sayılar sırasıyla: "dosya2", "dosya10"dan önce),
+  yinelenen satırları kaldırma, ters çevirme, sondaki boşlukları silme, satırları birleştirme, sekmeleri boşluğa
+  çevirme ve geri. Seçili satırlarda, seçim yoksa metnin tamamında çalışırlar; Ctrl+Z her birini tek adımda geri alır.
+- **Görünüm:** sözcük kaydırma, satır numaraları, boşlukların ve satır sonlarının işaretlerle gösterilmesi, `{ }`
+  bloklarının ve XML öğelerinin katlanması, son kayıttan beri değişen satırların işaretleri (yeşil: eklendi, turuncu:
+  değişti, kırmızı: üstünde silindi), sözdizimi renklendirmesinin dili (durum çubuğunda üzerine tıklayarak da), sütun
+  cetveli. Ctrl+tekerlek yazı boyutunu değiştirir. Bu seçimler sonraki dosyalar için saklanır; varsayılanları, sekme
+  genişliği ve boşlukla girinti Yapılandırma penceresinin *Düzenle ve görüntüle* sayfasındadır. İmlecin yanındaki parantez
+  ve eşi işaretlenir.
+- **Araçlar:** JSON'ı biçimlendirme ya da sıkıştırma, XML'i biçimlendirme, Base64 ve URL kodlama / çözme (seçimde, seçim
+  yoksa metnin tamamında; çözümlenemeyen metin olduğu gibi kalır), sonraki / önceki değişiklik (Alt+F5 / Shift+Alt+F5),
+  istatistikler (satır, kelime, karakter, bayt). *Dosya > Kayıtlıyla karşılaştır* değişikliklerinizi karşılaştırma
+  penceresinde gösterir.
+- **Salt okunur:** salt okunur bir dosya (ya da yazılamayan bir yerdeki dosya) salt okunur açılır; Kaydet o zaman Farklı
+  kaydet'i önerir. *Dosya > Salt okunur* yalnızca bakmak istediğiniz bir dosyayı da kilitler.
+- Yapılandırma penceresindeki sınırdan (50 MB) büyük dosyalar önce sorulur; bunun yerine Lister'da açılabilirler. Her
+  kayıtta önceki sürümün bir yedeği (`ad.bak`) tutulabilir.
+- **AI** (AI özellikleri açıkken): seçimi açıklama, bir talimata göre yeniden yazma, hatalarını düzeltme ya da çevirme.
+  Öneri mevcut metnin yanında gösterilir ve yalnızca *Değiştir*'i seçtiğinizde onun yerine geçer.
 - *Görünüm > Yazı tipi...* düzenleyicinin yazı tipini ve boyutunu seçer (önce sabit genişlikli yazı tipleri, önizlemeyle); sonraki
   dosyalar için saklanır. Aynı ayar Yapılandırma penceresinde *Yazı tipi > Düzenleyici yazı tipi* olarak da vardır; boş bırakılırsa düzenleyici
   Lister'ın yazı tipini kullanır.
