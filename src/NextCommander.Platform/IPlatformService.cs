@@ -146,6 +146,12 @@ public interface IPlatformService : ITrashService
     IReadOnlyList<DriveItem> GetDrives();
 
     /// <summary>
+    /// The drives without what takes time (labels, free space, phones, ADB): shown first while <see cref="GetDrives"/>
+    /// runs on a worker. Null where the platform has no such quick list (the full list is read at once then).
+    /// </summary>
+    IReadOnlyList<DriveItem>? GetDriveLetters() => null;
+
+    /// <summary>
     /// Folders shown next to the drives: the local folders of cloud sync clients (<see cref="DriveKind.CloudFolder"/>) and,
     /// on Windows, the WSL distributions (<see cref="DriveKind.Wsl"/>). Read again at most every few seconds.
     /// </summary>

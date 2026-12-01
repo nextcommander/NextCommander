@@ -68,6 +68,35 @@ public class DriveWatchTests
     }
 
     [AvaloniaFact]
+    public void QuickDriveList_KeepsWhatTheLastListKnew()
+    {
+        var c = new DriveItem("C:", @"C:\", "System", 100, 40, DriveKind.Fixed, true);
+        var phone = new DriveItem("Phone", "mtp://Phone/", null, 0, 0, DriveKind.Phone, true);
+        var letters = new[]
+        {
+            new DriveItem("C:", @"C:\", null, 0, 0, DriveKind.Fixed, true),
+            new DriveItem("E:", @"E:\", null, 0, 0, DriveKind.Removable, false),
+        };
+        var merged = ViewModels.MainWindowViewModel.WithKnownDetails(letters, [c, phone]);
+        Assert.Equal([c, letters[1], phone], merged); // C:'s label and sizes kept, the new E: as it is, the phone until the full list
+    }
+
+    [AvaloniaFact]
+    public async Task DriveRefresh_EndsWithTheFullList()
+    {
+        using var fx = new UiFixture();
+        var (_, vm) = await fx.OpenAsync();
+        await vm.RefreshDriveListsAsync();
+        if (OperatingSystem.IsWindows())
+        {
+            // the quick list has no sizes: the worker's full list took its place in every tab of both sides
+            Assert.Contains(vm.Left.Drives, d => d.Kind == DriveKind.Fixed && d.TotalSize > 0);
+            Assert.Same(vm.Left.Drives, vm.Right.Drives);
+        }
+        Assert.NotEmpty(vm.Left.Drives);
+    }
+
+    [AvaloniaFact]
     public async Task PhoneDrive_OpensTheDeviceAndAPanelLeavesItWhenUnplugged()
     {
         using var fx = new UiFixture();

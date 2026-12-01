@@ -17,6 +17,9 @@ public abstract class PlatformServiceBase : IPlatformService
         return [.. system, .. WithoutMtpTwins(AdbDrives(), system)];
     }
 
+    /// <inheritdoc />
+    public virtual IReadOnlyList<DriveItem>? GetDriveLetters() => null;
+
     /// <summary>
     /// A phone with USB debugging on is there twice: over MTP and over ADB. Its ADB drive is left out when the system
     /// shows the phone already (the same USB serial: Windows' device id, the serial in Linux' gvfs folder name); it is

@@ -96,7 +96,63 @@ public sealed class AssistantHistory(string? folder)
         Save();
     }
 
+    /// <summary>How long a change waits before it is written (the changes of a request come in a burst).</summary>
+    public TimeSpan SaveDelay { get; init; } = TimeSpan.FromSeconds(1);
+
+    private bool _savePending;
+
+    private Task _writing = Task.CompletedTask;
+
+    /// <summary>
+    /// Writes the file a moment later: the list is turned into JSON on this (the UI) thread, where it is changed, and
+    /// written on a worker; the changes of the meantime go with it.
+    /// </summary>
     private void Save()
+    {
+        if (File is null || _savePending)
+        {
+            return;
+        }
+        _savePending = true;
+        _ = SaveLaterAsync();
+    }
+
+    private async Task SaveLaterAsync()
+    {
+        await Task.Delay(SaveDelay);
+        if (TakePending() is { } text)
+        {
+            var previous = _writing;
+            _writing = Task.Run(async () =>
+            {
+                await previous;
+                Write(text);
+            });
+        }
+    }
+
+    /// <summary>Writes what waits now and waits for the writes (the program is closing; tests).</summary>
+    public void Flush()
+    {
+        var text = TakePending();
+        _writing.Wait();
+        if (text is not null)
+        {
+            Write(text);
+        }
+    }
+
+    private string? TakePending()
+    {
+        if (!_savePending)
+        {
+            return null;
+        }
+        _savePending = false;
+        return JsonSerializer.Serialize(Load(), s_json);
+    }
+
+    private void Write(string text)
     {
         if (File is not { } file)
         {
@@ -105,7 +161,7 @@ public sealed class AssistantHistory(string? folder)
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            System.IO.File.WriteAllText(file, JsonSerializer.Serialize(Load(), s_json));
+            System.IO.File.WriteAllText(file, text);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

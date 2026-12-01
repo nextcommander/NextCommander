@@ -89,6 +89,14 @@ internal sealed partial class WindowsPlatformService : PlatformServiceBase, IPla
         return drives;
     }
 
+    /// <summary>
+    /// The letters and their types only (GetDriveType does not wait for the drive): a disconnected network drive's
+    /// label or free space can take seconds, the phones and the ADB server more.
+    /// </summary>
+    public override IReadOnlyList<DriveItem>? GetDriveLetters() =>
+        [.. DriveInfo.GetDrives().Select(d => new DriveItem(d.Name.TrimEnd('\\'), d.Name, null, 0, 0, MapDriveType(d.DriveType),
+            d.DriveType is DriveType.Fixed or DriveType.Network))];
+
     /// <summary>The cloud sync folders, then the WSL distributions (\\wsl.localhost\name; \\wsl$\name before Windows 11).</summary>
     protected override IEnumerable<DriveItem> FindShortcutFolders()
     {
