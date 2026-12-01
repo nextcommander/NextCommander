@@ -26,7 +26,7 @@ public sealed class WindowsShellIconService : IFileIconService, IDisposable
 
     private readonly ConcurrentDictionary<string, Bitmap?> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, List<FileItemViewModel>> _pending = new(StringComparer.OrdinalIgnoreCase);
-    private readonly BlockingCollection<(string Key, string Path, bool UseAttributes, bool IsDirectory)> _queue = new();
+    private readonly BlockingCollection<(string Key, string Path, bool UseAttributes, bool IsDirectory, bool CustomFolder)> _queue = new();
     private readonly Thread _worker;
 
     public WindowsShellIconService()
@@ -54,13 +54,15 @@ public sealed class WindowsShellIconService : IFileIconService, IDisposable
                 item.SystemIcon = SystemFolderIcons.Icon(userFolder);
                 continue;
             }
-            if (entry.IsDirectory && local && IconSettings.SpecialFolderIcons && (entry.Attributes & (Core.Vfs.EntryAttributes.ReadOnly | Core.Vfs.EntryAttributes.System)) != 0
-                && File.Exists(Path.Combine(entry.Path.Path, "desktop.ini")))
+            var customFolder = false;
+            if (entry.IsDirectory && local && IconSettings.SpecialFolderIcons && (entry.Attributes & (Core.Vfs.EntryAttributes.ReadOnly | Core.Vfs.EntryAttributes.System)) != 0)
             {
-                // Customized folder (desktop.ini, marked read-only/system by Windows): its own icon
+                // Maybe a customized folder (desktop.ini, marked read-only/system by Windows): its own icon. Whether it
+                // has a desktop.ini is looked at by the worker (a disk call per folder, slow on a network share).
                 key = entry.Path.Path;
                 path = entry.Path.Path;
                 useAttributes = false;
+                customFolder = true;
             }
             else if (entry.IsDirectory)
             {
@@ -98,7 +100,7 @@ public sealed class WindowsShellIconService : IFileIconService, IDisposable
             }
             if (isNew)
             {
-                _queue.Add((key, path, useAttributes, entry.IsDirectory));
+                _queue.Add((key, path, useAttributes, entry.IsDirectory, customFolder));
             }
         }
     }
@@ -107,12 +109,24 @@ public sealed class WindowsShellIconService : IFileIconService, IDisposable
 
     private void Work()
     {
-        foreach (var (key, path, useAttributes, isDirectory) in _queue.GetConsumingEnumerable())
+        foreach (var (key, path, useAttributes, isDirectory, customFolder) in _queue.GetConsumingEnumerable())
         {
             Bitmap? bitmap = null;
             try
             {
-                bitmap = Load(path, useAttributes, isDirectory);
+                if (customFolder && !File.Exists(Path.Combine(path, "desktop.ini")))
+                {
+                    // an ordinary folder after all: the shared folder icon
+                    if (!_cache.TryGetValue("<dir>", out bitmap))
+                    {
+                        bitmap = Load("folder", useAttributes: true, isDirectory: true);
+                        _cache["<dir>"] = bitmap;
+                    }
+                }
+                else
+                {
+                    bitmap = Load(path, useAttributes, isDirectory);
+                }
             }
             catch (Exception ex) when (ex is ExternalException or ArgumentException or InvalidOperationException)
             {

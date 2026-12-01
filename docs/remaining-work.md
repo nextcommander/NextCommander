@@ -351,6 +351,49 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   missing; the CSV / JSON were listed with size 0 (made only when read), now with their real sizes, counted once
   per database time (`Sizes`, up to `SizedRowsLimit` rows). Tried again by the user: the rows come.
 
+## Performance (user's request, 30 November 2026)
+
+Measured with 20,000 local files (`FM_PERF_FILES=20000`, `Phase1Tests.Local_folder_timings`) and the start's steps
+(`FM_STARTUP_TIMING=<file>`, a published ReadyToRun build in portable mode).
+
+- [x] Folder lists: the link target read only for reparse points (listing 3.2 s → 0.15 s), the sort without new strings
+  (`ISpanComparer`), the grid's rows kept between lists (`RowList`: ~250 ms per listing → a few ms), the sorted order
+  kept while the entries and the order stay, the quick filter of big lists after a pause, watched refreshes one at a
+  time with at most 2 s of waiting, free space and folder sizes off the UI thread.
+- [x] Start: hidden tabs listed when first shown, the language without parsing every file, the settings' JSON metadata
+  made at build time (106 → 34 ms).
+- [x] The grid's first rows, the icon part: drawn by one control (`Controls/FileIconControl`: type or system icon, link
+  mark, hidden "!") instead of a Panel with a Path, an Image, a PathIcon and a TextBlock; pixel for pixel the same
+  (compared on screenshots, also with a junction and system icons). The start's two listed panels (published, ReadyToRun,
+  median of 8 starts): 866 → 798 ms. 1 December 2026.
+- [ ] The grid's first rows, the rest: about 30 controls a row, most of them the DataGrid's own templates; a full view
+  drawn by the program itself (like the brief view) would save most of it, but is a big change (columns, headers,
+  sorting by a click, resizing, selection, rename in place, drag and drop).
+- [ ] The main window's XAML: 115-145 ms at the start.
+- [x] The menu icons (55-75 ms at the start) are set when each top menu first opens (`MainWindow.EnsureMenuIcons`;
+  a settings change clears them and they are set again at the next opening). 1 December 2026.
+- [x] The drive list: read once for both sides (it was read per side); on Windows the letters come first
+  (`IPlatformService.GetDriveLetters`, with the last list's labels and sizes, `WithKnownDetails`) and the full list
+  (labels, free space, phones, ADB) from a worker (`MainWindowViewModel.RefreshDriveListsAsync`). Linux / macOS read
+  the full list at once as before. 1 December 2026.
+- [x] Git columns: `--untracked-files=normal`; an untracked folder is one record and its files take its state (git
+  still lists the ignored files inside one by one). With 20,000 untracked files git itself took the same time, but the
+  column no longer reads 20,000 records every 3 s and scans them for every folder. 1 December 2026.
+- [x] The assistant history is written a second after a change, on a worker (`AssistantHistory.Flush` at exit).
+- [x] The brief / thumbnail views (measured with `Local_folder_timings`, 20,000 files): a brief view's Render took
+  4.6 ms for 39 names, 3.5 of them in `DrawText` (a FormattedText lays its lines out again at every draw); now each
+  drawn item's `TextLayout` is kept until its text, look or width changes (`Controls/RenderedItems`): 0.9 ms. Only the
+  items drawn in the last frame are watched for changes (not every item of the folder). 1 December 2026.
+- [x] Icons are asked from a little above the cursor on (`PanelViewModel.FromCursor`): a folder returned to with the
+  cursor far down no longer waits for the icons above it (one by one for programs, shortcuts, overlay icons).
+- [x] The file index's memory (user's report, 1 December 2026: 1 GB while idle with C:\ indexed, 2.9 million entries):
+  the nodes packed (`LocalFileIndex.Store.cs`: no string per name, no list per folder, no doubled array). The same
+  index file: heap 416 → 189 MB, loading 1.9 → 0.6 s; the published program after its start 1,125 → 538 MB working
+  set. A query decodes the names: `*.pdf` over 2.9 million names 60 → 115 ms.
+- [x] MTP: a watched folder is read again after the interval or five times the last reading, at most a minute
+  (`MtpFileSystemProvider.NextWatchDelay`): a big DCIM folder no longer keeps the device busy all the time. The
+  device's own events (WPD / libmtp) are not used.
+
 ## Feature ideas (to be evaluated)
 
 Proposed on 23 November 2026 at the user's request. Undo (Ctrl+Z), the command palette (Ctrl+Shift+P) and the Quick

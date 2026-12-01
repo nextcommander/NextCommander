@@ -37,6 +37,9 @@ public sealed class SettingsStore
         Converters = { new JsonStringEnumConverter() },
         // Readable Turkish in the file ("Arşivler", not "Arşivler"); it is a local file, never HTML.
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        // the settings' metadata made at build time; anything else (themes, other callers' types) by reflection
+        TypeInfoResolver = System.Text.Json.Serialization.Metadata.JsonTypeInfoResolver.Combine(
+            SettingsJsonContext.Default, new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver()),
     };
 
     public static JsonSerializerOptions JsonOptions => s_json;

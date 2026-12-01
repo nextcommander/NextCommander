@@ -127,23 +127,15 @@
           <!-- Full view -->
           <DataGrid x:Name="Grid" Classes="files" Classes.inactive="{Binding !IsActive}" Classes.noheaders="{Binding !ShowColumnHeaders}" Classes.invsel="{Binding InvertedSelection}" IsVisible="{Binding IsFull}"
                     DragDrop.AllowDrop="True"
-                    ItemsSource="{Binding Items}" SelectedItem="{Binding CursorItem, Mode=TwoWay}">
+                    ItemsSource="{Binding GridItems}" SelectedItem="{Binding CursorItem, Mode=TwoWay}">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="Name" Width="*" MinWidth="120" SortMemberPath="Name" Tag="Name">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:FileItemViewModel">
                     <DockPanel>
-                      <Panel DockPanel.Dock="Left" Classes="fileicon" Background="Transparent" Width="{DynamicResource FmIconSize}" Height="{DynamicResource FmIconSize}"
-                             Margin="{DynamicResource FmIconMargin}" IsVisible="{Binding ShowIcon}">
-                        <Path Width="{DynamicResource FmIconSize}" Height="{DynamicResource FmIconSize}" Stretch="Uniform" Data="{Binding Icon}"
-                              Fill="{Binding IconBrush}" Stroke="{Binding IconStroke}" StrokeThickness="1"
-                              IsVisible="{Binding !HasSystemIcon}" />
-                        <Image Width="{DynamicResource FmIconSize}" Height="{DynamicResource FmIconSize}" Source="{Binding SystemIcon}" IsVisible="{Binding HasSystemIcon}" />
-                        <PathIcon Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                  Data="{StaticResource FmLinkIcon}" Foreground="{DynamicResource FmActiveAccentBrush}"
-                                  IsVisible="{Binding IsLink}" />
-                        <TextBlock Classes="hiddenmark noloc" Text="!" IsVisible="{Binding ShowHiddenMark}" />
-                      </Panel>
+                      <!-- the icon, the link mark and the hidden "!" drawn by one control (fewer controls per row) -->
+                      <controls:FileIconControl DockPanel.Dock="Left" Classes="fileicon" Width="{DynamicResource FmIconSize}" Height="{DynamicResource FmIconSize}"
+                                                Margin="{DynamicResource FmIconMargin}" IsVisible="{Binding ShowIcon}" Item="{Binding}" />
                       <TextBlock Classes="cell" Classes.colored="{Binding HasRuleColor}" Classes.marked="{Binding IsMarked}"
                                  Classes.hidden="{Binding IsDimmed}" Text="{Binding ShownName}" />
                     </DockPanel>
@@ -193,7 +185,7 @@
                        Maximum="{Binding #Brief.MaxFirstColumn}" Value="{Binding #Brief.FirstColumn, Mode=TwoWay}"
                        AllowAutoHide="False" />
             <controls:BriefListControl x:Name="Brief" DragDrop.AllowDrop="True" Margin="0,2,0,0"
-                                       Items="{Binding Items}" CursorItem="{Binding CursorItem, Mode=TwoWay}"
+                                       Items="{Binding BriefItems}" CursorItem="{Binding CursorItem, Mode=TwoWay}"
                                        IsActivePanel="{Binding IsActive}" />
           </DockPanel>
 
@@ -203,7 +195,7 @@
                        Maximum="{Binding #Thumbs.MaxFirstRow}" Value="{Binding #Thumbs.FirstRow, Mode=TwoWay}"
                        AllowAutoHide="False" />
             <controls:ThumbnailListControl x:Name="Thumbs" DragDrop.AllowDrop="True"
-                                           Items="{Binding Items}" CursorItem="{Binding CursorItem, Mode=TwoWay}"
+                                           Items="{Binding ThumbnailItems}" CursorItem="{Binding CursorItem, Mode=TwoWay}"
                                            IsActivePanel="{Binding IsActive}" />
           </DockPanel>
 

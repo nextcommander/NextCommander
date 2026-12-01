@@ -43,7 +43,7 @@ public sealed class BriefListControl : Control
 
     /// <summary>Icon size (Configuration > Icons).</summary>
     public static double IconSize { get; set; } = 16;
-    private IReadOnlyList<FileItemViewModel>? _subscribed;
+    private readonly RenderedItems _rendered;
     private int _maxFirstColumn;
 
     static BriefListControl()
@@ -55,6 +55,7 @@ public sealed class BriefListControl : Control
     public BriefListControl()
     {
         ClipToBounds = true;
+        _rendered = new RenderedItems(InvalidateVisual);
         ActualThemeVariantChanged += (_, _) => InvalidateVisual();
         ResourcesChanged += (_, _) => InvalidateVisual(); // view mode background set on the panel
     }
@@ -176,7 +177,7 @@ public sealed class BriefListControl : Control
         base.OnPropertyChanged(change);
         if (change.Property == ItemsProperty)
         {
-            Resubscribe();
+            _rendered.Clear();
             UpdateScrollRange();
             FirstColumn = 0;
             ScrollIntoView(CursorItem);
@@ -194,7 +195,7 @@ public sealed class BriefListControl : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        Unsubscribe();
+        _rendered.Clear();
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
@@ -209,6 +210,22 @@ public sealed class BriefListControl : Control
     }
 
     public override void Render(DrawingContext context)
+    {
+        _rendered.BeginFrame();
+        try
+        {
+            RenderItems(context);
+        }
+        finally
+        {
+            _rendered.EndFrame(); // the items not drawn any more are not watched any more
+        }
+    }
+
+    /// <summary>The items drawn in the last frame, watched for changes (tests).</summary>
+    internal int WatchedItems => _rendered.WatchedCount;
+
+    private void RenderItems(DrawingContext context)
     {
         var bounds = Bounds;
         // list background (view mode background of the panel, Color theme), transparent at least: hit testing for empty space
@@ -227,7 +244,7 @@ public sealed class BriefListControl : Control
         var hidden = Resource("FmHiddenBrush", theme) ?? Brushes.Gray;
         var accent = Resource("SystemControlHighlightAccentBrush", theme) ?? Brushes.SteelBlue;
         var cursor = CursorItem;
-        var culture = CultureInfo.CurrentCulture;
+        var bold = new Typeface(Font.FontFamily, FontStyle.Normal, FontWeight.SemiBold);
 
         for (var c = 0; ; c++)
         {
@@ -270,15 +287,10 @@ public sealed class BriefListControl : Control
                 }
 
                 var brush = item.IsGroupHeader ? accent : item.IsMarked ? marked : item.IsDimmed ? hidden : item.RuleBrush ?? foreground;
-                var text = new FormattedText(item.BriefName, culture, FlowDirection.LeftToRight,
-                    item.IsMarked || item.IsGroupHeader ? new Typeface(Font.FontFamily, FontStyle.Normal, FontWeight.SemiBold) : Font, PanelFontSize, brush)
-                {
-                    MaxTextWidth = Math.Max(1, columnWidth - (item.IsGroupHeader ? 12 : 34)),
-                    MaxLineCount = 1,
-                    Trimming = TextTrimming.CharacterEllipsis,
-                };
+                var text = _rendered.Text(item, item.BriefName, item.IsMarked || item.IsGroupHeader ? bold : Font, PanelFontSize, brush,
+                    Math.Max(1, columnWidth - (item.IsGroupHeader ? 12 : 34)));
                 // a group's header (Show > Group by) starts where the icons are
-                context.DrawText(text, new Point(item.IsGroupHeader ? x + 6 : x + 10 + IconSize, y + ((rowHeight - text.Height) / 2)));
+                text.Draw(context, new Point(item.IsGroupHeader ? x + 6 : x + 10 + IconSize, y + ((rowHeight - text.Height) / 2)));
             }
         }
     }
@@ -296,34 +308,6 @@ public sealed class BriefListControl : Control
         InvalidateVisual();
     }
 
-    private void Resubscribe()
-    {
-        Unsubscribe();
-        _subscribed = Items;
-        if (_subscribed is null)
-        {
-            return;
-        }
-        foreach (var item in _subscribed)
-        {
-            item.PropertyChanged += OnItemPropertyChanged;
-        }
-    }
-
-    private void Unsubscribe()
-    {
-        if (_subscribed is null)
-        {
-            return;
-        }
-        foreach (var item in _subscribed)
-        {
-            item.PropertyChanged -= OnItemPropertyChanged;
-        }
-        _subscribed = null;
-    }
-
-    private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e) => InvalidateVisual();
 
     private static int IndexOf(IReadOnlyList<FileItemViewModel> items, FileItemViewModel item)
     {

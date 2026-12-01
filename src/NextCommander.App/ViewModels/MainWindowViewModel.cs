@@ -238,19 +238,31 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         AddBackForwardButtons();
         ApplyOperationSettings();
         Views.Dialogs.SettingsView.OpenUrl = _platform.OpenWithDefaultApp; // a secret setting's Get a token... button
-        foreach (var side in new[] { LeftSide, RightSide })
+        var sides = new[] { LeftSide, RightSide };
+        var drivesRead = RefreshDriveListsAsync(); // the letters now, labels / free space / phones when a worker has read them
+        Services.StartupTiming.Mark("drives");
+        // the panels shown, both sides at once; the other tabs when they are first shown
+        await Task.WhenAll(sides.Select(async side =>
         {
-            side.ActiveTab.RefreshDrives();
-            var drives = side.ActiveTab.Drives;
             foreach (var tab in side.Tabs)
             {
-                tab.Drives = drives;
-                await OpenInitialAsync(tab, tab.State.Path);
+                if (side.IsShown(tab))
+                {
+                    await OpenInitialAsync(tab, tab.State.Path);
+                    Services.StartupTiming.Mark("tab " + tab.State.Path);
+                }
+                else
+                {
+                    var panel = tab;
+                    tab.DeferOpen(panel.State.Path is { } saved && VfsPath.TryParse(saved, out var path) ? path : null,
+                        () => OpenInitialAsync(panel, panel.State.Path));
+                }
             }
-        }
+        }));
         // the phones there at the start are not "new" at the first drive change (a tab on a phone that was unplugged
         // would follow one of them as if it were the same phone shown another way)
         _knownPhones = PhonesOf(LeftSide.ActiveTab.Drives);
+        _ = KnowStartPhonesAsync(drivesRead);
         if (_settings.SaveFolderHistoryOnExit)
         {
             Left.RestoreHistory(_settings.LeftFolderHistory);
@@ -473,14 +485,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     };
 
     /// <summary>Whether the active panel has files or folders selected (marked ones, or the one under the cursor that is not [..]).</summary>
-    public bool HasSelection => ActivePanel.GetSelectedEntries().Count > 0;
+    /// <remarks>The cursor on a file is enough; only on [..] are the marks looked for (no list made).</remarks>
+    public bool HasSelection => ActivePanel.CursorItem?.Entry is not null || ActivePanel.Items.Any(i => i.IsMarked && i.Entry is not null);
 
     private bool CanRunCommand(string? commandLine) =>
         commandLine is null || !SelectionCommands.Contains(commandLine.Split(' ', 2)[0]) || HasSelection;
 
-    /// <summary>The cursor, the marks or the active panel changed: menu items that need a selection are enabled again or disabled.</summary>
+    private bool? _hadSelection;
+
+    /// <summary>
+    /// The cursor, the marks or the active panel changed: menu items that need a selection are enabled again or disabled.
+    /// Only when "has a selection" really changes: every cursor move asked each of the ~200 bound menu items again.
+    /// </summary>
     private void SelectionMayHaveChanged()
     {
+        var now = HasSelection;
+        if (now == _hadSelection)
+        {
+            return;
+        }
+        _hadSelection = now;
         RunCommandCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(HasSelection));
     }
@@ -498,6 +522,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             return; // imported settings wait for the restart: the running program must not write over them
         }
+        _assistantHistory?.Flush(); // a change of the last second
         _settings.LeftTabs = LeftSide.SnapshotStates();
         _settings.RightTabs = RightSide.SnapshotStates();
         (_settings.LeftSplitMode, _settings.LeftSecondTab) = (LeftSide.SecondPane is null ? 0 : (int)LeftSide.Split, LeftSide.SecondPane is { } l ? LeftSide.Tabs.IndexOf(l) : -1);
@@ -839,6 +864,83 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private IDisposable? _driveWatch;
 
+    /// <summary>Counts the drive refreshes: a worker's list that a newer refresh overtook is dropped.</summary>
+    private int _driveRefresh;
+
+    /// <summary>
+    /// Every tab of both sides gets the drive list, read once. Where the platform has a quick list
+    /// (<see cref="IPlatformService.GetDriveLetters"/>), its letters are shown at once, with what the last list knew of
+    /// them, and the full list replaces them when a worker has read it: the UI thread no longer waits for labels, free
+    /// space, phones or a disconnected network drive. The returned task ends with the full list in place.
+    /// </summary>
+    internal async Task RefreshDriveListsAsync()
+    {
+        var refresh = ++_driveRefresh;
+        IReadOnlyList<DriveItem>? letters = null;
+        try
+        {
+            letters = _platform.GetDriveLetters();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "Drive letters could not be read");
+        }
+        if (letters is null)
+        {
+            LeftSide.ActiveTab.RefreshDrives();
+            SetDriveLists(LeftSide.ActiveTab.Drives);
+            return;
+        }
+        SetDriveLists(WithKnownDetails(letters, LeftSide.ActiveTab.Drives));
+        IReadOnlyList<DriveItem>? full;
+        try
+        {
+            full = await Task.Run(_platform.GetDrives);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Drive enumeration failed"); // the letters stay
+            return;
+        }
+        if (refresh == _driveRefresh)
+        {
+            SetDriveLists(full);
+        }
+    }
+
+    /// <summary>The phones come with the full drive list, which may come after the panels are open.</summary>
+    private async Task KnowStartPhonesAsync(Task drivesRead)
+    {
+        await drivesRead;
+        _knownPhones = PhonesOf(LeftSide.ActiveTab.Drives);
+    }
+
+    private void SetDriveLists(IReadOnlyList<DriveItem> drives)
+    {
+        foreach (var side in new[] { LeftSide, RightSide })
+        {
+            foreach (var tab in side.Tabs)
+            {
+                tab.SetDrives(drives);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The quick list with each letter's label and free space from the last full list, and the phones of that list kept
+    /// until the full one comes (no drive box flickering at every change).
+    /// </summary>
+    internal static IReadOnlyList<DriveItem> WithKnownDetails(IReadOnlyList<DriveItem> letters, IReadOnlyList<DriveItem> known)
+    {
+        var byRoot = new Dictionary<string, DriveItem>(StringComparer.OrdinalIgnoreCase);
+        foreach (var drive in known)
+        {
+            byRoot.TryAdd(drive.RootPath, drive);
+        }
+        return [.. letters.Select(d => byRoot.TryGetValue(d.RootPath, out var old) && old.Kind == d.Kind ? old : d),
+            .. known.Where(d => d.Kind == DriveKind.Phone)];
+    }
+
     /// <summary>The phones of the last drive list (to see which one came with a change).</summary>
     private HashSet<string> _knownPhones = new(StringComparer.OrdinalIgnoreCase);
 
@@ -857,18 +959,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     internal async Task OnDrivesChangedAsync()
     {
         Log.Information("Drives changed, refreshing the drive lists");
-        foreach (var side in new[] { LeftSide, RightSide })
-        {
-            side.ActiveTab.RefreshDrives();
-            var drives = side.ActiveTab.Drives;
-            foreach (var tab in side.Tabs)
-            {
-                if (tab != side.ActiveTab)
-                {
-                    tab.SetDrives(drives);
-                }
-            }
-        }
+        await RefreshDriveListsAsync();
         var mtp = _registry.Providers.OfType<NextCommander.Platform.Mtp.MtpFileSystemProvider>().FirstOrDefault();
         mtp?.CloseDisconnected();
         var phones = PhonesOf(LeftSide.ActiveTab.Drives);
@@ -1928,7 +2019,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             var sideName = ReferenceEquals(side, LeftSide) ? "Left" : "Right";
             foreach (var tab in side.Tabs)
             {
-                items.Add(new QuickListItem(tab.Title, $"{sideName}: {tab.CurrentPath?.ToDisplayString()}", tab));
+                items.Add(new QuickListItem(tab.Title, $"{sideName}: {tab.ShownPath?.ToDisplayString()}", tab));
             }
         }
         var result = await _dialogs.ShowQuickListAsync("Tabs", items, ["Close"]);
@@ -2905,8 +2996,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public void UpdateTaskbar(IntPtr windowHandle)
     {
         var progress = TaskbarProgress();
+        var state = (windowHandle, progress?.Fraction, progress?.Paused ?? false);
+        if (_taskbarShown == state)
+        {
+            return; // unchanged: no call to the taskbar (a call to Explorer twice a second while nothing ran)
+        }
+        _taskbarShown = state;
         _platform.SetTaskbarProgress(windowHandle, progress?.Fraction, progress?.Paused ?? false);
     }
+
+    private (IntPtr Handle, double? Fraction, bool Paused)? _taskbarShown;
 
     private async Task ChooseColumnSetAsync()
     {
@@ -4726,7 +4825,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Add(Dir(targetDir));
         foreach (var tab in OtherSide.Tabs.Concat(ActiveSide.Tabs))
         {
-            if (tab.CurrentPath is { } p)
+            if (tab.ShownPath is { } p)
             {
                 Add(Dir(p)); // open tabs
             }

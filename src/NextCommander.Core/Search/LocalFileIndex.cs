@@ -21,22 +21,13 @@ namespace NextCommander.Core.Search;
 /// </list>
 /// Queries match names against simple wildcards; the searcher checks every other criterion on the real file.
 /// </summary>
-public sealed class LocalFileIndex : IFileIndex, IDisposable
+public sealed partial class LocalFileIndex : IFileIndex, IDisposable
 {
     private const string FileMagic = "NCIDX2";
 
-    private struct Node
-    {
-        public int Parent;
-        public string? Name; // null: removed (the slot is dropped when the index is saved)
-        public long Size;
-        public long Modified; // ticks (UTC); folders: their own modification time
-        public bool IsDirectory;
-    }
-
     private readonly ReaderWriterLockSlim _lock = new(LockRecursionPolicy.NoRecursion);
-    private readonly List<Node> _nodes = [];
-    private readonly Dictionary<int, List<int>> _children = [];
+    /// <summary>Every node; removed ones keep their slot until the index is saved and loaded again.</summary>
+    private NodeStore _nodes = new();
     /// <summary>Root path → node; other folders are found by walking down their names.</summary>
     private readonly Dictionary<string, int> _rootNodes;
     private readonly string? _file;
@@ -252,15 +243,6 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
             }
             IsReady = true;
             LastUpdated = DateTime.Now;
-            _lock.EnterWriteLock();
-            try
-            {
-                _nodes.TrimExcess();
-            }
-            finally
-            {
-                _lock.ExitWriteLock();
-            }
             Save();
             SetStatus("Ready");
         }
@@ -281,7 +263,6 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
         try
         {
             _nodes.Clear();
-            _children.Clear();
             _rootNodes.Clear();
             _dead = 0;
             Files = Folders = 0;
@@ -340,7 +321,7 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
             _lock.EnterReadLock();
             try
             {
-                stale = full || _nodes[node].Modified != modified || !_children.ContainsKey(node);
+                stale = full || _nodes.Modified(node) != modified || !_nodes.IsListed(node);
             }
             finally
             {
@@ -353,12 +334,11 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
             _lock.EnterReadLock();
             try
             {
-                foreach (var child in _children.TryGetValue(node, out var list) ? list : [])
+                for (var child = _nodes.FirstChild(node); child >= 0; child = _nodes.NextSibling(child))
                 {
-                    var c = _nodes[child];
-                    if (c.IsDirectory && c.Name is not null)
+                    if (_nodes.IsDirectory(child) && !_nodes.IsRemoved(child))
                     {
-                        stack.Push((child, System.IO.Path.Combine(path, c.Name)));
+                        stack.Push((child, System.IO.Path.Combine(path, _nodes.Name(child))));
                     }
                 }
             }
@@ -417,35 +397,29 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
         _lock.EnterWriteLock();
         try
         {
-            if (node >= _nodes.Count || _nodes[node].Name is null)
+            if (node >= _nodes.Count || _nodes.IsRemoved(node))
             {
                 return;
             }
-            var current = _nodes[node];
-            current.Modified = modified;
-            _nodes[node] = current;
+            _nodes.SetModified(node, modified);
             if (!readable)
             {
-                _children.TryAdd(node, []);
+                _nodes.MarkListed(node); // the children it had stay
                 return;
             }
-            var children = _children.TryGetValue(node, out var list) ? list : _children[node] = [];
             var byName = new Dictionary<string, int>(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
-            foreach (var child in children)
+            for (var child = _nodes.FirstChild(node); child >= 0; child = _nodes.NextSibling(child))
             {
-                byName[_nodes[child].Name!] = child;
+                byName[_nodes.Name(child)] = child;
             }
             var keep = new List<int>(entries.Count);
             foreach (var (name, size, time, isDirectory) in entries)
             {
-                if (byName.Remove(name, out var existing) && _nodes[existing].IsDirectory == isDirectory)
+                if (byName.Remove(name, out var existing) && _nodes.IsDirectory(existing) == isDirectory)
                 {
                     if (!isDirectory)
                     {
-                        var n = _nodes[existing];
-                        n.Size = size;
-                        n.Modified = time;
-                        _nodes[existing] = n;
+                        _nodes.SetFile(existing, size, time);
                     }
                     keep.Add(existing);
                 }
@@ -463,7 +437,7 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
             {
                 RemoveSubtree(gone);
             }
-            _children[node] = keep;
+            _nodes.SetChildren(node, keep);
             _dirty = true;
         }
         finally
@@ -474,8 +448,7 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
 
     private int AddNode(int parent, string name, long size, long modified, bool isDirectory)
     {
-        var index = _nodes.Count;
-        _nodes.Add(new Node { Parent = parent, Name = name, Size = size, Modified = modified, IsDirectory = isDirectory });
+        var index = _nodes.Add(parent, name, size, modified, isDirectory);
         if (isDirectory)
         {
             if (parent < 0)
@@ -502,23 +475,19 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
         while (stack.Count > 0)
         {
             var (i, path) = stack.Pop();
-            var node = _nodes[i];
-            if (node.Name is null)
+            if (_nodes.IsRemoved(i))
             {
                 continue;
             }
-            if (node.IsDirectory)
+            if (_nodes.IsDirectory(i))
             {
-                if (node.Parent < 0)
+                if (_nodes.Parent(i) < 0)
                 {
                     _rootNodes.Remove(path);
                 }
-                if (_children.Remove(i, out var children))
+                for (var child = _nodes.FirstChild(i); child >= 0; child = _nodes.NextSibling(child))
                 {
-                    foreach (var child in children)
-                    {
-                        stack.Push((child, System.IO.Path.Combine(path, _nodes[child].Name ?? string.Empty)));
-                    }
+                    stack.Push((child, System.IO.Path.Combine(path, _nodes.Name(child))));
                 }
                 Folders--;
             }
@@ -526,8 +495,7 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
             {
                 Files--;
             }
-            node.Name = null;
-            _nodes[i] = node;
+            _nodes.Remove(i);
             _dead++;
         }
     }
@@ -551,9 +519,9 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
             foreach (var part in full[prefix.Length..].Split(System.IO.Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
             {
                 var next = -1;
-                foreach (var child in _children.TryGetValue(node, out var list) ? list : [])
+                for (var child = _nodes.FirstChild(node); child >= 0; child = _nodes.NextSibling(child))
                 {
-                    if (_nodes[child] is { IsDirectory: true, Name: { } name } && name.Equals(part, _comparison))
+                    if (_nodes.IsDirectory(child) && !_nodes.IsRemoved(child) && _nodes.NameEquals(child, part, _comparison))
                     {
                         next = child;
                         break;
@@ -574,9 +542,9 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
     private string PathOfLocked(int index)
     {
         var parts = new List<string>();
-        for (var i = index; i >= 0; i = _nodes[i].Parent)
+        for (var i = index; i >= 0; i = _nodes.Parent(i))
         {
-            parts.Add(_nodes[i].Name ?? string.Empty);
+            parts.Add(_nodes.Name(i));
         }
         parts.Reverse();
         return parts.Count == 1 ? parts[0] : System.IO.Path.Combine([.. parts]);
@@ -936,10 +904,14 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
         _lock.EnterReadLock();
         try
         {
-            fresh = (_children.TryGetValue(node, out var list) ? list : [])
-                .Where(c => _nodes[c] is { IsDirectory: true, Modified: -1, Name: not null })
-                .Select(c => (c, System.IO.Path.Combine(path, _nodes[c].Name!)))
-                .ToList();
+            fresh = [];
+            for (var c = _nodes.FirstChild(node); c >= 0; c = _nodes.NextSibling(c))
+            {
+                if (_nodes.IsDirectory(c) && _nodes.Modified(c) == -1 && !_nodes.IsRemoved(c))
+                {
+                    fresh.Add((c, System.IO.Path.Combine(path, _nodes.Name(c))));
+                }
+            }
         }
         finally
         {
@@ -964,11 +936,11 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
                 _lock.EnterReadLock();
                 try
                 {
-                    foreach (var c in _children.TryGetValue(n, out var list) ? list : [])
+                    for (var c = _nodes.FirstChild(n); c >= 0; c = _nodes.NextSibling(c))
                     {
-                        if (_nodes[c] is { IsDirectory: true, Name: { } name })
+                        if (_nodes.IsDirectory(c) && !_nodes.IsRemoved(c))
                         {
-                            stack.Push((c, System.IO.Path.Combine(p, name)));
+                            stack.Push((c, System.IO.Path.Combine(p, _nodes.Name(c))));
                         }
                     }
                 }
@@ -1023,7 +995,10 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
         new("^" + Regex.Escape(pattern).Replace("\\*", ".*", StringComparison.Ordinal).Replace("\\?", ".", StringComparison.Ordinal) + "$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
-    private static bool AnyMatch(List<Func<string, bool>> matchers, string name)
+    /// <summary>A name test on a span (the index's names are decoded into a buffer, not made into strings).</summary>
+    private delegate bool SpanMatcher(ReadOnlySpan<char> name);
+
+    private static bool AnyMatch(List<SpanMatcher> matchers, ReadOnlySpan<char> name)
     {
         foreach (var matcher in matchers)
         {
@@ -1040,6 +1015,12 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
     /// the parts in order; a pattern with "?" uses <see cref="PatternRegex"/>.
     /// </summary>
     public static Func<string, bool> NameMatcher(string pattern)
+    {
+        var matcher = SpanNameMatcher(pattern);
+        return name => matcher(name);
+    }
+
+    private static SpanMatcher SpanNameMatcher(string pattern)
     {
         if (pattern.Contains('?', StringComparison.Ordinal))
         {
@@ -1065,12 +1046,12 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
             var end = name.Length - last.Length;
             foreach (var part in middle)
             {
-                var found = name.IndexOf(part, at, end - at, StringComparison.OrdinalIgnoreCase);
+                var found = name[at..end].IndexOf(part, StringComparison.OrdinalIgnoreCase);
                 if (found < 0)
                 {
                     return false;
                 }
-                at = found + part.Length;
+                at += found + part.Length;
             }
             return true;
         };
@@ -1083,17 +1064,18 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
         {
             throw new IOException($"{Name}: {root} is not in the index.");
         }
-        var matchers = patterns.Select(NameMatcher).ToList();
+        var matchers = patterns.Select(SpanNameMatcher).ToList();
         var prefix = Normalize(root);
         var prefixSlash = prefix.EndsWith(System.IO.Path.DirectorySeparatorChar) ? prefix : prefix + System.IO.Path.DirectorySeparatorChar;
         var result = new List<string>();
+        var buffer = new char[NodeStore.MaxNameBytes];
         _lock.EnterReadLock();
         try
         {
             for (var i = 0; i < _nodes.Count; i++)
             {
-                var node = _nodes[i];
-                if (node.Name is null || node.Parent < 0 || (matchers.Count > 0 && !AnyMatch(matchers, node.Name)))
+                if (_nodes.IsRemoved(i) || _nodes.Parent(i) < 0
+                    || (matchers.Count > 0 && !AnyMatch(matchers, buffer.AsSpan(0, _nodes.Name(i, buffer)))))
                 {
                     continue;
                 }
@@ -1132,7 +1114,7 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
         try
         {
             var start = FindDirectoryLocked(folder);
-            if (start < 0 || !_children.ContainsKey(start))
+            if (start < 0 || !_nodes.IsListed(start))
             {
                 return null;
             }
@@ -1141,16 +1123,15 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
             stack.Push(start);
             while (stack.Count > 0)
             {
-                foreach (var child in _children.TryGetValue(stack.Pop(), out var list) ? list : [])
+                for (var child = _nodes.FirstChild(stack.Pop()); child >= 0; child = _nodes.NextSibling(child))
                 {
-                    var node = _nodes[child];
-                    if (node.IsDirectory)
+                    if (_nodes.IsDirectory(child))
                     {
                         stack.Push(child);
                     }
                     else
                     {
-                        total += node.Size;
+                        total += _nodes.Size(child);
                     }
                 }
             }
@@ -1200,21 +1181,24 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
                 var live = 0;
                 for (var i = 0; i < _nodes.Count; i++)
                 {
-                    map[i] = _nodes[i].Name is null ? -1 : live++;
+                    map[i] = _nodes.IsRemoved(i) ? -1 : live++;
                 }
                 writer.Write(live);
                 for (var i = 0; i < _nodes.Count; i++)
                 {
-                    var node = _nodes[i];
-                    if (node.Name is null)
+                    if (_nodes.IsRemoved(i))
                     {
                         continue;
                     }
-                    writer.Write(node.Parent < 0 ? -1 : map[node.Parent]);
-                    writer.Write(node.IsDirectory);
-                    writer.Write(node.Size);
-                    writer.Write(node.Modified);
-                    writer.Write(node.Name);
+                    var parent = _nodes.Parent(i);
+                    writer.Write(parent < 0 ? -1 : map[parent]);
+                    writer.Write(_nodes.IsDirectory(i));
+                    writer.Write(_nodes.Size(i));
+                    writer.Write(_nodes.Modified(i));
+                    // as BinaryWriter.Write(string) writes a name: its UTF-8 length, then the bytes
+                    var name = _nodes.NameBytes(i);
+                    writer.Write7BitEncodedInt(name.Length);
+                    writer.Write(name);
                 }
             }
             finally
@@ -1251,64 +1235,80 @@ public sealed class LocalFileIndex : IFileIndex, IDisposable
                 reader.ReadString(); // the roots of the file; the chosen ones decide (see below)
             }
             var count = reader.ReadInt32();
-            var nodes = new List<Node>(count);
+            if (count < 0)
+            {
+                throw new IOException("Damaged index file.");
+            }
+            // read straight into a new store: the names go from the file into the pages without becoming strings;
+            // the roots no longer chosen are left out with everything under them (a parent always comes before its
+            // children), so the store holds no removed node
+            var loaded = new NodeStore();
+            var map = new int[count];
+            var lastChild = new List<int>();
+            var name = new byte[NodeStore.MaxNameBytes];
+            var comparer = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+            var roots = new Dictionary<string, int>(comparer);
+            long files = 0, folders = 0;
             for (var i = 0; i < count; i++)
             {
-                nodes.Add(new Node { Parent = reader.ReadInt32(), IsDirectory = reader.ReadBoolean(), Size = reader.ReadInt64(), Modified = reader.ReadInt64(), Name = reader.ReadString() });
+                var parent = reader.ReadInt32();
+                var isDirectory = reader.ReadBoolean();
+                var size = reader.ReadInt64();
+                var modified = reader.ReadInt64();
+                var length = reader.Read7BitEncodedInt();
+                if (length < 0 || length > name.Length || parent >= i)
+                {
+                    throw new IOException("Damaged index file.");
+                }
+                reader.BaseStream.ReadExactly(name, 0, length);
+                var bytes = name.AsSpan(0, length);
+                map[i] = -1;
+                if (parent < 0)
+                {
+                    var root = Encoding.UTF8.GetString(bytes);
+                    if (!Roots.Contains(root, comparer) || roots.ContainsKey(root))
+                    {
+                        continue;
+                    }
+                    map[i] = loaded.Add(-1, bytes, size, modified, isDirectory);
+                    roots[root] = map[i];
+                }
+                else if (map[parent] is var mapped and >= 0)
+                {
+                    map[i] = loaded.Add(mapped, bytes, size, modified, isDirectory);
+                    loaded.Append(mapped, map[i], lastChild[mapped]);
+                    lastChild[mapped] = map[i];
+                }
+                else
+                {
+                    continue;
+                }
+                lastChild.Add(-1);
+                if (isDirectory)
+                {
+                    loaded.MarkListed(map[i]); // as every folder had a (maybe empty) list of children before
+                    if (parent >= 0)
+                    {
+                        folders++;
+                    }
+                }
+                else
+                {
+                    files++;
+                }
             }
             _lock.EnterWriteLock();
             try
             {
-                _nodes.Clear();
-                _children.Clear();
+                _nodes = loaded;
                 _rootNodes.Clear();
-                Files = Folders = 0;
+                foreach (var (root, node) in roots)
+                {
+                    _rootNodes[root] = node;
+                }
+                Files = files;
+                Folders = folders;
                 _dead = 0;
-                // roots that are no longer chosen are dropped with everything under them
-                var wanted = new HashSet<int>();
-                for (var i = 0; i < nodes.Count; i++)
-                {
-                    var node = nodes[i];
-                    if (node.Parent < 0 && !Roots.Contains(node.Name!, OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase))
-                    {
-                        node.Name = null;
-                    }
-                    else if (node.Parent >= 0 && nodes[node.Parent].Name is null)
-                    {
-                        node.Name = null;
-                    }
-                    nodes[i] = node;
-                }
-                for (var i = 0; i < nodes.Count; i++)
-                {
-                    var node = nodes[i];
-                    _nodes.Add(node);
-                    if (node.Name is null)
-                    {
-                        _dead++;
-                        continue;
-                    }
-                    if (node.Parent >= 0)
-                    {
-                        (_children.TryGetValue(node.Parent, out var list) ? list : _children[node.Parent] = []).Add(i);
-                    }
-                    if (node.IsDirectory)
-                    {
-                        if (node.Parent < 0)
-                        {
-                            _rootNodes[node.Name] = i;
-                        }
-                        _children.TryAdd(i, []);
-                        if (node.Parent >= 0)
-                        {
-                            Folders++;
-                        }
-                    }
-                    else
-                    {
-                        Files++;
-                    }
-                }
             }
             finally
             {

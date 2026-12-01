@@ -1,7 +1,15 @@
+using System.Globalization;
+
 namespace NextCommander.Core.Matching;
 
+/// <summary>A string comparer that also compares parts of strings without making new strings (sorting by name).</summary>
+public interface ISpanComparer : IComparer<string>
+{
+    int Compare(ReadOnlySpan<char> x, ReadOnlySpan<char> y);
+}
+
 /// <summary>Case-insensitive "natural" order: file2 &lt; file10.</summary>
-public sealed class NaturalStringComparer : IComparer<string>
+public sealed class NaturalStringComparer : ISpanComparer
 {
     public static NaturalStringComparer Instance { get; } = new();
 
@@ -19,7 +27,11 @@ public sealed class NaturalStringComparer : IComparer<string>
         {
             return 1;
         }
+        return Compare(x.AsSpan(), y.AsSpan());
+    }
 
+    public int Compare(ReadOnlySpan<char> x, ReadOnlySpan<char> y)
+    {
         int i = 0, j = 0;
         while (i < x.Length && j < y.Length)
         {
@@ -50,7 +62,7 @@ public sealed class NaturalStringComparer : IComparer<string>
                 {
                     return lenDiff;
                 }
-                var cmp = string.CompareOrdinal(x, si, y, sj, ei - si);
+                var cmp = x[si..ei].SequenceCompareTo(y[sj..ej]);
                 if (cmp != 0)
                 {
                     return cmp;
@@ -72,7 +84,7 @@ public sealed class NaturalStringComparer : IComparer<string>
                 }
                 else
                 {
-                    c = string.Compare(x, i, y, j, 1, StringComparison.CurrentCultureIgnoreCase);
+                    c = x.Slice(i, 1).CompareTo(y.Slice(j, 1), StringComparison.CurrentCultureIgnoreCase);
                 }
                 if (c != 0)
                 {
@@ -83,6 +95,37 @@ public sealed class NaturalStringComparer : IComparer<string>
             j++;
         }
         var rest = (x.Length - i) - (y.Length - j);
-        return rest != 0 ? rest : string.Compare(x, y, StringComparison.Ordinal);
+        return rest != 0 ? rest : x.SequenceCompareTo(y);
     }
+}
+
+/// <summary>The other sort methods' comparers with the span compare.</summary>
+public sealed class SpanStringComparer : ISpanComparer
+{
+    private readonly CompareInfo? _culture;
+
+    private SpanStringComparer(CompareInfo? culture) => _culture = culture;
+
+    /// <summary>Ordinal, ignoring case.</summary>
+    public static SpanStringComparer OrdinalIgnoreCase { get; } = new(null);
+
+    /// <summary>The culture's alphabetical order (accents considered), ignoring case.</summary>
+    public static SpanStringComparer Culture(CultureInfo culture) => new(culture.CompareInfo);
+
+    public int Compare(string? x, string? y)
+    {
+        if (ReferenceEquals(x, y))
+        {
+            return 0;
+        }
+        if (x is null)
+        {
+            return -1;
+        }
+        return y is null ? 1 : Compare(x.AsSpan(), y.AsSpan());
+    }
+
+    public int Compare(ReadOnlySpan<char> x, ReadOnlySpan<char> y) => _culture is null
+        ? x.CompareTo(y, StringComparison.OrdinalIgnoreCase)
+        : _culture.Compare(x, y, CompareOptions.IgnoreCase);
 }

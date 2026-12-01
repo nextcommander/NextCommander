@@ -14,6 +14,44 @@ public sealed class TabFolderTests : IDisposable
 
     public void Dispose() => _fx.Dispose();
 
+    /// <summary>
+    /// The saved tabs not shown at the start are listed when they are first shown, not at the start; meanwhile they show
+    /// their folder's name, the lists of tabs and copy targets have their folder, and one sent elsewhere stays there.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Hidden_tabs_open_when_first_shown()
+    {
+        Directory.CreateDirectory(_fx.L("hidden"));
+        File.WriteAllText(_fx.L("hidden", "inside.txt"), "x");
+        Directory.CreateDirectory(_fx.L("elsewhere"));
+        _fx.Configure = s =>
+        {
+            s.LeftTabs = [new NextCommander.Core.Config.PanelSettings { Path = _fx.L() }, new NextCommander.Core.Config.PanelSettings { Path = _fx.L("hidden") },
+                new NextCommander.Core.Config.PanelSettings { Path = _fx.L("sub") }];
+            s.LeftActiveTab = 0;
+        };
+        var (_, vm) = await _fx.OpenAsync();
+        var side = vm.LeftSide;
+        Assert.Equal(_fx.L(), side.Tabs[0].CurrentPath?.Path);
+        var hidden = side.Tabs[1];
+        Assert.Null(hidden.CurrentPath); // not listed at the start
+        Assert.Equal("hidden", hidden.Title);
+        Assert.Equal(_fx.L("hidden"), hidden.ShownPath?.Path);
+        Assert.Equal(_fx.L("hidden"), hidden.State.Path); // saved as it was
+
+        side.ActivateIndex(1);
+        await WaitUntilAsync(() => hidden.CurrentPath is not null);
+        Assert.Equal(_fx.L("hidden"), hidden.CurrentPath!.Path);
+        Assert.Contains(hidden.Items, i => i.FullName == "inside.txt");
+
+        // a tab not opened yet that is sent elsewhere goes there, not to its saved folder when shown
+        var third = side.Tabs[2];
+        await third.NavigateAsync(VfsPath.Local(_fx.L("elsewhere")));
+        side.ActivateIndex(2);
+        await SettleAsync();
+        Assert.Equal(_fx.L("elsewhere"), third.CurrentPath?.Path);
+    }
+
     [AvaloniaFact]
     public async Task Switching_tabs_after_a_drive_refresh_keeps_the_folders()
     {

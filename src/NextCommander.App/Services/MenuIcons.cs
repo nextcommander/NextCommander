@@ -427,6 +427,7 @@ public static class MenuIcons
         foreach (var item in items.OfType<MenuItem>())
         {
             item.Icon = null;
+            item.Classes.Set("pressedcheck", false);
             Clear(item.Items);
         }
     }

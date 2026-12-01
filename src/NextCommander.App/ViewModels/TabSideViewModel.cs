@@ -380,7 +380,7 @@ public sealed partial class TabSideViewModel : ObservableObject, IDisposable
         var seen = new HashSet<VfsPath>();
         foreach (var tab in Tabs.ToList())
         {
-            if (tab.CurrentPath is not { } path)
+            if (tab.ShownPath is not { } path)
             {
                 continue;
             }

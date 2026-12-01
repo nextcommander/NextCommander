@@ -41,13 +41,27 @@ internal sealed class DirectoryWatcher : IDisposable
 
     private void OnEvent(object sender, FileSystemEventArgs e) => Schedule();
 
+    /// <summary>
+    /// The longest a change waits: in a folder written to all the time (a download, a log) the quiet 250 ms never came
+    /// and the list was not refreshed at all.
+    /// </summary>
+    private const long MaxWaitMs = 2000;
+
+    /// <summary>When the first change not yet reported came (Environment.TickCount64; 0 = none).</summary>
+    private long _firstPending;
+
     private void Schedule()
     {
         if (Volatile.Read(ref _disposed) == 0)
         {
             try
             {
-                _timer.Change(s_debounce, Timeout.InfiniteTimeSpan);
+                var now = Environment.TickCount64;
+                var first = Interlocked.CompareExchange(ref _firstPending, now, 0);
+                var waited = first == 0 ? 0 : now - first;
+                var due = waited >= MaxWaitMs ? TimeSpan.Zero
+                    : TimeSpan.FromMilliseconds(Math.Min(s_debounce.TotalMilliseconds, MaxWaitMs - waited));
+                _timer.Change(due, Timeout.InfiniteTimeSpan);
             }
             catch (ObjectDisposedException)
             {
@@ -58,6 +72,7 @@ internal sealed class DirectoryWatcher : IDisposable
 
     private void Fire()
     {
+        Interlocked.Exchange(ref _firstPending, 0);
         if (Volatile.Read(ref _disposed) == 0)
         {
             _onChanged();

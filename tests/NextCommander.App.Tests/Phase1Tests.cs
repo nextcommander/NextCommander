@@ -46,6 +46,40 @@ public sealed class Phase1Tests : IDisposable
     }
 
     [AvaloniaFact]
+    public void Icons_are_asked_from_the_cursor_on()
+    {
+        var items = Enumerable.Range(0, 200).Select(i => i.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        Assert.Same(items, PanelViewModel.FromCursor(items, items[30])); // near the top: as listed
+        var ordered = PanelViewModel.FromCursor(items, items[150]);
+        Assert.Equal(["100", "101"], ordered.Take(2));
+        Assert.Equal("199", ordered[99]);
+        Assert.Equal("0", ordered[100]);
+        Assert.Equal(200, ordered.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task BriefView_WatchesOnlyTheItemsItDraws()
+    {
+        var folder = _fx.L("many");
+        Directory.CreateDirectory(folder);
+        for (var i = 0; i < 2000; i++)
+        {
+            File.WriteAllText(Path.Combine(folder, $"f{i:0000}.txt"), "x");
+        }
+        var (w, vm) = await _fx.OpenAsync();
+        await vm.Left.NavigateAsync(VfsPath.Local(folder));
+        vm.Left.ViewMode = PanelViewMode.Brief;
+        await SettleAsync(3);
+        w.CaptureRenderedFrame();
+        var brief = w.GetVisualDescendants().OfType<Controls.BriefListControl>().First(b => b.IsEffectivelyVisible);
+        Assert.InRange(brief.WatchedItems, 1, 500); // not the 2,000 of the folder
+
+        brief.FirstColumn = brief.MaxFirstColumn; // scrolled to the end: the first items are not watched any more
+        w.CaptureRenderedFrame();
+        Assert.InRange(brief.WatchedItems, 1, 500);
+    }
+
+    [AvaloniaFact]
     public async Task Breadcrumbs_ClickParentSegment_NavigatesUpWithCursorOnChild()
     {
         var (w, vm) = await _fx.OpenAsync();
@@ -357,6 +391,134 @@ public sealed class PerformanceTests(ITestOutputHelper output) : IDisposable
         Assert.True(listMs < 5000, $"listing took {listMs} ms");
         Assert.True(sortMs < 3000, $"sorting took {sortMs} ms");
         Assert.True(briefMs < 3000, $"brief rendering took {briefMs} ms");
+    }
+
+    /// <summary>
+    /// The grid keeps one source (its contents swapped with a Reset, so the visible rows are not built anew): after
+    /// another folder, a refresh and a sort it shows the panel's current rows, none of the old ones.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_grid_shows_the_current_rows_after_each_list()
+    {
+        Directory.CreateDirectory(_fx.L("one"));
+        Directory.CreateDirectory(_fx.L("two"));
+        for (var i = 0; i < 30; i++)
+        {
+            File.WriteAllText(_fx.L("one", $"first{i:00}.txt"), "1");
+            File.WriteAllText(_fx.L("two", $"second{i:00}.txt"), "2");
+        }
+        var (w, vm) = await _fx.OpenAsync();
+        var grid = w.GetVisualDescendants().OfType<DataGrid>().First(g => g.Name == "Grid" && ReferenceEquals(g.DataContext, vm.Left));
+
+        void AssertShowsCurrentRows(string prefix)
+        {
+            w.CaptureRenderedFrame();
+            var shown = grid.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsVisible).Select(r => r.DataContext).OfType<FileItemViewModel>().ToList();
+            Assert.NotEmpty(shown);
+            Assert.All(shown, row => Assert.Contains(row, vm.Left.Items));
+            Assert.Contains(shown, row => row.Name.StartsWith(prefix, StringComparison.Ordinal));
+            Assert.Same(vm.Left.CursorItem, grid.SelectedItem);
+        }
+
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L("one")));
+        AssertShowsCurrentRows("first");
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L("two")));
+        AssertShowsCurrentRows("second");
+        await vm.Left.RefreshAsync();
+        AssertShowsCurrentRows("second");
+        vm.Left.ReverseSort();
+        AssertShowsCurrentRows("second");
+        Assert.Equal("second29", grid.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsVisible)
+            .OrderBy(r => r.Bounds.Top).Select(r => r.DataContext).OfType<FileItemViewModel>().First(i => !i.IsParent).Name);
+    }
+
+    /// <summary>A real folder on the disk (the memory provider skips the per-file system calls): FM_PERF_FILES=20000
+    /// runs it; timings only, no limits.</summary>
+    [AvaloniaFact]
+    public async Task Local_folder_timings()
+    {
+        if (!int.TryParse(Environment.GetEnvironmentVariable("FM_PERF_FILES"), out var count) || count <= 0)
+        {
+            Assert.Skip("Set FM_PERF_FILES=<number of files> to measure a local folder.");
+        }
+        var folder = _fx.L("perf");
+        Directory.CreateDirectory(folder);
+        for (var i = 0; i < count; i++)
+        {
+            File.WriteAllBytes(Path.Combine(folder, $"file {i % 97} - copy{i}.{(i % 5) switch { 0 => "txt", 1 => "jpg", 2 => "cs", 3 => "dat", _ => "pdf" }}"), []);
+        }
+        var (w, vm) = await _fx.OpenAsync();
+        var path = VfsPath.Local(folder);
+        var provider = new NextCommander.Vfs.Local.LocalFileSystemProvider();
+
+        // one drawn frame of a view drawn by the program (the time of a redraw, e.g. a mark or an icon that came)
+        double FrameMs<T>() where T : Control
+        {
+            var view = w.GetVisualDescendants().OfType<T>().First(v => v.IsEffectivelyVisible);
+            w.CaptureRenderedFrame();
+            var frames = Stopwatch.StartNew();
+            for (var i = 0; i < 10; i++)
+            {
+                view.InvalidateVisual();
+                w.CaptureRenderedFrame();
+            }
+            return frames.Elapsed.TotalMilliseconds / 10;
+        }
+
+        var times = new List<string>();
+        for (var round = 0; round < 3; round++)
+        {
+            var sw = Stopwatch.StartNew();
+            var list = await provider.ListAsync(path, CancellationToken.None);
+            var listMs = sw.ElapsedMilliseconds;
+            Assert.Equal(count, list.Count);
+
+            sw.Restart();
+            Assert.True(await vm.Left.NavigateAsync(path));
+            var navigateMs = sw.ElapsedMilliseconds;
+            sw.Restart();
+            vm.Left.SetSort(SortColumn.Extension);
+            var extMs = sw.ElapsedMilliseconds;
+            sw.Restart();
+            vm.Left.SetSort(SortColumn.Name);
+            var nameMs = sw.ElapsedMilliseconds;
+            sw.Restart();
+            Dispatcher.UIThread.RunJobs();
+            var jobsMs = sw.ElapsedMilliseconds;
+            sw.Restart();
+            vm.Left.Reapply();
+            var rebuildMs = sw.ElapsedMilliseconds;
+            sw.Restart();
+            Dispatcher.UIThread.RunJobs();
+            var rebuildJobsMs = sw.ElapsedMilliseconds;
+            vm.Left.ViewMode = PanelViewMode.Brief;
+            Dispatcher.UIThread.RunJobs();
+            sw.Restart();
+            vm.Left.Reapply();
+            Dispatcher.UIThread.RunJobs();
+            var briefRebuildMs = sw.ElapsedMilliseconds;
+            var briefFrameMs = FrameMs<Controls.BriefListControl>();
+            var briefView = w.GetVisualDescendants().OfType<Controls.BriefListControl>().First(v => v.IsEffectivelyVisible);
+            times.Add($"brief: {briefView.WatchedItems} items drawn in {briefView.Bounds.Size}, window {w.ClientSize}");
+            vm.Left.ViewMode = PanelViewMode.Thumbnails;
+            Dispatcher.UIThread.RunJobs();
+            var thumbnailFrameMs = FrameMs<Controls.ThumbnailListControl>();
+            vm.Left.ViewMode = PanelViewMode.Full;
+            Dispatcher.UIThread.RunJobs();
+            var fullFrameMs = FrameMs<DataGrid>();
+            times.Add($"round {round}: rebuild's UI jobs (full view) {rebuildJobsMs} ms, rebuild + jobs in the brief view {briefRebuildMs} ms, "
+                + $"a frame: brief {briefFrameMs:0.0} ms, thumbnails {thumbnailFrameMs:0.0} ms, full {fullFrameMs:0.0} ms");
+            sw.Restart();
+            await vm.Left.RefreshAsync();
+            var refreshMs = sw.ElapsedMilliseconds;
+            await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()));
+            times.Add($"round {round}: provider list {listMs} ms, navigate {navigateMs} ms, sort ext {extMs} ms, sort name {nameMs} ms, "
+                + $"queued UI jobs {jobsMs} ms, rebuild {rebuildMs} ms, refresh {refreshMs} ms");
+        }
+        foreach (var line in times)
+        {
+            output.WriteLine(line);
+        }
     }
 
     [AvaloniaFact]

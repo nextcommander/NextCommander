@@ -17,7 +17,40 @@ namespace NextCommander.Core.Localization;
 public sealed partial class Localizer
 {
     private readonly Dictionary<string, string> _exact = new(StringComparer.Ordinal);
-    private readonly List<(Regex Pattern, string Template, int Literal)> _patterns = [];
+    private readonly List<PatternEntry> _patterns = [];
+
+    /// <summary>
+    /// A text with placeholders. Its regular expression is made when a text first gets past the cheap check of the
+    /// fixed start and end (a language had ~700 of them, all made at every load and tried on every new text).
+    /// </summary>
+    private sealed class PatternEntry(string key, string template, int literal)
+    {
+        private Regex? _regex;
+
+        public string Key { get; } = key;
+
+        public string Template { get; } = template;
+
+        public int Literal { get; } = literal;
+
+        /// <summary>The fixed text before the first placeholder.</summary>
+        public string Prefix { get; } = key[..Placeholder().Match(key).Index];
+
+        /// <summary>The fixed text after the last placeholder.</summary>
+        public string Suffix { get; } = SuffixOf(key);
+
+        private static string SuffixOf(string key)
+        {
+            var last = Placeholder().Matches(key)[^1];
+            return key[(last.Index + last.Length)..];
+        }
+
+        public Regex Regex => _regex ??= ToRegex(Key);
+
+        /// <summary>Whether the text can match: the regular expression is ^prefix ... suffix$.</summary>
+        public bool CanMatch(string text) => text.Length >= Prefix.Length + Suffix.Length
+            && text.StartsWith(Prefix, StringComparison.Ordinal) && text.EndsWith(Suffix, StringComparison.Ordinal);
+    }
     private readonly ConcurrentDictionary<string, string> _cache = new(StringComparer.Ordinal);
 
     /// <summary>The language of the texts in the code (en.json): needs no translation.</summary>
@@ -55,7 +88,7 @@ public sealed partial class Localizer
                 {
                     continue; // "{0}", "{0}{1}": would match anything
                 }
-                _patterns.Add((ToRegex(key), value, literal.Length));
+                _patterns.Add(new PatternEntry(key, value, literal.Length));
             }
             else if (key != value)
             {
@@ -138,14 +171,18 @@ public sealed partial class Localizer
         {
             return text.Replace(trimmed, inner, StringComparison.Ordinal);
         }
-        foreach (var (pattern, template, _) in _patterns)
+        foreach (var pattern in _patterns)
         {
-            var match = pattern.Match(text);
+            if (!pattern.CanMatch(text))
+            {
+                continue;
+            }
+            var match = pattern.Regex.Match(text);
             if (!match.Success)
             {
                 continue;
             }
-            return Placeholder().Replace(template, m =>
+            return Placeholder().Replace(pattern.Template, m =>
             {
                 var index = int.Parse(m.Groups["index"].Value, CultureInfo.InvariantCulture);
                 var group = match.Groups["p" + index.ToString(CultureInfo.InvariantCulture)];

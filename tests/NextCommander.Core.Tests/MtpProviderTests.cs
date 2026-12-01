@@ -197,6 +197,15 @@ public sealed class MtpProviderTests : IDisposable
     }
 
     [Fact]
+    public void A_slow_folder_is_read_less_often()
+    {
+        var interval = TimeSpan.FromSeconds(3);
+        Assert.Equal(interval, MtpFileSystemProvider.NextWatchDelay(interval, TimeSpan.FromMilliseconds(80)));
+        Assert.Equal(TimeSpan.FromSeconds(10), MtpFileSystemProvider.NextWatchDelay(interval, TimeSpan.FromSeconds(2)));
+        Assert.Equal(MtpFileSystemProvider.MaxWatchDelay, MtpFileSystemProvider.NextWatchDelay(interval, TimeSpan.FromSeconds(30)));
+    }
+
+    [Fact]
     public void DevicesWithTheSameNameGetDistinctNames()
     {
         var names = MtpDeviceNames.MakeUnique([new("a", "Galaxy"), new("b", "Galaxy"), new("c", "Cam/era:1")]).Select(d => d.Name);
