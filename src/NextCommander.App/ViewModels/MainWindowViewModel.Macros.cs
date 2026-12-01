@@ -17,11 +17,20 @@ public partial class MainWindowViewModel
 {
     private static readonly HashSet<string> s_notRecorded = new(StringComparer.OrdinalIgnoreCase) { "nc_RecordMacro" };
 
-    /// <summary>What a macro step's replay brings back: the panels' folders, the active side, its cursor and marks.</summary>
-    private sealed record MacroState(VfsPath? Left, VfsPath? Right, bool LeftActive, string? Cursor, string Marks);
-
     private List<string>? _macro;
-    private MacroState? _macroState;
+
+    // Where the recorded steps leave the panels when they run: each side's folder and the active side. A change made
+    // by the user (no command running in that flow) becomes a step at once; a change made by a command is its own.
+    private VfsPath? _macroLeft;
+    private VfsPath? _macroRight;
+    private bool _macroLeftActive;
+
+    // The cursor and the marks of the active panel, moved by the user since the last step: written before the next
+    // command (and at the end), so a pattern selection or a command's own changes are not written as names.
+    private bool _macroCursorDirty;
+    private bool _macroMarksDirty;
+    private string _macroMarks = string.Empty;
+    private readonly HashSet<PanelViewModel> _macroWatched = [];
 
     /// <summary>The step of the command running now (its dialog's answers go into it); -1: none.</summary>
     private int _macroStep = -1;
@@ -44,18 +53,17 @@ public partial class MainWindowViewModel
         {
             if (_macro is not null && !s_notRecorded.Contains(command.Name))
             {
-                SyncMacroState();
+                FlushMacroState();
                 _macro.Add(string.IsNullOrWhiteSpace(command.Parameter) ? command.Name : command.Name + " " + command.Parameter);
                 _macroStep = _macro.Count - 1;
             }
         };
-        c.Executed += (_, _) =>
+        c.Executed += (_, _) => _macroStep = -1;
+        PropertyChanged += (_, e) =>
         {
-            // what the command changed it does again when the macro runs: the state counts from here
-            _macroStep = -1;
-            if (_macro is not null)
+            if (_macro is not null && e.PropertyName == nameof(ActiveSide))
             {
-                _macroState = CaptureMacroState();
+                MacroSideChanged();
             }
         };
     }
@@ -101,58 +109,183 @@ public partial class MainWindowViewModel
     /// <summary>The name a step uses for an item: the file's own name, ".." for the parent entry.</summary>
     private static string? MacroName(FileItemViewModel item) => item.IsParent ? ".." : item.Entry?.Name;
 
-    private MacroState CaptureMacroState()
-    {
-        var panel = ActivePanel;
-        var marks = string.Join('/', panel.Items.Where(i => i.IsMarked && i.Entry is not null).Select(i => i.Entry!.Name)
+    private static string MarksOf(PanelViewModel panel) =>
+        string.Join('/', panel.Items.Where(i => i.IsMarked && i.Entry is not null).Select(i => i.Entry!.Name)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase));
-        return new MacroState(LeftSide.ActiveTab.CurrentPath, RightSide.ActiveTab.CurrentPath, ReferenceEquals(ActiveSide, LeftSide),
-            panel.CursorItem is { } cursor ? MacroName(cursor) : null, marks);
+
+    private void StartMacroWatch()
+    {
+        _macroLeft = LeftSide.ActiveTab.CurrentPath;
+        _macroRight = RightSide.ActiveTab.CurrentPath;
+        _macroLeftActive = ReferenceEquals(ActiveSide, LeftSide);
+        _macroCursorDirty = _macroMarksDirty = false;
+        _macroMarks = MarksOf(ActivePanel);
+        foreach (var panel in LeftSide.Tabs.Concat(RightSide.Tabs))
+        {
+            WatchForMacro(panel);
+        }
     }
 
-    /// <summary>
-    /// The steps that bring the panels from the state of the last step to what they are now (folders changed, the
-    /// active side, marks, cursor); nothing when nothing changed.
-    /// </summary>
-    private void SyncMacroState()
+    private void StopMacroWatch()
+    {
+        foreach (var panel in _macroWatched)
+        {
+            panel.Navigated -= OnMacroNavigated;
+            panel.PropertyChanged -= OnMacroPanelChanged;
+        }
+        _macroWatched.Clear();
+    }
+
+    private void WatchForMacro(PanelViewModel panel)
+    {
+        if (_macroWatched.Add(panel))
+        {
+            panel.Navigated += OnMacroNavigated;
+            panel.PropertyChanged += OnMacroPanelChanged;
+        }
+    }
+
+    /// <summary>A side's folder changed: a step when the user did it (Enter, Backspace, the path bar, the tree ...).</summary>
+    private void OnMacroNavigated(object? sender, VfsPath path)
+    {
+        if (_macro is null || sender is not PanelViewModel panel)
+        {
+            return;
+        }
+        var isLeft = ReferenceEquals(LeftSide.ActiveTab, panel);
+        if (!isLeft && !ReferenceEquals(RightSide.ActiveTab, panel))
+        {
+            return; // a tab not shown
+        }
+        var before = isLeft ? _macroLeft : _macroRight;
+        if (!CommandRegistry.IsRunningCommand && before != path)
+        {
+            if (_macroLeftActive != isLeft)
+            {
+                _macro.Add("nc_FocusSide " + (isLeft ? "left" : "right"));
+                _macroLeftActive = isLeft;
+            }
+            _macro.Add(FolderStep(before, path));
+        }
+        if (isLeft)
+        {
+            _macroLeft = path;
+        }
+        else
+        {
+            _macroRight = path;
+        }
+        if (ReferenceEquals(panel, ActivePanel))
+        {
+            // a new folder's cursor and marks are what the step (or the command) gives again
+            _macroCursorDirty = _macroMarksDirty = false;
+            _macroMarks = MarksOf(panel);
+        }
+    }
+
+    /// <summary>The cursor or the marks of the active panel changed: by the user, they are written before the next command.</summary>
+    private void OnMacroPanelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (_macro is null || !ReferenceEquals(sender, ActivePanel))
+        {
+            return;
+        }
+        var user = !CommandRegistry.IsRunningCommand;
+        if (e.PropertyName == nameof(PanelViewModel.CursorItem) && user)
+        {
+            _macroCursorDirty = true;
+        }
+        else if (e.PropertyName == nameof(PanelViewModel.StatusText))
+        {
+            var marks = MarksOf(ActivePanel);
+            if (marks != _macroMarks)
+            {
+                _macroMarksDirty |= user;
+                _macroMarks = marks;
+            }
+        }
+    }
+
+    /// <summary>The active side changed: a step when the user did it (Tab, a click in the other panel).</summary>
+    private void MacroSideChanged()
+    {
+        var isLeft = ReferenceEquals(ActiveSide, LeftSide);
+        if (isLeft == _macroLeftActive)
+        {
+            return;
+        }
+        if (!CommandRegistry.IsRunningCommand)
+        {
+            FlushMacroCursor(); // what was done in the panel left behind first
+            _macro!.Add("nc_FocusSide " + (isLeft ? "left" : "right"));
+        }
+        _macroLeftActive = isLeft;
+        WatchForMacro(ActivePanel);
+        _macroCursorDirty = _macroMarksDirty = false;
+        _macroMarks = MarksOf(ActivePanel);
+    }
+
+    /// <summary>The marks and the cursor the user set since the last step, as steps.</summary>
+    private void FlushMacroCursor()
     {
         if (_macro is null)
         {
             return;
         }
-        var now = CaptureMacroState();
-        var was = _macroState ?? now;
-        var leftActive = was.LeftActive;
-        var changedFolder = false;
-        foreach (var (isLeft, before, after) in new[] { (true, was.Left, now.Left), (false, was.Right, now.Right) }
-            .OrderBy(s => s.Item1 == now.LeftActive)) // the active side's folder last: the focus stays there
+        var panel = ActivePanel;
+        if (_macroMarksDirty)
         {
-            if (after is null || before == after)
+            var marks = MarksOf(panel);
+            _macro.Add(marks.Length == 0 ? "nc_MarkNames" : "nc_MarkNames " + marks);
+        }
+        if (_macroCursorDirty && panel.CursorItem is { } cursor && MacroName(cursor) is { } name)
+        {
+            _macro.Add("nc_FocusName " + name);
+        }
+        _macroCursorDirty = _macroMarksDirty = false;
+    }
+
+    /// <summary>
+    /// Before a command and at the end: a side whose folder changed without a step (another tab chosen) gets one, then
+    /// the user's marks and cursor.
+    /// </summary>
+    private void FlushMacroState()
+    {
+        if (_macro is null)
+        {
+            return;
+        }
+        WatchForMacro(ActivePanel);
+        var leftActive = ReferenceEquals(ActiveSide, LeftSide);
+        foreach (var (isLeft, now) in new[] { (true, LeftSide.ActiveTab.CurrentPath), (false, RightSide.ActiveTab.CurrentPath) }
+            .OrderBy(s => s.Item1 == leftActive)) // the active side last: the focus stays there
+        {
+            var before = isLeft ? _macroLeft : _macroRight;
+            if (now is null || now == before)
             {
                 continue;
             }
-            if (leftActive != isLeft)
+            if (_macroLeftActive != isLeft)
             {
                 _macro.Add("nc_FocusSide " + (isLeft ? "left" : "right"));
-                leftActive = isLeft;
+                _macroLeftActive = isLeft;
             }
-            _macro.Add(FolderStep(before, after));
-            changedFolder |= isLeft == now.LeftActive;
+            _macro.Add(FolderStep(before, now));
+            if (isLeft)
+            {
+                _macroLeft = now;
+            }
+            else
+            {
+                _macroRight = now;
+            }
         }
-        if (leftActive != now.LeftActive)
+        if (_macroLeftActive != leftActive)
         {
-            _macro.Add("nc_FocusSide " + (now.LeftActive ? "left" : "right"));
+            _macro.Add("nc_FocusSide " + (leftActive ? "left" : "right"));
+            _macroLeftActive = leftActive;
         }
-        var sideChanged = was.LeftActive != now.LeftActive || changedFolder;
-        if (now.Marks != was.Marks || (sideChanged && now.Marks.Length > 0))
-        {
-            _macro.Add(now.Marks.Length == 0 ? "nc_MarkNames" : "nc_MarkNames " + now.Marks);
-        }
-        if (now.Cursor is { } cursor && (cursor != was.Cursor || sideChanged))
-        {
-            _macro.Add("nc_FocusName " + cursor);
-        }
-        _macroState = now;
+        FlushMacroCursor();
     }
 
     /// <summary>
@@ -197,7 +330,7 @@ public partial class MainWindowViewModel
         }
         if (!CommandRegistry.IsRunningCommand)
         {
-            SyncMacroState();
+            FlushMacroState();
             _macro.Add(command + " " + parameter);
         }
     }
@@ -221,17 +354,17 @@ public partial class MainWindowViewModel
         }
         else
         {
-            SyncMacroState();
+            FlushMacroState();
             _macro.Add("nc_RenameOnly " + newName);
         }
     }
 
-    /// <summary>After a recorded rename: the new name is where the cursor is now.</summary>
+    /// <summary>After a recorded rename: the cursor on the new name is what the rename step leaves.</summary>
     private void MacroStateChanged()
     {
         if (_macro is not null)
         {
-            _macroState = CaptureMacroState();
+            _macroCursorDirty = false;
         }
     }
 
@@ -240,14 +373,14 @@ public partial class MainWindowViewModel
         if (_macro is null)
         {
             _macro = [];
-            _macroState = CaptureMacroState();
+            StartMacroWatch();
             OnPropertyChanged(nameof(IsRecordingMacro));
             return;
         }
-        SyncMacroState(); // where the panels are at the end
+        FlushMacroState(); // where the panels are at the end
         var recorded = _macro;
         _macro = null;
-        _macroState = null;
+        StopMacroWatch();
         OnPropertyChanged(nameof(IsRecordingMacro));
         await SaveMacroAsync(recorded);
     }
