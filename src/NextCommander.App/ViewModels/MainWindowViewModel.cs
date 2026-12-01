@@ -1436,7 +1436,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_CombineFiles", "Combine files (.001)", _ => CombineFilesAsync());
         c.Register("nc_SetAttrib", "Change attributes / date", _ => ChangeAttributesAsync());
         c.Register("nc_Permissions", "Permissions: Unix mode, owner and group, or the Windows access list", _ => PermissionsAsync());
-        c.Register("nc_PackFiles", "Pack selected files (Alt+F5)", _ => PackAsync());
+        c.Register("nc_PackFiles", "Pack selected files (Alt+F5)", p => PackAsync(p));
         c.Register("nc_UnpackFiles", "Unpack selected archives (Alt+F9)", _ => UnpackAsync());
         c.Register("nc_TestArchive", "Test selected archives (Alt+Shift+F9)", _ => TestArchivesAsync());
         c.Register("nc_MountImage", "Mount the disc image under the cursor and open its drive", _ => MountImageAsync());
@@ -1444,11 +1444,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_OpenArchive", "Open file under cursor as archive (Ctrl+PgDn)", _ => ActivePanel.OpenAsArchiveAsync());
         c.Register("nc_SearchFor", "Find files (Alt+F7)", _ => FindFilesAsync(null, autoStart: false));
         c.Register("LOADSEARCH", "Open and start saved search (LOADSEARCH name)", p => LoadSearchAsync(p));
-        c.Register("nc_Copy", "Copy", _ => CopyOrMoveAsync(move: false));
-        c.Register("nc_RenMov", "Move / rename", _ => CopyOrMoveAsync(move: true));
-        c.Register("nc_RenameOnly", "Rename in place", _ => RenameAsync());
-        c.Register("nc_MkDir", "New folder", _ => MakeDirectoryAsync(ActivePanel));
-        c.Register("nc_MkDirInTarget", "New folder in target panel", _ => MakeDirectoryAsync(OtherPanel));
+        c.Register("nc_Copy", "Copy", p => CopyOrMoveAsync(move: false, p));
+        c.Register("nc_RenMov", "Move / rename", p => CopyOrMoveAsync(move: true, p));
+        c.Register("nc_RenameOnly", "Rename in place", p => RenameAsync(p));
+        c.Register("nc_MkDir", "New folder", p => MakeDirectoryAsync(ActivePanel, p));
+        c.Register("nc_MkDirInTarget", "New folder in target panel", p => MakeDirectoryAsync(OtherPanel, p));
         c.Register("nc_Delete", "Delete (to Recycle Bin)", _ => DeleteAsync(permanent: !_settings.DeleteToTrash));
         c.Register("nc_DeletePermanent", "Delete permanently", _ => DeleteAsync(permanent: true));
         c.Register("nc_CopyToClipboard", "Copy files to the clipboard", _ => SetClipboardFilesAsync(cut: false));
@@ -1626,8 +1626,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         // Selection
         c.Register("nc_SelectAll", "Select all", () => ActivePanel.MarkAll(true));
         c.Register("nc_ClearAll", "Unselect", () => ActivePanel.MarkAll(false));
-        c.Register("nc_SpreadSelection", "Select group", _ => MarkByPatternAsync(mark: true));
-        c.Register("nc_ShrinkSelection", "Unselect group", _ => MarkByPatternAsync(mark: false));
+        c.Register("nc_SpreadSelection", "Select group", p => MarkByPatternAsync(mark: true, p));
+        c.Register("nc_ShrinkSelection", "Unselect group", p => MarkByPatternAsync(mark: false, p));
         c.Register("nc_ExchangeSelection", "Invert selection", () => ActivePanel.InvertMarks());
         c.Register("nc_SaveSelection", "Remember selection", () => ActivePanel.SaveSelection());
         c.Register("nc_RestoreSelection", "Restore remembered selection", () => ActivePanel.RestoreSelection());
@@ -1730,6 +1730,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>Runs a button / uc_ command: internal command line or external program with expanded parameters.</summary>
     public async Task ExecuteButtonAsync(ButtonDefinition button, string? extraParameters = null)
     {
+        if (button.IsMacro && button.Steps is { Count: > 0 } steps)
+        {
+            await RunMacroStepsAsync(steps); // recorded steps one by one: their parameters may hold commas
+            return;
+        }
         var command = button.Command.Trim();
         if (command.Length == 0 || button.IsSeparator)
         {
@@ -4061,8 +4066,48 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ["iso"] = PackFormat.Iso,
     };
 
+    /// <summary>
+    /// The pack dialog's answer as a macro step's parameter; the name the dialog suggested (made from the files packed)
+    /// is kept as "auto" so the macro names its archives after the files it packs.
+    /// </summary>
+    private string PackAnswer(PackDialogResult result, string suggested, VfsPath sourceDir) => StepParameters.Write(
+        ("target", string.Equals(result.Target, suggested, StringComparison.OrdinalIgnoreCase) ? null
+            : StepParameters.RelativeTarget(result.Target, OtherPanel.CurrentPath?.ToDisplayString(), sourceDir.ToDisplayString())),
+        ("auto", string.Equals(result.Target, suggested, StringComparison.OrdinalIgnoreCase) ? "1" : null),
+        ("format", result.Format.ToString()),
+        ("level", result.Level.ToString()),
+        ("move", StepParameters.Flag(result.MoveFiles)),
+        ("separate", StepParameters.Flag(result.Separate)),
+        ("queue", StepParameters.Flag(result.Queue)),
+        ("keeppaths", StepParameters.Flag(result.KeepPaths)),
+        ("recursive", StepParameters.Flag(result.Recursive)),
+        ("leaveoutbase", StepParameters.Flag(result.LeaveOutBaseFolder)),
+        ("rate", result.Rate?.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+        ("volume", result.VolumeSize > 0 ? result.VolumeSize.ToString(System.Globalization.CultureInfo.InvariantCulture) : null),
+        ("sfx", result.SelfExtracting ? "1" : null),
+        ("zipencryption", result.ZipEncryption?.ToString()),
+        ("encryptnames", result.EncryptNames is { } e ? StepParameters.Flag(e) : null));
+
+    /// <summary>The pack dialog's answer from a macro step's parameter; null: none (the dialog asks).</summary>
+    private PackDialogResult? ReadPackAnswer(string? parameter, string suggested, VfsPath sourceDir)
+    {
+        if (StepParameters.Read(parameter) is not { } v || !v.ContainsKey("format"))
+        {
+            return null;
+        }
+        var target = v.Bool("auto", false) || !v.TryGetValue("target", out var t) ? suggested
+            : StepParameters.AbsoluteTarget(t, OtherPanel.CurrentPath?.ToDisplayString() ?? sourceDir.ToDisplayString(), sourceDir.ToDisplayString());
+        return new PackDialogResult(target, v.Enum("format", PackFormat.Zip), v.Enum("level", System.IO.Compression.CompressionLevel.Optimal), null,
+            v.Bool("move", false), v.Bool("separate", false), v.Bool("queue", false), null, v.Bool("keeppaths", true), v.Bool("recursive", true),
+            v.Bool("leaveoutbase", false), v.ContainsKey("rate") ? (int)v.Long("rate", 0) : null, v.Long("volume", 0), v.Bool("sfx", false))
+        {
+            ZipEncryption = v.ContainsKey("zipencryption") ? v.Enum("zipencryption", _settings.ZipEncryption) : null,
+            EncryptNames = v.ContainsKey("encryptnames") ? v.Bool("encryptnames", true) : null,
+        };
+    }
+
     /// <summary>Alt+F5: packs the selection into an archive in the other panel (adding to an existing zip goes through the archive VFS).</summary>
-    private async Task PackAsync()
+    private async Task PackAsync(string? parameter = null)
     {
         var panel = ActivePanel;
         var sources = panel.GetSelectedEntries();
@@ -4081,11 +4126,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var what = sources.Count == 1 ? $"\"{sources[0].Name}\"" : $"{sources.Count} items";
         Views.Dialogs.PackDialog.DefaultLevelIndex = _settings.PackLevel;
         Views.Dialogs.PackDialog.OpenConfiguration = OpenPackerConfigurationAsync;
-        var result = await _dialogs.ShowPackDialogAsync($"Pack {what}:", suggested, format,
+        var result = ReadPackAnswer(parameter, suggested, sourceDir) ?? await _dialogs.ShowPackDialogAsync($"Pack {what}:", suggested, format,
             new PackDialogInput(sources, _settings.ZipEncryption, _settings.SevenZipEncryptNames));
         if (result is null)
         {
             return;
+        }
+        if (result.Password is null && result.Plugin is null)
+        {
+            // a recorded macro keeps the answer; a password is never written into the settings (it asks again)
+            RecordMacroAnswer("nc_PackFiles", PackAnswer(result, suggested, sourceDir));
         }
         if (result.Plugin is null)
         {
@@ -4655,7 +4705,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         return (full, null, null, true);
     }
 
-    private Task CopyOrMoveAsync(bool move)
+    /// <summary>F5 / F6; a parameter written by a recorded macro (<see cref="CopyAnswer"/>) is the dialog's answer, given without asking.</summary>
+    private Task CopyOrMoveAsync(bool move, string? parameter = null)
     {
         var source = ActivePanel;
         var sources = source.GetSelectedEntries();
@@ -4663,7 +4714,43 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             return Task.CompletedTask;
         }
-        return StartCopyAsync(move, sources, source, sourceDir, OtherPanel.CurrentPath ?? sourceDir, source.RelativeBase);
+        var targetDir = OtherPanel.CurrentPath ?? sourceDir;
+        var given = ReadCopyAnswer(parameter, targetDir, sourceDir);
+        return StartCopyAsync(move, sources, source, sourceDir, targetDir, source.RelativeBase, given: given);
+    }
+
+    /// <summary>A copy dialog's answer as a macro step's parameter: the target relative to the panels, the options.</summary>
+    private string CopyAnswer(CopyDialogResult result, VfsPath sourceDir, string suggested) => StepParameters.Write(
+        ("auto", result.Target == suggested ? "1" : null),
+        ("target", result.Target == suggested ? null : StepParameters.RelativeTarget(result.Target, OtherPanel.CurrentPath?.ToDisplayString(), sourceDir.ToDisplayString())),
+        ("policy", result.ConflictPolicy.ToString()),
+        ("verify", StepParameters.Flag(result.Verify)),
+        ("filter", result.Filter),
+        ("queue", StepParameters.Flag(result.Queue)),
+        ("speed", result.SpeedLimit > 0 ? result.SpeedLimit.ToString(System.Globalization.CultureInfo.InvariantCulture) : null),
+        ("move", result.Move is { } m ? StepParameters.Flag(m) : null),
+        ("permissions", result.CopyPermissions ? "1" : null),
+        ("skipunreadable", result.SkipUnreadable ? "1" : null),
+        ("overwriteprotected", result.OverwriteProtected ? "1" : null),
+        ("alltargets", result.ToAllTargetFolders ? "1" : null));
+
+    /// <summary>The copy dialog's answer from a macro step's parameter; null: none (the dialog asks).</summary>
+    private CopyDialogResult? ReadCopyAnswer(string? parameter, VfsPath targetDir, VfsPath sourceDir)
+    {
+        if (StepParameters.Read(parameter) is not { } v || (!v.TryGetValue("target", out var target) && !v.Bool("auto", false)))
+        {
+            return null;
+        }
+        return new CopyDialogResult(target is null ? StepParameters.Auto : StepParameters.AbsoluteTarget(target, targetDir.ToDisplayString(), sourceDir.ToDisplayString()),
+            v.Enum("policy", _settings.DefaultConflictPolicy), v.Bool("verify", _settings.VerifyCopy), v.GetValueOrDefault("filter"),
+            v.Bool("queue", false), v.Long("speed", 0))
+        {
+            Move = v.ContainsKey("move") ? v.Bool("move", false) : null,
+            CopyPermissions = v.Bool("permissions", false),
+            SkipUnreadable = v.Bool("skipunreadable", false),
+            OverwriteProtected = v.Bool("overwriteprotected", false),
+            ToAllTargetFolders = v.Bool("alltargets", false),
+        };
     }
 
     /// <summary>Drag &amp; drop: same dialog as F5/F6, pre-filled with the drop folder.</summary>
@@ -4687,7 +4774,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     };
 
     private async Task StartCopyAsync(bool move, IReadOnlyList<VfsEntry> sources, PanelViewModel? sourcePanel, VfsPath sourceDir, VfsPath targetDir,
-        VfsPath? relativeBase = null, bool ask = true)
+        VfsPath? relativeBase = null, bool ask = true, CopyDialogResult? given = null)
     {
         var sep = DisplaySeparator(targetDir);
         var targetText = targetDir.ToDisplayString().TrimEnd('/', '\\') + sep;
@@ -4712,13 +4799,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             FindFiles = owner => FindFilesForCopyAsync(owner, sources, sourceDir, move),
         };
         // Configuration > Copy / delete: drag and drop without the dialog uses the default answers
-        var result = ask
+        if (given?.Target == StepParameters.Auto)
+        {
+            given = given with { Target = targetText }; // the target the dialog would suggest now
+        }
+        var result = given ?? (ask
             ? await _dialogs.ShowCopyDialogAsync(move, move ? $"Move / rename {what + keep} to" : $"Copy {what + keep} to",
                 targetText, _settings.VerifyCopy, await BuildTargetSuggestionsAsync(targetDir), dialogOptions)
-            : new CopyDialogResult(targetText, _settings.DefaultConflictPolicy, _settings.VerifyCopy, null, false);
+            : new CopyDialogResult(targetText, _settings.DefaultConflictPolicy, _settings.VerifyCopy, null, false));
         if (result is null)
         {
             return;
+        }
+        if (result.Items is null)
+        {
+            // a recorded macro keeps the answer (files found by Find files + F8 cannot be kept: they ask again)
+            RecordMacroAnswer(move ? "nc_RenMov" : "nc_Copy", CopyAnswer(result, sourceDir, targetText));
         }
         move = result.Move ?? move; // the right click menu of OK / F2 Queue switches copy and move
         if (result.Items is { Count: > 0 } found)
@@ -5044,11 +5140,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// </summary>
     public Func<PanelViewModel, FileItemViewModel, bool, bool>? BeginInlineRename { get; set; }
 
-    private async Task RenameAsync()
+    private async Task RenameAsync(string? givenName = null)
     {
         var panel = ActivePanel;
         if (panel.CursorItem is not { Entry: { } entry } item || entry.Path.Parent is null)
         {
+            return;
+        }
+        if (!string.IsNullOrWhiteSpace(givenName))
+        {
+            await RenameEntryAsync(panel, entry, givenName); // a recorded macro's name: not asked
             return;
         }
         var selectBaseName = !entry.IsDirectory && _settings.RenameSelectsNameOnly;
@@ -5081,6 +5182,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             await _dialogs.ShowMessageAsync("Rename", $"\"{newName}\" already exists.");
             return false;
         }
+        if (!CommandRegistry.IsRunningCommand || IsRecordingStep("nc_RenameOnly"))
+        {
+            RecordMacroRename(newName); // typed in the list, or asked by the rename command
+        }
         try
         {
             await provider.MoveAsync(entry.Path, destination, overwrite: false, CancellationToken.None);
@@ -5110,17 +5215,24 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (panel.IsVirtual)
         {
             await panel.RefreshAsync();
+            MacroStateChanged();
             return true;
         }
         await panel.NavigateAsync(parent, focusName: newName, recordHistory: false);
+        MacroStateChanged(); // the cursor on the new name is what the rename step leaves
         return true;
     }
 
     /// <summary>F7 (active panel) / Shift+F7 (target panel). Supports a/b/c, a|b and dir&lt;1-10&gt;.</summary>
-    private async Task MakeDirectoryAsync(PanelViewModel panel)
+    private async Task MakeDirectoryAsync(PanelViewModel panel, string? name = null)
     {
         if (panel.CurrentPath is not { } dir)
         {
+            return;
+        }
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            await CreateDirectoriesAsync(panel, dir, name); // a recorded macro's name: not asked
             return;
         }
         var suggestion = ReferenceEquals(panel, ActivePanel) && panel.CursorItem is { IsParent: false, IsError: false } c
@@ -5130,6 +5242,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var text = await _dialogs.PromptAsync("New folder", $"Folder name{where} — nested: a/b/c, multiple: a|b, range: dir<1-10>:", suggestion);
         if (text is not null)
         {
+            RecordMacroAnswer(ReferenceEquals(panel, ActivePanel) ? "nc_MkDir" : "nc_MkDirInTarget", text);
             await CreateDirectoriesAsync(panel, dir, text);
         }
     }
@@ -5485,14 +5598,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task MarkByPatternAsync(bool mark)
+    private async Task MarkByPatternAsync(bool mark, string? givenMask = null)
     {
+        if (!string.IsNullOrWhiteSpace(givenMask))
+        {
+            ActivePanel.MarkByPattern(givenMask, mark); // a recorded macro's mask: not asked
+            return;
+        }
         var current = ActivePanel.CursorItem;
         var suggestion = current is { IsParent: false, IsDirectory: false } && current.Extension.Length > 0 ? "*." + current.Extension : "*.*";
         var mask = await _dialogs.PromptAsync(mark ? "Select" : "Unselect",
             "Pattern — name\\ for folders, | to exclude, *.jpg>*.raw for corresponding files:", suggestion);
         if (!string.IsNullOrWhiteSpace(mask))
         {
+            RecordMacroAnswer(mark ? "nc_SpreadSelection" : "nc_ShrinkSelection", mask);
             ActivePanel.MarkByPattern(mask, mark);
         }
     }

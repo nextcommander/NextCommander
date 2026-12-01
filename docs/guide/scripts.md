@@ -6,13 +6,22 @@ as columns of the file list, or as file systems (places opened in a panel).
 ## Macros
 
 1. **Tools > Macros > Record macro** starts recording. The window title starts with ● while it records.
-2. Use the program as usual. Every command run from a menu, a key, a button or the command line is noted.
-   Moving the cursor or typing in a dialog is not a command and is not recorded.
+2. Use the program as usual. Everything you do until you stop is repeated by the macro:
+   - every command run from a menu, a key, a button or the command line;
+   - what you do in the panels themselves: going into a folder or up, switching panels (Tab or a click), the cursor
+     and the marked files. They are kept as the state the panels were in before each command and at the end (the
+     active panel, its folder, the marked files, the file under the cursor);
+   - the answers you give in a command's window: the copy / move target and options, the new folder's name, a new
+     name (also typed in the file list), the pack options, a selection pattern. The macro uses them without asking
+     again. Deleting still asks before it deletes; a password for an archive is not kept (the pack window opens).
 3. **Tools > Macros > Record macro** again stops. Give the macro a name: it is saved as the user command `uc_<name>`.
 
-Give the macro a key in **Configuration > Commands and shortcuts**, or a button with the button bar's editor. A macro
-is a list of commands separated by commas, so a command whose parameter contains a comma cannot be part of it; the
-program says how many were left out.
+Folders are kept relative where they can be: going into `sub` or up is a step from wherever the macro starts; a
+jump to another place is its full path. A copy target in the other panel is "the other panel", so the macro copies
+there whatever folder it shows; the name the copy window suggested stays the suggestion (another file keeps its own
+name).
+
+Give the macro a key in **Configuration > Commands and shortcuts**, or a button with the button bar's editor.
 
 **Tools > Macros** lists the recorded macros below Record macro (with their keys; a click runs one). **Macros...** at
 its end opens the macros window: search by name, command or step; the selected macro's command ID (to copy) and its

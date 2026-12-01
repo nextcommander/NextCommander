@@ -229,9 +229,13 @@ internal sealed class FakeDialogs : IDialogService
 
     public void ShowNetworkTools(Views.Tools.NetworkToolsRequest request) => NetworkToolsShown.Add(request.Host);
 
+    /// <summary>How many copy / move dialogs were shown.</summary>
+    public int CopyDialogsShown { get; private set; }
+
     public Task<CopyDialogResult?> ShowCopyDialogAsync(bool move, string description, string target, bool verifyDefault, IReadOnlyList<string> suggestions,
         Views.Dialogs.CopyDialogOptions? options = null)
     {
+        CopyDialogsShown++;
         LastCopyOptions = options;
         LastCopyTarget = target;
         LastSuggestions = suggestions;

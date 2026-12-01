@@ -499,6 +499,15 @@ Connections and cloud
 Automation and extending
 - [x] Macro recording (Commands > Record macro; 24 November 2026): the commands run from menus, keys, buttons and the
   command line (only the outer ones: `CommandRegistry.Executing`) saved as a uc_ command.
+- [x] Macros repeat everything between start and stop (user's report, 1 December 2026: only one command came out, the
+  rest was done in the panels): the panels' state before each command and at the end as steps (`nc_FocusSide`,
+  `nc_CdTree` relative where it can be, `nc_MarkNames`, `nc_FocusName`), the dialogs' answers as the commands'
+  parameters (copy / move, new folder, rename also typed in the list, pack without a password, selection pattern;
+  `Core/Commands/StepParameters`, the other panel as `<other>`, an unchanged suggestion as `auto`); deleting still
+  asks. Steps kept as a list (`ButtonDefinition.Steps`, run by `CommandRegistry.ExecuteStepAsync`: commas in a
+  parameter no longer split it). Not recorded: Enter on a file (it opens a program), the multi-rename window,
+  drag and drop between programs. Tests: Core `StepParametersTests`, App `AutomationTests`.
+- [ ] To be tried by the user: a recorded session with copying, a new folder and renaming, replayed in another folder.
 - [x] Macros listed and deleted (user's request, 25 November 2026): Tools > Macros (Record macro at its top, the macros:
   `ButtonDefinition.IsMacro` or an older one's "Macro: " tooltip), nc_Macros (`Views/Dialogs/MacrosDialog` after the
   user's template: search, steps, copy the command ID, delete asked in the window), nc_DeleteMacro (the uc_ command, its
