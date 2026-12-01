@@ -80,6 +80,45 @@ public sealed class Phase7Tests : IDisposable
         Assert.Equal("NextCommander", w.Title);
     }
 
+    [AvaloniaFact]
+    public async Task A_drive_root_from_explorer_opens()
+    {
+        // Explorer's "C:\" reaches the program as C:" (the backslash escapes the quote)
+        Assert.Equal("C:\\", ViewModels.MainWindowViewModel.CleanPathArgument("C:\""));
+        Assert.Equal("D:\\", ViewModels.MainWindowViewModel.CleanPathArgument("D:"));
+        Assert.Equal("C:\\Temp", ViewModels.MainWindowViewModel.CleanPathArgument("C:\\Temp"));
+        Assert.Equal("--terminal", ViewModels.MainWindowViewModel.CleanPathArgument("--terminal"));
+        Assert.Equal("sftp://h/p", ViewModels.MainWindowViewModel.CleanPathArgument("sftp://h/p"));
+
+        var (_, vm) = await _fx.OpenAsync();
+        var root = Path.GetPathRoot(_fx.R())!;
+        await vm.HandleArgumentsAsync([root.TrimEnd('\\', '/') + (OperatingSystem.IsWindows() ? "\"" : "/")]);
+        Assert.Equal(2, vm.LeftSide.Tabs.Count);
+        Assert.Equal(root, vm.Left.CurrentPath!.Path);
+    }
+
+    [AvaloniaFact]
+    public async Task Terminal_argument_opens_a_shell_in_the_folder_on_its_page()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        vm.Settings.TerminalEmulation = false;
+        vm.Settings.TerminalTabs = [];
+        await vm.HandleArgumentsAsync(["--terminal", _fx.L("sub")]);
+        await SettleAsync(4);
+        Assert.Equal(_fx.L("sub"), vm.Left.CurrentPath!.Path);
+        Assert.Equal(Views.WorkspacePage.Terminal, w.CurrentPage);
+        Assert.True(w.Terminal!.IsMaximized);
+        Assert.Equal(_fx.L("sub"), w.Terminal.ActiveConsole!.StartFolder);
+
+        // an open terminal gets a new tab there
+        await vm.HandleArgumentsAsync(["--terminal", _fx.R()]);
+        await SettleAsync(4);
+        Assert.Equal(2, w.Terminal.Consoles.Count);
+        Assert.Equal(_fx.R(), w.Terminal.ActiveConsole!.StartFolder);
+        Assert.Equal(Views.WorkspacePage.Terminal, w.CurrentPage);
+        w.Terminal.Stop();
+    }
+
     [Fact]
     public void Pipe_names_differ_per_settings_folder()
     {

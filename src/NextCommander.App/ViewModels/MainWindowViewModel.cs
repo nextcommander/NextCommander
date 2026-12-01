@@ -2920,11 +2920,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 await ActivePanel.LoadListFileAsync(args[++i]);
                 continue;
             }
-            var tool = arg is "--lister" or "--edit" && i + 1 < args.Count ? arg : null;
+            var tool = arg is "--lister" or "--edit" or "--terminal" && i + 1 < args.Count ? arg : null;
             if (tool is not null)
             {
                 arg = args[++i];
             }
+            arg = CleanPathArgument(arg);
             if (!VfsPath.TryParse(arg, out var path))
             {
                 continue;
@@ -2943,6 +2944,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 await EditEntryAsync(entry);
             }
+            else if (tool == "--terminal")
+            {
+                // Explorer's "Open in NextCommander Terminal": the folder in a tab, a shell there on the terminal's page
+                // (a new shell starts in the active panel's folder)
+                var folder = entry.IsDirectory ? path : path.Parent;
+                if (folder is not null && folder.IsLocal)
+                {
+                    await ActiveSide.OpenTabAsync(folder);
+                    TerminalHereRequested?.Invoke(this, EventArgs.Empty);
+                }
+            }
             else if (entry.IsDirectory)
             {
                 await ActiveSide.OpenTabAsync(path);
@@ -2953,6 +2965,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             }
         }
     }
+
+    /// <summary>
+    /// A path of the command line as Windows passes it: Explorer quotes a drive's root as <c>"C:\"</c>, and the
+    /// backslash before the closing quote escapes it, so the program gets <c>C:"</c> (user's report, 1 December 2026:
+    /// "Open in NextCommander" did nothing on a drive). The quote is dropped and a bare drive (<c>C:</c>) is its root.
+    /// </summary>
+    internal static string CleanPathArgument(string arg)
+    {
+        var text = arg.Trim().TrimEnd('"');
+        return text.Length == 2 && text[1] == ':' && char.IsAsciiLetter(text[0]) ? text + "\\" : text;
+    }
+
+    /// <summary>--terminal &lt;folder&gt;: the window opens a shell in the active panel's folder on the terminal's page.</summary>
+    public event EventHandler? TerminalHereRequested;
 
     /// <summary>Overall progress of running jobs (0..1), or null when nothing runs.</summary>
     public double? JobsProgress

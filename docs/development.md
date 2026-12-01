@@ -221,7 +221,9 @@ it with the `ISCC.exe` of an installed Inno Setup 7, or else from the `Tools.Inn
 on Arm it runs emulated) and its wizard follows the light / dark mode of Windows (`WizardStyle=modern dynamic`).
 The setup installs per user by default (`{autopf}` = `%LOCALAPPDATA%\Programs`, no administrator rights; "all
 users" can be chosen), in English, Turkish, German, Spanish, French or Simplified Chinese, with a Start menu entry and the optional tasks desktop icon and
-"Open in NextCommander" (folders, folder background, drives; `HKA\Software\Classes`). A running NextCommander is
+"Open in NextCommander" and "Open in NextCommander Terminal" (`--terminal <folder>`: the folder in a tab and a shell
+there on the terminal's page) (folders, folder background, drives; `HKA\Software\Classes`; a drive's root arrives
+as `C:"`, `MainWindowViewModel.CleanPathArgument`). A running NextCommander is
 closed through the Restart Manager before its files are replaced. Uninstalling keeps the settings folder. The
 setup is signed when a certificate is there: `build/windows/new-signing-certificate.ps1` creates a self-signed
 `CN=NextCommander` code signing certificate in the user store (no password, no .pfx; `-Trust` also trusts it on this

@@ -21,6 +21,8 @@ internal static class Program
             return;
         }
         args = Services.AppRestart.WaitForPrevious(args); // started again by the previous process (imported settings)
+        // a drive's root from Explorer arrives as C:" (before it is made a full path for a running instance)
+        args = [.. args.Select(ViewModels.MainWindowViewModel.CleanPathArgument)];
         if (ForwardToRunningInstance(args))
         {
             return;
