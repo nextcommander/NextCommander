@@ -1,0 +1,153 @@
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using NextCommander.App.ViewModels;
+
+namespace NextCommander.App.Controls;
+
+/// <summary>
+/// The icon part of a row of the full view in one control: the type icon or the system icon, the link mark and the
+/// hidden "!" (Icons > Show '!' on hidden/system). It replaces a Panel with a Path, an Image, a PathIcon (a template of
+/// its own) and a TextBlock, about a sixth of the controls of a row the grid makes when it shows a folder.
+/// </summary>
+public sealed class FileIconControl : Control
+{
+    public static readonly StyledProperty<FileItemViewModel?> ItemProperty =
+        AvaloniaProperty.Register<FileIconControl, FileItemViewModel?>(nameof(Item));
+
+    private const double LinkSize = 8;
+
+    private static readonly Typeface s_markFace = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);
+
+    private FormattedText? _mark;
+
+    private IBrush? _markBrush;
+
+    static FileIconControl()
+    {
+        AffectsRender<FileIconControl>(ItemProperty);
+    }
+
+    public FileIconControl()
+    {
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+        ResourcesChanged += (_, _) => InvalidateVisual();
+    }
+
+    public FileItemViewModel? Item
+    {
+        get => GetValue(ItemProperty);
+        set => SetValue(ItemProperty, value);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ItemProperty)
+        {
+            if (change.OldValue is FileItemViewModel old)
+            {
+                old.PropertyChanged -= OnItemPropertyChanged;
+            }
+            if (change.NewValue is FileItemViewModel item && this.IsAttachedToVisualTree())
+            {
+                item.PropertyChanged += OnItemPropertyChanged;
+            }
+        }
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (Item is { } item)
+        {
+            item.PropertyChanged += OnItemPropertyChanged;
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (Item is { } item)
+        {
+            item.PropertyChanged -= OnItemPropertyChanged;
+        }
+    }
+
+    private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(FileItemViewModel.SystemIcon) or nameof(FileItemViewModel.HasSystemIcon) or nameof(FileItemViewModel.Icon)
+            or nameof(FileItemViewModel.IconBrush) or nameof(FileItemViewModel.IconStroke) or nameof(FileItemViewModel.Kind) or null or "")
+        {
+            InvalidateVisual();
+        }
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        // hit testing on the whole box (Operation > select by clicking the icon), as the panel's transparent background did
+        var box = new Rect(Bounds.Size);
+        context.FillRectangle(Brushes.Transparent, box);
+        if (Item is not { } item)
+        {
+            return;
+        }
+        if (item.SystemIcon is { } image)
+        {
+            DrawUniform(context, image, box);
+        }
+        else if (item.Icon is { } geometry)
+        {
+            DrawUniform(context, geometry, item.IconBrush, item.IconStroke is { } stroke ? new Pen(stroke, 1) : null, box);
+        }
+        if (item.IsLink && this.TryFindResource("FmLinkIcon", out var link) && link is Geometry linkGeometry)
+        {
+            var accent = Resource("FmActiveAccentBrush") ?? Brushes.SteelBlue;
+            DrawUniform(context, linkGeometry, accent, null, new Rect(0, box.Height - LinkSize, LinkSize, LinkSize));
+        }
+        if (item.ShowHiddenMark)
+        {
+            var brush = Resource("FmMarkedBrush") ?? Brushes.Red;
+            if (_mark is null || !ReferenceEquals(_markBrush, brush))
+            {
+                _markBrush = brush;
+                _mark = new FormattedText("!", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, s_markFace, 11, brush);
+            }
+            // bottom right, a little outside the box (as the TextBlock with a margin of -3 was; its width rounded up to
+            // a whole pixel by the layout)
+            context.DrawText(_mark, new Point(box.Width - Math.Ceiling(_mark.WidthIncludingTrailingWhitespace) + 3, box.Height - _mark.Height + 3));
+        }
+    }
+
+    /// <summary>A geometry scaled to fit, as a Path with Stretch="Uniform" draws it: its bounds moved to the corner.</summary>
+    private static void DrawUniform(DrawingContext context, Geometry geometry, IBrush? fill, IPen? pen, Rect box)
+    {
+        var bounds = geometry.Bounds;
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            return;
+        }
+        var scale = Math.Min(box.Width / bounds.Width, box.Height / bounds.Height);
+        var matrix = Matrix.CreateTranslation(-bounds.X, -bounds.Y) * Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(box.X, box.Y);
+        var transformed = geometry.Clone();
+        transformed.Transform = new MatrixTransform(matrix);
+        context.DrawGeometry(fill, pen, transformed);
+    }
+
+    /// <summary>A picture scaled to fit and centered, as an Image draws it.</summary>
+    private static void DrawUniform(DrawingContext context, IImage image, Rect box)
+    {
+        var size = image.Size;
+        if (size.Width <= 0 || size.Height <= 0)
+        {
+            return;
+        }
+        var scale = Math.Min(box.Width / size.Width, box.Height / size.Height);
+        var drawn = new Size(size.Width * scale, size.Height * scale);
+        context.DrawImage(image, new Rect(size), new Rect(box.X + ((box.Width - drawn.Width) / 2), box.Y + ((box.Height - drawn.Height) / 2), drawn.Width, drawn.Height));
+    }
+
+    private IBrush? Resource(string key) => this.TryFindResource(key, ActualThemeVariant, out var value) ? value as IBrush : null;
+}

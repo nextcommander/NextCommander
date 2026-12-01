@@ -46,6 +46,40 @@ public sealed class Phase1Tests : IDisposable
     }
 
     [AvaloniaFact]
+    public void Icons_are_asked_from_the_cursor_on()
+    {
+        var items = Enumerable.Range(0, 200).Select(i => i.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        Assert.Same(items, PanelViewModel.FromCursor(items, items[30])); // near the top: as listed
+        var ordered = PanelViewModel.FromCursor(items, items[150]);
+        Assert.Equal(["100", "101"], ordered.Take(2));
+        Assert.Equal("199", ordered[99]);
+        Assert.Equal("0", ordered[100]);
+        Assert.Equal(200, ordered.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task BriefView_WatchesOnlyTheItemsItDraws()
+    {
+        var folder = _fx.L("many");
+        Directory.CreateDirectory(folder);
+        for (var i = 0; i < 2000; i++)
+        {
+            File.WriteAllText(Path.Combine(folder, $"f{i:0000}.txt"), "x");
+        }
+        var (w, vm) = await _fx.OpenAsync();
+        await vm.Left.NavigateAsync(VfsPath.Local(folder));
+        vm.Left.ViewMode = PanelViewMode.Brief;
+        await SettleAsync(3);
+        w.CaptureRenderedFrame();
+        var brief = w.GetVisualDescendants().OfType<Controls.BriefListControl>().First(b => b.IsEffectivelyVisible);
+        Assert.InRange(brief.WatchedItems, 1, 500); // not the 2,000 of the folder
+
+        brief.FirstColumn = brief.MaxFirstColumn; // scrolled to the end: the first items are not watched any more
+        w.CaptureRenderedFrame();
+        Assert.InRange(brief.WatchedItems, 1, 500);
+    }
+
+    [AvaloniaFact]
     public async Task Breadcrumbs_ClickParentSegment_NavigatesUpWithCursorOnChild()
     {
         var (w, vm) = await _fx.OpenAsync();
@@ -413,9 +447,23 @@ public sealed class PerformanceTests(ITestOutputHelper output) : IDisposable
         {
             File.WriteAllBytes(Path.Combine(folder, $"file {i % 97} - copy{i}.{(i % 5) switch { 0 => "txt", 1 => "jpg", 2 => "cs", 3 => "dat", _ => "pdf" }}"), []);
         }
-        var (_, vm) = await _fx.OpenAsync();
+        var (w, vm) = await _fx.OpenAsync();
         var path = VfsPath.Local(folder);
         var provider = new NextCommander.Vfs.Local.LocalFileSystemProvider();
+
+        // one drawn frame of a view drawn by the program (the time of a redraw, e.g. a mark or an icon that came)
+        double FrameMs<T>() where T : Control
+        {
+            var view = w.GetVisualDescendants().OfType<T>().First(v => v.IsEffectivelyVisible);
+            w.CaptureRenderedFrame();
+            var frames = Stopwatch.StartNew();
+            for (var i = 0; i < 10; i++)
+            {
+                view.InvalidateVisual();
+                w.CaptureRenderedFrame();
+            }
+            return frames.Elapsed.TotalMilliseconds / 10;
+        }
 
         var times = new List<string>();
         for (var round = 0; round < 3; round++)
@@ -449,9 +497,17 @@ public sealed class PerformanceTests(ITestOutputHelper output) : IDisposable
             vm.Left.Reapply();
             Dispatcher.UIThread.RunJobs();
             var briefRebuildMs = sw.ElapsedMilliseconds;
+            var briefFrameMs = FrameMs<Controls.BriefListControl>();
+            var briefView = w.GetVisualDescendants().OfType<Controls.BriefListControl>().First(v => v.IsEffectivelyVisible);
+            times.Add($"brief: {briefView.WatchedItems} items drawn in {briefView.Bounds.Size}, window {w.ClientSize}");
+            vm.Left.ViewMode = PanelViewMode.Thumbnails;
+            Dispatcher.UIThread.RunJobs();
+            var thumbnailFrameMs = FrameMs<Controls.ThumbnailListControl>();
             vm.Left.ViewMode = PanelViewMode.Full;
             Dispatcher.UIThread.RunJobs();
-            times.Add($"round {round}: rebuild's UI jobs (full view) {rebuildJobsMs} ms, rebuild + jobs in the brief view {briefRebuildMs} ms");
+            var fullFrameMs = FrameMs<DataGrid>();
+            times.Add($"round {round}: rebuild's UI jobs (full view) {rebuildJobsMs} ms, rebuild + jobs in the brief view {briefRebuildMs} ms, "
+                + $"a frame: brief {briefFrameMs:0.0} ms, thumbnails {thumbnailFrameMs:0.0} ms, full {fullFrameMs:0.0} ms");
             sw.Restart();
             await vm.Left.RefreshAsync();
             var refreshMs = sw.ElapsedMilliseconds;

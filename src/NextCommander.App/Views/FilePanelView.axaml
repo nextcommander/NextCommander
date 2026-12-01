@@ -133,17 +133,9 @@
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:FileItemViewModel">
                     <DockPanel>
-                      <Panel DockPanel.Dock="Left" Classes="fileicon" Background="Transparent" Width="{DynamicResource FmIconSize}" Height="{DynamicResource FmIconSize}"
-                             Margin="{DynamicResource FmIconMargin}" IsVisible="{Binding ShowIcon}">
-                        <Path Width="{DynamicResource FmIconSize}" Height="{DynamicResource FmIconSize}" Stretch="Uniform" Data="{Binding Icon}"
-                              Fill="{Binding IconBrush}" Stroke="{Binding IconStroke}" StrokeThickness="1"
-                              IsVisible="{Binding !HasSystemIcon}" />
-                        <Image Width="{DynamicResource FmIconSize}" Height="{DynamicResource FmIconSize}" Source="{Binding SystemIcon}" IsVisible="{Binding HasSystemIcon}" />
-                        <PathIcon Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                  Data="{StaticResource FmLinkIcon}" Foreground="{DynamicResource FmActiveAccentBrush}"
-                                  IsVisible="{Binding IsLink}" />
-                        <TextBlock Classes="hiddenmark noloc" Text="!" IsVisible="{Binding ShowHiddenMark}" />
-                      </Panel>
+                      <!-- the icon, the link mark and the hidden "!" drawn by one control (fewer controls per row) -->
+                      <controls:FileIconControl DockPanel.Dock="Left" Classes="fileicon" Width="{DynamicResource FmIconSize}" Height="{DynamicResource FmIconSize}"
+                                                Margin="{DynamicResource FmIconMargin}" IsVisible="{Binding ShowIcon}" Item="{Binding}" />
                       <TextBlock Classes="cell" Classes.colored="{Binding HasRuleColor}" Classes.marked="{Binding IsMarked}"
                                  Classes.hidden="{Binding IsDimmed}" Text="{Binding ShownName}" />
                     </DockPanel>

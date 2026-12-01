@@ -42,7 +42,7 @@ public sealed class ThumbnailListControl : Control
     private const double CaptionHeight = 15;
     private const double Padding = 8;
     private static readonly Typeface s_typeface = new(FontFamily.Default);
-    private IReadOnlyList<FileItemViewModel>? _subscribed;
+    private readonly RenderedItems _rendered;
     private int _maxFirstRow;
 
     static ThumbnailListControl()
@@ -54,6 +54,7 @@ public sealed class ThumbnailListControl : Control
     public ThumbnailListControl()
     {
         ClipToBounds = true;
+        _rendered = new RenderedItems(InvalidateVisual);
         ActualThemeVariantChanged += (_, _) => InvalidateVisual();
         ResourcesChanged += (_, _) => InvalidateVisual(); // view mode background set on the panel
     }
@@ -161,7 +162,7 @@ public sealed class ThumbnailListControl : Control
         base.OnPropertyChanged(change);
         if (change.Property == ItemsProperty)
         {
-            Resubscribe();
+            _rendered.Clear();
             UpdateScrollRange();
             FirstRow = 0;
             ScrollIntoView(CursorItem);
@@ -180,7 +181,7 @@ public sealed class ThumbnailListControl : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        Unsubscribe();
+        _rendered.Clear();
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
@@ -203,6 +204,19 @@ public sealed class ThumbnailListControl : Control
 
     public override void Render(DrawingContext context)
     {
+        _rendered.BeginFrame();
+        try
+        {
+            RenderItems(context);
+        }
+        finally
+        {
+            _rendered.EndFrame(); // the items not drawn any more are not watched any more
+        }
+    }
+
+    private void RenderItems(DrawingContext context)
+    {
         var bounds = Bounds;
         // list background (view mode background of the panel, Color theme), transparent at least: hit testing for empty space
         context.FillRectangle(Resource("FmListBackgroundBrush", ActualThemeVariant) ?? Brushes.Transparent, new Rect(bounds.Size));
@@ -217,7 +231,6 @@ public sealed class ThumbnailListControl : Control
         var accent = Resource("SystemControlHighlightAccentBrush", theme) ?? Brushes.SteelBlue;
         var tileBackground = Resource("FmPanelHeaderBrush", theme) ?? Brushes.LightGray;
         var markedPen = new Pen(marked, 2);
-        var culture = CultureInfo.CurrentCulture;
         var columns = Columns;
         var tile = TileSize;
 
@@ -253,26 +266,14 @@ public sealed class ThumbnailListControl : Control
                 }
 
                 var brush = item.IsMarked ? marked : item.IsDimmed ? hidden : item.RuleBrush ?? foreground;
-                var text = new FormattedText(item.FullName, culture, FlowDirection.LeftToRight, s_typeface, 12, brush)
-                {
-                    MaxTextWidth = CellWidth - 6,
-                    MaxLineCount = 1,
-                    Trimming = TextTrimming.CharacterEllipsis,
-                    TextAlignment = TextAlignment.Center,
-                };
-                context.DrawText(text, new Point(x + 3, y + Padding + tile + 2));
+                var text = _rendered.Text(item, item.FullName, s_typeface, 12, brush, CellWidth - 6, TextAlignment.Center);
+                text.Draw(context, new Point(x + 3, y + Padding + tile + 2));
                 if (ShowCaptions && !string.IsNullOrEmpty(item.ThumbnailCaption))
                 {
-                    var caption = new FormattedText(item.ThumbnailCaption, culture, FlowDirection.LeftToRight, s_typeface, 10.5, brush)
-                    {
-                        MaxTextWidth = CellWidth - 6,
-                        MaxLineCount = 1,
-                        Trimming = TextTrimming.CharacterEllipsis,
-                        TextAlignment = TextAlignment.Center,
-                    };
+                    var caption = _rendered.Text(item, item.ThumbnailCaption, s_typeface, 10.5, brush, CellWidth - 6, TextAlignment.Center, second: true);
                     using (context.PushOpacity(0.7))
                     {
-                        context.DrawText(caption, new Point(x + 3, y + Padding + tile + TextHeight));
+                        caption.Draw(context, new Point(x + 3, y + Padding + tile + TextHeight));
                     }
                 }
             }
@@ -333,32 +334,4 @@ public sealed class ThumbnailListControl : Control
         InvalidateVisual();
     }
 
-    private void Resubscribe()
-    {
-        Unsubscribe();
-        _subscribed = Items;
-        if (_subscribed is null)
-        {
-            return;
-        }
-        foreach (var item in _subscribed)
-        {
-            item.PropertyChanged += OnItemPropertyChanged;
-        }
-    }
-
-    private void Unsubscribe()
-    {
-        if (_subscribed is null)
-        {
-            return;
-        }
-        foreach (var item in _subscribed)
-        {
-            item.PropertyChanged -= OnItemPropertyChanged;
-        }
-        _subscribed = null;
-    }
-
-    private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e) => InvalidateVisual();
 }

@@ -40,7 +40,7 @@ public sealed class IconSelectionTests : IDisposable
         await SettleAsync();
         var grid = w.LeftPanel.GetVisualDescendants().OfType<DataGrid>().First();
         DataGridRow Row(string name) => grid.GetVisualDescendants().OfType<DataGridRow>().Single(r => (r.DataContext as FileItemViewModel)?.FullName == name);
-        Point Icon(string name) => Row(name).GetVisualDescendants().OfType<Panel>().First(p => p.Classes.Contains("fileicon")).TranslatePoint(new Point(4, 4), w)!.Value;
+        Point Icon(string name) => Row(name).GetVisualDescendants().OfType<Controls.FileIconControl>().First().TranslatePoint(new Point(4, 4), w)!.Value;
         Point Text(string name) => Row(name).TranslatePoint(new Point(120, Row(name).Bounds.Height / 2), w)!.Value;
 
         w.MouseDown(Icon("a.txt"), MouseButton.Left);

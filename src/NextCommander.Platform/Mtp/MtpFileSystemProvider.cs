@@ -251,8 +251,9 @@ public sealed class MtpFileSystemProvider(IMtpDeviceSource source) : IFileSystem
     public TimeSpan WatchInterval { get; init; } = TimeSpan.FromSeconds(3);
 
     /// <summary>
-    /// Watches a folder of a device: its children's ids are read every <see cref="WatchInterval"/>; files added or
-    /// deleted on the phone (a photo taken, a download) refresh the panel.
+    /// Watches a folder of a device: its children's ids are read every <see cref="WatchInterval"/>, or less often when
+    /// the reading itself takes long (<see cref="NextWatchDelay"/>); files added or deleted on the phone (a photo taken, a
+    /// download) refresh the panel.
     /// </summary>
     public IDisposable? Watch(VfsPath directory, Action onChanged) =>
         directory.Scheme == MtpScheme && directory.Authority.Length > 0 ? new FolderWatch(this, directory, onChanged, WatchInterval) : null;
@@ -263,12 +264,27 @@ public sealed class MtpFileSystemProvider(IMtpDeviceSource source) : IFileSystem
             ? string.Join('|', session.Device.ChildIds(folder.Id).Order(StringComparer.Ordinal))
             : null);
 
+    /// <summary>The longest wait between two readings of a watched folder.</summary>
+    internal static readonly TimeSpan MaxWatchDelay = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// The wait after a reading: the interval, or five times what the reading took when that is longer (at most a
+    /// minute). A folder of thousands of photos can take seconds to read over MTP; read every 3 s it kept the device and
+    /// the session busy nearly all the time, and copies waited for it.
+    /// </summary>
+    internal static TimeSpan NextWatchDelay(TimeSpan interval, TimeSpan reading)
+    {
+        var slow = reading * 5;
+        return slow > interval ? (slow < MaxWatchDelay ? slow : MaxWatchDelay) : interval;
+    }
+
     private sealed class FolderWatch : IDisposable
     {
         private readonly MtpFileSystemProvider _provider;
         private readonly VfsPath _directory;
         private readonly Action _changed;
         private readonly Timer _timer;
+        private readonly TimeSpan _interval;
         private readonly Lock _lock = new();
         private string? _last;
         private bool _busy;
@@ -279,7 +295,8 @@ public sealed class MtpFileSystemProvider(IMtpDeviceSource source) : IFileSystem
             _provider = provider;
             _directory = directory;
             _changed = changed;
-            _timer = new Timer(_ => Tick(), null, TimeSpan.Zero, interval);
+            _interval = interval;
+            _timer = new Timer(_ => Tick(), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan); // one reading at a time
         }
 
         private void Tick()
@@ -292,6 +309,7 @@ public sealed class MtpFileSystemProvider(IMtpDeviceSource source) : IFileSystem
                 }
                 _busy = true;
             }
+            var reading = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 var now = _provider.ChildSignature(_directory);
@@ -310,6 +328,10 @@ public sealed class MtpFileSystemProvider(IMtpDeviceSource source) : IFileSystem
                 lock (_lock)
                 {
                     _busy = false;
+                    if (!_disposed)
+                    {
+                        _timer.Change(NextWatchDelay(_interval, reading.Elapsed), Timeout.InfiniteTimeSpan);
+                    }
                 }
             }
         }

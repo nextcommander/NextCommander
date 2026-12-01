@@ -353,7 +353,7 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 
 ## Performance (user's request, 30 November 2026)
 
-Measured with 20,000 local files (`FM_PERF_FILES=20000`, `PerformanceTests.Local_folder_timings`) and the start's steps
+Measured with 20,000 local files (`FM_PERF_FILES=20000`, `Phase1Tests.Local_folder_timings`) and the start's steps
 (`FM_STARTUP_TIMING=<file>`, a published ReadyToRun build in portable mode).
 
 - [x] Folder lists: the link target read only for reparse points (listing 3.2 s → 0.15 s), the sort without new strings
@@ -362,11 +362,13 @@ Measured with 20,000 local files (`FM_PERF_FILES=20000`, `PerformanceTests.Local
   time with at most 2 s of waiting, free space and folder sizes off the UI thread.
 - [x] Start: hidden tabs listed when first shown, the language without parsing every file, the settings' JSON metadata
   made at build time (106 → 34 ms).
-- [ ] The grid's first rows: each panel's DataGrid takes 220-340 ms (ReadyToRun) to make its first rows at the start,
-  about 40 controls a row, most of them the DataGrid's own templates. Drawing the icon part (Path, Image, link and
-  hidden marks) in one control would save about 15 %; a full view drawn by the program itself (like the brief view)
-  would save most of it, but is a big change (columns, headers, sorting by a click, resizing, selection, rename in
-  place, drag and drop).
+- [x] The grid's first rows, the icon part: drawn by one control (`Controls/FileIconControl`: type or system icon, link
+  mark, hidden "!") instead of a Panel with a Path, an Image, a PathIcon and a TextBlock; pixel for pixel the same
+  (compared on screenshots, also with a junction and system icons). The start's two listed panels (published, ReadyToRun,
+  median of 8 starts): 866 → 798 ms. 1 December 2026.
+- [ ] The grid's first rows, the rest: about 30 controls a row, most of them the DataGrid's own templates; a full view
+  drawn by the program itself (like the brief view) would save most of it, but is a big change (columns, headers,
+  sorting by a click, resizing, selection, rename in place, drag and drop).
 - [ ] The main window's XAML: 115-145 ms at the start.
 - [x] The menu icons (55-75 ms at the start) are set when each top menu first opens (`MainWindow.EnsureMenuIcons`;
   a settings change clears them and they are set again at the next opening). 1 December 2026.
@@ -378,8 +380,15 @@ Measured with 20,000 local files (`FM_PERF_FILES=20000`, `PerformanceTests.Local
   still lists the ignored files inside one by one). With 20,000 untracked files git itself took the same time, but the
   column no longer reads 20,000 records every 3 s and scans them for every folder. 1 December 2026.
 - [x] The assistant history is written a second after a change, on a worker (`AssistantHistory.Flush` at exit).
-- [ ] Not measured: the MTP folder re-read every 3 s (adaptive, or the device's events), the brief / thumbnail views'
-  text layouts and brushes made on every frame, the per-row icon requests of a whole folder (the visible rows first).
+- [x] The brief / thumbnail views (measured with `Local_folder_timings`, 20,000 files): a brief view's Render took
+  4.6 ms for 39 names, 3.5 of them in `DrawText` (a FormattedText lays its lines out again at every draw); now each
+  drawn item's `TextLayout` is kept until its text, look or width changes (`Controls/RenderedItems`): 0.9 ms. Only the
+  items drawn in the last frame are watched for changes (not every item of the folder). 1 December 2026.
+- [x] Icons are asked from a little above the cursor on (`PanelViewModel.FromCursor`): a folder returned to with the
+  cursor far down no longer waits for the icons above it (one by one for programs, shortcuts, overlay icons).
+- [x] MTP: a watched folder is read again after the interval or five times the last reading, at most a minute
+  (`MtpFileSystemProvider.NextWatchDelay`): a big DCIM folder no longer keeps the device busy all the time. The
+  device's own events (WPD / libmtp) are not used.
 
 ## Feature ideas (to be evaluated)
 
