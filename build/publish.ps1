@@ -29,7 +29,9 @@ if ($Rid -eq 'all') {
         Write-Host "==== $one ====" -ForegroundColor Cyan
         $started = Get-Date
         try {
-            & $PSCommandPath -Rid $one -Configuration $Configuration
+            # its output to the screen: left in the pipeline, the lines of nfpm or signtool joined the results below,
+            # and every line without a Result counted as a failed platform (1 December 2026: exit 1 with six "ok")
+            & $PSCommandPath -Rid $one -Configuration $Configuration | Out-Host
             [pscustomobject]@{ Rid = $one; Result = 'ok'; Minutes = [math]::Round(((Get-Date) - $started).TotalMinutes, 1); Error = '' }
         }
         catch {
