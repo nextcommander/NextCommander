@@ -246,6 +246,8 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   App `CompareModesTests`.
 
 ## Other
+- [x] Check boxes drawn as switches everywhere (`Styles/SwitchTheme.axaml`), and the new tab button as a square button
+  like the path row's, with the same background under the mouse (user's request, 2 December 2026).
 - [x] Path row by the user's template (2 December 2026): drive box, crumbs with "›", "\", "..", a line, the favorite star and the
   Locations button (an icon; Favorites / Recent / Frequent with a filter) in place of the hotlist and history buttons; the
   free space moved to the status line as a disk chip that opens the drive list. To be looked at by the user before the merge.

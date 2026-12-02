@@ -1,0 +1,91 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    Every check box of the program is drawn as a switch (the user's request, 2 December 2026): a rounded track with a
+    knob, the accent color and a white knob on the right when on; a three-state box in the middle state shows the knob
+    in the middle. Its text stays to the right. It stays a CheckBox (IsChecked, IsThreeState, Space, tests), so new
+    options keep using CheckBox and look the same. The classes "switch" (On / Off before it, the settings rows) and
+    "nc-switch" (no text) set their own templates on top of this one.
+    In Application.Resources: found before the Fluent theme's CheckBox theme.
+  -->
+  <ControlTheme x:Key="{x:Type CheckBox}" TargetType="CheckBox">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource CheckBoxForegroundUnchecked}" />
+    <Setter Property="Padding" Value="8,0,0,0" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid Name="RootGrid" ColumnDefinitions="Auto,*" Background="{TemplateBinding Background}">
+          <Border Name="SwitchTrack" Width="40" Height="20" CornerRadius="10" BorderThickness="1" VerticalAlignment="Center"
+                  BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}" Background="Transparent">
+            <Border.Transitions>
+              <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.12" />
+              </Transitions>
+            </Border.Transitions>
+            <Ellipse Name="SwitchKnob" Width="12" Height="12" Margin="4,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                     Fill="{DynamicResource SystemControlForegroundBaseMediumHighBrush}" RenderTransform="translateX(0px)">
+              <Ellipse.Transitions>
+                <Transitions>
+                  <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+                </Transitions>
+              </Ellipse.Transitions>
+            </Ellipse>
+          </Border>
+          <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1"
+                            IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Margin="{TemplateBinding Padding}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Foreground="{TemplateBinding Foreground}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                            RecognizesAccessKey="True"
+                            TextWrapping="Wrap" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+
+    <!-- under the mouse the knob grows a little -->
+    <Style Selector="^:pointerover /template/ Ellipse#SwitchKnob">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="14" />
+      <Setter Property="Margin" Value="3,0,0,0" />
+    </Style>
+    <Style Selector="^:pointerover /template/ Border#SwitchTrack">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseMediumHighBrush}" />
+    </Style>
+    <Style Selector="^:checked /template/ Border#SwitchTrack">
+      <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+    </Style>
+    <Style Selector="^:checked /template/ Ellipse#SwitchKnob">
+      <Setter Property="Fill" Value="White" />
+      <Setter Property="RenderTransform" Value="translateX(20px)" />
+    </Style>
+    <Style Selector="^:checked:pointerover /template/ Ellipse#SwitchKnob">
+      <Setter Property="RenderTransform" Value="translateX(19px)" />
+    </Style>
+    <!-- mixed (several items differ): the knob in the middle -->
+    <Style Selector="^:indeterminate /template/ Ellipse#SwitchKnob">
+      <Setter Property="RenderTransform" Value="translateX(10px)" />
+    </Style>
+    <Style Selector="^:indeterminate /template/ Border#SwitchTrack">
+      <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+    </Style>
+    <Style Selector="^:focus-visible /template/ Border#SwitchTrack">
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.5" />
+      <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>
