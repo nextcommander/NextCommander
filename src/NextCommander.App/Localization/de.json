@@ -4381,6 +4381,7 @@
   "MainWindow.TheChangesOfAndSince": "Die Änderungen von {0} und {1} seit {2} werden zusammengeführt; Speichern schreibt das Ergebnis nach {3}.",
   "MainWindow.TheClientSecretCouldNot": "Das Client-Secret konnte nicht gespeichert werden: der Kennwortspeicher ist gesperrt.",
   "MainWindow.TheFilesAreAlreadyIn": "Die Dateien sind schon in diesem Ordner.",
+  "MainWindow.TheFilesAreIdentical": "Die Dateien sind identisch:\n{0}\n{1}",
   "MainWindow.TheFreeSpaceOfThis": "Der freie Platz dieses Orts ist nicht bekannt.",
   "MainWindow.TheNewFileExistsAlready": "die neue Datei gibt es schon",
   "MainWindow.ThePanelsFolder": "dem Ordner des Fensters",

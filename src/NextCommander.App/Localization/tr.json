@@ -4381,6 +4381,7 @@
   "MainWindow.TheChangesOfAndSince": "{0} ve {1} dosyalarının {2} sonrasındaki değişiklikleri birleştirilir; kaydetmek sonucu {3} dosyasına yazar.",
   "MainWindow.TheClientSecretCouldNot": "Client secret kaydedilemedi: parola deposu kilitli.",
   "MainWindow.TheFilesAreAlreadyIn": "Dosyalar zaten o klasörde.",
+  "MainWindow.TheFilesAreIdentical": "Dosyalar aynı:\n{0}\n{1}",
   "MainWindow.TheFreeSpaceOfThis": "Bu yerin boş alanı bilinmiyor.",
   "MainWindow.TheNewFileExistsAlready": "yeni dosya zaten var",
   "MainWindow.ThePanelsFolder": "panelin klasörü",

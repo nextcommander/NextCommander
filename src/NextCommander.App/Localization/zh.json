@@ -4381,6 +4381,7 @@
   "MainWindow.TheChangesOfAndSince": "将合并 {0} 和 {1} 自 {2} 以来的更改；保存时结果写入 {3}。",
   "MainWindow.TheClientSecretCouldNot": "无法保存客户端密钥：密码存储已锁定。",
   "MainWindow.TheFilesAreAlreadyIn": "这些文件已在该文件夹中。",
+  "MainWindow.TheFilesAreIdentical": "文件完全相同：\n{0}\n{1}",
   "MainWindow.TheFreeSpaceOfThis": "此位置的可用空间未知。",
   "MainWindow.TheNewFileExistsAlready": "新文件已存在",
   "MainWindow.ThePanelsFolder": "面板的文件夹",

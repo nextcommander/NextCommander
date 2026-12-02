@@ -4381,6 +4381,7 @@
   "MainWindow.TheChangesOfAndSince": "Les modifications de {0} et {1} depuis {2} sont fusionnées ; l'enregistrement écrit le résultat dans {3}.",
   "MainWindow.TheClientSecretCouldNot": "Le secret client n'a pas pu être enregistré : le coffre de mots de passe est verrouillé.",
   "MainWindow.TheFilesAreAlreadyIn": "Les fichiers sont déjà dans ce dossier.",
+  "MainWindow.TheFilesAreIdentical": "Les fichiers sont identiques :\n{0}\n{1}",
   "MainWindow.TheFreeSpaceOfThis": "L'espace libre de cet emplacement n'est pas connu.",
   "MainWindow.TheNewFileExistsAlready": "le nouveau fichier existe déjà",
   "MainWindow.ThePanelsFolder": "le dossier du panneau",

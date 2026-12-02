@@ -98,6 +98,27 @@ public sealed class Phase5Tests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Identical_files_give_a_message_instead_of_the_compare_window()
+    {
+        // the user's request, 2 December 2026
+        var (_, vm) = await _fx.OpenAsync();
+        File.WriteAllBytes(_fx.L("same.bin"), [1, 2, 3, 4]);
+        File.WriteAllBytes(_fx.R("copy.bin"), [1, 2, 3, 4]);
+        File.WriteAllBytes(_fx.R("other.bin"), [1, 2, 3, 5]); // the same size, other bytes
+        await vm.Left.RefreshAsync();
+        await vm.Right.RefreshAsync();
+        SetCursor(vm.Left, "same.bin");
+        SetCursor(vm.Right, "copy.bin");
+        await vm.ExecuteAsync("nc_CompareFilesByContent");
+        Assert.Null(_fx.Dialogs.LastCompare);
+        Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("The files are identical", StringComparison.Ordinal) && m.Contains("copy.bin", StringComparison.Ordinal));
+
+        SetCursor(vm.Right, "other.bin");
+        await vm.ExecuteAsync("nc_CompareFilesByContent");
+        Assert.Equal("other.bin", _fx.Dialogs.LastCompare!.Value.Right.Name);
+    }
+
+    [AvaloniaFact]
     public async Task Compare_window_shows_text_and_binary_differences()
     {
         var (_, vm) = await _fx.OpenAsync();

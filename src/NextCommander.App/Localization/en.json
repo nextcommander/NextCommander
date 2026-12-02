@@ -4381,6 +4381,7 @@
   "MainWindow.TheChangesOfAndSince": "The changes of {0} and {1} since {2} are merged; saving writes the result to {3}.",
   "MainWindow.TheClientSecretCouldNot": "The client secret could not be saved: the password store is locked.",
   "MainWindow.TheFilesAreAlreadyIn": "The files are already in that folder.",
+  "MainWindow.TheFilesAreIdentical": "The files are identical:\n{0}\n{1}",
   "MainWindow.TheFreeSpaceOfThis": "The free space of this place is not known.",
   "MainWindow.TheNewFileExistsAlready": "the new file exists already",
   "MainWindow.ThePanelsFolder": "the panel's folder",
