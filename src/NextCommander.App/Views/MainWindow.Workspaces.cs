@@ -25,8 +25,8 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Tools > Macros: Record macro at the top (the item of the XAML, user's request 25 November 2026), each recorded
-    /// macro (runs it, with its key), then the macros window where one is deleted.
+    /// Tools > Macros: Macros... (the window where one is deleted) and Record macro at the top (the items of the XAML), a
+    /// line, then each recorded macro (runs it, with its key) (user's request, 2 December 2026).
     /// </summary>
     internal void FillMacrosMenu()
     {
@@ -35,9 +35,9 @@ public partial class MainWindow
             return;
         }
         var items = MacrosMenu.Items;
-        while (items.Count > 2)
+        while (items.Count > 3)
         {
-            items.RemoveAt(2); // Record macro and its separator stay
+            items.RemoveAt(3); // Macros..., Record macro and the line stay
         }
         var first = items.Count;
         foreach (var (command, definition) in _vm.Macros())
@@ -62,17 +62,16 @@ public partial class MainWindow
         {
             items.Add(new MenuItem { Header = "(none)", IsEnabled = false });
         }
-        items.Add(new Separator());
-        var manage = new MenuItem { Header = "Macros...", Icon = Services.MenuIcons.Create("nc_Macros") };
-        manage.Click += (_, _) => _ = _vm.ExecuteAsync("nc_Macros");
-        items.Add(manage);
         if (!_vm.Settings.ShowMenuIcons)
         {
             Services.MenuIcons.Clear(items.Skip(first));
         }
     }
 
-    /// <summary>Tools > Scripts: each script of the scripts folder, then new script / new column / the folder.</summary>
+    /// <summary>
+    /// Tools > Scripts: new script / new column / new file system script / the folder at the top, a line, then each
+    /// script of the scripts folder (user's request, 2 December 2026).
+    /// </summary>
     internal void FillScriptsMenu()
     {
         if (_vm is null)
@@ -81,6 +80,14 @@ public partial class MainWindow
         }
         var items = ScriptsMenu.Items;
         items.Clear();
+        foreach (var (header, command) in new[] { ("New script...", "nc_NewScript"), ("New column script...", "nc_NewColumnScript"), ("New file system script...", "nc_NewFileSystemScript"), ("Open the scripts folder", "nc_OpenScriptsFolder") })
+        {
+            var item = new MenuItem { Header = header, Icon = Services.MenuIcons.Create(command) };
+            item.Click += (_, _) => _ = _vm.ExecuteAsync(command);
+            items.Add(item);
+        }
+        items.Add(new Separator());
+        var first = items.Count;
         foreach (var name in _vm.ScriptNames())
         {
             var item = new MenuItem { Header = name, Icon = Services.MenuIcons.Create("nc_RunScript") };
@@ -88,16 +95,9 @@ public partial class MainWindow
             item.Click += (_, _) => _ = _vm.ExecuteAsync("nc_RunScript \"" + name + "\"");
             items.Add(item);
         }
-        if (items.Count == 0)
+        if (items.Count == first)
         {
             items.Add(new MenuItem { Header = "(none)", IsEnabled = false });
-        }
-        items.Add(new Separator());
-        foreach (var (header, command) in new[] { ("New script...", "nc_NewScript"), ("New column script...", "nc_NewColumnScript"), ("New file system script...", "nc_NewFileSystemScript"), ("Open the scripts folder", "nc_OpenScriptsFolder") })
-        {
-            var item = new MenuItem { Header = header, Icon = Services.MenuIcons.Create(command) };
-            item.Click += (_, _) => _ = _vm.ExecuteAsync(command);
-            items.Add(item);
         }
         if (!_vm.Settings.ShowMenuIcons)
         {

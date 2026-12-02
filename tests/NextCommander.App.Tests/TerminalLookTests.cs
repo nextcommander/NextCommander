@@ -98,4 +98,20 @@ public sealed class TerminalLookTests
         Assert.Equal(("production", "#E5484D"), (ssh.TerminalScheme, ssh.TabColor));
         window.Close();
     }
+
+    [AvaloniaFact]
+    public void Every_shell_of_the_new_tab_list_has_an_icon()
+    {
+        // the user's request, 2 December 2026: on Windows the program's own icon (cmd, PowerShell, Git Bash, WSL)
+        foreach (var shell in TerminalSession.AvailableShells())
+        {
+            var icon = TerminalView.ShellIcon(shell);
+            Assert.NotNull(icon);
+            if (OperatingSystem.IsWindows() && shell.IsCommandPrompt)
+            {
+                Assert.IsType<Image>(icon);
+            }
+        }
+        Assert.NotNull(TerminalView.ShellIcon(new TerminalSession.ShellInfo("nothing", "no-such-shell", string.Empty, false, string.Empty)));
+    }
 }

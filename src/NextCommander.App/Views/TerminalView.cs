@@ -1034,12 +1034,39 @@ public sealed partial class TerminalView : DockPanel
         }
     }
 
+    /// <summary>The icons of the shells' programs (Windows), read once.</summary>
+    private static readonly Dictionary<string, Avalonia.Media.Imaging.Bitmap?> s_shellIcons = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The icon of a shell in the new tab list (user's request, 2 December 2026): on Windows its program's own icon
+    /// (cmd, PowerShell, Git Bash, WSL), else (or without one) the terminal icon of the icon pack.
+    /// </summary>
+    internal static Control? ShellIcon(TerminalSession.ShellInfo shell)
+    {
+        if (OperatingSystem.IsWindows() && Path.IsPathRooted(shell.FileName))
+        {
+            if (!s_shellIcons.TryGetValue(shell.FileName, out var bitmap))
+            {
+                // Git's binash.exe has no icon of its own: git-bash.exe two folders up has Git's
+                var file = shell.Name == "Git Bash" && Path.GetDirectoryName(Path.GetDirectoryName(shell.FileName)) is { } git
+                    && File.Exists(Path.Combine(git, "git-bash.exe")) ? Path.Combine(git, "git-bash.exe") : shell.FileName;
+                bitmap = Services.Icons.WindowsShellIconService.IconCount(file) > 0 ? Services.Icons.WindowsShellIconService.LoadIndex(file, 0) : null;
+                s_shellIcons[shell.FileName] = bitmap;
+            }
+            if (bitmap is not null)
+            {
+                return new Image { Source = bitmap, Width = 16, Height = 16 };
+            }
+        }
+        return MenuIcons.Create("terminal.shell");
+    }
+
     private void ShowShellMenu(Control anchor)
     {
         var flyout = new MenuFlyout();
         foreach (var shell in TerminalSession.AvailableShells())
         {
-            var item = new MenuItem { Header = shell.DisplayName, Classes = { "noloc" } };
+            var item = new MenuItem { Header = shell.DisplayName, Icon = ShellIcon(shell), Classes = { "noloc" } };
             ToolTip.SetTip(item, shell.FileName);
             var s = shell;
             item.Click += (_, _) => NewTab(s);

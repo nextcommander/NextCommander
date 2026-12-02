@@ -202,6 +202,10 @@ public sealed class AutomationTests : IDisposable
         w.FillScriptsMenu();
         var menu = w.FindControl<MenuItem>("ScriptsMenu")!;
         Assert.Contains(menu.Items.OfType<MenuItem>(), m => m.Header as string == "report.js" && m.Classes.Contains("noloc"));
+        // the commands at the top, the user's scripts below the line (user's request, 2 December 2026)
+        var line = menu.Items.IndexOf(menu.Items.OfType<Separator>().Single());
+        Assert.Equal("New script...", menu.Items.OfType<MenuItem>().First().Header);
+        Assert.True(menu.Items.Cast<object>().Skip(line + 1).OfType<MenuItem>().All(m => m.Classes.Contains("noloc")));
     }
 
     [AvaloniaFact]
