@@ -1079,6 +1079,96 @@
     <Setter Property="Foreground" Value="{DynamicResource NcFaintBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <Style Selector="TextBlock.freetext.tight">
+    <Setter Property="Foreground" Value="{DynamicResource NcWarnBrush}" />
+  </Style>
+  <Style Selector="TextBlock.freetext.low">
+    <Setter Property="Foreground" Value="{DynamicResource NcBadBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.usage.tight > Border">
+    <Setter Property="Background" Value="{DynamicResource NcWarnBrush}" />
+  </Style>
+  <!-- the path row's thin lines: after the drive box, between the star and the "\" ".." Locations buttons -->
+  <Style Selector="Border.pathsep">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="Margin" Value="0,0,6,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource NcMwStrokeBrush}" />
+  </Style>
+  <!-- the favorite star of the path row: yellow while the folder is a favorite -->
+  <Style Selector="Button.pathend.favorite PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource NcFaintBrush}" />
+  </Style>
+  <Style Selector="Button.pathend.favorite.on PathIcon">
+    <Setter Property="Foreground" Value="#F2C14E" />
+  </Style>
+  <Style Selector="Button.pathend.open /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NcMwPressBrush}" />
+  </Style>
+  <!-- the disk chip of the status line -->
+  <Style Selector="Button.diskchip">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.diskchip:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.diskchip.open /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NcMwHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource NcMwStrokeBrush}" />
+  </Style>
+  <Style Selector="Button.diskchip TextBlock.drive">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource NcTextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- the Locations list: tabs, a filter, the folders -->
+  <Style Selector="Button.loctab">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="5,5,0,0" />
+    <Setter Property="Padding" Value="9,5,9,6" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Foreground" Value="{DynamicResource NcMutedBrush}" />
+  </Style>
+  <Style Selector="Button.loctab.selected">
+    <Setter Property="BorderBrush" Value="{DynamicResource FmActiveAccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource NcTextBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.loctab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.loctab.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource FmActiveAccentBrush}" />
+  </Style>
+  <Style Selector="Button.locfoot">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Foreground" Value="{DynamicResource NcMutedBrush}" />
+    <Setter Property="CornerRadius" Value="5" />
+  </Style>
+  <Style Selector="TextBlock.locpath">
+    <Setter Property="FontFamily" Value="{DynamicResource NcMonoFont}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{DynamicResource NcFaintBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.locmeta">
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Foreground" Value="{DynamicResource NcFaintBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
 
   <!-- the drive box's list -->
   <!-- the hotlist menu in the look of the drive box's list: a card, rounded rows -->

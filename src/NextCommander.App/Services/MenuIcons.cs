@@ -109,6 +109,7 @@ public static class MenuIcons
         ["nc_DirectoryHotlist"] = new("MiStar", Yellow),
         ["path.root"] = new("MiRootSlash", Yellow), // the hotlist's color
         ["path.parent"] = new("MiDotDot", Blue), // the folder history's color
+        ["path.locations"] = new("MiLocation", Blue), // favorites, recent and frequent folders (2 December 2026)
         ["nc_AddToHotlist"] = new("MiStar", Yellow, "OvPlus", Green),
         ["nc_ConfigDirHotlist"] = new("MiStar", Yellow, "OvCheck", Blue),
         ["nc_ShowQuickSearch"] = new("MiSearch", Blue),

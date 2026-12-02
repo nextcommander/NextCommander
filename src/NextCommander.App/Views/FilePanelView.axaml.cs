@@ -265,6 +265,7 @@ public partial class FilePanelView : UserControl
             _vm.Navigated += OnVmNavigated;
             _vm.ColumnsChanged += OnColumnsChanged;
             MarkCurrentDrive(); // another tab: its drive
+            UpdateFavoriteButton();
             RebuildCustomColumns();
             ApplyColumnLayout();
             ApplyViewModeBackground();
@@ -395,6 +396,10 @@ public partial class FilePanelView : UserControl
         if (_vm is null)
         {
             return;
+        }
+        if (e.PropertyName == nameof(PanelViewModel.CurrentPath))
+        {
+            UpdateFavoriteButton(); // the star of the path row
         }
         if (e.PropertyName == nameof(PanelViewModel.IsActive) && _vm.IsActive && !IsKeyboardFocusWithin)
         {
