@@ -246,6 +246,13 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   App `CompareModesTests`.
 
 ## Other
+- [x] Attachments dragged from a mail program (virtual files: FileGroupDescriptorW + FileContents, which Avalonia 12 gives as
+  storage files without a path, but did not take Outlook's) were dropped silently (user's report, 2 December 2026): on
+  Windows they are read from the drop's own OLE data object (`Platform/Windows/VirtualFileDrop`: stream, memory block or
+  a message's storage as .msg; `Services/DropData` finds the object in Avalonia's drop), elsewhere through Avalonia, and written to
+  `%TEMP%/NextCommander/drops/<time>` first (`FilePanelView.SaveVirtualFilesAsync`, folders older than a day removed),
+  then copied like files; a refused drag logs the formats it offers. To be tried by the user with Outlook (classic and
+  new) and an entry of a ZIP folder in Explorer.
 - [x] Check boxes drawn as switches everywhere (`Styles/SwitchTheme.axaml`), and the new tab button as a square button
   like the path row's, with the same background under the mouse (user's request, 2 December 2026).
 - [x] Path row by the user's template (2 December 2026): drive box, crumbs with "›", "\", "..", a line, the favorite star and the
