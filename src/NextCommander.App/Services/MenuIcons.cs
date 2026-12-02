@@ -387,6 +387,7 @@ public static class MenuIcons
         ["terminal.logstop"] = new("MiX", Red),
         ["terminal.logfolder"] = new("MiFolderOpen", Yellow),
         ["terminal.snippet"] = new("MiArrowRight", Green),
+        ["terminal.shell"] = new("MiTerminal", Blue), // a shell of the new tab list where its program has no icon
         ["terminal.ai.suggest"] = new("MiStar", Blue),
         ["terminal.ai.explain"] = new("MiStar", Orange),
         ["terminal.snippets.edit"] = new("MiPencil", Gray),

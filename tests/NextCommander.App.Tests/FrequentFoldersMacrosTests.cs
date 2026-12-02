@@ -104,12 +104,13 @@ public sealed class FrequentFoldersMacrosTests : IDisposable
         vm.Commands.Register("uc_Old", "Macro: 2 commands", _ => vm.ExecuteAsync("nc_SrcByExt, nc_SrcByName"));
         Assert.Equal(["uc_ByExt", "uc_Old"], vm.Macros().Select(m => m.Command));
 
-        // Tools > Macros: Record macro at the top, the macros, the window
+        // Tools > Macros: the window and Record macro at the top, then the macros (user's request, 2 December 2026)
         w.FillMacrosMenu();
         var headers = w.MacrosMenu.Items.OfType<Avalonia.Controls.MenuItem>().Select(i => i.Header as string).ToList();
-        Assert.Equal(["Record macro", "ByExt", "Old", "Macros..."], headers);
-        w.FillMacrosMenu(); // again: Record macro is kept once
+        Assert.Equal(["Macros...", "Record macro", "ByExt", "Old"], headers);
+        w.FillMacrosMenu(); // again: the fixed items are kept once
         Assert.Single(w.MacrosMenu.Items.OfType<Avalonia.Controls.MenuItem>(), i => i.Header as string == "Record macro");
+        Assert.Single(w.MacrosMenu.Items.OfType<Avalonia.Controls.MenuItem>(), i => i.Header as string == "Macros...");
 
         vm.Settings.Hotkeys["Ctrl+Alt+E"] = "uc_ByExt";
         vm.Hotkeys.Rebuild();
