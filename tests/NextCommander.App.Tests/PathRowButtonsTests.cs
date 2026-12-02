@@ -24,9 +24,9 @@ public sealed class PathRowButtonsTests : IDisposable
         FilePanelView View(ViewModels.PanelViewModel panel) => w.GetVisualDescendants().OfType<FilePanelView>().Single(v => ReferenceEquals(v.DataContext, panel));
         var left = View(vm.Left);
 
-        // at the end of the row: the star, then "\\", ".." and Locations (the user's template, 2 December 2026)
+        // at the end of the row: "\\", "..", a line, the star and Locations (the user's request, 2 December 2026)
         var buttons = ((StackPanel)left.ParentButton.Parent!).Children.OfType<Button>().ToList();
-        Assert.Equal([left.FavoriteButton, left.RootButton, left.ParentButton, left.LocationsButton], buttons);
+        Assert.Equal([left.RootButton, left.ParentButton, left.FavoriteButton, left.LocationsButton], buttons);
         // the icon pack's glyphs made of "\\" and "..", a little smaller than the Locations icon
         Assert.Equal(("path.root", "path.parent"), (left.RootButton.Tag, left.ParentButton.Tag));
         Assert.True(Assert.IsType<Viewbox>(left.RootButton.Content).Width < ((Viewbox)left.LocationsButton.Content!).Width);
