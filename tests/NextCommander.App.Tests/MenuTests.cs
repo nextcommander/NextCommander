@@ -337,22 +337,10 @@ public sealed class MenuTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Hotlist_menu_opens_below_the_star_button_or_at_the_file_list()
+    public async Task Hotlist_menu_opens_at_the_file_list()
     {
         var (w, vm) = await _fx.OpenAsync();
         vm.Settings.Hotlist.Add(new Core.Config.HotlistEntry { Name = "Proje", Path = _fx.L() });
-        // the star sits at the end of the panel's path row (after the free space)
-        var star = w.RightPanel.GetVisualDescendants().OfType<Button>().First(b => b.Name == "HotlistButton");
-        star.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await SettleAsync();
-        var menu = w.HotlistMenu!;
-        Assert.True(menu.IsOpen);
-        var first = menu.Items.OfType<MenuItem>().First();
-        var below = star.PointToScreen(new Avalonia.Point(star.Bounds.Width, star.Bounds.Height));
-        var at = first.PointToScreen(default);
-        Assert.True(Math.Abs(at.Y - below.Y) < 30, $"menu at {at}, button bottom at {below}");
-        Assert.True(Math.Abs(at.X - below.X) < 400 && at.X <= below.X, $"menu at {at}, button right at {below}");
-        menu.Hide();
 
         // from the keyboard: at the top left of the active file list
         await vm.ExecuteAsync("nc_DirectoryHotlist");

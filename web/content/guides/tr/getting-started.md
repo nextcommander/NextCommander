@@ -84,9 +84,15 @@ gösterileceğini barındırır:
 
 - **Yukarı / Aşağı, Page Up / Page Down, Home / End** imleci hareket ettirir.
 - **Enter** imlecin altındaki klasörü (veya arşivi) açar ya da bir dosyayı kendi programıyla açar.
-- **Backspace** veya **Ctrl+Page Up** üst klasöre gider; **Ctrl+Backspace** köke gider. Yol satırının sonunda, sık
-  kullanılanlar ve klasör geçmişi düğmelerinden sonraki iki düğme aynı işi kendi panelleri için yapar: turuncu "\" köke,
-  yeşil ".." üst klasöre gider.
+- **Backspace** veya **Ctrl+Page Up** üst klasöre gider; **Ctrl+Backspace** köke gider. Yol satırının sonundaki
+  düğmeler aynı işi kendi panelleri için yapar: turuncu "\" köke, yeşil ".." üst klasöre gider.
+- Yol satırının sonundaki **yıldız** panelin klasörünü favorilerinize (sık kullanılan klasörler listesine) ekler ya da
+  çıkarır. "\" ve ".." düğmelerinden sonraki **Konumlar** düğmesi (iğne) *Favoriler*, panelin *Son kullanılan*
+  klasörleri ve *Sık kullanılan* klasörlerinizi tek listede gösterir: yazarak süzün, ↑ / ↓ ve Enter ile birini açın, Tab
+  ile sonraki listeye geçin, Esc ile kapatın. Son satırı sık kullanılanlar düzenleyicisini, klasör geçmişini ya da en sık
+  kullanılan klasörler penceresini açar.
+- **Durum satırı** panelin sürücüsünün ne kadar dolu olduğunu (mavi, %80'den sonra turuncu, %90'dan sonra kırmızı) ve
+  boş alanını gösterir; tıklayınca sürücü değiştirilir.
 - **Tab** diğer panele geçer.
 - **Alt+Left / Alt+Right** geri ve ileri gider; **Alt+Down** klasör geçmişini, **Alt+Shift+Down** ise en sık
   kullandığınız klasörleri gösterir.

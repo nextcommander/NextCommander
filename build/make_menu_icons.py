@@ -151,6 +151,8 @@ G["MiCheckMark"] = G["MiCheck"]
 # the path row's root and parent buttons, made of their characters "\" and ".." (user's request, 29 November 2026)
 G["MiRootSlash"] = j(poly([(1.8, 1.2), (6.1, 1.2), (14.2, 14.8), (9.9, 14.8)]))
 G["MiDotDot"] = j(circle(4.2, 11.4, 2.2), circle(11.8, 11.4, 2.2))
+# the Locations button of the path row: a map pin (the user's template, 2 December 2026)
+G["MiLocation"] = j(poly(ellipse_pts(8, 6.2, 5.2, 5.2, -130, 130, 26) + [(8, 15.2)]), circle(8, 6.2, 2, True))
 
 # Overlays: drawn in the bottom-right quadrant; the base glyph is cut out around them (halo).
 O = {}

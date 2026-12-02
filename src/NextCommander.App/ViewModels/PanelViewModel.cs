@@ -119,6 +119,21 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// <summary>Less than a tenth of the volume is free (the bar turns red).</summary>
     public bool SpaceIsLow => HasSpace && (double)_space.Free / _space.Total < 0.1;
 
+    /// <summary>80 to 90% of the volume used (the status line's bar turns orange; red from 90%).</summary>
+    public bool SpaceIsTight => HasSpace && !SpaceIsLow && UsedFraction >= 0.8;
+
+    /// <summary>"348 GB free" (the disk chip of the status line).</summary>
+    public string FreeChipText => HasSpace
+        ? string.Format(CultureInfo.CurrentCulture, "{0} free", NextCommander.Core.Formatting.SizeFormatter.Human(_space.Free))
+        : string.Empty;
+
+    /// <summary>"605 GB used of 953 GB · 63% full" (the disk chip's tooltip).</summary>
+    public string SpaceTipText => HasSpace
+        ? string.Format(CultureInfo.CurrentCulture, "{0} used of {1} · {2}% full",
+            NextCommander.Core.Formatting.SizeFormatter.Human(_space.Total - _space.Free), NextCommander.Core.Formatting.SizeFormatter.Human(_space.Total),
+            (int)Math.Round(UsedFraction * 100))
+        : string.Empty;
+
     private void SetSpace(long free, long total)
     {
         _space = (Math.Max(0, free), Math.Max(0, total));
@@ -126,6 +141,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(FreeShortText));
         OnPropertyChanged(nameof(UsedFraction));
         OnPropertyChanged(nameof(SpaceIsLow));
+        OnPropertyChanged(nameof(SpaceIsTight));
+        OnPropertyChanged(nameof(FreeChipText));
+        OnPropertyChanged(nameof(SpaceTipText));
     }
 
     [ObservableProperty]

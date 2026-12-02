@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -58,30 +59,7 @@ public partial class FilePanelView
         // the frame cuts square, which left their corners standing out of the line
         FrameContent.SizeChanged += (_, e) =>
             FrameContent.Clip = new RectangleGeometry(new Rect(e.NewSize), 7, 7);
-        // the hotlist and the folder history at the end of the path row, as icons (the user's request, 22 November 2026)
-        foreach (var (button, command) in new[] { (PathBar.HotlistButton, "nc_DirectoryHotlist"), (PathBar.HistoryButton, "nc_DirectoryHistory") })
-        {
-            ((Panel)button.Parent!).Children.Remove(button);
-            button.Classes.Add("pathend");
-            button.Tag = command;
-            PathEndButtons.Children.Add(button);
-        }
-        // beside the history: the root ("\") and the parent ("..") of the folder shown (user's request, 29 November 2026)
-        PathEndButtons.Children.Add(PathJumpButton("RootButton", "Root folder (Ctrl+Backspace)", "path.root", panel => panel.GoToRootAsync()));
-        PathEndButtons.Children.Add(PathJumpButton("ParentButton", "Parent folder (Ctrl+PageUp)", "path.parent", panel => panel.GoUpAsync()));
-        void SetPathEndIcons()
-        {
-            foreach (var button in PathEndButtons.Children.OfType<Button>())
-            {
-                // "\" and ".." a little smaller than the history and hotlist icons (user's request, 29 November 2026)
-                var size = button.Tag is "path.root" or "path.parent" ? 13 : 16;
-                button.Content = button.Tag is string command && Services.MenuIcons.Create(command) is { } icon
-                    ? new Viewbox { Width = size, Height = size, Child = icon }
-                    : button.Tag switch { "nc_DirectoryHotlist" => "*", "path.root" => "\\", "path.parent" => "..", _ => "▾" };
-            }
-        }
-        SetPathEndIcons();
-        AttachedToVisualTree += (_, _) => SetPathEndIcons(); // the icon pack may have changed
+        InitializePathEnd(); // the star, "\", ".." and the Locations button at the end of the row
 
         DriveBox.Click += (_, _) =>
         {
@@ -95,8 +73,25 @@ public partial class FilePanelView
                 OpenDriveBox();
             }
         };
-        DrivePopup.Opened += (_, _) => DriveBox.Classes.Set("open", true);
-        DrivePopup.Closed += (_, _) => DriveBox.Classes.Set("open", false);
+        // the disk chip of the status line opens the same list, above it
+        DiskChip.Click += (_, _) =>
+        {
+            Activated?.Invoke(this, EventArgs.Empty);
+            if (DrivePopup.IsOpen)
+            {
+                DrivePopup.IsOpen = false;
+            }
+            else
+            {
+                OpenDriveBox(DiskChip);
+            }
+        };
+        DrivePopup.Opened += (_, _) => (DrivePopup.PlacementTarget as Control ?? DriveBox).Classes.Set("open", true);
+        DrivePopup.Closed += (_, _) =>
+        {
+            DriveBox.Classes.Set("open", false);
+            DiskChip.Classes.Set("open", false);
+        };
         DriveList.AddHandler(KeyDownEvent, OnDriveListKeyDown, RoutingStrategies.Tunnel);
         DriveList.AddHandler(PointerReleasedEvent, (_, e) =>
         {
@@ -110,8 +105,11 @@ public partial class FilePanelView
         DriveList.AddHandler(ContextRequestedEvent, OnDriveContextRequested, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
-    /// <summary>Opens the list on the panel's drive (Alt+F1 / Alt+F2 too).</summary>
-    public void OpenDriveBox()
+    /// <summary>
+    /// Opens the list on the panel's drive (Alt+F1 / Alt+F2 too): below the drive box, or above
+    /// <paramref name="anchor"/> (the status line's disk chip).
+    /// </summary>
+    public void OpenDriveBox(Control? anchor = null)
     {
         if (_vm is not { } vm)
         {
@@ -167,6 +165,10 @@ public partial class FilePanelView
             Add(special, PlaceRow(special, null));
         }
 
+        DrivePopup.PlacementTarget = anchor ?? DriveBox;
+        DrivePopup.Placement = anchor is null ? PlacementMode.BottomEdgeAlignedLeft : PlacementMode.TopEdgeAlignedRight;
+        DrivePopup.HorizontalOffset = anchor is null ? -8 : 8;
+        DrivePopup.VerticalOffset = anchor is null ? 0 : 12; // the card's shadow margin below it
         DrivePopup.IsOpen = true;
         var first = selected ?? DriveList.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.DataContext is DriveItem);
         DriveList.SelectedItem = first;
