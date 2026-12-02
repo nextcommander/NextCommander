@@ -4381,6 +4381,7 @@
   "MainWindow.TheChangesOfAndSince": "Se combinan los cambios de {0} y {1} desde {2}; al guardar, el resultado se escribe en {3}.",
   "MainWindow.TheClientSecretCouldNot": "No se pudo guardar el secreto de cliente: el almacén de contraseñas está bloqueado.",
   "MainWindow.TheFilesAreAlreadyIn": "Los archivos ya están en esa carpeta.",
+  "MainWindow.TheFilesAreIdentical": "Los archivos son idénticos:\n{0}\n{1}",
   "MainWindow.TheFreeSpaceOfThis": "No se conoce el espacio libre de este lugar.",
   "MainWindow.TheNewFileExistsAlready": "el archivo nuevo ya existe",
   "MainWindow.ThePanelsFolder": "la carpeta del panel",

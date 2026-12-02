@@ -3862,6 +3862,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             await _dialogs.ShowMessageAsync("Compare", "Mark two files, or place the cursor on a file in each panel.");
             return;
         }
+        // the same bytes: a message instead of the compare window (user's request, 2 December 2026)
+        if (await SameFilesAsync(p.Item1, p.Item2))
+        {
+            await _dialogs.ShowMessageAsync("Compare",
+                Localizer.T("The files are identical:\n{0}\n{1}").Replace("{0}", p.Item1.Path.ToDisplayString(), StringComparison.Ordinal)
+                    .Replace("{1}", p.Item2.Path.ToDisplayString(), StringComparison.Ordinal));
+            return;
+        }
         var compare = _settings.CompareOptions;
         if (compare.UseExternal && !string.IsNullOrWhiteSpace(compare.ExternalProgram) && p.Item1.Path.IsLocal && p.Item2.Path.IsLocal)
         {
@@ -3871,6 +3879,28 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
         _dialogs.ShowCompare(p.Item1, p.Item2, Tools);
+    }
+
+    /// <summary>
+    /// Whether two files have the same bytes (sizes first, then the contents through their providers); false when one
+    /// cannot be read (the compare window then says why).
+    /// </summary>
+    private async Task<bool> SameFilesAsync(VfsEntry left, VfsEntry right)
+    {
+        if (left.Size != right.Size)
+        {
+            return false;
+        }
+        try
+        {
+            return await new NextCommander.Core.Compare.DirectoryComparer(_registry, new NextCommander.Core.Compare.SyncOptions())
+                .SameContentAsync(left, right, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
+        {
+            Log.Debug(ex, "The files could not be read to see whether they are the same");
+            return false;
+        }
     }
 
     private async Task CreateChecksumsAsync()
