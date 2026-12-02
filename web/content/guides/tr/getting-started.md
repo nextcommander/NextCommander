@@ -87,7 +87,7 @@ gösterileceğini barındırır:
 - **Backspace** veya **Ctrl+Page Up** üst klasöre gider; **Ctrl+Backspace** köke gider. Yol satırının sonundaki
   düğmeler aynı işi kendi panelleri için yapar: turuncu "\" köke, yeşil ".." üst klasöre gider.
 - Yol satırının sonundaki **yıldız** panelin klasörünü favorilerinize (sık kullanılan klasörler listesine) ekler ya da
-  çıkarır. "\" ve ".." düğmelerinden sonraki **Konumlar** düğmesi (iğne) *Favoriler*, panelin *Son kullanılan*
+  çıkarır. Yıldızın yanındaki **Konumlar** düğmesi (iğne) *Favoriler*, panelin *Son kullanılan*
   klasörleri ve *Sık kullanılan* klasörlerinizi tek listede gösterir: yazarak süzün, ↑ / ↓ ve Enter ile birini açın, Tab
   ile sonraki listeye geçin, Esc ile kapatın. Son satırı sık kullanılanlar düzenleyicisini, klasör geçmişini ya da en sık
   kullanılan klasörler penceresini açar.
