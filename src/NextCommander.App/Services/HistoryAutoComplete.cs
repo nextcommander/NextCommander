@@ -25,7 +25,7 @@ public sealed class HistoryAutoComplete
     internal const int MaxShown = 8;
 
     /// <summary>How many commands are shown at most.</summary>
-    internal const int MaxCommands = 12;
+    internal const int MaxCommands = 200;
 
     private readonly TextBox _box;
     private readonly Func<string, IReadOnlyList<Suggestion>> _source;
