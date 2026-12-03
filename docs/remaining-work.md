@@ -246,6 +246,11 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   App `CompareModesTests`.
 
 ## Other
+- [x] Emptying the Recycle Bin got NextCommander quarantined by Trend Micro ("Unauthorized file encryption", user's report,
+  3 December 2026): its ransomware guard took the program deleting thousands of files itself for one. Windows'
+  PowerShell empties it now (`Clear-RecycleBin`, `WindowsRecycleBin.EmptyCommand`), the shell call in this process only
+  without PowerShell. Deleting single items of the trash is still done here. To be tried by the user: empty a full Recycle
+  Bin with Trend Micro on; a big delete of the program's own (F8 with thousands of files) may be taken the same way.
 - [x] Memory audit (user's request, 3 December 2026), places that could fill the memory: the Windows icons of single
   files (programs, shortcuts, every file with overlay icons) were kept for good (now at most 4,000, the oldest dropped:
   `WindowsShellIconService.MaxFileIcons`); a content search in a file of an archive or a server copied the whole file

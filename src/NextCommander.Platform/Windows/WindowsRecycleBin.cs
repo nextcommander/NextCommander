@@ -167,7 +167,55 @@ internal sealed partial class WindowsRecycleBin(Func<IEnumerable<string>> binFol
         _ = SHUpdateRecycleBinIcon();
     }
 
+    /// <summary>
+    /// Empties the Recycle Bin of every drive. Done by Windows' own PowerShell (Clear-RecycleBin) in a process of its
+    /// own: when this program deleted thousands of files itself, an antivirus' ransomware guard (Trend Micro: "Unauthorized
+    /// file encryption") took it for one and quarantined it (user's report, 3 December 2026); a signed Windows program
+    /// doing it is not. Without PowerShell the shell call in this process, as before.
+    /// </summary>
     public void Empty()
+    {
+        if (EmptyThroughPowerShell())
+        {
+            _ = SHUpdateRecycleBinIcon();
+            return;
+        }
+        EmptyHere();
+    }
+
+    /// <summary>The program that empties the Recycle Bin, and its arguments (tests).</summary>
+    internal static (string Program, string Arguments) EmptyCommand() =>
+        (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe"),
+         "-NoProfile -NonInteractive -WindowStyle Hidden -Command \"Clear-RecycleBin -Force -ErrorAction SilentlyContinue\"");
+
+    private static bool EmptyThroughPowerShell()
+    {
+        var (program, arguments) = EmptyCommand();
+        if (!File.Exists(program))
+        {
+            return false;
+        }
+        var start = new System.Diagnostics.ProcessStartInfo(program, arguments)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+        };
+        using var process = System.Diagnostics.Process.Start(start);
+        if (process is null)
+        {
+            return false;
+        }
+        // its errors are not taken: an empty Recycle Bin gives one on some Windows versions; what could not be deleted
+        // stays in the list shown afterwards
+        _ = process.StandardError.ReadToEndAsync();
+        _ = process.StandardOutput.ReadToEndAsync();
+        process.WaitForExit();
+        return true;
+    }
+
+    private static void EmptyHere()
     {
         const uint noConfirmation = 0x1, noProgress = 0x2, noSound = 0x4;
         var hr = SHEmptyRecycleBinW(IntPtr.Zero, null, noConfirmation | noProgress | noSound);
