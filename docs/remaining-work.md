@@ -246,6 +246,16 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   App `CompareModesTests`.
 
 ## Other
+- [x] A big Excel workbook in the Lister's Preview took 13 GB and the program stopped answering (user's report, 3 December
+  2026): `OfficeHtml` loaded every sheet and the shared strings whole as XML, then showed 500 rows. The sheets are read as
+  streams up to the rows shown and only the shared strings those cells use (`ReadSheetCells`, `SharedStrings`; a test
+  workbook of 300,000 rows: 382 MB allocated before, now under 200 MB and bounded). Closing the Lister while a document
+  is read no longer leaves an unobserved error.
+- [ ] OpenDocument spreadsheets (.ods) still load content.xml whole; Word documents and slides too (less likely to be
+  huge). To be read as streams the same way if a big one shows up.
+- [x] A refresh took the cursor and the marks before the folder was read and put them back after it: moving or marking
+  while a (remote, big) folder was read was undone (3 December 2026; found through `AutomationTests`, which failed now and
+  then when a run was slow). They are taken when the new list comes in (`PanelViewModel.RefreshAsync`, `PanelRefreshTests`).
 - [x] Attachments dragged from a mail program (virtual files: FileGroupDescriptorW + FileContents, which Avalonia 12 gives as
   storage files without a path, but did not take Outlook's) were dropped silently (user's report, 2 December 2026): on
   Windows they are read from the drop's own OLE data object (`Platform/Windows/VirtualFileDrop`: stream, memory block or
