@@ -3887,6 +3887,7 @@
   "Command.nc_UnmountImage": "Desmontar la imagen de disco bajo el cursor",
   "Command.nc_Unsplit": "Un solo panel de archivos en el lado activo otra vez",
   "MainWindow.PutTheCursorOnAnImage": "Coloque el cursor sobre una imagen de disco (.iso; en Windows también un disco virtual .vhd / .vhdx) de este equipo.",
+  "MainWindow.PutTheCursorOnAMountedImage": "Coloque el cursor sobre una imagen de disco (.iso; en Windows también un disco virtual .vhd / .vhdx) de este equipo, o abra la unidad de una imagen montada.",
   "MainWindow.TheDiscImageIsNotMounted": "La imagen de disco no está montada.",
   "MainWindow.HasNoVolumeWindowsCanRead": "{0} no tiene ningún volumen que Windows pueda leer: ábralo con Intro para ver sus archivos.",
   "PackDialog.IsoDescription": "Una imagen de CD / DVD (ISO 9660 con nombres largos): se graba o se monta como disco; sin compresión; archivos de hasta 4 GB.",

@@ -3887,6 +3887,7 @@
   "Command.nc_UnmountImage": "Das Disc-Image unter dem Cursor auswerfen",
   "Command.nc_Unsplit": "Wieder ein Dateifenster auf der aktiven Seite",
   "MainWindow.PutTheCursorOnAnImage": "Setzen Sie den Cursor auf ein Disc-Image (.iso; unter Windows auch einen virtuellen Datenträger .vhd / .vhdx) auf diesem Computer.",
+  "MainWindow.PutTheCursorOnAMountedImage": "Setzen Sie den Cursor auf ein Disc-Image (.iso; unter Windows auch einen virtuellen Datenträger .vhd / .vhdx) auf diesem Computer, oder öffnen Sie das Laufwerk eines eingebundenen Images.",
   "MainWindow.TheDiscImageIsNotMounted": "Das Disc-Image ist nicht eingebunden.",
   "MainWindow.HasNoVolumeWindowsCanRead": "{0} hat kein Volume, das Windows lesen kann: Öffnen Sie es mit der Eingabetaste, um seine Dateien zu sehen.",
   "PackDialog.IsoDescription": "Ein CD-/DVD-Image (ISO 9660 mit langen Namen): als Disc gebrannt oder eingebunden; keine Komprimierung; Dateien bis 4 GB.",

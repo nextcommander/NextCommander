@@ -4352,6 +4352,35 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         return null;
     }
 
+    /// <summary>
+    /// The image nc_UnmountImage acts on: the image file under the cursor, else the mounted image whose drive the cursor's
+    /// folder or the panel is on (mounting leaves the panel there; user's report, 3 December 2026).
+    /// </summary>
+    private async Task<string?> ImageToUnmountAsync()
+    {
+        var cursor = ActivePanel.CursorItem?.Entry;
+        if (cursor is { IsDirectory: false } file && file.Path.IsLocal && NextCommander.Platform.DiskImages.CanMount(file.Name))
+        {
+            return file.Path.Path;
+        }
+        if (cursor is { IsDirectory: true } folder && folder.Path.IsLocal
+            && await NextCommander.Platform.DiskImages.ImageOfFolderAsync(folder.Path.Path, CancellationToken.None) is { } underCursor)
+        {
+            return underCursor;
+        }
+        return ActivePanel.CurrentPath is { IsLocal: true } here
+            ? await NextCommander.Platform.DiskImages.ImageOfFolderAsync(here.Path, CancellationToken.None)
+            : null;
+    }
+
+    private static bool IsInsideFolder(string path, string folder)
+    {
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var root = folder.TrimEnd('/', '\\');
+        return string.Equals(path.TrimEnd('/', '\\'), root, comparison)
+            || path.StartsWith(root + Path.DirectorySeparatorChar, comparison) || path.StartsWith(root + "/", comparison);
+    }
+
     /// <summary>nc_MountImage: the system mounts the image (read-only); the panel opens its drive (already mounted: goes there).</summary>
     private async Task MountImageAsync()
     {
@@ -4373,18 +4402,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>nc_UnmountImage: the system unmounts the image; panels on its drive go elsewhere by themselves.</summary>
     private async Task UnmountImageAsync()
     {
-        if (await ImageUnderCursorAsync("Unmount disc image") is not { } image)
-        {
-            return;
-        }
         try
         {
+            if (await ImageToUnmountAsync() is not { } image)
+            {
+                await _dialogs.ShowMessageAsync("Unmount disc image",
+                    "Put the cursor on a disc image (.iso; on Windows also a virtual disk .vhd / .vhdx) on this computer, or open the drive of a mounted one.");
+                return;
+            }
             // (a virtual disk mounted by an administrator is not seen without administrator rights: the elevated unmount just runs)
-            if (!NextCommander.Platform.DiskImages.NeedsElevation(image)
-                && await NextCommander.Platform.DiskImages.MountedAtAsync(image, CancellationToken.None) is null)
+            var mounted = await NextCommander.Platform.DiskImages.MountedAtAsync(image, CancellationToken.None);
+            if (!NextCommander.Platform.DiskImages.NeedsElevation(image) && mounted is null)
             {
                 await _dialogs.ShowMessageAsync("Unmount disc image", "The disc image is not mounted.");
                 return;
+            }
+            // the panel leaves the image's drive first (it would hold it busy) and shows the image file
+            if (mounted is not null && ActivePanel.CurrentPath is { IsLocal: true } here && IsInsideFolder(here.Path, mounted)
+                && Path.GetDirectoryName(image) is { } imageFolder && Directory.Exists(imageFolder))
+            {
+                await ActivePanel.NavigateAsync(VfsPath.Local(imageFolder), Path.GetFileName(image));
             }
             await NextCommander.Platform.DiskImages.UnmountAsync(image, CancellationToken.None);
         }
