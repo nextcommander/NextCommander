@@ -1250,9 +1250,11 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             return;
         }
-        var cursorName = CursorItem?.FullName;
-        var marked = MarkedNames();
-        var cursorIndex = CursorItem is null ? 0 : IndexOf(CursorItem);
+        // the cursor and the marks are taken when the new list is put in, not before it is read: the user may move or
+        // mark while a (remote, big) folder is read, and that must not be undone (a test caught the cursor jumping
+        // back, 3 December 2026)
+        (string? Name, HashSet<string> Marked, int Index) Keep() =>
+            (CursorItem?.FullName, MarkedNames(), CursorItem is null ? 0 : IndexOf(CursorItem));
         var fromWatch = _watchRefresh;
         _watchRefresh = false;
         if (!fromWatch && CurrentPath == NetworkFileSystemProvider.Root && _registry.Resolve(CurrentPath) is NetworkFileSystemProvider network)
@@ -1270,7 +1272,8 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             {
                 Log.Information(ex, "Virtual list refresh failed");
             }
-            RebuildItems(cursorName, marked, cursorIndex);
+            var (virtualCursor, virtualMarked, virtualIndex) = Keep();
+            RebuildItems(virtualCursor, virtualMarked, virtualIndex);
             return;
         }
 
@@ -1310,6 +1313,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             return; // navigated meanwhile
         }
+        var (cursorName, marked, cursorIndex) = Keep();
         _entries = [.. list];
         _readError = null;
         RebuildItems(cursorName, marked, cursorIndex);
