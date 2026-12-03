@@ -81,9 +81,15 @@ shown:
 
 - **Up / Down, Page Up / Page Down, Home / End** move the cursor.
 - **Enter** opens the folder (or archive) under the cursor, or opens a file with its program.
-- **Backspace** or **Ctrl+Page Up** goes to the parent folder; **Ctrl+Backspace** goes to the root. The two buttons
-  after the hotlist and the folder history at the end of the path row do the same for their panel: the orange "\" goes to the
-  root, the green ".." to the parent folder.
+- **Backspace** or **Ctrl+Page Up** goes to the parent folder; **Ctrl+Backspace** goes to the root. The buttons at
+  the end of the path row do the same for their panel: the orange "\" goes to the root, the green ".." to the parent
+  folder.
+- The **star** at the end of the path row adds the panel's folder to your favorites (the hotlist), or takes it out. The
+  **Locations** button (the pin) right after it lists your *Favorites*, the *Recent* folders of the panel and your
+  *Frequent* folders: type to filter, ↑ / ↓ and Enter to open one, Tab for the next list, Esc to close. Its last line
+  opens the hotlist editor, the folder history or the frequent folders window.
+- The **status line** shows how full the panel's drive is (blue, orange from 80%, red from 90%) and its free space;
+  click it to change the drive.
 - **Tab** switches to the other panel.
 - **Alt+Left / Alt+Right** go back and forward; **Alt+Down** shows the folder history, and
   **Alt+Shift+Down** your most frequently used folders.

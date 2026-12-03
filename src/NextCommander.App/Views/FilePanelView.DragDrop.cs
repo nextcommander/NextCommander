@@ -112,8 +112,12 @@ public partial class FilePanelView
         }
     }
 
+    /// <summary>The data object of the last refused drag whose formats were logged.</summary>
+    private static nint s_loggedRefusal;
+
     private static bool HasPayload(DragEventArgs e) =>
-        s_activeDrag is not null || e.DataTransfer.Contains(DataFormat.File);
+        s_activeDrag is not null || e.DataTransfer.Contains(DataFormat.File)
+        || Platform.Windows.VirtualFileDrop.HasVirtualFiles(DropData.NativeDataObject(e.DataTransfer));
 
     /// <summary>Entries of a drag started by this application (null for drags from other applications).</summary>
     private static DragPayload? InternalPayload(DragEventArgs e) => s_activeDrag;
@@ -170,6 +174,13 @@ public partial class FilePanelView
         if (!HasPayload(e))
         {
             e.DragEffects = DragDropEffects.None;
+            // what a drag nothing can be taken from offers, once per drag (to see what another program gives)
+            if (DropData.NativeDataObject(e.DataTransfer) is var native && native != 0 && native != s_loggedRefusal)
+            {
+                s_loggedRefusal = native;
+                Log.Information("A drag with nothing to take was refused; it offers: {Formats}",
+                    string.Join(", ", Platform.Windows.VirtualFileDrop.FormatNames(native)));
+            }
             return;
         }
         var target = ResolveDropTarget(e, out var crumb);
@@ -203,15 +214,42 @@ public partial class FilePanelView
         var payload = InternalPayload(e);
         IReadOnlyList<VfsEntry> sources;
         PanelViewModel? sourcePanel = null;
+        // Files without a path (Outlook's attachments and messages, an entry of a ZIP folder in Explorer: virtual files)
+        // are written to a temp folder first, before anything waits, while the source still gives them; then they are
+        // copied like files. On Windows they are read from the drop's own data object (Avalonia's reading of them did
+        // not take Outlook's: user's report, 2 December 2026).
+        var native = payload is null ? DropData.NativeDataObject(e.DataTransfer) : 0;
+        var nativeSaved = Platform.Windows.VirtualFileDrop.HasVirtualFiles(native) ? SaveNativeVirtualFiles(native) : null;
+        IReadOnlyList<IStorageItem>? files = null;
+        try
+        {
+            files = payload is null ? e.DataTransfer.TryGetFiles() : null;
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException or IOException)
+        {
+            Log.Debug(ex, "The dropped files could not be read by Avalonia");
+        }
         if (payload is not null)
         {
             sources = payload.Entries;
             sourcePanel = payload.Source;
         }
-        else if (e.DataTransfer.TryGetFiles() is { } files)
+        else if (files is not null || nativeSaved is not null)
         {
             var list = new List<VfsEntry>();
-            foreach (var path in files.Select(f => f.TryGetLocalPath()).OfType<string>())
+            var withPath = (files ?? []).Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+            IReadOnlyList<string> saved = nativeSaved ?? [];
+            if (nativeSaved is null)
+            {
+                var virtualFiles = (files ?? []).OfType<IStorageFile>().Where(f => f.TryGetLocalPath() is null).ToList();
+                saved = virtualFiles.Count > 0 ? await SaveVirtualFilesAsync([.. virtualFiles.Select(f => new DroppedFile(f.Name, f.OpenReadAsync))]) : [];
+            }
+            if (withPath.Count == 0 && saved.Count == 0)
+            {
+                Log.Warning("A drop gave no file that could be taken; it offered: {Formats}",
+                    string.Join(", ", Platform.Windows.VirtualFileDrop.FormatNames(native)));
+            }
+            foreach (var path in withPath.Concat(saved))
             {
                 if (await vm.GetEntryAsync(VfsPath.Local(path)) is { } entry)
                 {
@@ -231,6 +269,101 @@ public partial class FilePanelView
         {
             Activated?.Invoke(this, EventArgs.Empty);
             DropRequested?.Invoke(this, new DropRequest(sources, target, move, sourcePanel));
+        }
+    }
+
+    /// <summary>The temp folder dropped virtual files are written to (a folder per drop below it).</summary>
+    internal static string VirtualDropFolder => Path.Combine(Path.GetTempPath(), "NextCommander", "drops");
+
+    /// <summary>
+    /// Writes dropped files that have no path of their own (virtual files: Outlook's and other mail programs'
+    /// attachments; user's report, 2 December 2026) into a new folder below <see cref="VirtualDropFolder"/> and returns
+    /// their paths; the drop then copies them like any file (asking about names that are there). Folders of earlier
+    /// drops older than a day are removed first. A file that cannot be read is left out (logged).
+    /// </summary>
+    internal static async Task<IReadOnlyList<string>> SaveVirtualFilesAsync(IReadOnlyList<DroppedFile> files)
+    {
+        CleanVirtualDrops();
+        var folder = NewDropFolder();
+        Directory.CreateDirectory(folder);
+        var saved = new List<string>();
+        foreach (var file in files)
+        {
+            var name = SafeFileName(file.Name);
+            var path = Path.Combine(folder, name);
+            for (var n = 2; File.Exists(path); n++)
+            {
+                // two attachments of the same name
+                path = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(name)} ({n}){Path.GetExtension(name)}");
+            }
+            try
+            {
+                // read on this (the UI) thread, without waiting in between: the source's streams are COM objects of the
+                // drop and may be gone once the drop has returned
+                using (var source = await file.Open())
+                using (var target = File.Create(path))
+                {
+                    source.CopyTo(target);
+                }
+                saved.Add(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or NotSupportedException or InvalidOperationException)
+            {
+                Serilog.Log.Warning(ex, "A dropped file without a path could not be read: {Name}", file.Name);
+                try
+                {
+                    File.Delete(path);
+                }
+                catch (IOException)
+                {
+                }
+            }
+        }
+        return saved;
+    }
+
+    /// <summary>The virtual files of a Windows drop, written into a new folder below <see cref="VirtualDropFolder"/>.</summary>
+    private static IReadOnlyList<string> SaveNativeVirtualFiles(nint dataObject)
+    {
+        CleanVirtualDrops();
+        var folder = NewDropFolder();
+        var saved = Platform.Windows.VirtualFileDrop.Save(dataObject, folder, SafeFileName,
+            (name, ex) => Log.Warning(ex, "A dropped file without a path could not be read: {Name}", name));
+        Log.Information("{Count} dropped file(s) without a path written to {Folder}", saved.Count, folder);
+        return saved;
+    }
+
+    private static string NewDropFolder() =>
+        Path.Combine(VirtualDropFolder, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>A dropped file without a path: its name and how to read it.</summary>
+    internal sealed record DroppedFile(string Name, Func<Task<Stream>> Open);
+
+    /// <summary>A name a mail program gave an attachment, made a valid file name.</summary>
+    internal static string SafeFileName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var last = name.Replace('\\', '/').Split('/')[^1]; // folders in the name are left out ("C:" is not one)
+        var clean = new string([.. last.Select(c => invalid.Contains(c) || c == ':' ? '_' : c)]).Trim().TrimEnd('.');
+        return clean.Length > 0 ? clean : "attachment";
+    }
+
+    private static void CleanVirtualDrops()
+    {
+        try
+        {
+            if (!Directory.Exists(VirtualDropFolder))
+            {
+                return;
+            }
+            foreach (var old in Directory.GetDirectories(VirtualDropFolder).Where(d => Directory.GetLastWriteTime(d) < DateTime.Now.AddDays(-1)))
+            {
+                Directory.Delete(old, recursive: true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // in use, or no rights: the next drop tries again
         }
     }
 

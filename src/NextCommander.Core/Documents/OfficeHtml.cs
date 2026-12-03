@@ -355,44 +355,45 @@ public static partial class OfficeHtml
     {
         var workbook = Load(w.Zip, "xl/workbook.xml") ?? throw new InvalidDataException("Not an Excel workbook.");
         var rels = Relationships(w.Zip, "xl/workbook.xml");
-        var strings = (Load(w.Zip, "xl/sharedStrings.xml")?.Root?.Elements(S + "si") ?? [])
-            .Select(si => string.Concat(si.Descendants(S + "t").Where(t => t.Parent?.Name != S + "rPh").Select(t => t.Value))).ToList();
         var dateStyles = ExcelDateStyles(w.Zip);
         var date1904 = (string?)workbook.Root?.Element(S + "workbookPr")?.Attribute("date1904") is "1" or "true";
+        // The sheets are read as streams, only their first MaxRows rows and MaxColumns columns, then only the shared
+        // strings those cells use (user's report, 3 December 2026: a big workbook loaded whole as XML took 13 GB and
+        // the program stopped answering).
+        var sheets = new List<(string? Name, Dictionary<(int Row, int Column), XElement> Cells)>();
         foreach (var sheet in workbook.Root?.Element(S + "sheets")?.Elements(S + "sheet") ?? [])
+        {
+            if ((string?)sheet.Attribute("state") is "hidden" or "veryHidden"
+                || (string?)sheet.Attribute(R + "id") is not { } id || !rels.TryGetValue(id, out var part) || w.Zip.GetEntry(part.TrimStart('/')) is null)
+            {
+                continue;
+            }
+            var cut = false;
+            sheets.Add(((string?)sheet.Attribute("name"), ReadSheetCells(w.Zip, part, ref cut)));
+            w.Cut |= cut;
+        }
+        var needed = sheets.SelectMany(s => s.Cells.Values).Where(c => (string?)c.Attribute("t") == "s")
+            .Select(c => int.TryParse((string?)c.Element(S + "v"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) ? i : -1)
+            .Where(i => i >= 0).ToHashSet();
+        var strings = SharedStrings(w.Zip, needed);
+        foreach (var (name, sheetCells) in sheets)
         {
             if (w.Full)
             {
                 w.Cut = true;
                 return;
             }
-            if ((string?)sheet.Attribute("state") is "hidden" or "veryHidden"
-                || (string?)sheet.Attribute(R + "id") is not { } id || !rels.TryGetValue(id, out var part) || Load(w.Zip, part) is not { } data)
-            {
-                continue;
-            }
-            w.Raw("<h3>").Escaped((string?)sheet.Attribute("name")).Raw("</h3>");
+            w.Raw("<h3>").Escaped(name).Raw("</h3>");
             var cells = new Dictionary<(int Row, int Column), string>();
             var (rows, columns) = (0, 0);
-            foreach (var row in data.Root?.Element(S + "sheetData")?.Elements(S + "row") ?? [])
+            foreach (var (at, cell) in sheetCells)
             {
-                foreach (var cell in row.Elements(S + "c"))
+                var value = ExcelValue(cell, strings, dateStyles, date1904);
+                if (value.Length > 0)
                 {
-                    if (CellPosition((string?)cell.Attribute("r")) is not { } at || at.Row > MaxRows || at.Column > MaxColumns)
-                    {
-                        if (CellPosition((string?)cell.Attribute("r")) is { } beyond && (beyond.Row > MaxRows || beyond.Column > MaxColumns))
-                        {
-                            w.Cut = true;
-                        }
-                        continue;
-                    }
-                    var value = ExcelValue(cell, strings, dateStyles, date1904);
-                    if (value.Length > 0)
-                    {
-                        cells[at] = value;
-                        rows = Math.Max(rows, at.Row);
-                        columns = Math.Max(columns, at.Column);
-                    }
+                    cells[at] = value;
+                    rows = Math.Max(rows, at.Row);
+                    columns = Math.Max(columns, at.Column);
                 }
             }
             if (cells.Count == 0)
@@ -404,7 +405,93 @@ public static partial class OfficeHtml
         }
     }
 
-    /// <summary>A sheet as an HTML table with the column letters above and the row numbers on the left.</summary>
+    private static System.Xml.XmlReader XmlStream(Stream stream) =>
+        System.Xml.XmlReader.Create(stream, new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit });
+
+    /// <summary>
+    /// The cells of a sheet's first <see cref="MaxRows"/> rows and <see cref="MaxColumns"/> columns, read as a stream that
+    /// stops after them; <paramref name="cut"/> is set when the sheet has more.
+    /// </summary>
+    private static Dictionary<(int Row, int Column), XElement> ReadSheetCells(ZipArchive zip, string part, ref bool cut)
+    {
+        var cells = new Dictionary<(int Row, int Column), XElement>();
+        if (zip.GetEntry(part.TrimStart('/')) is not { } entry)
+        {
+            return cells;
+        }
+        using var stream = entry.Open();
+        using var reader = XmlStream(stream);
+        var row = 0;
+        reader.MoveToContent();
+        while (!reader.EOF)
+        {
+            if (reader.NodeType == System.Xml.XmlNodeType.Element && reader.NamespaceURI == S.NamespaceName)
+            {
+                if (reader.LocalName == "row")
+                {
+                    row = int.TryParse(reader.GetAttribute("r"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var r) ? r : row + 1;
+                    if (row > MaxRows)
+                    {
+                        cut = true;
+                        break; // the rows come in order: the rest is not read
+                    }
+                }
+                else if (reader.LocalName == "c")
+                {
+                    var cell = (XElement)XNode.ReadFrom(reader); // the reader is after the cell now
+                    if (CellPosition((string?)cell.Attribute("r")) is { } at)
+                    {
+                        if (at.Row > MaxRows || at.Column > MaxColumns)
+                        {
+                            cut = true;
+                        }
+                        else
+                        {
+                            cells[at] = cell;
+                        }
+                    }
+                    continue;
+                }
+            }
+            reader.Read();
+        }
+        return cells;
+    }
+
+    /// <summary>The shared strings at <paramref name="needed"/> (the others are skipped, the rest after the last one not read).</summary>
+    private static Dictionary<int, string> SharedStrings(ZipArchive zip, HashSet<int> needed)
+    {
+        var strings = new Dictionary<int, string>();
+        if (needed.Count == 0 || zip.GetEntry("xl/sharedStrings.xml") is not { } entry)
+        {
+            return strings;
+        }
+        var last = needed.Max();
+        using var stream = entry.Open();
+        using var reader = XmlStream(stream);
+        var index = -1;
+        reader.MoveToContent();
+        while (!reader.EOF && index < last)
+        {
+            if (reader.NodeType == System.Xml.XmlNodeType.Element && reader.NamespaceURI == S.NamespaceName && reader.LocalName == "si")
+            {
+                index++;
+                if (needed.Contains(index))
+                {
+                    var si = (XElement)XNode.ReadFrom(reader);
+                    strings[index] = string.Concat(si.Descendants(S + "t").Where(t => t.Parent?.Name != S + "rPh").Select(t => t.Value));
+                }
+                else
+                {
+                    reader.Skip();
+                }
+                continue;
+            }
+            reader.Read();
+        }
+        return strings;
+    }
+
     private static void Grid(Writer w, int rows, int columns, Func<int, int, string?> value, Func<int, int, bool>? bold = null)
     {
         w.Raw("<table><tr><th></th>");
@@ -509,14 +596,14 @@ public static partial class OfficeHtml
         return text.IndexOfAny(['d', 'y', 'h']) >= 0 || (text.Contains('m', StringComparison.Ordinal) && !text.Contains('0', StringComparison.Ordinal) && !text.Contains('#', StringComparison.Ordinal));
     }
 
-    private static string ExcelValue(XElement cell, List<string> strings, HashSet<int> dateStyles, bool date1904)
+    private static string ExcelValue(XElement cell, Dictionary<int, string> strings, HashSet<int> dateStyles, bool date1904)
     {
         var type = (string?)cell.Attribute("t");
         var raw = (string?)cell.Element(S + "v");
         switch (type)
         {
             case "s":
-                return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) && index >= 0 && index < strings.Count ? strings[index] : string.Empty;
+                return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) && strings.TryGetValue(index, out var text) ? text : string.Empty;
             case "inlineStr":
                 return string.Concat(cell.Element(S + "is")?.Descendants(S + "t").Select(t => t.Value) ?? []);
             case "b":

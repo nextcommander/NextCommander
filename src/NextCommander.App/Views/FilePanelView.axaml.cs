@@ -265,6 +265,7 @@ public partial class FilePanelView : UserControl
             _vm.Navigated += OnVmNavigated;
             _vm.ColumnsChanged += OnColumnsChanged;
             MarkCurrentDrive(); // another tab: its drive
+            UpdateFavoriteButton();
             RebuildCustomColumns();
             ApplyColumnLayout();
             ApplyViewModeBackground();
@@ -395,6 +396,10 @@ public partial class FilePanelView : UserControl
         if (_vm is null)
         {
             return;
+        }
+        if (e.PropertyName == nameof(PanelViewModel.CurrentPath))
+        {
+            UpdateFavoriteButton(); // the star of the path row
         }
         if (e.PropertyName == nameof(PanelViewModel.IsActive) && _vm.IsActive && !IsKeyboardFocusWithin)
         {
@@ -754,12 +759,42 @@ public partial class FilePanelView : UserControl
             extras.Add(new(Core.Localization.Localizer.T("Mount disc image"), "nc_MountImage", () => _ = RunAsync("nc_MountImage")));
             extras.Add(new(Core.Localization.Localizer.T("Unmount disc image"), "nc_UnmountImage", () => _ = RunAsync("nc_UnmountImage")));
         }
+        // Set ShellOperationPending BEFORE the blocking call: the shell's confirmation dialog closes
+        // and fires Activated while InvokeCommand is still running — before RefreshAfterShell can set it.
+        var mainVm = TopLevel.GetTopLevel(this)?.DataContext as ViewModels.MainWindowViewModel;
+        if (mainVm is not null) mainVm.ShellOperationPending = true;
         if (!vm.Platform.ShowSystemContextMenu(handle.Handle, paths, screen.X, screen.Y, extended: false, icons, extras))
         {
+            if (mainVm is not null) mainVm.ShellOperationPending = false;
             return false;
         }
-        Dispatcher.UIThread.Post(() => _ = vm.RefreshAsync(), DispatcherPriority.Background); // renamed, deleted, new ... by the shell
+        RefreshAfterShell(vm); // immediate + delayed refreshes; ShellOperationPending already set above
         return true;
+    }
+
+    /// <summary>
+    /// Refreshes the panel after the shell's context menu ran a command. A delete, rename or paste by the shell may finish
+    /// after the menu returns (confirmation / progress window, change notified late), so one refresh at once can still show
+    /// the old list (user's report, 3 December 2026). Callers set ShellOperationPending before the blocking shell call so
+    /// that the Activated event — which fires when the shell's dialog closes, while InvokeCommand is still running — already
+    /// sees the flag and schedules a refresh continuation that runs after InvokeCommand returns.
+    /// </summary>
+    private void RefreshAfterShell(ViewModels.PanelViewModel vm)
+    {
+        // Start the refresh now: InvokeCommand completed the shell operation synchronously (the file is gone/renamed
+        // when Show returns), so reading the directory here sees the final state.
+        _ = vm.RefreshAsync();
+        // Extra shots at Normal priority cover the rare case where the shell delegates the operation asynchronously
+        // (a progress dialog closes after Show returns, or an AV scans the destination before the rename commits).
+        foreach (var delay in new[] { 400, 900, 2000 })
+        {
+            DispatcherTimer.RunOnce(() => _ = vm.RefreshAsync(), TimeSpan.FromMilliseconds(delay), DispatcherPriority.Normal);
+        }
+        // For long-running shell operations: also refresh when focus returns
+        if (TopLevel.GetTopLevel(this)?.DataContext is ViewModels.MainWindowViewModel main)
+        {
+            main.ShellOperationPending = true;
+        }
     }
 
     /// <summary>Right click on a drive button or an entry of the drive box (open or closed): the drive's menu.</summary>
@@ -794,16 +829,16 @@ public partial class FilePanelView : UserControl
             && TopLevel.GetTopLevel(this)?.TryGetPlatformHandle() is { HandleDescriptor: "HWND" } handle)
         {
             var icons = vm.Settings.ShowMenuIcons ? Services.ShellMenuIcons.ForScale(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1) : null;
+            var driveMainVm = TopLevel.GetTopLevel(this)?.DataContext as ViewModels.MainWindowViewModel;
+            if (driveMainVm is not null) driveMainVm.ShellOperationPending = true;
             if (vm.Platform.ShowSystemContextMenu(handle.Handle, [path], screen.X, screen.Y, extended: false, icons))
             {
                 // a label changed, a disk ejected or formatted, the Recycle Bin emptied ...
-                Dispatcher.UIThread.Post(() =>
-                {
-                    vm.RefreshDrives();
-                    _ = vm.RefreshAsync();
-                }, DispatcherPriority.Background);
+                Dispatcher.UIThread.Post(vm.RefreshDrives, DispatcherPriority.Background);
+                RefreshAfterShell(vm);
                 return;
             }
+            if (driveMainVm is not null) driveMainVm.ShellOperationPending = false;
         }
         var menu = new ContextMenu();
         void Add(string header, string command, Action run)

@@ -41,7 +41,9 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - Quick View (Ctrl+Q) shows the file under the cursor in place of the other panel, or below / right of the file list.
 - Command palette (Ctrl+Shift+P): any command, folder, Hotlist entry or saved connection found by typing.
 - Undo (Ctrl+Z) for copy, move, rename, multi-rename, new folder and deleting into the recycle bin.
-- A built-in text editor (F4) that keeps the file's encoding and line endings.
+- A built-in text editor (F4) that keeps the file's encoding and line endings: line commands (duplicate, move,
+  comment, sort, case), folding, whitespace marks, change marks against the saved file, save as, JSON / XML
+  formatting, Base64 / URL encoding and, with the AI features on, explaining or rewriting the selection.
 
 ### Search and tools
 - Find files by name, content, size, date and attributes; also inside Office and OpenDocument files.
@@ -153,7 +155,7 @@ and says when a newer version is published (Configuration > Operation > Updates;
 
 - **Windows:** a setup program (`-setup.exe`), a zip and a portable zip. The setup program installs for your user
   without administrator rights (or for all users, if you choose), adds a Start menu entry, optionally a desktop icon
-  and "Open in NextCommander" in Explorer's folder menu, and can be removed in *Settings > Apps*; your settings
+  and "Open in NextCommander" / "Open in NextCommander Terminal" in Explorer's folder menu, and can be removed in *Settings > Apps*; your settings
   stay. You can also unpack the zip anywhere and start `NextCommander.exe`.
 - **Linux:** a `.deb` (Debian, Ubuntu, Mint ...) and an `.rpm` package (Fedora, RHEL, openSUSE ...): install it
   with `sudo apt install ./NextCommander-<version>-linux-x64.deb` or `sudo dnf install ./NextCommander-<version>-linux-x64.rpm`;

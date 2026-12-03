@@ -70,6 +70,18 @@ german.OpenInNextCommander=In NextCommander öffnen
 spanish.OpenInNextCommander=Abrir en NextCommander
 french.OpenInNextCommander=Ouvrir dans NextCommander
 chinesesimplified.OpenInNextCommander=在 NextCommander 中打开
+english.ExplorerTerminal=Add "Open in NextCommander Terminal" to the folder menu of Windows Explorer
+turkish.ExplorerTerminal=Windows Gezgini'nin klasör menüsüne "NextCommander Terminalinde aç" ekle
+german.ExplorerTerminal="Im NextCommander-Terminal öffnen" zum Ordnermenü des Windows-Explorers hinzufügen
+spanish.ExplorerTerminal=Añadir "Abrir en el terminal de NextCommander" al menú de carpetas del Explorador de Windows
+french.ExplorerTerminal=Ajouter « Ouvrir dans le terminal de NextCommander » au menu des dossiers de l'Explorateur Windows
+chinesesimplified.ExplorerTerminal=在 Windows 资源管理器的文件夹菜单中添加“在 NextCommander 终端中打开”
+english.OpenInTerminal=Open in NextCommander Terminal
+turkish.OpenInTerminal=NextCommander Terminalinde aç
+german.OpenInTerminal=Im NextCommander-Terminal öffnen
+spanish.OpenInTerminal=Abrir en el terminal de NextCommander
+french.OpenInTerminal=Ouvrir dans le terminal de NextCommander
+chinesesimplified.OpenInTerminal=在 NextCommander 终端中打开
 english.Integration=Windows integration:
 turkish.Integration=Windows tümleştirmesi:
 german.Integration=Windows-Integration:
@@ -80,6 +92,7 @@ chinesesimplified.Integration=Windows 集成：
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "explorermenu"; Description: "{cm:ExplorerMenu}"; GroupDescription: "{cm:Integration}"; Flags: unchecked
+Name: "explorerterminal"; Description: "{cm:ExplorerTerminal}"; GroupDescription: "{cm:Integration}"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -100,6 +113,18 @@ Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\NextCommander\co
 Root: HKA; Subkey: "Software\Classes\Drive\shell\NextCommander"; ValueType: string; ValueName: ""; ValueData: "{cm:OpenInNextCommander}"; Flags: uninsdeletekey; Tasks: explorermenu
 Root: HKA; Subkey: "Software\Classes\Drive\shell\NextCommander"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\NextCommander.exe"",0"; Tasks: explorermenu
 Root: HKA; Subkey: "Software\Classes\Drive\shell\NextCommander\command"; ValueType: string; ValueName: ""; ValueData: """{app}\NextCommander.exe"" ""%1"""; Tasks: explorermenu
+; A drive's root comes as "C:\": the backslash escapes the quote, the program gets C:" and reads it as C:\
+; (MainWindowViewModel.CleanPathArgument).
+; "Open in NextCommander Terminal": the folder in a tab and a shell there on the terminal's page (--terminal).
+Root: HKA; Subkey: "Software\Classes\Directory\shell\NextCommanderTerminal"; ValueType: string; ValueName: ""; ValueData: "{cm:OpenInTerminal}"; Flags: uninsdeletekey; Tasks: explorerterminal
+Root: HKA; Subkey: "Software\Classes\Directory\shell\NextCommanderTerminal"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\NextCommander.exe"",0"; Tasks: explorerterminal
+Root: HKA; Subkey: "Software\Classes\Directory\shell\NextCommanderTerminal\command"; ValueType: string; ValueName: ""; ValueData: """{app}\NextCommander.exe"" --terminal ""%1"""; Tasks: explorerterminal
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\NextCommanderTerminal"; ValueType: string; ValueName: ""; ValueData: "{cm:OpenInTerminal}"; Flags: uninsdeletekey; Tasks: explorerterminal
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\NextCommanderTerminal"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\NextCommander.exe"",0"; Tasks: explorerterminal
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\NextCommanderTerminal\command"; ValueType: string; ValueName: ""; ValueData: """{app}\NextCommander.exe"" --terminal ""%V"""; Tasks: explorerterminal
+Root: HKA; Subkey: "Software\Classes\Drive\shell\NextCommanderTerminal"; ValueType: string; ValueName: ""; ValueData: "{cm:OpenInTerminal}"; Flags: uninsdeletekey; Tasks: explorerterminal
+Root: HKA; Subkey: "Software\Classes\Drive\shell\NextCommanderTerminal"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\NextCommander.exe"",0"; Tasks: explorerterminal
+Root: HKA; Subkey: "Software\Classes\Drive\shell\NextCommanderTerminal\command"; ValueType: string; ValueName: ""; ValueData: """{app}\NextCommander.exe"" --terminal ""%1"""; Tasks: explorerterminal
 
 [Run]
 Filename: "{app}\NextCommander.exe"; Description: "{cm:LaunchProgram,NextCommander}"; Flags: nowait postinstall skipifsilent

@@ -154,6 +154,42 @@ public sealed class DocumentPreviewTests : IDisposable
     }
 
     [Fact]
+    public void A_big_workbook_is_read_only_as_far_as_it_is_shown()
+    {
+        // user's report, 3 December 2026: a big workbook in the Lister took 13 GB while it was loaded whole as XML
+        const int rows = 300_000;
+        var sheet = new StringBuilder("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>""");
+        var shared = new StringBuilder("""<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">""");
+        for (var r = 1; r <= rows; r++)
+        {
+            sheet.Append(CultureInfo.InvariantCulture, $"""<row r="{r}"><c r="A{r}" t="s"><v>{r - 1}</v></c><c r="B{r}"><v>{r}</v></c><c r="AZ{r}"><v>1</v></c></row>""");
+            if (r <= 200_000)
+            {
+                shared.Append(CultureInfo.InvariantCulture, $"<si><t>text {r - 1}</t></si>");
+            }
+        }
+        var workbook = Package(
+            ("xl/workbook.xml", """<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Big" sheetId="1" r:id="rId1"/></sheets></workbook>"""),
+            ("xl/_rels/workbook.xml.rels", """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="worksheet" Target="worksheets/sheet1.xml"/></Relationships>"""),
+            ("xl/sharedStrings.xml", shared.Append("</sst>").ToString()),
+            ("xl/worksheets/sheet1.xml", sheet.Append("</sheetData></worksheet>").ToString()));
+        sheet.Clear();
+        shared.Clear();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var html = OfficeHtml.ToHtml("xlsx", new MemoryStream(workbook));
+        watch.Stop();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Contains("<td>text 0</td>", html, StringComparison.Ordinal);
+        Assert.Contains($"<td>text {OfficeHtml.MaxRows - 1}</td>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain($"<td>text {OfficeHtml.MaxRows}</td>", html, StringComparison.Ordinal); // only the first rows
+        Assert.Contains("(…)", html, StringComparison.Ordinal); // and a mark that there is more
+        Assert.True(allocated < 200L * 1024 * 1024, $"{allocated / (1024 * 1024)} MB allocated");
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");
+    }
+
+    [Fact]
     public void Slides_and_opendocument_files_show_their_texts()
     {
         var pptx = Package(

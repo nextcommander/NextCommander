@@ -181,8 +181,58 @@ public sealed class DiskImagePluginTests : IDisposable
         var path = Path.Combine(_folder, "broken.vhdx");
         await File.WriteAllTextAsync(path, "not a disk");
         using var provider = new DiskImageFileSystemProvider();
-        var error = await Assert.ThrowsAsync<InvalidDataException>(() => provider.ListAsync(provider.GetRoot(VfsPath.Local(path)), CancellationToken.None));
+        var error = await Assert.ThrowsAsync<IOException>(() => provider.ListAsync(provider.GetRoot(VfsPath.Local(path)), CancellationToken.None));
         Assert.Contains("broken.vhdx: not a readable virtual disk", error.Message, StringComparison.Ordinal);
         Assert.False(provider.CanOpen(new VfsEntry { Name = "a.iso", Path = VfsPath.Local(Path.Combine(_folder, "a.iso")) }, force: true));
+    }
+
+    [Theory]
+    [InlineData("UDRO")] // uncompressed: zero-fill blocks of type 0
+    [InlineData("UDZO")] // zlib
+    [InlineData("UDBZ")] // bzip2
+    [InlineData("ULFO")] // LZFSE
+    [InlineData("ULMO")] // LZMA (user's report, 2 December 2026: it ended the program)
+    public async Task Dmg_files_made_by_hdiutil_open(string format)
+    {
+        // real DMGs need macOS' hdiutil; elsewhere the test has nothing to read
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+        var source = Path.Combine(_folder, "dmg-source-" + format);
+        Directory.CreateDirectory(Path.Combine(source, "docs"));
+        await File.WriteAllTextAsync(Path.Combine(source, "docs", "a.txt"), "hello");
+        // a file over several blocks (hdiutil packs 1 MB at a time), half of it repeating so it compresses
+        var big = new byte[3 * 1024 * 1024 + 123];
+        new Random(7).NextBytes(big.AsSpan(0, big.Length / 2));
+        for (var i = big.Length / 2; i < big.Length; i++)
+        {
+            big[i] = (byte)(i % 251);
+        }
+        await File.WriteAllBytesAsync(Path.Combine(source, "big.bin"), big);
+        var path = Path.Combine(_folder, $"t-{format}.dmg");
+        using (var hdiutil = System.Diagnostics.Process.Start("hdiutil", ["create", "-quiet", "-srcfolder", source, "-volname", "T", "-fs", "HFS+", "-format", format, path])!)
+        {
+            await hdiutil.WaitForExitAsync();
+            Assert.Equal(0, hdiutil.ExitCode);
+        }
+        using var provider = new DiskImageFileSystemProvider();
+        var volumes = await provider.ListAsync(provider.GetRoot(VfsPath.Local(path)), CancellationToken.None);
+        var volume = Assert.Single(volumes, v => v.IsDirectory && v.Name.Contains("HFS", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("hello", await ReadAsync(provider, volume.Path.Combine("docs").Combine("a.txt")));
+        await using var stream = await provider.OpenReadAsync(volume.Path.Combine("big.bin"), CancellationToken.None);
+        var copy = new MemoryStream();
+        await stream.CopyToAsync(copy);
+        Assert.True(big.AsSpan().SequenceEqual(copy.ToArray()));
+    }
+
+    [Fact]
+    public void A_dmg_compression_DiscUtils_does_not_read_is_named()
+    {
+        // DiscUtils' error for a DMG block it cannot unpack, an IOException with this text for the panel
+        Assert.Equal("0x80000009", VirtualDiskImage.UnreadableCompression(new NotImplementedException("Unrecognized run type 2147483657")));
+        Assert.Null(VirtualDiskImage.UnreadableCompression(new NotImplementedException("Unrecognized run type None")));
+        Assert.Null(VirtualDiskImage.UnreadableCompression(new NotImplementedException("something else")));
+        Assert.Null(VirtualDiskImage.UnreadableCompression(new IOException("Unrecognized run type 2147483656")));
     }
 }

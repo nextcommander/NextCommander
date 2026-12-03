@@ -233,4 +233,19 @@ public sealed class TrashTests : IDisposable
         store.Empty();
         Assert.Empty(store.List());
     }
+
+    [Fact]
+    public void The_recycle_bin_is_emptied_by_windows_powershell()
+    {
+        // not by this program itself: an antivirus took its mass delete for ransomware (user's report, 3 December 2026)
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        var (program, arguments) = WindowsRecycleBin.EmptyCommand();
+        Assert.Equal("powershell.exe", Path.GetFileName(program), ignoreCase: true);
+        Assert.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.System), program, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Clear-RecycleBin -Force", arguments, StringComparison.Ordinal);
+        Assert.Contains("-NonInteractive", arguments, StringComparison.Ordinal);
+    }
 }

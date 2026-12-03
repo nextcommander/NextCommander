@@ -246,10 +246,72 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   App `CompareModesTests`.
 
 ## Other
+- [x] After a delete / rename / paste from Explorer's own right-click menu the panel still showed the old files (user's
+  report, 3 December 2026): the shell finishes the operation after the menu returns, and a delete waits on a confirmation
+  window that takes the focus. The panel refreshes now and over the next second (quick operations), and again when the
+  window gets the focus back, however long the shell's window stays open (`FilePanelView.RefreshAfterShell` +
+  `MainWindowViewModel.ShellOperationPending`, consumed in `OnWindowActivatedAsync`).
+- [x] Emptying the Recycle Bin got NextCommander quarantined by Trend Micro ("Unauthorized file encryption", user's report,
+  3 December 2026): its ransomware guard took the program deleting thousands of files itself for one. Windows'
+  PowerShell empties it now (`Clear-RecycleBin`, `WindowsRecycleBin.EmptyCommand`), the shell call in this process only
+  without PowerShell. Deleting single items of the trash is still done here. To be tried by the user: empty a full Recycle
+  Bin with Trend Micro on; a big delete of the program's own (F8 with thousands of files) may be taken the same way.
+- [x] Memory audit (user's request, 3 December 2026), places that could fill the memory: the Windows icons of single
+  files (programs, shortcuts, every file with overlay icons) were kept for good (now at most 4,000, the oldest dropped:
+  `WindowsShellIconService.MaxFileIcons`); a content search in a file of an archive or a server copied the whole file
+  into memory to read it once per encoding, and so did a thumbnail of such a picture (now `Core/Text/SpooledCopy`:
+  16 MB in memory, the rest in a temp file deleted on close); merge, patches, the folder compare's patch export, the
+  AI's document reading and encode / decode read whole files without a limit (now `Core/Text/LimitedRead`: 64 MB for
+  texts, 256 MB to encode, a message instead); the Lister's Office preview read any size (256 MB now) and a file sent to
+  LibreOffice from a server or archive whole (now piece by piece); an archive entry of unknown size was kept in memory
+  (now a temp file). Checked and bounded already: the thumbnail cache (600), undo (30), finished jobs (100), the
+  terminal's scrollback and the line console (400,000 characters), the archive cache (128 MB), the viewers plugin's
+  reads, the windows' timers and static events (stopped / left when they close).
+- [x] A big Excel workbook in the Lister's Preview took 13 GB and the program stopped answering (user's report, 3 December
+  2026): `OfficeHtml` loaded every sheet and the shared strings whole as XML, then showed 500 rows. The sheets are read as
+  streams up to the rows shown and only the shared strings those cells use (`ReadSheetCells`, `SharedStrings`; a test
+  workbook of 300,000 rows: 382 MB allocated before, now under 200 MB and bounded). Closing the Lister while a document
+  is read no longer leaves an unobserved error.
+- [ ] OpenDocument spreadsheets (.ods) still load content.xml whole; Word documents and slides too (less likely to be
+  huge). To be read as streams the same way if a big one shows up.
+- [x] A refresh took the cursor and the marks before the folder was read and put them back after it: moving or marking
+  while a (remote, big) folder was read was undone (3 December 2026; found through `AutomationTests`, which failed now and
+  then when a run was slow). They are taken when the new list comes in (`PanelViewModel.RefreshAsync`, `PanelRefreshTests`).
+- [x] Attachments dragged from a mail program (virtual files: FileGroupDescriptorW + FileContents, which Avalonia 12 gives as
+  storage files without a path, but did not take Outlook's) were dropped silently (user's report, 2 December 2026): on
+  Windows they are read from the drop's own OLE data object (`Platform/Windows/VirtualFileDrop`: stream, memory block or
+  a message's storage as .msg; `Services/DropData` finds the object in Avalonia's drop), elsewhere through Avalonia, and written to
+  `%TEMP%/NextCommander/drops/<time>` first (`FilePanelView.SaveVirtualFilesAsync`, folders older than a day removed),
+  then copied like files; a refused drag logs the formats it offers. To be tried by the user with Outlook (classic and
+  new) and an entry of a ZIP folder in Explorer.
+- [x] Check boxes drawn as switches everywhere (`Styles/SwitchTheme.axaml`), and the new tab button as a square button
+  like the path row's, with the same background under the mouse (user's request, 2 December 2026).
+- [x] Path row by the user's template (2 December 2026): drive box, crumbs with "›", the favorite star, the Locations button, a line, "\" and ".." (order of 3 December 2026); the
+  Locations button (an icon; Favorites / Recent / Frequent with a filter) in place of the hotlist and history buttons; the
+  free space moved to the status line as a disk chip that opens the drive list. To be looked at by the user before the merge.
 - [x] New application icon (dark package) verified on Windows (exe, window, taskbar; the old icon came from Windows' icon cache).
 - [x] The taskbar showed Windows' default icon while the window was open (user's report, 28 November 2026): from the one
   256 px PNG Avalonia made a single 171 x 170 icon at 150 %, which the taskbar did not take. Every window now gets the
   .ico with all its sizes on Windows (`App.LoadAppIcon`, a style for every Window): 48 / 24 px at 150 %, measured.
+- [x] The taskbar button still lost the icon now and then (user's report, 1 December 2026): Avalonia registers each
+  window's class without an icon and answers WM_GETICON only on the UI thread; when Explorer asks again (its button
+  made again) while the thread is busy, it falls back to the class icon, finds none and keeps Windows' default. Every
+  window's class now gets the program's icon (`Platform/Windows/WindowClassIcon`, from the exe at the window's DPI;
+  `App.Initialize` on `WindowOpenedEvent`). Checked: the class icons are set in the built program (the installed one
+  had none). To be watched in use.
+- [x] Lister (F3): *Search the web* in the right-click menu (user's request, 1 December 2026): Google, Bing, Yandex for
+  the selected text (text view, PDF pages, binary / hex view; shown only with a selection), opened in the system's
+  browser (`Core/Tools/WebSearch`, `ListerView.WebSearch.cs`). Tests: Core `WebSearchTests`, App `ListerWebSearchTests`.
+- [x] The F4 editor made richer (user's request, 1 December 2026; no tabs, by the user's choice): line commands
+  (duplicate, delete, move, comment by language, indent), a Text menu (case, sort, unique, reverse, trim, join,
+  tabs <-> spaces), view options kept in the settings (wrap, line numbers, whitespace, folding, change markers,
+  ruler, tab size, spaces; Configuration > Edit and view > Internal editor), language picker, bracket matching,
+  toolbar, clickable status segments, save as (any provider), read-only files, a large-file question with the
+  Lister, name.bak backups, change marks against the saved text and compare with saved, JSON / XML / Base64 / URL
+  tools, statistics, AI (explain, rewrite, fix, translate with a preview). Tests: Core `LineOperationsTests`,
+  `EditorChangesTests`, App `EditorFeaturesTests`, `EditorMenuIconTests`.
+- [x] The richer editor tried by the user in the app (folding in big files, Ctrl+/ on a Turkish keyboard, save as to
+  a server, the AI rewrite with a real service): it works (user, 1 December 2026).
 - [-] Master password lock with Windows Hello / Touch ID — not planned (user's decision, 20 November 2026; it would need a separate Windows-specific build target of the application).
 - [x] plocate tried in a real environment (WSL Ubuntu 24.04, plocate 1.1.19): indexed search results match a folder scan. With several masks (`*.bin *.txt`) nothing was returned because plocate combines patterns with AND; each pattern is now a separate query.
 - [x] The application's own file index (Settings > Operation > File index): fast search, duplicate files and folder size without Everything / plocate / Spotlight; search in ~1 million files takes 20–80 ms.
@@ -261,15 +323,34 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [-] PC link over a raw USB cable without a network adapter (old "Easy Transfer" cables in their own mode): needs a USB driver of its own; out of scope.
 - [x] The .deb package installs and runs on Ubuntu (17 November 2026). Ubuntu's App Center warns about any .deb that does not come from a repository; `sudo apt install ./NextCommander-....deb` does not. Removing the warning would need an APT repository / PPA, Snap or Flatpak.
 - [x] The .rpm package installed on a real Fedora system: it works (user, 21 November 2026).
-- [ ] Media playback with VLC, DMG packaging and mdfind (Spotlight) should be tried in a real environment.
-- [ ] System icons of the user folders (documents, downloads ...): tried on Windows and Linux (icon theme, SVG drawn with Svg.Skia; 14 November 2026); the macOS NSWorkspace icon should be tried on macOS. The Trash's icon on macOS was a plain folder (the icon of ~/.Trash); since 18 November 2026 it is AppKit's NSTrashEmpty / NSTrashFull image (user's report; checked on a Mac by the user, 18 November 2026: right).
+- [ ] Media playback with VLC should be tried in a real environment.
+- [x] DMG packaging on a Mac (3 December 2026, macOS 27.2, Apple silicon): `publish.ps1 -Rid osx-arm64` made the .app,
+  the zip and a UDZO .dmg (NextCommander.app + an Applications link) that passes `hdiutil verify`; the app inside has
+  libmtp / libusb from Homebrew's bottles at `@loader_path` and an ad-hoc signature that `codesign --verify --deep
+  --strict` accepts (no Developer ID / notarization without `MACOS_SIGN_IDENTITY` / `MACOS_NOTARY_PROFILE`).
+- [x] mdfind (Spotlight) tried on macOS 27.2 (3 December 2026): the query of `SpotlightIndex` finds what the index has;
+  Spotlight itself had left 3 of 19 .csproj files of a project out (written by builds), so an index search can miss
+  files Spotlight has not indexed (the same holds for Everything / plocate).
+- [x] DMG files in the disk image plugin (user's report, 2 December 2026: opening a DMG ended the program with
+  "Unrecognized run type 2147483656"): DiscUtils 1.0.91 reads raw, zlib, bzip2, LZFSE and ADC blocks but not LZMA
+  (ULMO) nor the zero-fill blocks of type 0 that every uncompressed UDRO image has. `UdifStream` rewrites the block table
+  in memory (type 0 → type 2, LZMA → raw blocks in a virtual region unpacked with SharpCompress' xz when read); every
+  error opening a disk is now an `IOException` that the panel reports (an `InvalidDataException` ended the program
+  too). Tested with images made by hdiutil (UDRO, UDZO, UDBZ, ULFO, ULMO; a file over several blocks).
+- [x] System icons of the user folders (documents, downloads ...): tried on Windows and Linux (icon theme, SVG drawn with Svg.Skia; 14 November 2026); the macOS NSWorkspace icon is right too (user, 1 December 2026; `SystemFolderIconsTests` checks the user folders and both trash images on macOS and writes them with `FM_SCREENSHOT_DIR`, 3 December 2026). The Trash's icon on macOS was a plain folder (the icon of ~/.Trash); since 18 November 2026 it is AppKit's NSTrashEmpty / NSTrashFull image (user's report; checked on a Mac by the user, 18 November 2026: right).
 - [x] "Show admin shares": in the network view (drive box `\`) the SMB shares of the machines are listed (Windows); when on, admin shares such as C$, ADMIN$ too.
 - [x] SMB shares on Linux / macOS: the machine's "SMB" entry in the network view opens the shares with the built-in client.
 - [x] Drive lists refresh by themselves when a USB disk, memory card or phone (as a disk) is plugged in or removed, or a network drive is mapped (`IPlatformService.WatchDrives`, `DriveWatcher`: a cheap signature read every second; Windows: drive letters and media in removable drives, Linux: `/proc/self/mounts` + `/sys/block`, macOS: mount points). A panel on a removed drive goes to the nearest existing folder or home. Tried on Windows (tests) and on Linux with real devices (14 November 2026); to be tried on macOS.
 - [x] Phones, cameras and players over MTP / PTP as drives (`DriveKind.Phone`). Windows: the system's WPD API through source-generated COM (`Platform/Windows/Wpd`), provider `mtp://<device>/<storage>/...` (`Platform/Mtp/MtpFileSystemProvider`): list, read, write (collected first: MTP needs the size up front), new folder, rename, delete; a move to another folder is copy + delete; file times can only be given with the upload. Linux: the folders gvfs mounts (`$XDG_RUNTIME_DIR/gvfs/mtp:host=...`, `gphoto2:`). Tested with a fake device and the WPD value objects; tried with a real phone on Windows (incl. the phone's Explorer icon and right-click menu) and Linux (14 November 2026).
 - [x] MTP on macOS (the system has no MTP) and on Linux desktops without gvfs (KDE uses kio-mtp, no folders): through libmtp (`Platform/Mtp/LibMtp`), loaded when it is installed; the deb / rpm recommend it; `publish.ps1` puts Homebrew's bottles into the .app on any system (`build/macos/bundle_libmtp.py`, 17 November 2026).
 - [x] MTP through libmtp works with a real phone on Ubuntu (17 November 2026).
-- [ ] MTP through libmtp to be tried on macOS with libmtp inside the app (Apple silicon and Intel; Photos / ptpcamerad taking the device; a company Mac's device control may block USB devices), and with a camera. Linux in WSL works too: `usbipd attach --wsl` passes a USB phone through. User's report (18 November 2026, Samsung phone on a Mac): "The device could not be opened" although the phone was unlocked and allowed: macOS's camera service ptpcamerad holds it; NextCommander now stops it and opens the phone again (`MacImageCapture`), to be tried on the Mac.
+- [x] MTP through libmtp works on macOS (3 December 2026, Apple silicon, macOS 27.2, Samsung phone, the libmtp inside
+  the 26.12.111 app): `MtpDeviceTests` (a real device with `FM_TEST_MTP=1`, `FM_LIBMTP` = the app's copy) lists the
+  storage, writes / reads 3 MB byte for byte (~170 / ~110 ms), renames and deletes; in the app the phone opened, also
+  after unplugging and plugging in again, with ptpcamerad running: the app held the MTP interface (`UsbExclusiveOwner`
+  in ioreg), no error in the log. Yesterday's "The device could not be opened" did not come back.
+- [ ] MTP still to be tried on an Intel Mac, with a camera, and on a company Mac whose device control may block USB
+  devices.
 - [x] Right click on a drive (drive buttons, drive list, Computer view): the system's menu of the drive (Windows: Explorer's; the Recycle Bin, Computer and Network entries too). Drive list and Computer view: the label or the kind of the drive ("Local Disk"), the drives' system icons in the Computer view.
 - [x] Trash / Recycle Bin in a panel (`trash:///`, `Platform/Trash`): Windows `$Recycle.Bin\<SID>` (`$I` / `$R` pairs), Linux freedesktop.org trash (home and `.Trash-<uid>` of volumes), macOS `~/.Trash` (no put back). Restore, copy / move out, delete for good, empty (`nc_RestoreFromTrash`, `nc_EmptyTrash`). Tested with folder layouts; tried on Linux and macOS (14 November 2026).
 - [x] Drive box without "My Documents" (a drive bar shortcut instead); Computer view ordered: drive letters, external disks, phones, the trash; the trash button of the drive bar is an option (Configuration > Layout); system icons for every drive box entry (Windows shell incl. Recycle Bin / This PC / Network / phones by their shell name, Linux icon theme, macOS Finder). Tried on Windows, Linux and macOS, with a phone too (14 November 2026).
@@ -292,16 +373,16 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   Desktop's context and every command failed with "Docker is not running"; the plugin now runs the command again
   without it, and the message names DOCKER_HOST when it still fails. The installed program (18 November 2026) has no
   Docker plugin yet: it needs a new setup.
-- [ ] To be tried by the user: these in the app (right button drag with the selection mode on, C:\ProgramData\Application Data,
-  duplicates in C:\Windows). Docker with Docker Desktop works (user, 24 November 2026).
+- [x] Tried by the user in the app: right button drag with the selection mode on, C:\ProgramData\Application Data,
+  duplicates in C:\Windows: they work (user, 1 December 2026). Docker with Docker Desktop works (user, 24 November 2026).
 
 ## User's report (24 November 2026): macOS, the program does not open
 - [x] A second start that handed its arguments to a running instance ended silently even when that instance's window
   hung or was gone (the pipe listener answers from the thread pool): the running instance now answers once its window
   has shown them (shown again when hidden), and without an answer within 15 s the new start opens its own window.
   Each hand-over is written to logs/start.log (`SingleInstance.TrySend` / `ListenAsync`, `Program.Note`).
-- [ ] Not proven to be the cause: to be tried on the Mac with a new build; if it still does not open, the output of
-  starting `NextCommander.app/Contents/MacOS/NextCommander` from Terminal, `pgrep -lf NextCommander`,
+- [x] The program opens on the Mac with a new build (user, 1 December 2026). Should it stop opening again: the output
+  of starting `NextCommander.app/Contents/MacOS/NextCommander` from Terminal, `pgrep -lf NextCommander`,
   ~/Library/Logs/NextCommander/crash.log and ~/Library/Logs/DiagnosticReports (a signature problem leaves its report
   there, not in the program's log).
 
@@ -417,7 +498,7 @@ File management
   with the focus is its side's active tab; kept between sessions (`TabSideViewModel.FirstPane` / `SecondPane`).
 - [x] Delete securely (Edit menu): overwritten with random data (1-7 passes, Operation > Copy and delete), renamed,
   emptied, deleted; local files only; the warning says it is not reliable on SSDs / flash (`SecureDeleteJob`).
-- [ ] To be tried by the user: these six in the app (a rule with a real download, four panels on a big screen).
+- [x] Tried by the user: these six in the app (a rule with a real download, four panels on a big screen): they work (user, 1 December 2026).
 - [x] Permissions editor (Files > Permissions...; 24 November 2026): Unix mode (owner / group / others, the special
   bits, the octal value) with owner and group, for everything inside folders too, on Linux / macOS (stat / chown) and
   SFTP (numbers: the server gives no names); Windows access lists (rules added and removed, inherited ones shown, the
@@ -474,12 +555,26 @@ Connections and cloud
   and `IPluginDialogs`).
 - [x] Git, more (24 November 2026): fetch, pull, push (upstream on agreement), merge a branch, conflicts listed, finish /
   abort merge (`GitActions.Remote.cs`, `GitTool.RunFullAsync`; credentials from git's helper, SSH with BatchMode).
-- [ ] To be tried by the user: push / pull against a real server (https with Git Credential Manager, SSH with the agent).
+- [x] Push and pull against a real server work (user, 1 December 2026).
 - [ ] Settings kept in sync between computers through one of the user's own cloud connections.
 
 Automation and extending
 - [x] Macro recording (Commands > Record macro; 24 November 2026): the commands run from menus, keys, buttons and the
   command line (only the outer ones: `CommandRegistry.Executing`) saved as a uc_ command.
+- [x] Macros repeat everything between start and stop (user's report, 1 December 2026: only one command came out, the
+  rest was done in the panels): the panels' state before each command and at the end as steps (`nc_FocusSide`,
+  `nc_CdTree` relative where it can be, `nc_MarkNames`, `nc_FocusName`), the dialogs' answers as the commands'
+  parameters (copy / move, new folder, rename also typed in the list, pack without a password, selection pattern;
+  `Core/Commands/StepParameters`, the other panel as `<other>`, an unchanged suggestion as `auto`); deleting still
+  asks. Steps kept as a list (`ButtonDefinition.Steps`, run by `CommandRegistry.ExecuteStepAsync`: commas in a
+  parameter no longer split it). Not recorded: Enter on a file (it opens a program), the multi-rename window,
+  drag and drop between programs. Tests: Core `StepParametersTests`, App `AutomationTests`.
+- [x] A session typed on the keyboard (↓ Enter, ↓ Ins, F5, Backspace, F7, Tab, Shift+F6 typed in the list) recorded
+  and replayed in another pair of folders (1 December 2026, `AutomationTests.A_session_typed_on_the_keyboard_...`).
+  It found a fault: a long command (copying) told its end only after the user had gone on, so Backspace and Tab
+  were taken as the command's doing and lost. Folders and the active side are now steps the moment the user changes
+  them (`PanelViewModel.Navigated`, `ActiveSide`, told apart from a command's changes by
+  `CommandRegistry.IsRunningCommand`); the cursor and the marks the user changed are written before the next command.
 - [x] Macros listed and deleted (user's request, 25 November 2026): Tools > Macros (Record macro at its top, the macros:
   `ButtonDefinition.IsMacro` or an older one's "Macro: " tooltip), nc_Macros (`Views/Dialogs/MacrosDialog` after the
   user's template: search, steps, copy the command ID, delete asked in the window), nc_DeleteMacro (the uc_ command, its
@@ -493,7 +588,8 @@ Automation and extending
 - [x] File systems written in JavaScript (24 November 2026): `scripts/filesystems/*.js` with list / read (write, mkdir,
   remove, rename optional) and `http(...)`, opened from the saved connections (`Core/Scripting/ScriptFileSystemProvider`,
   loaded as the plugin "JavaScript file systems" in `App.LoadPlugins`).
-- [ ] To be tried by the user: Git writing in a real repository; a JavaScript file system against a real web service.
+- [x] Git writing in a real repository works (user, 1 December 2026).
+- [ ] To be tried by the user: a JavaScript file system against a real web service.
 - [ ] Plugin catalog: finding, installing and updating plugins from inside the program (put off by the user,
   24 November 2026: no catalog is published yet; where it is read from is to be decided).
 
@@ -506,7 +602,8 @@ Usability
 - [x] More services (user's request, 29 November 2026): besides Claude and Ollama, OpenAI, Google Gemini, DeepSeek,
   Mistral, Groq, xAI, OpenRouter and any OpenAI-compatible address, through one client (`Core/Ai/OpenAiCompatibleClient`,
   the table `AiProviders`); a key per service in the password store, models listed from the service or typed.
-- [ ] To be tried by the user: each service with a real key (structured answers, pictures in the Lister, Get the models).
+- [x] Tried by the user with real services (structured answers, pictures in the Lister, Get the models): Ollama and
+  Google AI Studio (Gemini) work (user, 1 December 2026).
 
 Collected on 19 November 2026 at the user's request; nothing decided yet. The idea throughout: AI fills in the options of
 the existing tools or makes suggestions; what changes files still goes through the tools' own preview and confirmation.
@@ -518,8 +615,7 @@ key storage, sending a request, preview):
   (`MultiRenameWindow.Ai.cs`, `Core/Ai/AiTasks.RenameRule`).
 - [x] Connection errors: "Explain" next to "Show the log" reads the connection log and the error's causes and says in
   plain words what to change. Done 28 November 2026 (`MainWindowViewModel.ExplainConnectionErrorAsync`).
-- [ ] To be tried by the user: both with a real Claude API key and with a local Ollama model (tested only against
-  fake servers). The groundwork is there for the rest: Configuration > Operation > AI (service, Claude model with
+- [x] Tried by the user with a real service: they work (user, 1 December 2026). The groundwork is there for the rest: Configuration > Operation > AI (service, Claude model with
   prices, API key in the password store, Ollama address and model, Test), `Services/AiService` (the text shown before
   it leaves: `AiSendDialog`; the use and cost under every answer).
 
@@ -535,11 +631,10 @@ Understanding content:
 - [x] Lister / preview: summarize, translate or answer questions about a PDF, Office or text file; describe images,
   read text in them (OCR). Done 29 November 2026 (the Lister's right-click menu, `ListerView.Ai.cs`; documents through
   `DocumentText`; pictures as PNG at most 1568 px, `AiRequest.Image` for Claude and Ollama; `AiTasks.Lister.cs`).
-- [ ] To be tried by the user: the Lister's AI with a real Claude API key and a local Ollama model (a vision model
-  such as llava or qwen2.5vl for pictures).
+- [x] The Lister's AI tried by the user with a real service: it works (user, 1 December 2026).
 - [x] Compare window: explain the differences of two versions in plain words. Done 29 November 2026 (the *⋯* menu,
   `CompareWindow.Ai.cs`, `AiTasks.ExplainDifferences`: the patch, at most 12,000 characters).
-- [ ] To be tried by the user: these three with a real Claude API key and a local Ollama model.
+- [x] These three tried by the user with a real service: they work (user, 1 December 2026).
 - [ ] Meaning-based search ("rental contracts", "2025 invoices") on top of the program's own file index (summaries or
   a vector index of the contents).
 - [ ] File comments: suggest descript.ion comments for the selected files.
@@ -553,14 +648,14 @@ Tidying up:
 - [x] Synchronize directories: sum up the risks of the plan ("12 files deleted for good, 3 of them newer on the right").
   Done 29 November 2026 (the summary before Start, `SyncDirsView.Ai.cs`; the risks counted by `AiTasks.SyncRisks`,
   only the facts with relative paths are sent).
-- [ ] To be tried by the user: these two with a real Claude API key and a local Ollama model.
+- [x] These two tried by the user with a real service: they work (user, 1 December 2026).
 
 Commands and help:
 - [x] Command line / internal terminal: a shell command or a chain of `nc_` commands from a description, shown before
   it runs; explain a shell's error message. Done 29 November 2026 (`? description` / `nc_SuggestCommand` on the
   command line, the terminal's **AI ▾** menu; `AiTasks.SuggestCommand` / `ExplainTerminalOutput`; the suggestion is
   only put on the line or typed without Enter).
-- [ ] To be tried by the user: these with a real Claude API key and a local Ollama model (cmd, PowerShell, bash).
+- [x] These tried by the user with a real service: they work (user, 1 December 2026).
 - [ ] Settings search in plain words ("dark theme", "deleted files not to the Recycle Bin") goes to the setting.
 - [ ] Help: answer "how do I ..." questions from the user guide (docs/guide).
 - [x] The assistant after the user's main-window template (29 November 2026): a panel at the right (Ctrl+Shift+I, the
@@ -575,8 +670,7 @@ Commands and help:
   sox / ffmpeg); asked before the recording leaves, the words put into the box, not sent.
 - [ ] Voice input with Claude, DeepSeek, xAI, OpenRouter or Ollama chosen (they take no audio): a local Whisper model.
 - [ ] To be tried by the user: the microphone with a real key on Windows, Linux and macOS (only fakes so far).
-- [ ] To be tried by the user: the assistant with a real Claude API key and a local Ollama model (English and Turkish
-  requests).
+- [x] The assistant tried by the user with a real service: it works (user, 1 December 2026).
 - [ ] Theme editor: a theme from a description ("navy, high-contrast dark theme"); the readability checks are there.
 
 Design rules (to keep with the project's rules):

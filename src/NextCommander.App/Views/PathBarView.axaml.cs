@@ -128,7 +128,8 @@ public partial class PathBarView : UserControl
             Crumbs.Children.Add(crumb);
             if (segment.Separator.Length > 0)
             {
-                var separator = new Button { Content = segment.Separator, Tag = segment, Focusable = false };
+                // "›" between the folders (the user's template, 2 December 2026); a click lists the subfolders
+            var separator = new Button { Content = "›", Tag = segment, Focusable = false };
                 separator.Classes.Add("crumbsep");
                 ToolTip.SetTip(separator, "Subfolders");
                 separator.PointerEntered += OnSeparatorPointerEntered;

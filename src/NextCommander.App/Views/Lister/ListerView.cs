@@ -67,6 +67,9 @@ public sealed partial class ListerView : UserControl
 
     /// <summary>The most bytes of a PDF read for the preview.</summary>
     private const long MaxPdfBytes = 1L << 30;
+
+    /// <summary>The biggest Office document shown as a preview (read whole into memory; memory audit, 3 December 2026).</summary>
+    private const long MaxOfficeBytes = 256L << 20;
     private string? _pluginStatus;
     private MediaView? _mediaView;
     private readonly ContentControl _host;
@@ -436,15 +439,23 @@ public sealed partial class ListerView : UserControl
                 var length = source.Length;
                 try
                 {
+                    if (length > MaxOfficeBytes)
+                    {
+                        throw new IOException(Core.Localization.Localizer.T("The document is too large for the preview."));
+                    }
                     var body = await Task.Run(() =>
                     {
-                        using var stream = new MemoryStream(source.ReadBytes(0, (int)Math.Min(length, int.MaxValue)), writable: false);
+                        using var stream = new MemoryStream(source.ReadBytes(0, (int)length), writable: false);
                         return Core.Documents.OfficeHtml.ToHtml(extension, stream);
                     }, cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
                     _officeBody = body;
                     _preview.Text = DocumentPreview.Wrap(body, ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark);
                     _host.Content = _preview;
+                }
+                catch (ObjectDisposedException)
+                {
+                    return; // the Lister was closed (or another file shown) while the document was read
                 }
                 catch (Exception ex) when (ex is InvalidDataException or System.Xml.XmlException or IOException)
                 {
@@ -536,7 +547,15 @@ public sealed partial class ListerView : UserControl
                     var folder = Path.Combine(Core.Documents.LibreOffice.CacheFolder, "sources", Guid.NewGuid().ToString("N")[..12]);
                     Directory.CreateDirectory(folder);
                     var copy = Path.Combine(folder, entry.Name);
-                    File.WriteAllBytes(copy, source.ReadBytes(0, (int)Math.Min(source.Length, int.MaxValue)));
+                    // piece by piece, not the whole file in memory at once
+                    using var output = File.Create(copy);
+                    var buffer = new byte[1 << 20];
+                    for (long offset = 0; offset < source.Length; offset += buffer.Length)
+                    {
+                        var count = (int)Math.Min(buffer.Length, source.Length - offset);
+                        source.ReadFully(offset, buffer.AsSpan(0, count));
+                        output.Write(buffer, 0, count);
+                    }
                     return copy;
                 }, cancellationToken);
                 var pdf = await Core.Documents.LibreOffice.ToPdfAsync(file, TimeSpan.FromMinutes(2), cancellationToken);
@@ -1123,6 +1142,7 @@ public sealed partial class ListerView : UserControl
         ["Find previous"] = "lister.findprevious",
         ["Reload"] = "editor.reload",
         ["Open with system application"] = "nc_OpenWith",
+        ["Search the web"] = "lister.websearch",
         ["Summarize (AI)"] = "lister.ai.summarize",
         ["Translate (AI)"] = "lister.ai.translate",
         ["Ask about this file (AI)..."] = "lister.ai.ask",
@@ -1137,6 +1157,10 @@ public sealed partial class ListerView : UserControl
         {
             item.Icon = show && item.Header is string header && s_menuIcons.TryGetValue(header, out var key) ? Services.MenuIcons.Create(key) : null;
         }
+        foreach (var engine in _webSearch?.Items.OfType<MenuItem>() ?? [])
+        {
+            engine.Icon = show ? Services.MenuIcons.Create("lister.websearch") : null;
+        }
     }
 
     private ContextMenu BuildContextMenu()
@@ -1145,11 +1169,13 @@ public sealed partial class ListerView : UserControl
         menu.Opening += (_, _) =>
         {
             UpdateAiMenu();
+            UpdateWebSearchMenu();
             SetMenuIcons(menu);
         };
         menu.Opened += (_, _) =>
         {
             UpdateAiMenu(); // a menu opened in code gets no Opening
+            UpdateWebSearchMenu();
             SetMenuIcons(menu);
         };
         MenuItem Item(string header, Action action, string? gesture = null)
@@ -1185,6 +1211,7 @@ public sealed partial class ListerView : UserControl
         menu.Items.Add(Item("Find previous", () => _ = FindAsync(false), "Shift+F3"));
         menu.Items.Add(Item("Reload", () => _ = ReloadAsync(), "F2"));
         menu.Items.Add(Item("Open with system application", OpenExternally));
+        menu.Items.Add(WebSearchMenu());
         foreach (var item in AiMenuItems())
         {
             menu.Items.Add(item);

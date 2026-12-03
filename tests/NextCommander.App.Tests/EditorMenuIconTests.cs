@@ -25,9 +25,21 @@ public sealed class EditorMenuIconTests : IDisposable
         editor.Show();
         await WaitUntilAsync(() => editor.Loading is { IsCompleted: true });
         await SettleAsync(4);
-        var items = editor.GetLogicalDescendants().OfType<MenuItem>().Where(m => m.Header is string).ToDictionary(m => (string)m.Header!, m => m);
-        foreach (var header in new[] { "Save", "Reload from disk", "Close", "Undo", "Redo", "Find", "Replace", "Find next", "Go to line...",
-                     "Word wrap", "Line numbers", "Font...", "Increase font size", "Decrease font size" })
+        var all = editor.GetLogicalDescendants().OfType<MenuItem>().Where(m => m.Header is string).ToList();
+        var items = all.GroupBy(m => (string)m.Header!).ToDictionary(g => g.Key, g => g.First());
+        // every item has an icon, except the top menus and the plain choice lists (encodings, line endings)
+        var plain = NextCommander.Core.Text.EncodingDetector.Choices.Select(c => c.Name).ToHashSet();
+        foreach (var item in all)
+        {
+            var header = (string)item.Header!;
+            if (header.StartsWith('_') || plain.Contains(header) || header.StartsWith("Line ending:", StringComparison.Ordinal))
+            {
+                continue;
+            }
+            Assert.True(item.Icon is Control, $"no icon: {header}");
+        }
+        foreach (var header in new[] { "Save as...", "Duplicate line", "Toggle comment", "Sort lines ascending", "Show spaces and line ends",
+                     "Format JSON", "Statistics", "Compare with saved", "Explain (AI)" })
         {
             Assert.True(items[header].Icon is Control, $"no icon: {header}");
         }

@@ -69,10 +69,10 @@
       <Border x:Name="TabSlot" DockPanel.Dock="Top" />
 
       <!-- Path row: the drive box (Alt+F1 / Alt+F2), the path (click empty space or Alt+D to type one), the free space -->
-      <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource NcMwStrokeBrush}" Padding="8,5" MinHeight="38"
+      <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource NcMwStrokeBrush}" Padding="8,5,4,5" MinHeight="38"
               IsVisible="{Binding ShowPathRow}">
         <DockPanel>
-          <Button x:Name="DriveBox" DockPanel.Dock="Left" Classes="drivebox" Focusable="False" Margin="0,0,8,0" IsVisible="{Binding ShowDriveCombo}"
+          <Button x:Name="DriveBox" DockPanel.Dock="Left" Classes="drivebox" Focusable="False" Margin="0,0,6,0" IsVisible="{Binding ShowDriveCombo}"
                   ToolTip.Tip="Change drive (Alt+F1 / Alt+F2)">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Panel VerticalAlignment="Center">
@@ -90,22 +90,36 @@
               <ListBox x:Name="DriveList" Classes="drivelist" MaxHeight="520" />
             </Border>
           </Popup>
-          <!-- at the end of the row: the hotlist and the folder history (moved here from the path bar, as icons) -->
+          <!-- at the end of the row (the user's template, 2 December 2026): the favorite star, then "\", ".." and the
+               Locations button (favorites, recent and frequent folders); built in code (FilePanelView.Locations.cs) -->
           <StackPanel x:Name="PathEndButtons" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" Margin="6,0,0,0" />
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0" IsVisible="{Binding HasSpace}"
-                      ToolTip.Tip="{Binding FreeSpaceText}">
-            <Border Classes="usage" Classes.low="{Binding SpaceIsLow}" Width="56" Height="5">
-              <Border Width="{Binding UsedFraction, Converter={x:Static icons:DriveUsage.PathWidth}}" />
-            </Border>
-            <TextBlock Classes="freetext" Text="{Binding FreeShortText}" />
-          </StackPanel>
+          <Border DockPanel.Dock="Left" Classes="pathsep" IsVisible="{Binding ShowDriveCombo}" />
           <views:PathBarView x:Name="PathBar" IsVisible="{Binding ShowPathLine}" />
         </DockPanel>
       </Border>
 
       <!-- Status line -->
       <Border DockPanel.Dock="Bottom" Classes="mwstatus" IsVisible="{Binding ShowStatusBar}">
-        <TextBlock Text="{Binding StatusText}" Margin="10,5" TextTrimming="CharacterEllipsis" />
+        <DockPanel>
+          <!-- the disk chip: the drive, how full it is (blue, orange from 80%, red from 90%), the free space; a click lists the drives -->
+          <Button x:Name="DiskChip" DockPanel.Dock="Right" Classes="diskchip" Focusable="False" Margin="0,3,6,3" IsVisible="{Binding HasSpace}">
+            <ToolTip.Tip>
+              <StackPanel>
+                <TextBlock Classes="noloc" Text="{Binding SelectedDrive.DisplayName, FallbackValue=''}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding SpaceTipText}" />
+              </StackPanel>
+            </ToolTip.Tip>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="noloc drive" Text="{Binding SelectedDrive.Name, FallbackValue=''}" />
+              <Border Classes="usage" Classes.low="{Binding SpaceIsLow}" Classes.tight="{Binding SpaceIsTight}" Width="56" Height="5">
+                <Border Width="{Binding UsedFraction, Converter={x:Static icons:DriveUsage.PathWidth}}" />
+              </Border>
+              <TextBlock Classes="freetext" Classes.low="{Binding SpaceIsLow}" Classes.tight="{Binding SpaceIsTight}" Text="{Binding FreeChipText}" />
+              <PathIcon Width="9" Height="9" Data="M2,11 L8,5 L14,11 Z" Opacity="0.55" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <TextBlock Text="{Binding StatusText}" Margin="10,5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        </DockPanel>
       </Border>
 
       <!-- Quick search / quick filter -->

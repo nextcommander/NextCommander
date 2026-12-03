@@ -92,6 +92,7 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://NextCommander/Styles/MenuIcons.axaml" />
         <ResourceInclude Source="avares://NextCommander/Styles/DesignTokens.axaml" />
+        <ResourceInclude Source="avares://NextCommander/Styles/SwitchTheme.axaml" />
       </ResourceDictionary.MergedDictionaries>
 
       <x:Double x:Key="FmPanelFontSize">13</x:Double>

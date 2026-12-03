@@ -43,7 +43,7 @@ public sealed class ShippedPluginsTests
         try
         {
             var root = ((IContainerProvider)disks).GetRoot(VfsPath.Local(file));
-            var error = await Assert.ThrowsAsync<InvalidDataException>(() => disks.ListAsync(root, CancellationToken.None));
+            var error = await Assert.ThrowsAsync<IOException>(() => disks.ListAsync(root, CancellationToken.None));
             Assert.Contains("not a readable virtual disk", error.Message, StringComparison.Ordinal);
         }
         finally

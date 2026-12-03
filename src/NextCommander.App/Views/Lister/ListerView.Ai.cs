@@ -104,9 +104,7 @@ public sealed partial class ListerView
     private async Task<byte[]> ReadAllAsync(VfsEntry entry)
     {
         await using var stream = await _context.Registry.Resolve(entry.Path).OpenReadAsync(entry.Path, CancellationToken.None);
-        using var memory = new MemoryStream();
-        await stream.CopyToAsync(memory);
-        return memory.ToArray();
+        return await Core.Text.LimitedRead.ReadAllAsync(stream, Math.Max(MaxDocumentBytes, Core.Text.LimitedRead.TextLimit), entry.Name);
     }
 
     private static string Language => AiTasks.LanguageName(Core.Localization.Localizer.CurrentLanguage);

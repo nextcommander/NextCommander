@@ -320,11 +320,12 @@
           <MenuItem Header="Carry out the rules now" Command="{Binding RunCommandCommand}" CommandParameter="nc_RunRules" />
           <MenuItem Header="Rules log..." Command="{Binding RunCommandCommand}" CommandParameter="nc_RuleLog" />
         </MenuItem>
+        <!-- Macros... and Record macro, then the user's macros (user's request, 2 December 2026) -->
         <MenuItem x:Name="MacrosMenu" Header="Macros" Tag="nc_Macros">
+          <MenuItem Header="Macros..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Macros" />
           <MenuItem Header="Record macro" ToggleType="CheckBox" IsChecked="{Binding IsRecordingMacro, Mode=OneWay}"
                     Command="{Binding RunCommandCommand}" CommandParameter="nc_RecordMacro" />
           <Separator />
-          <MenuItem Header="Macros..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Macros" />
         </MenuItem>
         <MenuItem x:Name="ScriptsMenu" Header="Scripts" Tag="nc_RunScript">
           <MenuItem Header="Run script..." Command="{Binding RunCommandCommand}" CommandParameter="nc_RunScript" />

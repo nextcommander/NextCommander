@@ -24,14 +24,12 @@ public sealed class PathRowButtonsTests : IDisposable
         FilePanelView View(ViewModels.PanelViewModel panel) => w.GetVisualDescendants().OfType<FilePanelView>().Single(v => ReferenceEquals(v.DataContext, panel));
         var left = View(vm.Left);
 
-        // next to the history, with drawn icons and tooltips
+        // at the end of the row: the star and Locations, a line, "\\" and ".." (the user's request, 3 December 2026)
         var buttons = ((StackPanel)left.ParentButton.Parent!).Children.OfType<Button>().ToList();
-        Assert.Equal(buttons.IndexOf(left.RootButton) + 1, buttons.IndexOf(left.ParentButton));
-        Assert.True(buttons.IndexOf(left.RootButton) > buttons.FindIndex(b => Equals(b.Tag, "nc_DirectoryHistory")));
-        // the icon pack's glyphs made of "\\" and "..", a little smaller than the history's icon
-        var history = buttons.Single(b => Equals(b.Tag, "nc_DirectoryHistory"));
+        Assert.Equal([left.FavoriteButton, left.LocationsButton, left.RootButton, left.ParentButton], buttons);
+        // the icon pack's glyphs made of "\\" and "..", a little smaller than the Locations icon
         Assert.Equal(("path.root", "path.parent"), (left.RootButton.Tag, left.ParentButton.Tag));
-        Assert.True(Assert.IsType<Viewbox>(left.RootButton.Content).Width < ((Viewbox)history.Content!).Width);
+        Assert.True(Assert.IsType<Viewbox>(left.RootButton.Content).Width < ((Viewbox)left.LocationsButton.Content!).Width);
         Assert.IsType<Viewbox>(left.ParentButton.Content);
         if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } dir)
         {

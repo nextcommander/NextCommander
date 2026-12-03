@@ -41,6 +41,12 @@ public sealed class ButtonDefinition
     /// <summary>A user command made by recording a macro (Tools > Macros lists these).</summary>
     public bool IsMacro { get; set; }
 
+    /// <summary>
+    /// A recorded macro's steps ("nc_CdTree sub", "nc_MarkNames a.txt/b,c.txt", "nc_Copy target=..."), run one by one; a
+    /// step's parameter may hold commas. Null: <see cref="Command"/> is the chain (older macros, user commands).
+    /// </summary>
+    public List<string>? Steps { get; set; }
+
     public bool IsSeparator => Command == "-";
 
     public bool IsMenu => Menu is { Count: > 0 };

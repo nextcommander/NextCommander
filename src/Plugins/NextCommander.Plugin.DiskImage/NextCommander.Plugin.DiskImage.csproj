@@ -28,6 +28,8 @@
     <PackageReference Include="LTRData.DiscUtils.Btrfs" />
     <PackageReference Include="LTRData.DiscUtils.HfsPlus" />
     <PackageReference Include="LTRData.DiscUtils.Lvm" />
+    <!-- the application's own (shared, not copied): xz for the LZMA blocks of DMG images (UdifStream) -->
+    <PackageReference Include="SharpCompress" ExcludeAssets="runtime;native" />
   </ItemGroup>
   <!-- the packages the application ships next to the plugin (its NcPluginFiles target asks for them) -->
   <Target Name="NcPluginDependencies" DependsOnTargets="ResolveReferences" Returns="@(_NcPluginDependency)">
