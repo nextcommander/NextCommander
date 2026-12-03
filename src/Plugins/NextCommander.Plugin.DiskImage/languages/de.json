@@ -15,5 +15,6 @@
   "DiskImage.CannotBeRead": "Nicht lesbar",
   "DiskImage.Unreadable": "Das Dateisystem dieser Partition kann nicht gelesen werden (mit BitLocker oder LUKS verschlüsselt, APFS, ReFS oder nicht formatiert).",
   "DiskImage.ReadOnly": "Virtuelle Datenträger werden schreibgeschützt geöffnet: Kopieren Sie die Dateien heraus, um sie zu ändern.",
-  "DiskImage.NotReadable": "{0}: kein lesbarer virtueller Datenträger ({1})"
+  "DiskImage.NotReadable": "{0}: kein lesbarer virtueller Datenträger ({1})",
+  "DiskImage.Compressed": "{0}: mit einem Verfahren komprimiert, das nicht gelesen werden kann ({1}). Öffnen Sie es im Finder oder erstellen Sie im Terminal eine Kopie mit einer anderen Komprimierung: hdiutil convert <Datei> -format UDZO -o <neue Datei>"
 }

@@ -292,8 +292,17 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [-] PC link over a raw USB cable without a network adapter (old "Easy Transfer" cables in their own mode): needs a USB driver of its own; out of scope.
 - [x] The .deb package installs and runs on Ubuntu (17 November 2026). Ubuntu's App Center warns about any .deb that does not come from a repository; `sudo apt install ./NextCommander-....deb` does not. Removing the warning would need an APT repository / PPA, Snap or Flatpak.
 - [x] The .rpm package installed on a real Fedora system: it works (user, 21 November 2026).
-- [ ] Media playback with VLC, DMG packaging and mdfind (Spotlight) should be tried in a real environment.
-- [x] System icons of the user folders (documents, downloads ...): tried on Windows and Linux (icon theme, SVG drawn with Svg.Skia; 14 November 2026); the macOS NSWorkspace icon is right too (user, 1 December 2026). The Trash's icon on macOS was a plain folder (the icon of ~/.Trash); since 18 November 2026 it is AppKit's NSTrashEmpty / NSTrashFull image (user's report; checked on a Mac by the user, 18 November 2026: right).
+- [ ] Media playback with VLC and DMG packaging should be tried in a real environment.
+- [x] mdfind (Spotlight) tried on macOS 27.2 (3 December 2026): the query of `SpotlightIndex` finds what the index has;
+  Spotlight itself had left 3 of 19 .csproj files of a project out (written by builds), so an index search can miss
+  files Spotlight has not indexed (the same holds for Everything / plocate).
+- [x] DMG files in the disk image plugin (user's report, 2 December 2026: opening a DMG ended the program with
+  "Unrecognized run type 2147483656"): DiscUtils 1.0.91 reads raw, zlib, bzip2, LZFSE and ADC blocks but not LZMA
+  (ULMO) nor the zero-fill blocks of type 0 that every uncompressed UDRO image has. `UdifStream` rewrites the block table
+  in memory (type 0 → type 2, LZMA → raw blocks in a virtual region unpacked with SharpCompress' xz when read); every
+  error opening a disk is now an `IOException` that the panel reports (an `InvalidDataException` ended the program
+  too). Tested with images made by hdiutil (UDRO, UDZO, UDBZ, ULFO, ULMO; a file over several blocks).
+- [x] System icons of the user folders (documents, downloads ...): tried on Windows and Linux (icon theme, SVG drawn with Svg.Skia; 14 November 2026); the macOS NSWorkspace icon is right too (user, 1 December 2026; `SystemFolderIconsTests` checks the user folders and both trash images on macOS and writes them with `FM_SCREENSHOT_DIR`, 3 December 2026). The Trash's icon on macOS was a plain folder (the icon of ~/.Trash); since 18 November 2026 it is AppKit's NSTrashEmpty / NSTrashFull image (user's report; checked on a Mac by the user, 18 November 2026: right).
 - [x] "Show admin shares": in the network view (drive box `\`) the SMB shares of the machines are listed (Windows); when on, admin shares such as C$, ADMIN$ too.
 - [x] SMB shares on Linux / macOS: the machine's "SMB" entry in the network view opens the shares with the built-in client.
 - [x] Drive lists refresh by themselves when a USB disk, memory card or phone (as a disk) is plugged in or removed, or a network drive is mapped (`IPlatformService.WatchDrives`, `DriveWatcher`: a cheap signature read every second; Windows: drive letters and media in removable drives, Linux: `/proc/self/mounts` + `/sys/block`, macOS: mount points). A panel on a removed drive goes to the nearest existing folder or home. Tried on Windows (tests) and on Linux with real devices (14 November 2026); to be tried on macOS.

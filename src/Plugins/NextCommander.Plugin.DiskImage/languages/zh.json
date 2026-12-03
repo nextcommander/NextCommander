@@ -15,5 +15,6 @@
   "DiskImage.CannotBeRead": "无法读取",
   "DiskImage.Unreadable": "无法读取此分区的文件系统（已用 BitLocker 或 LUKS 加密、APFS、ReFS 或未格式化）。",
   "DiskImage.ReadOnly": "虚拟磁盘以只读方式打开：请将文件复制出来再修改。",
-  "DiskImage.NotReadable": "{0}：不是可读取的虚拟磁盘（{1}）"
+  "DiskImage.NotReadable": "{0}：不是可读取的虚拟磁盘（{1}）",
+  "DiskImage.Compressed": "{0}：使用无法读取的方法压缩（{1}）。请在访达中打开，或在终端中用其他压缩方式制作副本：hdiutil convert <文件> -format UDZO -o <新文件>"
 }
