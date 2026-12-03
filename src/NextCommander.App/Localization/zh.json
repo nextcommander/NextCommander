@@ -3887,6 +3887,7 @@
   "Command.nc_UnmountImage": "卸载光标处的光盘映像",
   "Command.nc_Unsplit": "活动侧恢复为一个文件面板",
   "MainWindow.PutTheCursorOnAnImage": "请将光标置于本机上的光盘映像 (.iso；在 Windows 上也可以是虚拟磁盘 .vhd / .vhdx)。",
+  "MainWindow.PutTheCursorOnAMountedImage": "请将光标置于本机上的光盘映像 (.iso；在 Windows 上也可以是虚拟磁盘 .vhd / .vhdx)，或打开已装载映像的驱动器。",
   "MainWindow.TheDiscImageIsNotMounted": "光盘映像未装载。",
   "MainWindow.HasNoVolumeWindowsCanRead": "{0} 中没有 Windows 可读取的卷：按 Enter 打开即可查看其文件。",
   "PackDialog.IsoDescription": "CD / DVD 映像（带长文件名的 ISO 9660）：可刻录或作为光盘装载；不压缩；单个文件最大 4 GB。",

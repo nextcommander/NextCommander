@@ -290,6 +290,53 @@ public static class DiskImages
         return null;
     }
 
+    /// <summary>
+    /// The mounted image whose files hold the folder (its drive or a folder inside it), else null: so the image can be
+    /// unmounted from its own drive, where mounting leaves the panel (user's report, 3 December 2026).
+    /// </summary>
+    public static async Task<string?> ImageOfFolderAsync(string folder, CancellationToken cancellationToken)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            if (Path.GetPathRoot(folder) is not { Length: >= 2 } root || root[1] != ':' || !char.IsAsciiLetter(root[0]))
+            {
+                return null;
+            }
+            var (_, output, _) = await PowerShellAsync(
+                $"$v = Get-Volume -DriveLetter {root[0]} -ErrorAction SilentlyContinue; if ($v) {{ ($v | Get-DiskImage -ErrorAction SilentlyContinue).ImagePath }}",
+                cancellationToken).ConfigureAwait(false);
+            return output.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0);
+        }
+        if (OperatingSystem.IsMacOS())
+        {
+            return MacImageOf(folder, (await Run("hdiutil", ["info"], cancellationToken).ConfigureAwait(false)).Output);
+        }
+        return LinuxImageOf(folder);
+    }
+
+    /// <summary>The image of hdiutil info mounted at the folder or above it.</summary>
+    public static string? MacImageOf(string folder, string info) =>
+        MacImages(info).FirstOrDefault(i => i.MountPoint is { } mount && IsInside(folder, mount)).ImagePath;
+
+    /// <summary>The backing file of the loop device mounted (itself or a partition) at the folder or above it.</summary>
+    public static string? LinuxImageOf(string folder)
+    {
+        foreach (var (device, backing) in LinuxLoops())
+        {
+            if (LinuxMountsOf(device).Any(m => IsInside(folder, m.Folder)))
+            {
+                return backing.EndsWith(" (deleted)", StringComparison.Ordinal) ? backing[..^10] : backing;
+            }
+        }
+        return null;
+    }
+
+    private static bool IsInside(string folder, string mount)
+    {
+        var root = mount.TrimEnd('/');
+        return root.Length > 0 && (string.Equals(folder.TrimEnd('/'), root, StringComparison.Ordinal) || folder.StartsWith(root + "/", StringComparison.Ordinal));
+    }
+
     // ---------------------------------------------------------------- the tools' answers (tests feed recorded output)
 
     /// <summary>A drive letter printed by PowerShell ("E") as its root ("E:\").</summary>

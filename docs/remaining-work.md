@@ -324,6 +324,8 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] The .deb package installs and runs on Ubuntu (17 November 2026). Ubuntu's App Center warns about any .deb that does not come from a repository; `sudo apt install ./NextCommander-....deb` does not. Removing the warning would need an APT repository / PPA, Snap or Flatpak.
 - [x] The .rpm package installed on a real Fedora system: it works (user, 21 November 2026).
 - [ ] Media playback with VLC should be tried in a real environment.
+- [x] macOS checked by the user (3 December 2026): the app and its terminal, the application menu, the DMG, Spotlight,
+  the folder and Trash icons, the Samsung phone over MTP, reading .dmg images and the trash in a panel all work.
 - [x] DMG packaging on a Mac (3 December 2026, macOS 27.2, Apple silicon): `publish.ps1 -Rid osx-arm64` made the .app,
   the zip and a UDZO .dmg (NextCommander.app + an Applications link) that passes `hdiutil verify`; the app inside has
   libmtp / libusb from Homebrew's bottles at `@loader_path` and an ad-hoc signature that `codesign --verify --deep
@@ -405,7 +407,10 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Packing into a new .iso (the pack dialog's ISO: ISO 9660 + Joliet with DiscUtils' CDBuilder; files up to 4 GB).
 - [x] Mounting an image through the system (Files > Archive > Mount / Unmount disc image: Windows Mount-DiskImage,
   Linux udisks, macOS hdiutil; `Platform/DiskImages`). Tried on Windows with a real mount (`FM_TEST_MOUNT=1`); the
-  Linux and macOS commands are tested with recorded output, to be tried on those systems.
+  Linux and macOS commands are tested with recorded output, to be tried on Linux. macOS: a real mount with
+  `FM_TEST_MOUNT=1` passes (3 December 2026, macOS 27.2: hdiutil attach, the file read, detached again). Unmount also
+  works from the image's own drive, where mounting leaves the panel (user's report and check, 3 December 2026): the
+  panel goes back to the image file first.
 - [x] Other images DiscUtils reads: VHD / VHDX / VMDK / VDI / DMG as the disk image plugin (read-only, 22 November 2026); Windows mounts .vhd / .vhdx.
 - [x] Disk image plugin and Windows mounting of .vhd / .vhdx (consent dialog, drive letters): tried by the user with
   real disks (28 November 2026): they work. Tested with disks made by DiscUtils too.
