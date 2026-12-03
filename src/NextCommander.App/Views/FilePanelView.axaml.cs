@@ -763,8 +763,35 @@ public partial class FilePanelView : UserControl
         {
             return false;
         }
-        Dispatcher.UIThread.Post(() => _ = vm.RefreshAsync(), DispatcherPriority.Background); // renamed, deleted, new ... by the shell
+        RefreshAfterShell(vm); // renamed, deleted, new ... by the shell
         return true;
+    }
+
+    /// <summary>
+    /// Refreshes the panel after the shell's context menu ran a command: a delete, rename or paste by the shell finishes a
+    /// little after the menu returns (its confirmation / progress window, the change notified late), so one refresh at once
+    /// can still show the old list (user's report, 3 December 2026: deleted files stayed). Refreshed now and a few times
+    /// over the next second.
+    /// </summary>
+    private void RefreshAfterShell(ViewModels.PanelViewModel vm)
+    {
+        // a quick operation without a dialog (rename, paste): refreshed over the next second
+        foreach (var delay in new[] { 0, 250, 600, 1200 })
+        {
+            if (delay == 0)
+            {
+                Dispatcher.UIThread.Post(() => _ = vm.RefreshAsync(), DispatcherPriority.Background);
+            }
+            else
+            {
+                DispatcherTimer.RunOnce(() => _ = vm.RefreshAsync(), TimeSpan.FromMilliseconds(delay), DispatcherPriority.Background);
+            }
+        }
+        // one that opens a window (delete confirmation / progress) finishes when the focus comes back, however long it takes
+        if (TopLevel.GetTopLevel(this)?.DataContext is ViewModels.MainWindowViewModel main)
+        {
+            main.ShellOperationPending = true;
+        }
     }
 
     /// <summary>Right click on a drive button or an entry of the drive box (open or closed): the drive's menu.</summary>
@@ -802,11 +829,8 @@ public partial class FilePanelView : UserControl
             if (vm.Platform.ShowSystemContextMenu(handle.Handle, [path], screen.X, screen.Y, extended: false, icons))
             {
                 // a label changed, a disk ejected or formatted, the Recycle Bin emptied ...
-                Dispatcher.UIThread.Post(() =>
-                {
-                    vm.RefreshDrives();
-                    _ = vm.RefreshAsync();
-                }, DispatcherPriority.Background);
+                Dispatcher.UIThread.Post(vm.RefreshDrives, DispatcherPriority.Background);
+                RefreshAfterShell(vm);
                 return;
             }
         }
