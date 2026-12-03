@@ -446,6 +446,10 @@ public sealed partial class ListerView : UserControl
                     _preview.Text = DocumentPreview.Wrap(body, ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark);
                     _host.Content = _preview;
                 }
+                catch (ObjectDisposedException)
+                {
+                    return; // the Lister was closed (or another file shown) while the document was read
+                }
                 catch (Exception ex) when (ex is InvalidDataException or System.Xml.XmlException or IOException)
                 {
                     ShowInfo(Entry, Core.Localization.Localizer.T("The document could not be read: {0}").Replace("{0}", ex.Message, StringComparison.Ordinal));
