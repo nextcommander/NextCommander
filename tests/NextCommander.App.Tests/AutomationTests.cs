@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using NextCommander.Core.Config;
 using static NextCommander.App.Tests.UiFixture;
 
@@ -132,9 +133,12 @@ public sealed class AutomationTests : IDisposable
         Assert.Same(vm.RightSide, vm.ActiveSide);
         await vm.Right.RefreshAsync();
         vm.Right.CursorItem = vm.Right.Items.First(i => i.FullName == "inner.txt");
+        // the list draws its new rows first: the name is edited in its cell (without a drawn row, Shift+F6 asks in a dialog)
+        await WaitUntilAsync(() => w.RightPanel.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Classes.Contains("cell") && t.Text == "inner.txt"));
+        await SettleAsync(2);
         Press(w, Key.F6, RawInputModifiers.Shift);
         await WaitUntilAsync(() => w.RightPanel.IsRenaming && w.RightPanel.RenameBox is not null);
-        Assert.True(w.RightPanel.IsRenaming, "Shift+F6 did not open the name for editing");
+        Assert.True(w.RightPanel.IsRenaming, $"Shift+F6 did not open the name for editing (cursor {vm.Right.CursorItem?.FullName})");
         w.RightPanel.RenameBox!.Text = "renamed.txt";
         Press(w, Key.Enter);
         await WaitUntilAsync(() => File.Exists(_fx.R("renamed.txt")));
