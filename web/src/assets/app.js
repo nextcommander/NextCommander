@@ -135,17 +135,4 @@
     }, { rootMargin: "-40% 0px -55% 0px" });
     byId.forEach((_, id) => { const section = document.getElementById(id); if (section) spy.observe(section); });
   }
-
-  // the parts appear while scrolling
-  const hidden = document.querySelectorAll(".reveal");
-  if ("IntersectionObserver" in window) {
-    const seen = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) { entry.target.classList.add("in"); seen.unobserve(entry.target); }
-      });
-    }, { rootMargin: "0px 0px -6% 0px" });
-    hidden.forEach((element) => seen.observe(element));
-  } else {
-    hidden.forEach((element) => element.classList.add("in"));
-  }
 })();
