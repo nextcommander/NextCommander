@@ -768,7 +768,7 @@ public partial class FilePanelView : UserControl
             if (mainVm is not null) mainVm.ShellOperationPending = false;
             return false;
         }
-        RefreshAfterShell(vm); // timer refreshes; ShellOperationPending already set above
+        RefreshAfterShell(vm); // immediate + delayed refreshes; ShellOperationPending already set above
         return true;
     }
 
@@ -781,19 +781,16 @@ public partial class FilePanelView : UserControl
     /// </summary>
     private void RefreshAfterShell(ViewModels.PanelViewModel vm)
     {
-        // a quick operation without a dialog (rename, paste): refreshed over the next second
-        foreach (var delay in new[] { 0, 250, 600, 1200 })
+        // Start the refresh now: InvokeCommand completed the shell operation synchronously (the file is gone/renamed
+        // when Show returns), so reading the directory here sees the final state.
+        _ = vm.RefreshAsync();
+        // Extra shots at Normal priority cover the rare case where the shell delegates the operation asynchronously
+        // (a progress dialog closes after Show returns, or an AV scans the destination before the rename commits).
+        foreach (var delay in new[] { 400, 900, 2000 })
         {
-            if (delay == 0)
-            {
-                Dispatcher.UIThread.Post(() => _ = vm.RefreshAsync(), DispatcherPriority.Background);
-            }
-            else
-            {
-                DispatcherTimer.RunOnce(() => _ = vm.RefreshAsync(), TimeSpan.FromMilliseconds(delay), DispatcherPriority.Background);
-            }
+            DispatcherTimer.RunOnce(() => _ = vm.RefreshAsync(), TimeSpan.FromMilliseconds(delay), DispatcherPriority.Normal);
         }
-        // one that opens a window (delete confirmation / progress) finishes when the focus comes back, however long it takes
+        // For long-running shell operations: also refresh when focus returns
         if (TopLevel.GetTopLevel(this)?.DataContext is ViewModels.MainWindowViewModel main)
         {
             main.ShellOperationPending = true;
