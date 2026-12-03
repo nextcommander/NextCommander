@@ -1777,7 +1777,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             : Environment.ExpandEnvironmentVariables(ParameterExpander.Expand(button.StartPath, context).Trim().Trim('"'));
         try
         {
-            if (Directory.Exists(program) && expanded.Length == 0)
+            // (a macOS .app bundle is a folder too, but a program: StartProgram opens it)
+            if (Directory.Exists(program) && expanded.Length == 0 && !(OperatingSystem.IsMacOS() && NextCommander.Platform.MacApplications.IsBundle(program)))
             {
                 await ActivePanel.NavigateAsync(VfsPath.Local(program)); // a folder "button" is a shortcut
             }
@@ -2639,7 +2640,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var command = choice;
         if (choice == "pick")
         {
-            if (await _dialogs.PickOpenFileAsync("Program") is not { } program)
+            if (await _dialogs.PickProgramAsync("Program") is not { } program)
             {
                 return;
             }
@@ -2841,7 +2842,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         };
         Views.Dialogs.SettingsView.SelectedNames = SelectedNamesForIgnoreList;
         Views.Dialogs.SettingsView.ButtonIcon = (button, size) => Controls.ButtonBarControl.CreateIcon(button, size, this);
-        Views.Dialogs.SettingsView.PickProgram = _dialogs.PickOpenFileAsync;
+        Views.Dialogs.SettingsView.PickProgram = _dialogs.PickProgramAsync;
         Views.Dialogs.SettingsView.PluginRoots = [Path.Combine(_store.Directory, "plugins"), Path.Combine(AppContext.BaseDirectory, "plugins")];
         Views.Dialogs.SettingsView.LinkStatus = () => Link?.Status() ?? string.Empty;
         Views.Dialogs.SettingsView.AllowLinkThroughFirewall = async port =>
