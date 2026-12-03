@@ -4841,5 +4841,14 @@
   "MacAppMenu.HideNextCommander": "Masquer NextCommander",
   "MacAppMenu.HideOthers": "Masquer les autres",
   "MacAppMenu.ShowAll": "Tout afficher",
-  "MacAppMenu.QuitNextCommander": "Quitter NextCommander"
+  "MacAppMenu.QuitNextCommander": "Quitter NextCommander",
+  "AppPicker.ChooseApplication": "Choisir une application",
+  "AppPicker.SearchApplications": "Rechercher des applications...",
+  "AppPicker.Applications": "Applications",
+  "AppPicker.Utilities": "Utilitaires",
+  "AppPicker.Navigate": "naviguer",
+  "AppPicker.Choose": "choisir",
+  "AppPicker.NoMatch": "Aucune application ne correspond à \"{0}\"",
+  "AppPicker.TryAnother": "Essayez un autre nom ou utilisez Parcourir...",
+  "AppPicker.AnyProgram": "N'importe quel programme ou script du disque"
 }

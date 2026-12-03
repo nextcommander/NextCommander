@@ -4841,5 +4841,14 @@
   "MacAppMenu.HideNextCommander": "隐藏 NextCommander",
   "MacAppMenu.HideOthers": "隐藏其他",
   "MacAppMenu.ShowAll": "全部显示",
-  "MacAppMenu.QuitNextCommander": "退出 NextCommander"
+  "MacAppMenu.QuitNextCommander": "退出 NextCommander",
+  "AppPicker.ChooseApplication": "选择应用程序",
+  "AppPicker.SearchApplications": "搜索应用程序...",
+  "AppPicker.Applications": "应用程序",
+  "AppPicker.Utilities": "实用工具",
+  "AppPicker.Navigate": "移动",
+  "AppPicker.Choose": "选择",
+  "AppPicker.NoMatch": "没有与“{0}”匹配的应用程序",
+  "AppPicker.TryAnother": "请尝试其他名称，或使用“浏览...”",
+  "AppPicker.AnyProgram": "磁盘上的任意程序或脚本"
 }

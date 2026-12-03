@@ -4841,5 +4841,14 @@
   "MacAppMenu.HideNextCommander": "NextCommander'ı Gizle",
   "MacAppMenu.HideOthers": "Diğerlerini Gizle",
   "MacAppMenu.ShowAll": "Tümünü Göster",
-  "MacAppMenu.QuitNextCommander": "NextCommander'dan Çık"
+  "MacAppMenu.QuitNextCommander": "NextCommander'dan Çık",
+  "AppPicker.ChooseApplication": "Uygulama seçin",
+  "AppPicker.SearchApplications": "Uygulamalarda ara...",
+  "AppPicker.Applications": "Uygulamalar",
+  "AppPicker.Utilities": "İzlenceler",
+  "AppPicker.Navigate": "gezin",
+  "AppPicker.Choose": "seç",
+  "AppPicker.NoMatch": "\"{0}\" ile eşleşen uygulama yok",
+  "AppPicker.TryAnother": "Başka bir ad deneyin ya da Gözat... ile seçin",
+  "AppPicker.AnyProgram": "Diskteki herhangi bir program ya da betik"
 }

@@ -114,8 +114,8 @@ public sealed class DialogService : IDialogService
     }
 
     /// <summary>
-    /// macOS: the applications in a list (the system's dialog does not hand back an .app bundle; user's report,
-    /// 3 December 2026), with Browse... for any other file; elsewhere the file dialog.
+    /// macOS: the applications in <see cref="Views.Dialogs.AppPickerDialog"/> (the system's dialog does not hand back an
+    /// .app bundle; user's report and template, 3 December 2026), with Browse... for any other file; elsewhere the file dialog.
     /// </summary>
     public async Task<string?> PickProgramAsync(string title)
     {
@@ -124,19 +124,14 @@ public sealed class DialogService : IDialogService
             return await PickOpenFileAsync(title);
         }
         var apps = await Task.Run(() => NextCommander.Platform.MacApplications.List(NextCommander.Platform.MacApplications.Folders));
-        var browse = new QuickListItem("Browse...", null, null);
-        var items = new List<QuickListItem> { browse };
-        items.AddRange(apps.Select(app => new QuickListItem(Path.GetFileNameWithoutExtension(app), Path.GetDirectoryName(app), app)));
-        var chosen = await ShowQuickListAsync(title, items);
-        if (chosen is null)
+        var dialog = new Views.Dialogs.AppPickerDialog(apps);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result switch
         {
-            return null;
-        }
-        if (chosen.Item.Value is string path)
-        {
-            return path;
-        }
-        return await PickOpenFileAsync(title) is { } file ? NextCommander.Platform.MacApplications.BundleOf(file) : null;
+            null => null,
+            Views.Dialogs.AppPickerDialog.Browse => await PickOpenFileAsync(title) is { } file ? NextCommander.Platform.MacApplications.BundleOf(file) : null,
+            var path => path,
+        };
     }
 
     public async Task<ConflictResponse> AskConflictAsync(ConflictRequest request)
