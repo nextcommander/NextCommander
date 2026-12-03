@@ -246,6 +246,11 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   App `CompareModesTests`.
 
 ## Other
+- [x] After a delete / rename / paste from Explorer's own right-click menu the panel still showed the old files (user's
+  report, 3 December 2026): the shell finishes the operation after the menu returns, and a delete waits on a confirmation
+  window that takes the focus. The panel refreshes now and over the next second (quick operations), and again when the
+  window gets the focus back, however long the shell's window stays open (`FilePanelView.RefreshAfterShell` +
+  `MainWindowViewModel.ShellOperationPending`, consumed in `OnWindowActivatedAsync`).
 - [x] Emptying the Recycle Bin got NextCommander quarantined by Trend Micro ("Unauthorized file encryption", user's report,
   3 December 2026): its ransomware guard took the program deleting thousands of files itself for one. Windows'
   PowerShell empties it now (`Clear-RecycleBin`, `WindowsRecycleBin.EmptyCommand`), the shell call in this process only

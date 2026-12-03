@@ -732,12 +732,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public Task<bool> ConfirmExitAsync() =>
         _settings.ConfirmExit ? _dialogs.ConfirmAsync("NextCommander", "Close NextCommander?", "Close") : Task.FromResult(true);
 
+    /// <summary>
+    /// A shell operation (Explorer's context menu) was started and its confirmation / progress window may still be open;
+    /// the panels are refreshed when the focus comes back, however long it takes (user's report, 3 December 2026: deleting
+    /// through Explorer's menu left the deleted files in the list, because the timed refresh ran before the dialog closed).
+    /// </summary>
+    public bool ShellOperationPending { get; set; }
+
     /// <summary>Configuration > Refresh: the main window got the focus.</summary>
     public async Task OnWindowActivatedAsync()
     {
         PanelViewModel.InBackground = false;
-        if (_settings.RefreshOnWindowActivate)
+        if (_settings.RefreshOnWindowActivate || ShellOperationPending)
         {
+            ShellOperationPending = false;
             await Left.RefreshAsync();
             await Right.RefreshAsync();
             return;
