@@ -3037,6 +3037,7 @@
   "ListerView.SearchTheWeb": "Rechercher sur le web",
   "ListerView.SummarizeAI": "Résumer (IA)",
   "ListerView.TheDocumentIsTooLarge": "Le document est trop volumineux pour être lu pour l'IA.",
+  "ListerView.TheDocumentIsTooLargeForThePreview": "Le document est trop volumineux pour l'aperçu.",
   "ListerView.ThisFileHasNoText": "Ce fichier n'a pas de texte à envoyer (il ressemble à des données binaires).",
   "ListerView.TranslateAI": "Traduire (IA)",
   "ListerView.Translation": "Traduction",
@@ -4833,5 +4834,6 @@
   "AiEditPreviewDialog.AIProposal": "Proposition de l'IA",
   "AiEditPreviewDialog.Proposed": "Proposé",
   "PanelViewModel.Free": "{0} libres",
-  "PanelViewModel.UsedOfFull": "{0} utilisés sur {1} · {2} % plein"
+  "PanelViewModel.UsedOfFull": "{0} utilisés sur {1} · {2} % plein",
+  "LimitedRead.TooLarge": "{0} est trop volumineux pour cela (plus de {1} Mo)."
 }

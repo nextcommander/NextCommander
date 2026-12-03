@@ -25,6 +25,16 @@ public sealed class WindowsShellIconService : IFileIconService, IDisposable
     };
 
     private readonly ConcurrentDictionary<string, Bitmap?> _cache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The icons kept of single files (programs, shortcuts, with overlay icons every file): at most this many, the oldest
+    /// dropped first; the icons of extensions and folders are few and stay (memory audit, 3 December 2026: walking through
+    /// big folders kept every file's icon for good).
+    /// </summary>
+    internal const int MaxFileIcons = 4000;
+
+    /// <summary>The keys of single files' icons in the order they were made (the worker's own; the oldest first).</summary>
+    private readonly Queue<string> _fileKeys = new();
     private readonly ConcurrentDictionary<string, List<FileItemViewModel>> _pending = new(StringComparer.OrdinalIgnoreCase);
     private readonly BlockingCollection<(string Key, string Path, bool UseAttributes, bool IsDirectory, bool CustomFolder)> _queue = new();
     private readonly Thread _worker;
@@ -107,6 +117,12 @@ public sealed class WindowsShellIconService : IFileIconService, IDisposable
 
     public void Dispose() => _queue.CompleteAdding();
 
+    /// <summary>A single file's or folder's own icon (a path), not an extension's or the folder icon.</summary>
+    private static bool IsFileKey(string key) => key.Length > 0 && key[0] != '.' && key != "<dir>";
+
+    /// <summary>How many icons are kept (tests).</summary>
+    internal int CachedCount => _cache.Count;
+
     private void Work()
     {
         foreach (var (key, path, useAttributes, isDirectory, customFolder) in _queue.GetConsumingEnumerable())
@@ -133,6 +149,14 @@ public sealed class WindowsShellIconService : IFileIconService, IDisposable
                 Log.Debug(ex, "Icon load failed for {Path}", path);
             }
             _cache[key] = bitmap;
+            if (IsFileKey(key))
+            {
+                _fileKeys.Enqueue(key);
+                while (_fileKeys.Count > MaxFileIcons && _fileKeys.TryDequeue(out var oldest))
+                {
+                    _cache.TryRemove(oldest, out _); // a list still showing it keeps its bitmap
+                }
+            }
             if (_pending.TryRemove(key, out var items))
             {
                 FileItemViewModel[] targets;

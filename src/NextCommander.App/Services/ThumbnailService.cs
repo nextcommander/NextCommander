@@ -212,12 +212,11 @@ public sealed class ThumbnailService : IDisposable
         var provider = _registry.Resolve(entry.Path);
         await using var source = await provider.OpenReadAsync(entry.Path, ct).ConfigureAwait(false);
         Stream stream = source;
-        MemoryStream? copy = null;
+        Stream? copy = null;
         if (!source.CanSeek)
         {
-            copy = new MemoryStream();
-            await source.CopyToAsync(copy, ct).ConfigureAwait(false);
-            copy.Position = 0;
+            // a picture in an archive or on a server: a copy that can seek, a big one in a temp file
+            copy = await Core.Text.SpooledCopy.CopyAsync(source, ct).ConfigureAwait(false);
             stream = copy;
         }
         try

@@ -3037,6 +3037,7 @@
   "ListerView.SearchTheWeb": "在网上搜索",
   "ListerView.SummarizeAI": "总结（AI）",
   "ListerView.TheDocumentIsTooLarge": "文档太大，无法为 AI 读取。",
+  "ListerView.TheDocumentIsTooLargeForThePreview": "文档太大，无法预览。",
   "ListerView.ThisFileHasNoText": "此文件没有可发送的文本（看起来是二进制数据）。",
   "ListerView.TranslateAI": "翻译（AI）",
   "ListerView.Translation": "翻译",
@@ -4833,5 +4834,6 @@
   "AiEditPreviewDialog.AIProposal": "AI 建议",
   "AiEditPreviewDialog.Proposed": "建议的",
   "PanelViewModel.Free": "{0} 可用",
-  "PanelViewModel.UsedOfFull": "已用 {0}，共 {1} · {2}% 已满"
+  "PanelViewModel.UsedOfFull": "已用 {0}，共 {1} · {2}% 已满",
+  "LimitedRead.TooLarge": "{0} 太大，无法处理（超过 {1} MB）。"
 }

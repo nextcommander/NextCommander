@@ -67,6 +67,9 @@ public sealed partial class ListerView : UserControl
 
     /// <summary>The most bytes of a PDF read for the preview.</summary>
     private const long MaxPdfBytes = 1L << 30;
+
+    /// <summary>The biggest Office document shown as a preview (read whole into memory; memory audit, 3 December 2026).</summary>
+    private const long MaxOfficeBytes = 256L << 20;
     private string? _pluginStatus;
     private MediaView? _mediaView;
     private readonly ContentControl _host;
@@ -436,9 +439,13 @@ public sealed partial class ListerView : UserControl
                 var length = source.Length;
                 try
                 {
+                    if (length > MaxOfficeBytes)
+                    {
+                        throw new IOException(Core.Localization.Localizer.T("The document is too large for the preview."));
+                    }
                     var body = await Task.Run(() =>
                     {
-                        using var stream = new MemoryStream(source.ReadBytes(0, (int)Math.Min(length, int.MaxValue)), writable: false);
+                        using var stream = new MemoryStream(source.ReadBytes(0, (int)length), writable: false);
                         return Core.Documents.OfficeHtml.ToHtml(extension, stream);
                     }, cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
@@ -540,7 +547,15 @@ public sealed partial class ListerView : UserControl
                     var folder = Path.Combine(Core.Documents.LibreOffice.CacheFolder, "sources", Guid.NewGuid().ToString("N")[..12]);
                     Directory.CreateDirectory(folder);
                     var copy = Path.Combine(folder, entry.Name);
-                    File.WriteAllBytes(copy, source.ReadBytes(0, (int)Math.Min(source.Length, int.MaxValue)));
+                    // piece by piece, not the whole file in memory at once
+                    using var output = File.Create(copy);
+                    var buffer = new byte[1 << 20];
+                    for (long offset = 0; offset < source.Length; offset += buffer.Length)
+                    {
+                        var count = (int)Math.Min(buffer.Length, source.Length - offset);
+                        source.ReadFully(offset, buffer.AsSpan(0, count));
+                        output.Write(buffer, 0, count);
+                    }
                     return copy;
                 }, cancellationToken);
                 var pdf = await Core.Documents.LibreOffice.ToPdfAsync(file, TimeSpan.FromMinutes(2), cancellationToken);

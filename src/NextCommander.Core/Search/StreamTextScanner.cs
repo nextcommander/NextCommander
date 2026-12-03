@@ -69,12 +69,11 @@ public static class StreamTextScanner
         CancellationToken cancellationToken)
     {
         Stream seekable = stream;
-        MemoryStream? copy = null;
+        Stream? copy = null;
         if (!stream.CanSeek && encodings.Count > 1)
         {
-            copy = new MemoryStream();
-            await stream.CopyToAsync(copy, cancellationToken).ConfigureAwait(false);
-            copy.Position = 0;
+            // read again for each encoding: a copy that can seek, a big one in a temp file (not all in memory)
+            copy = await Text.SpooledCopy.CopyAsync(stream, cancellationToken).ConfigureAwait(false);
             seekable = copy;
         }
         try

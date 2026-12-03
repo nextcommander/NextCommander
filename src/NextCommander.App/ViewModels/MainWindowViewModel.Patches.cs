@@ -156,9 +156,7 @@ public partial class MainWindowViewModel
     private async Task<TextContent> ReadTextAsync(VfsPath path)
     {
         await using var stream = await _registry.Resolve(path).OpenReadAsync(path, CancellationToken.None);
-        using var memory = new MemoryStream();
-        await stream.CopyToAsync(memory);
-        return TextContent.Read(memory.ToArray());
+        return TextContent.Read(await Core.Text.LimitedRead.ReadAllAsync(stream, Core.Text.LimitedRead.TextLimit, path.Name));
     }
 
     /// <summary>A file's result beside its text now (the compare window; the right side is a copy in the temp folder).</summary>
