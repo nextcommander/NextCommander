@@ -13,8 +13,8 @@ using NextCommander.Core.Localization;
 namespace NextCommander.App.Views;
 
 /// <summary>
-/// The end of the path row (the user's template, 2 December 2026): "\" (root), ".." (parent), a line, the favorite star
-/// (the folder into the hotlist or out of it) and the Locations button, an icon that opens one list of the favorites,
+/// The end of the path row (the user's template, 2 December 2026; the order of 3 December 2026): the favorite star (the
+/// folder into the hotlist or out of it) and the Locations button, a line, then "\" (root) and ".." (parent); Locations an icon that opens one list of the favorites,
 /// the folders the panel was in lately and the most frequently used ones: tabs, a filter, ↑ / ↓ and Enter, Tab to the
 /// next tab, Esc closes. It takes the place of the hotlist and history buttons; Ctrl+D (the hotlist menu) and Alt+↓
 /// (the history window) stay.
@@ -75,11 +75,8 @@ public partial class FilePanelView
             }
         };
         var separator = new Border { Classes = { "pathsep" }, Margin = new Thickness(4, 0) };
-        // the root ("\") and the parent ("..") of the folder shown (user's request, 29 November 2026)
-        PathEndButtons.Children.Add(PathJumpButton("RootButton", "Root folder (Ctrl+Backspace)", "path.root", panel => panel.GoToRootAsync()));
-        PathEndButtons.Children.Add(PathJumpButton("ParentButton", "Parent folder (Ctrl+PageUp)", "path.parent", panel => panel.GoUpAsync()));
-        // then a line, the star and Locations (the user's request, 2 December 2026)
-        PathEndButtons.Children.Add(separator);
+        // the star and Locations, a line, then the root ("\") and the parent ("..") of the folder shown (user's
+        // request, 3 December 2026)
         PathEndButtons.Children.Add(_favoriteButton);
         _locationsButton = new Button { Name = "LocationsButton", Tag = "path.locations", Focusable = false, Classes = { "pathbtn", "pathend" } };
         ToolTip.SetTip(_locationsButton, "Favorites, recent and frequent folders");
@@ -97,7 +94,10 @@ public partial class FilePanelView
             }
         };
         PathEndButtons.Children.Add(_locationsButton);
-        PathEndButtons.Children.Add(_locations = BuildLocations());
+        PathEndButtons.Children.Add(separator);
+        PathEndButtons.Children.Add(PathJumpButton("RootButton", "Root folder (Ctrl+Backspace)", "path.root", panel => panel.GoToRootAsync()));
+        PathEndButtons.Children.Add(PathJumpButton("ParentButton", "Parent folder (Ctrl+PageUp)", "path.parent", panel => panel.GoUpAsync()));
+        PathEndButtons.Children.Add(_locations = BuildLocations()); // last: the row's spacing after it keeps ".." under the new tab button
         // the star and Locations follow the setting of the hotlist / history buttons
         foreach (var control in new Control[] { separator, _favoriteButton, _locationsButton })
         {
