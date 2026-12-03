@@ -101,7 +101,7 @@ public sealed class PathLocationsTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task The_locations_button_stands_under_the_new_tab_button()
+    public async Task The_last_button_of_the_row_stands_under_the_new_tab_button()
     {
         var (w, vm) = await _fx.OpenAsync();
         vm.Settings.AlwaysShowTabs = true;
@@ -111,7 +111,7 @@ public sealed class PathLocationsTests : IDisposable
         var plus = w.GetVisualDescendants().OfType<Button>().First(b => b.Name == "NewTabButton" && b.IsEffectivelyVisible
             && ReferenceEquals(b.FindAncestorOfType<FilePanelView>(), left));
         double Center(Button b) => b.PointToScreen(new Avalonia.Point(b.Bounds.Width / 2, 0)).X;
-        Assert.True(Math.Abs(Center(plus) - Center(left.LocationsButton)) < 0.6, $"+ at {Center(plus)}, Locations at {Center(left.LocationsButton)}");
+        Assert.True(Math.Abs(Center(plus) - Center(left.ParentButton)) < 0.6, $"+ at {Center(plus)}, .. at {Center(left.ParentButton)}");
     }
 
     [AvaloniaFact]
