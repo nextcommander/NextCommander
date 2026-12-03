@@ -4835,5 +4835,10 @@
   "AiEditPreviewDialog.Proposed": "Proposé",
   "PanelViewModel.Free": "{0} libres",
   "PanelViewModel.UsedOfFull": "{0} utilisés sur {1} · {2} % plein",
-  "LimitedRead.TooLarge": "{0} est trop volumineux pour cela (plus de {1} Mo)."
+  "LimitedRead.TooLarge": "{0} est trop volumineux pour cela (plus de {1} Mo).",
+  "MacAppMenu.Services": "Services",
+  "MacAppMenu.HideNextCommander": "Masquer NextCommander",
+  "MacAppMenu.HideOthers": "Masquer les autres",
+  "MacAppMenu.ShowAll": "Tout afficher",
+  "MacAppMenu.QuitNextCommander": "Quitter NextCommander"
 }

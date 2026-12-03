@@ -4835,5 +4835,10 @@
   "AiEditPreviewDialog.Proposed": "Önerilen",
   "PanelViewModel.Free": "{0} boş",
   "PanelViewModel.UsedOfFull": "{0} / {1} kullanılıyor · %{2} dolu",
-  "LimitedRead.TooLarge": "{0} bunun için çok büyük ({1} MB'tan fazla)."
+  "LimitedRead.TooLarge": "{0} bunun için çok büyük ({1} MB'tan fazla).",
+  "MacAppMenu.Services": "Servisler",
+  "MacAppMenu.HideNextCommander": "NextCommander'ı Gizle",
+  "MacAppMenu.HideOthers": "Diğerlerini Gizle",
+  "MacAppMenu.ShowAll": "Tümünü Göster",
+  "MacAppMenu.QuitNextCommander": "NextCommander'dan Çık"
 }
