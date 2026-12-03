@@ -759,19 +759,25 @@ public partial class FilePanelView : UserControl
             extras.Add(new(Core.Localization.Localizer.T("Mount disc image"), "nc_MountImage", () => _ = RunAsync("nc_MountImage")));
             extras.Add(new(Core.Localization.Localizer.T("Unmount disc image"), "nc_UnmountImage", () => _ = RunAsync("nc_UnmountImage")));
         }
+        // Set ShellOperationPending BEFORE the blocking call: the shell's confirmation dialog closes
+        // and fires Activated while InvokeCommand is still running — before RefreshAfterShell can set it.
+        var mainVm = TopLevel.GetTopLevel(this)?.DataContext as ViewModels.MainWindowViewModel;
+        if (mainVm is not null) mainVm.ShellOperationPending = true;
         if (!vm.Platform.ShowSystemContextMenu(handle.Handle, paths, screen.X, screen.Y, extended: false, icons, extras))
         {
+            if (mainVm is not null) mainVm.ShellOperationPending = false;
             return false;
         }
-        RefreshAfterShell(vm); // renamed, deleted, new ... by the shell
+        RefreshAfterShell(vm); // timer refreshes; ShellOperationPending already set above
         return true;
     }
 
     /// <summary>
-    /// Refreshes the panel after the shell's context menu ran a command: a delete, rename or paste by the shell finishes a
-    /// little after the menu returns (its confirmation / progress window, the change notified late), so one refresh at once
-    /// can still show the old list (user's report, 3 December 2026: deleted files stayed). Refreshed now and a few times
-    /// over the next second.
+    /// Refreshes the panel after the shell's context menu ran a command. A delete, rename or paste by the shell may finish
+    /// after the menu returns (confirmation / progress window, change notified late), so one refresh at once can still show
+    /// the old list (user's report, 3 December 2026). Callers set ShellOperationPending before the blocking shell call so
+    /// that the Activated event — which fires when the shell's dialog closes, while InvokeCommand is still running — already
+    /// sees the flag and schedules a refresh continuation that runs after InvokeCommand returns.
     /// </summary>
     private void RefreshAfterShell(ViewModels.PanelViewModel vm)
     {
@@ -826,6 +832,8 @@ public partial class FilePanelView : UserControl
             && TopLevel.GetTopLevel(this)?.TryGetPlatformHandle() is { HandleDescriptor: "HWND" } handle)
         {
             var icons = vm.Settings.ShowMenuIcons ? Services.ShellMenuIcons.ForScale(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1) : null;
+            var driveMainVm = TopLevel.GetTopLevel(this)?.DataContext as ViewModels.MainWindowViewModel;
+            if (driveMainVm is not null) driveMainVm.ShellOperationPending = true;
             if (vm.Platform.ShowSystemContextMenu(handle.Handle, [path], screen.X, screen.Y, extended: false, icons))
             {
                 // a label changed, a disk ejected or formatted, the Recycle Bin emptied ...
@@ -833,6 +841,7 @@ public partial class FilePanelView : UserControl
                 RefreshAfterShell(vm);
                 return;
             }
+            if (driveMainVm is not null) driveMainVm.ShellOperationPending = false;
         }
         var menu = new ContextMenu();
         void Add(string header, string command, Action run)
