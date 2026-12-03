@@ -3037,6 +3037,7 @@
   "ListerView.SearchTheWeb": "Web'de ara",
   "ListerView.SummarizeAI": "Özetle (yapay zekâ)",
   "ListerView.TheDocumentIsTooLarge": "Belge yapay zekâ için okunamayacak kadar büyük.",
+  "ListerView.TheDocumentIsTooLargeForThePreview": "Belge önizleme için çok büyük.",
   "ListerView.ThisFileHasNoText": "Bu dosyada gönderilecek metin yok (ikili veri gibi görünüyor).",
   "ListerView.TranslateAI": "Çevir (yapay zekâ)",
   "ListerView.Translation": "Çeviri",
@@ -4833,5 +4834,6 @@
   "AiEditPreviewDialog.AIProposal": "AI önerisi",
   "AiEditPreviewDialog.Proposed": "Önerilen",
   "PanelViewModel.Free": "{0} boş",
-  "PanelViewModel.UsedOfFull": "{0} / {1} kullanılıyor · %{2} dolu"
+  "PanelViewModel.UsedOfFull": "{0} / {1} kullanılıyor · %{2} dolu",
+  "LimitedRead.TooLarge": "{0} bunun için çok büyük ({1} MB'tan fazla)."
 }

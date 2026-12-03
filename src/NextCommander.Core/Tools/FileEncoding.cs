@@ -137,6 +137,9 @@ public static class FileEncoding
 /// <summary>Encodes or decodes files (in memory: attachments are small) next to the target folder.</summary>
 public sealed class EncodeJob : FileJob
 {
+    /// <summary>The biggest file encoded or decoded (in memory, several times over).</summary>
+    public const long MaxBytes = 256L * 1024 * 1024;
+
     private readonly ProviderRegistry _registry;
     private readonly IReadOnlyList<VfsEntry> _files;
     private readonly VfsPath _target;
@@ -165,10 +168,9 @@ public sealed class EncodeJob : FileJob
             {
                 byte[] input;
                 await using (var stream = await _registry.Resolve(file.Path).OpenReadAsync(file.Path, ct).ConfigureAwait(false))
-                using (var ms = new MemoryStream())
                 {
-                    await stream.CopyToAsync(ms, ct).ConfigureAwait(false);
-                    input = ms.ToArray();
+                    // encoded whole in memory (several times the file): a limit instead of running out of memory
+                    input = await Text.LimitedRead.ReadAllAsync(stream, MaxBytes, file.Name, ct).ConfigureAwait(false);
                 }
                 string name;
                 byte[] output;

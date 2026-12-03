@@ -3037,6 +3037,7 @@
   "ListerView.SearchTheWeb": "Im Web suchen",
   "ListerView.SummarizeAI": "Zusammenfassen (KI)",
   "ListerView.TheDocumentIsTooLarge": "Das Dokument ist zu groß, um es für die KI zu lesen.",
+  "ListerView.TheDocumentIsTooLargeForThePreview": "Das Dokument ist für die Vorschau zu groß.",
   "ListerView.ThisFileHasNoText": "Diese Datei hat keinen Text zum Senden (sie sieht nach Binärdaten aus).",
   "ListerView.TranslateAI": "Übersetzen (KI)",
   "ListerView.Translation": "Übersetzung",
@@ -4833,5 +4834,6 @@
   "AiEditPreviewDialog.AIProposal": "KI-Vorschlag",
   "AiEditPreviewDialog.Proposed": "Vorgeschlagen",
   "PanelViewModel.Free": "{0} frei",
-  "PanelViewModel.UsedOfFull": "{0} von {1} belegt · {2} % voll"
+  "PanelViewModel.UsedOfFull": "{0} von {1} belegt · {2} % voll",
+  "LimitedRead.TooLarge": "{0} ist dafür zu groß (mehr als {1} MB)."
 }

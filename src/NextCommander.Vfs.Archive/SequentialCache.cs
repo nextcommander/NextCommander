@@ -85,9 +85,11 @@ internal sealed class SequentialCache(Func<(IReader Reader, IDisposable Owner)> 
 
     private void Store(string key, long size)
     {
-        if (size <= SmallEntry)
+        // an entry of unknown size (0: some formats say nothing before it is decoded) goes to a file: in memory it
+        // could be any size (memory audit, 3 December 2026)
+        if (size is > 0 and <= SmallEntry)
         {
-            using var buffer = new MemoryStream(size > 0 ? (int)size : 4096);
+            using var buffer = new MemoryStream((int)size);
             _reader!.WriteEntryTo(buffer);
             var bytes = buffer.ToArray();
             if (bytes.LongLength <= SmallEntry)

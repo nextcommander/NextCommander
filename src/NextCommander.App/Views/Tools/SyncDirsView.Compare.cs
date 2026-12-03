@@ -227,13 +227,15 @@ public sealed partial class SyncDirsView
         return patch.ToString();
     }
 
-    /// <summary>A file's text; null for a binary file.</summary>
+    /// <summary>A file's text; null for a binary file, or one too big to be put into a patch.</summary>
     private async Task<Core.Compare.TextContent?> ReadTextAsync(VfsEntry entry)
     {
+        if (entry.Size > Core.Text.LimitedRead.TextLimit)
+        {
+            return null; // like a binary file: named, its lines left out (it was read whole before: memory audit, 3 December 2026)
+        }
         await using var stream = await _context.Registry.Resolve(entry.Path).OpenReadAsync(entry.Path, CancellationToken.None);
-        using var memory = new MemoryStream();
-        await stream.CopyToAsync(memory);
-        var data = memory.ToArray();
+        var data = await Core.Text.LimitedRead.ReadAllAsync(stream, Core.Text.LimitedRead.TextLimit, entry.Name);
         return Core.Text.EncodingDetector.LooksBinary(data.AsSpan(0, Math.Min(data.Length, 8192))) ? null : Core.Compare.TextContent.Read(data);
     }
 

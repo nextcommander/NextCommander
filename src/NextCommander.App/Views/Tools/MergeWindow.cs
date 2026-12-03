@@ -430,9 +430,7 @@ public sealed class MergeWindow : Window
     private async Task<TextContent> ReadAsync(VfsEntry entry)
     {
         await using var stream = await _context.Registry.Resolve(entry.Path).OpenReadAsync(entry.Path, CancellationToken.None);
-        using var memory = new MemoryStream();
-        await stream.CopyToAsync(memory);
-        return TextContent.Read(memory.ToArray());
+        return TextContent.Read(await Core.Text.LimitedRead.ReadAllAsync(stream, Core.Text.LimitedRead.TextLimit, entry.Name));
     }
 
     private async Task LoadAsync()

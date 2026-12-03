@@ -246,6 +246,17 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   App `CompareModesTests`.
 
 ## Other
+- [x] Memory audit (user's request, 3 December 2026), places that could fill the memory: the Windows icons of single
+  files (programs, shortcuts, every file with overlay icons) were kept for good (now at most 4,000, the oldest dropped:
+  `WindowsShellIconService.MaxFileIcons`); a content search in a file of an archive or a server copied the whole file
+  into memory to read it once per encoding, and so did a thumbnail of such a picture (now `Core/Text/SpooledCopy`:
+  16 MB in memory, the rest in a temp file deleted on close); merge, patches, the folder compare's patch export, the
+  AI's document reading and encode / decode read whole files without a limit (now `Core/Text/LimitedRead`: 64 MB for
+  texts, 256 MB to encode, a message instead); the Lister's Office preview read any size (256 MB now) and a file sent to
+  LibreOffice from a server or archive whole (now piece by piece); an archive entry of unknown size was kept in memory
+  (now a temp file). Checked and bounded already: the thumbnail cache (600), undo (30), finished jobs (100), the
+  terminal's scrollback and the line console (400,000 characters), the archive cache (128 MB), the viewers plugin's
+  reads, the windows' timers and static events (stopped / left when they close).
 - [x] A big Excel workbook in the Lister's Preview took 13 GB and the program stopped answering (user's report, 3 December
   2026): `OfficeHtml` loaded every sheet and the shared strings whole as XML, then showed 500 rows. The sheets are read as
   streams up to the rows shown and only the shared strings those cells use (`ReadSheetCells`, `SharedStrings`; a test
