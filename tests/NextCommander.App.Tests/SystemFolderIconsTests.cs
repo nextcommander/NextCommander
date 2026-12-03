@@ -47,6 +47,42 @@ public sealed class SystemFolderIconsTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void MacOS_gives_the_user_folders_and_the_trash_their_icons()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+        var shots = Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR");
+        foreach (var folder in Enum.GetValues<UserFolder>())
+        {
+            var path = KnownFolders.PathOf(folder);
+            if (!Directory.Exists(path))
+            {
+                continue;
+            }
+            var icon = SystemFolderIcons.Icon(folder);
+            Assert.NotNull(icon);
+            Assert.True(icon.PixelSize.Width >= 16, $"{folder}: {icon.PixelSize}");
+            if (shots is { Length: > 0 })
+            {
+                Directory.CreateDirectory(shots);
+                icon.SavePng(Path.Combine(shots, $"mac-folder-{folder}.png"));
+            }
+        }
+        // AppKit's trash images (the drive box's trash entry)
+        foreach (var name in new[] { "NSTrashEmpty", "NSTrashFull" })
+        {
+            var trash = SystemFolderIcons.MacNamedIcon(name);
+            Assert.NotNull(trash);
+            if (shots is { Length: > 0 })
+            {
+                trash.SavePng(Path.Combine(shots, $"mac-{name}.png"));
+            }
+        }
+    }
+
+    [AvaloniaFact]
     public void An_svg_icon_of_an_icon_theme_is_drawn_at_the_wanted_size()
     {
         var file = Path.Combine(_dir, "folder-download.svg");

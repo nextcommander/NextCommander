@@ -159,29 +159,55 @@ internal sealed class VirtualDiskImage : IDisposable
         }
     }
 
-    /// <summary>Opens a disk file read-only (a differencing disk finds its parent next to it).</summary>
+    /// <summary>
+    /// Opens a disk file read-only (a differencing disk finds its parent next to it). A file that cannot be read as a
+    /// disk throws an <see cref="IOException"/>, which the panel reports (other exception types ended the program:
+    /// a DMG with LZMA blocks, user's report, 2 December 2026).
+    /// </summary>
     public static VirtualDiskImage Open(string file)
     {
-        VirtualDisk disk;
+        VirtualDisk? disk = null;
         try
         {
             disk = Path.GetExtension(file).Equals(".dmg", StringComparison.OrdinalIgnoreCase)
-                ? new DiscUtils.Dmg.Disk(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), DiscUtils.Streams.Ownership.Dispose)
+                ? new DiscUtils.Dmg.Disk(UdifStream.Open(file), DiscUtils.Streams.Ownership.Dispose)
                 : VirtualDisk.OpenDisk(file, FileAccess.Read) ?? throw new InvalidDataException("Not a virtual disk: " + Path.GetFileName(file));
-        }
-        catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or NotImplementedException or ArgumentException or EndOfStreamException or InvalidFileSystemException)
-        {
-            throw new InvalidDataException($"{Path.GetFileName(file)}: not a readable virtual disk ({ex.Message})", ex);
-        }
-        try
-        {
+            // the partition table and the volumes are read here: a DMG's compressed blocks are first read now
             return new VirtualDiskImage(file, disk);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or NotImplementedException or ArgumentException
+            or EndOfStreamException or InvalidFileSystemException or IOException and not FileNotFoundException)
+        {
+            disk?.Dispose();
+            if (UnreadableCompression(ex) is { } compression)
+            {
+                throw new IOException($"{Path.GetFileName(file)}: compressed with a method that cannot be read ({compression}). "
+                    + "Open it in the Finder, or make a copy with another compression in the Terminal: "
+                    + "hdiutil convert <file> -format UDZO -o <new file>", ex);
+            }
+            throw new IOException($"{Path.GetFileName(file)}: not a readable virtual disk ({ex.Message})", ex);
         }
         catch
         {
-            disk.Dispose();
+            disk?.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// The block type of a DMG block compression DiscUtils does not read ("0x80000009", from its "Unrecognized run type"
+    /// error); null for any other error. Zero-fill and LZMA blocks, which DiscUtils does not read either, are rewritten
+    /// before by <see cref="UdifStream"/>; the rest of Apple's types (raw, zlib, bzip2, LZFSE, ADC) DiscUtils reads.
+    /// </summary>
+    internal static string? UnreadableCompression(Exception ex)
+    {
+        const string marker = "Unrecognized run type ";
+        var message = ex.Message;
+        var at = message.IndexOf(marker, StringComparison.Ordinal);
+        return ex is NotImplementedException && at >= 0
+            && long.TryParse(message.AsSpan(at + marker.Length).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var type)
+            ? $"0x{type:X8}"
+            : null;
     }
 
     /// <summary>"1 System (NTFS, 500 MB)"; without a label "2 (ext4, 20 GB)"; no file system: "3 (EFI System, 100 MB)".</summary>

@@ -15,5 +15,6 @@
   "DiskImage.CannotBeRead": "Cannot be read",
   "DiskImage.Unreadable": "The file system of this partition cannot be read (encrypted with BitLocker or LUKS, APFS, ReFS, or not formatted).",
   "DiskImage.ReadOnly": "Virtual disks are opened read-only: copy the files out to change them.",
-  "DiskImage.NotReadable": "{0}: not a readable virtual disk ({1})"
+  "DiskImage.NotReadable": "{0}: not a readable virtual disk ({1})",
+  "DiskImage.Compressed": "{0}: compressed with a method that cannot be read ({1}). Open it in the Finder, or make a copy with another compression in the Terminal: hdiutil convert <file> -format UDZO -o <new file>"
 }
