@@ -292,7 +292,11 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [-] PC link over a raw USB cable without a network adapter (old "Easy Transfer" cables in their own mode): needs a USB driver of its own; out of scope.
 - [x] The .deb package installs and runs on Ubuntu (17 November 2026). Ubuntu's App Center warns about any .deb that does not come from a repository; `sudo apt install ./NextCommander-....deb` does not. Removing the warning would need an APT repository / PPA, Snap or Flatpak.
 - [x] The .rpm package installed on a real Fedora system: it works (user, 21 November 2026).
-- [ ] Media playback with VLC and DMG packaging should be tried in a real environment.
+- [ ] Media playback with VLC should be tried in a real environment.
+- [x] DMG packaging on a Mac (3 December 2026, macOS 27.2, Apple silicon): `publish.ps1 -Rid osx-arm64` made the .app,
+  the zip and a UDZO .dmg (NextCommander.app + an Applications link) that passes `hdiutil verify`; the app inside has
+  libmtp / libusb from Homebrew's bottles at `@loader_path` and an ad-hoc signature that `codesign --verify --deep
+  --strict` accepts (no Developer ID / notarization without `MACOS_SIGN_IDENTITY` / `MACOS_NOTARY_PROFILE`).
 - [x] mdfind (Spotlight) tried on macOS 27.2 (3 December 2026): the query of `SpotlightIndex` finds what the index has;
   Spotlight itself had left 3 of 19 .csproj files of a project out (written by builds), so an index search can miss
   files Spotlight has not indexed (the same holds for Everything / plocate).
