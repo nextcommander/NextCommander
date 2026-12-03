@@ -25,6 +25,8 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        // the macOS application menu before the first window: Avalonia adds the system's items only then
+        NextCommander.App.Services.MacAppMenu.Prepare(this);
         // every window (and its subclasses): a style, since Window.Icon's default cannot be overridden once more
         Styles.Add(new Style(x => x.Is<Window>()) { Setters = { new Setter(Window.IconProperty, LoadAppIcon()) } });
         // the class icon too: the taskbar's fallback when its WM_GETICON finds the UI thread busy
@@ -115,6 +117,7 @@ public partial class App : Application
             window.Opened += (_, _) => StartupTiming.Mark("window opened");
             Services.GetRequiredService<DialogService>().Owner = window;
             desktop.MainWindow = window;
+            NextCommander.App.Services.MacAppMenu.Connect(vm.Commands); // About and Settings in the macOS application menu
             _ = vm.Tunnels.StartAutomaticAsync(); // the tunnels that start with the program (dialogs need the owner)
             desktop.ShutdownRequested += (_, _) => vm.SaveSettings();
             desktop.Exit += (_, _) =>

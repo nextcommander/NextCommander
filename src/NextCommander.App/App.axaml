@@ -1,6 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="NextCommander.App.App"
+             Name="NextCommander"
              RequestedThemeVariant="Light">
   <Application.Resources>
     <ResourceDictionary>
