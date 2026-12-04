@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Jint;
+using NextCommander.Core.Text;
 using NextCommander.Core.Plugins;
 using NextCommander.Core.Vfs;
 
@@ -104,6 +105,15 @@ public sealed class ScriptFileSystemProvider : IFileSystemProvider, IPluginEntry
         return new ScriptFileSystemProvider(scheme, title, engine);
     }
 
+    /// <summary>The largest answer body <c>http(...)</c> gives a script.</summary>
+    internal const long MaxHttpBody = 64L * 1024 * 1024;
+
+    /// <summary>
+    /// The largest file written through a script: it is kept in memory and handed over as base64 and text, several
+    /// times its size.
+    /// </summary>
+    internal const long MaxWrite = 256L * 1024 * 1024;
+
     /// <summary>An HTTP request for the script (blocking: the script runs on a thread of its own).</summary>
     private static string Http(string method, string url, string? body, string headersJson)
     {
@@ -120,10 +130,25 @@ public sealed class ScriptFileSystemProvider : IFileSystemProvider, IPluginEntry
                 request.Content.Headers.TryAddWithoutValidation(key, value);
             }
         }
-        using var response = s_http.Send(request);
-        using var reader = new StreamReader(response.Content.ReadAsStream());
+        using var response = s_http.Send(request, HttpCompletionOption.ResponseHeadersRead);
+        // the body read up to a limit: a script's address of a big file filled the memory (memory audit, 4 December 2026)
+        byte[] bytes;
+        using (var stream = response.Content.ReadAsStream())
+        {
+            bytes = LimitedRead.ReadAllAsync(stream, MaxHttpBody, url).GetAwaiter().GetResult();
+        }
+        var charset = response.Content.Headers.ContentType?.CharSet;
+        var encoding = Encoding.UTF8;
+        try
+        {
+            encoding = string.IsNullOrWhiteSpace(charset) ? Encoding.UTF8 : Encoding.GetEncoding(charset.Trim('"', ' '));
+        }
+        catch (ArgumentException)
+        {
+            // an unknown name: UTF-8
+        }
         var headers = response.Headers.Concat(response.Content.Headers).ToDictionary(h => h.Key.ToLowerInvariant(), h => string.Join(", ", h.Value));
-        return JsonSerializer.Serialize(new { status = (int)response.StatusCode, body = reader.ReadToEnd(), headers });
+        return JsonSerializer.Serialize(new { status = (int)response.StatusCode, body = new StreamReader(new MemoryStream(bytes), encoding, detectEncodingFromByteOrderMarks: true).ReadToEnd(), headers });
     }
 
     /// <summary>Calls the script on a thread of its own, one call at a time; its errors become IOExceptions.</summary>
@@ -220,6 +245,44 @@ public sealed class ScriptFileSystemProvider : IFileSystemProvider, IPluginEntry
     {
         private bool _sent;
 
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            Check(count);
+            base.Write(buffer, offset, count);
+        }
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            Check(buffer.Length);
+            base.Write(buffer);
+        }
+
+        public override void WriteByte(byte value)
+        {
+            Check(1);
+            base.WriteByte(value);
+        }
+
+        private void Check(int count)
+        {
+            if (Length + count > MaxWrite)
+            {
+                _sent = true; // nothing is handed to the script
+                throw LimitedRead.TooLarge(path.Name, MaxWrite);
+            }
+        }
+
+        /// <summary>The data object of write(): base64 and text made only when the script reads them.</summary>
+        private static Jint.Native.JsObject Data(Engine engine, byte[] bytes)
+        {
+            var data = new Jint.Native.JsObject(engine);
+            data.FastSetProperty("base64", new Jint.Runtime.Descriptors.GetSetPropertyDescriptor(
+                new Jint.Runtime.Interop.ClrFunction(engine, "base64", (_, _) => Convert.ToBase64String(bytes)), null, enumerable: true, configurable: true));
+            data.FastSetProperty("text", new Jint.Runtime.Descriptors.GetSetPropertyDescriptor(
+                new Jint.Runtime.Interop.ClrFunction(engine, "text", (_, _) => Encoding.UTF8.GetString(bytes)), null, enumerable: true, configurable: true));
+            return data;
+        }
+
         protected override void Dispose(bool disposing)
         {
             if (disposing && !_sent)
@@ -228,10 +291,7 @@ public sealed class ScriptFileSystemProvider : IFileSystemProvider, IPluginEntry
                 var bytes = ToArray();
                 owner.CallAsync(engine =>
                 {
-                    var data = new Jint.Native.JsObject(engine);
-                    data.Set("base64", Convert.ToBase64String(bytes));
-                    data.Set("text", Encoding.UTF8.GetString(bytes));
-                    engine.Invoke("write", PathOf(path), data);
+                    engine.Invoke("write", PathOf(path), Data(engine, bytes));
                     return true;
                 }, CancellationToken.None).GetAwaiter().GetResult();
             }
@@ -246,10 +306,7 @@ public sealed class ScriptFileSystemProvider : IFileSystemProvider, IPluginEntry
                 var bytes = ToArray();
                 await owner.CallAsync(engine =>
                 {
-                    var data = new Jint.Native.JsObject(engine);
-                    data.Set("base64", Convert.ToBase64String(bytes));
-                    data.Set("text", Encoding.UTF8.GetString(bytes));
-                    engine.Invoke("write", PathOf(path), data);
+                    engine.Invoke("write", PathOf(path), Data(engine, bytes));
                     return true;
                 }, CancellationToken.None).ConfigureAwait(false);
             }

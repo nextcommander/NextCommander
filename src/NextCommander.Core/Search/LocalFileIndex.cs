@@ -63,6 +63,9 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
     /// <summary>Something changed since the last save (tests).</summary>
     internal bool IsDirty => _dirty;
 
+    /// <summary>Removed entries still in the store (tests).</summary>
+    internal int Dead => _dead;
+
     /// <summary>Folders reported and not read yet (tests).</summary>
     internal int PendingCount
     {
@@ -1073,31 +1076,44 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
     }
 
     /// <summary>The paths under <paramref name="root"/> whose names match one of the patterns (all with none).</summary>
-    public IReadOnlyList<string> Query(string root, IReadOnlyList<string> patterns)
+    public IReadOnlyList<string> Query(string root, IReadOnlyList<string> patterns, CancellationToken cancellationToken = default)
     {
         if (!IsReady || !Covers(root))
         {
             throw new IOException($"{Name}: {root} is not in the index.");
         }
         var matchers = patterns.Select(SpanNameMatcher).ToList();
-        var prefix = Normalize(root);
-        var prefixSlash = prefix.EndsWith(System.IO.Path.DirectorySeparatorChar) ? prefix : prefix + System.IO.Path.DirectorySeparatorChar;
         var result = new List<string>();
         var buffer = new char[NodeStore.MaxNameBytes];
         _lock.EnterReadLock();
         try
         {
+            // the folder's entry, and a match's parents walked up to it: a path is made only for the matches under the
+            // folder (before, for every match of the whole index; memory audit, 4 December 2026)
+            var top = FindDirectoryLocked(root);
+            if (top < 0)
+            {
+                return result;
+            }
             for (var i = 0; i < _nodes.Count; i++)
             {
-                if (_nodes.IsRemoved(i) || _nodes.Parent(i) < 0
+                if ((i & 0xFFFF) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+                if (i == top || _nodes.IsRemoved(i) || _nodes.Parent(i) < 0
                     || (matchers.Count > 0 && !AnyMatch(matchers, buffer.AsSpan(0, _nodes.Name(i, buffer)))))
                 {
                     continue;
                 }
-                var path = PathOfLocked(i);
-                if (path.StartsWith(prefixSlash, _comparison))
+                var above = _nodes.Parent(i);
+                while (above >= 0 && above != top)
                 {
-                    result.Add(path);
+                    above = _nodes.Parent(above);
+                }
+                if (above == top)
+                {
+                    result.Add(PathOfLocked(i));
                 }
             }
         }
@@ -1110,7 +1126,7 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
 
     public async IAsyncEnumerable<string> QueryAsync(string root, IReadOnlyList<string> patterns, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var paths = await Task.Run(() => Query(root, patterns), cancellationToken).ConfigureAwait(false);
+        var paths = await Task.Run(() => Query(root, patterns, cancellationToken), cancellationToken).ConfigureAwait(false);
         foreach (var path in paths)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -1165,6 +1181,84 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         if (_dirty && !IsBusy)
         {
             Save();
+            Compact();
+        }
+    }
+
+    /// <summary>Removed entries kept before the store is made again without them.</summary>
+    internal const int CompactMinimum = 100_000;
+
+    /// <summary>
+    /// Makes the store again without its removed entries when they are many (memory audit, 4 December 2026: they were
+    /// only counted, so a folder of build output made and deleted again and again grew the index for the whole
+    /// session). Only while no scan runs: a scan keeps entry numbers between its locks, and they change here.
+    /// </summary>
+    internal bool Compact(int minimum = CompactMinimum)
+    {
+        if (_dead < minimum || _dead < _nodes.Count / 4)
+        {
+            return false;
+        }
+        _lock.EnterWriteLock();
+        try
+        {
+            if (Volatile.Read(ref _busy) > 0)
+            {
+                return false; // a scan that starts after this check waits for the lock before it reads an entry number
+            }
+            var old = _nodes;
+            var store = new NodeStore();
+            var map = new int[old.Count];
+            for (var i = 0; i < old.Count; i++)
+            {
+                // a parent always comes before its children (it is added first), so it is mapped already
+                var parent = old.Parent(i);
+                if (old.IsRemoved(i) || (parent >= 0 && map[parent] < 0))
+                {
+                    map[i] = -1;
+                    continue;
+                }
+                map[i] = store.Add(parent < 0 ? -1 : map[parent], old.NameBytes(i), old.Size(i), old.Modified(i), old.IsDirectory(i));
+                if (old.IsListed(i))
+                {
+                    store.MarkListed(map[i]);
+                }
+            }
+            // the children in their order
+            for (var i = 0; i < old.Count; i++)
+            {
+                if (map[i] < 0 || !old.IsDirectory(i))
+                {
+                    continue;
+                }
+                var last = -1;
+                for (var child = old.FirstChild(i); child >= 0; child = old.NextSibling(child))
+                {
+                    if (map[child] >= 0)
+                    {
+                        store.Append(map[i], map[child], last);
+                        last = map[child];
+                    }
+                }
+            }
+            foreach (var root in _rootNodes.Keys.ToList())
+            {
+                if (map[_rootNodes[root]] is var node and >= 0)
+                {
+                    _rootNodes[root] = node;
+                }
+                else
+                {
+                    _rootNodes.Remove(root);
+                }
+            }
+            _nodes = store;
+            _dead = 0;
+            return true;
+        }
+        finally
+        {
+            _lock.ExitWriteLock();
         }
     }
 

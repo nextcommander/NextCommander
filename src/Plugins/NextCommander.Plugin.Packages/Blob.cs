@@ -112,6 +112,64 @@ internal sealed class SliceBlob(Blob parent, long start, long length) : Blob
     }
 }
 
+/// <summary>Bytes stored in pieces of a parent (a stream of a compound file, sector chain by sector chain), read in place.</summary>
+internal sealed class PartsBlob : Blob
+{
+    private readonly Blob _parent;
+    private readonly (long Offset, int Length)[] _parts;
+    private readonly long[] _starts;
+
+    public PartsBlob(Blob parent, IReadOnlyList<(long Offset, int Length)> parts, long length)
+    {
+        _parent = parent;
+        _parts = [.. parts];
+        _starts = new long[_parts.Length];
+        long position = 0;
+        for (var i = 0; i < _parts.Length; i++)
+        {
+            _starts[i] = position;
+            position += _parts[i].Length;
+        }
+        Length = Math.Min(length, position);
+    }
+
+    public override long Length { get; }
+
+    public override int Read(long offset, Span<byte> buffer)
+    {
+        if (offset < 0 || offset >= Length)
+        {
+            return 0;
+        }
+        if (buffer.Length > Length - offset)
+        {
+            buffer = buffer[..(int)(Length - offset)];
+        }
+        var index = Array.BinarySearch(_starts, offset);
+        if (index < 0)
+        {
+            index = ~index - 1;
+        }
+        var done = 0;
+        while (done < buffer.Length && index < _parts.Length)
+        {
+            var inPart = offset + done - _starts[index];
+            var count = (int)Math.Min(buffer.Length - done, _parts[index].Length - inPart);
+            var n = _parent.Read(_parts[index].Offset + inPart, buffer.Slice(done, count));
+            if (n <= 0)
+            {
+                break;
+            }
+            done += n;
+            if (n == count)
+            {
+                index++;
+            }
+        }
+        return done;
+    }
+}
+
 /// <summary>
 /// Data unpacked once, when it is first read: into memory up to <see cref="MemoryLimit"/>, beyond that into a
 /// temporary file that is deleted when the blob is disposed (or the program ends).

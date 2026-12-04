@@ -15,6 +15,9 @@ public static class S3Signer
 
     public static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
 
+    /// <summary>The hash of a part of a buffer, without copying it (a multipart upload's part: up to 5 GB).</summary>
+    public static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexStringLower(SHA256.HashData(data));
+
     /// <summary>
     /// Adds x-amz-date, x-amz-content-sha256 and Authorization to <paramref name="request"/>. Signed: host, range
     /// and every x-amz-* header.

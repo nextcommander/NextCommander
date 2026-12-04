@@ -293,6 +293,7 @@ internal sealed class TerminalScreen : Control
         lock (_pending)
         {
             _pending.Append(text);
+            TrimPending(_pending, MaxPending);
             if (_flushQueued)
             {
                 return;
@@ -300,6 +301,36 @@ internal sealed class TerminalScreen : Control
             _flushQueued = true;
         }
         Dispatcher.UIThread.Post(Flush, DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// The most output waiting for the screen (characters): a program writing faster than the screen draws (yes, a
+    /// binary cat) made it grow without end (memory audit, 4 December 2026). Beyond it the oldest half goes; it would
+    /// have scrolled past anyway.
+    /// </summary>
+    internal const int MaxPending = 4 * 1024 * 1024;
+
+    /// <summary>
+    /// Drops the front of <paramref name="pending"/> when it is longer than <paramref name="max"/>, keeping the last half
+    /// from a line start (an escape sequence is not cut in two there).
+    /// </summary>
+    internal static void TrimPending(StringBuilder pending, int max)
+    {
+        if (pending.Length <= max)
+        {
+            return;
+        }
+        var cut = pending.Length - max / 2;
+        var limit = Math.Min(pending.Length, cut + 64 * 1024);
+        for (var i = cut; i < limit; i++)
+        {
+            if (pending[i] == '\n')
+            {
+                cut = i + 1;
+                break;
+            }
+        }
+        pending.Remove(0, cut);
     }
 
     private void Flush()

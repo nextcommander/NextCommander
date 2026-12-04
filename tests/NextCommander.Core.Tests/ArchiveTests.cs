@@ -165,6 +165,33 @@ public sealed class ArchiveTests : IAsyncLifetime
         Assert.Equal(["added.txt", "deep.txt"], inner.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal));
     }
 
+    /// <summary>Idle archives let go of their index and temp copy, but not while a file of theirs is open (memory audit).</summary>
+    [Fact]
+    public async Task Idle_archives_let_go_of_what_they_hold_and_read_again()
+    {
+        var innerPath = MakeZip("inner.zip", ("deep.txt", "deep"));
+        var outer = MakeZip("outer.zip", ("top.txt", "top"));
+        using (var zip = ZipFile.Open(outer, ZipArchiveMode.Update))
+        {
+            zip.CreateEntryFromFile(innerPath, "inner.zip");
+        }
+        var innerRoot = _archives.GetRoot(Root(outer).Combine("inner.zip"));
+        Assert.Equal("deep", await ReadText(innerRoot.Combine("deep.txt")));
+        Assert.Equal("top", await ReadText(Root(outer).Combine("top.txt")));
+
+        // an open entry keeps its archive
+        var open = await _registry.Resolve(innerRoot).OpenReadAsync(innerRoot.Combine("deep.txt"), CancellationToken.None);
+        Assert.Equal(1, _archives.TrimIdle(TimeSpan.Zero)); // only the outer one
+        Assert.Equal("deep", await new StreamReader(open).ReadToEndAsync());
+        await open.DisposeAsync();
+        Assert.Equal(0, _archives.TrimIdle(TimeSpan.FromMinutes(10))); // just used
+        Assert.Equal(1, _archives.TrimIdle(TimeSpan.Zero));
+        Assert.Equal(0, _archives.TrimIdle(TimeSpan.Zero)); // nothing left to let go
+
+        Assert.Equal(["deep.txt"], await Names(innerRoot));
+        Assert.Equal("deep", await ReadText(innerRoot.Combine("deep.txt")));
+    }
+
     /// <summary>Configuration > Packer > Zip: names in the OEM code page, AES-128 / ZipCrypto encryption.</summary>
     [Theory]
     [InlineData(true, null, ZipEncryptionMethod.Aes256)]

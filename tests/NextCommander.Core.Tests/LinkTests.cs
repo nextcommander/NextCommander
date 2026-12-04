@@ -240,6 +240,16 @@ public sealed class LinkTests : IDisposable
         Assert.Single(_asked);
     }
 
+    /// <summary>An unpaired computer's hello is read only up to its limit (memory audit, 4 December 2026).</summary>
+    [Fact]
+    public async Task A_long_hello_is_refused_before_it_is_read()
+    {
+        var frame = new byte[5];
+        frame[0] = LinkProtocol.JsonFrame;
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(frame.AsSpan(1), 1_000_000); // and no body: it is not waited for
+        await Assert.ThrowsAsync<InvalidDataException>(() => LinkProtocol.ReadJsonAsync(new MemoryStream(frame), CancellationToken.None, 64 * 1024));
+    }
+
     [Fact]
     public void Pairing_code_is_the_same_both_ways_and_differs_for_another_computer()
     {

@@ -3,6 +3,7 @@ using System.Text;
 using NextCommander.Core.Matching;
 using NextCommander.Core.Text;
 using NextCommander.Core.Vfs;
+using NextCommander.Core.Collections;
 
 namespace NextCommander.Core.Columns;
 
@@ -296,6 +297,7 @@ public sealed class CommentColumns : IColumnProvider
             if (!_cache.TryGetValue(dir, out var cached) || cached.Stamp != stamp)
             {
                 cached = (stamp, stamp == default ? new Dictionary<string, string>() : Tools.Descriptions.Read(dir));
+                _cache.Bound(500);
                 _cache[dir] = cached;
             }
             comments = cached.Comments;

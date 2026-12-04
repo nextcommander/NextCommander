@@ -103,9 +103,22 @@ public sealed class LinkServer : IDisposable
             {
                 return;
             }
+            if (Connections >= MaxConnections)
+            {
+                // a computer opening connections without end is not served (memory audit, 4 December 2026)
+                _options.Log?.Invoke($"PC link: a connection from {tcp.Client.RemoteEndPoint} was refused ({MaxConnections} are open).");
+                tcp.Dispose();
+                continue;
+            }
             _ = Task.Run(() => ServeAsync(tcp));
         }
     }
+
+    /// <summary>The most connections served at once (a client uses a few; each holds a TLS stream and buffers).</summary>
+    internal const int MaxConnections = 64;
+
+    /// <summary>The longest hello: a name and a version (an unpaired computer could send 64 MB before).</summary>
+    internal const int MaxHello = 64 * 1024;
 
     private async Task ServeAsync(TcpClient tcp)
     {
@@ -155,7 +168,12 @@ public sealed class LinkServer : IDisposable
     /// <summary>The client's hello: a known computer goes on at once, an unknown one after this computer's user allowed it.</summary>
     private async Task<bool> HelloAsync(SslStream ssl, string clientFingerprint, IPEndPoint from)
     {
-        var hello = await LinkProtocol.ReadJsonAsync(ssl, _stop.Token).ConfigureAwait(false);
+        JsonObject hello;
+        using (var wait = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token))
+        {
+            wait.CancelAfter(TimeSpan.FromSeconds(20)); // a connection that says nothing is not kept
+            hello = await LinkProtocol.ReadJsonAsync(ssl, wait.Token, MaxHello).ConfigureAwait(false);
+        }
         var name = hello["name"]?.GetValue<string>() is { Length: > 0 } n ? n : from.Address.ToString();
         if (hello["op"]?.GetValue<string>() != "hello")
         {

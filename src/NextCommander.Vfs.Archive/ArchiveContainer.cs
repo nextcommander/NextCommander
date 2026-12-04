@@ -84,6 +84,70 @@ internal sealed class ArchiveContainer : IAsyncDisposable
 
     public string DisplayName => File.ToDisplayString();
 
+    // ---------------------------------------------------------------- idle trimming
+
+    private long _lastUsed = Environment.TickCount64;
+    private int _openStreams;
+
+    /// <summary>Whether the container holds anything worth letting go (index, decoded entries, a temp copy).</summary>
+    internal bool HoldsData => _index is not null || _sequential is not null || _isTempCopy;
+
+    /// <summary>
+    /// Not used for <paramref name="idle"/>, no stream of it open, no change waiting: nothing would be lost by
+    /// <see cref="TrimAsync"/>.
+    /// </summary>
+    internal bool IsIdleFor(TimeSpan idle) =>
+        Volatile.Read(ref _openStreams) == 0 && !IsDirty && Environment.TickCount64 - Interlocked.Read(ref _lastUsed) >= (long)idle.TotalMilliseconds;
+
+    private void Touch() => Interlocked.Exchange(ref _lastUsed, Environment.TickCount64);
+
+    /// <summary>
+    /// Lets go of the index, the decoded entries and a temp copy of an idle archive (memory audit, 4 December 2026: every
+    /// archive opened stayed for the whole session); the next use reads it again. The password is kept.
+    /// </summary>
+    internal bool Trim(TimeSpan idle)
+    {
+        if (!_lock.Wait(0))
+        {
+            return false;
+        }
+        try
+        {
+            if (!IsIdleFor(idle) || !HoldsData)
+            {
+                return false;
+            }
+            ResetSequentialCache();
+            _index = null;
+            if (_isTempCopy && _localPath is not null)
+            {
+                TryDelete(_localPath);
+                _localPath = null;
+                _isTempCopy = false;
+            }
+            return true;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>Counts an open entry stream until it is closed, so the container is not trimmed under it.</summary>
+    private sealed class OpenLease(ArchiveContainer container) : IDisposable
+    {
+        private int _done;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _done, 1) == 0)
+            {
+                container.Touch();
+                Interlocked.Decrement(ref container._openStreams);
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- access
 
     public async Task<T> WithIndexAsync<T>(Func<ArchiveIndex, T> action, CancellationToken cancellationToken)
@@ -91,6 +155,7 @@ internal sealed class ArchiveContainer : IAsyncDisposable
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            Touch();
             var index = await EnsureIndexAsync(cancellationToken).ConfigureAwait(false);
             return action(index);
         }
@@ -110,6 +175,7 @@ internal sealed class ArchiveContainer : IAsyncDisposable
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            Touch();
             var index = await EnsureIndexAsync(cancellationToken).ConfigureAwait(false);
             await change(index).ConfigureAwait(false);
             IsDirty = true;
@@ -377,6 +443,25 @@ internal sealed class ArchiveContainer : IAsyncDisposable
     public async Task<Stream> OpenEntryAsync(string path, CancellationToken cancellationToken)
     {
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        // counted while the lock is held, so a trim cannot take the file away between the lock and the open
+        Touch();
+        Interlocked.Increment(ref _openStreams);
+        var lease = new OpenLease(this);
+        try
+        {
+            var stream = await OpenEntryCoreAsync(path, cancellationToken).ConfigureAwait(false);
+            return new OwningStream(stream, lease);
+        }
+        catch
+        {
+            lease.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary><see cref="OpenEntryAsync"/> after the lock was taken (it is released here).</summary>
+    private async Task<Stream> OpenEntryCoreAsync(string path, CancellationToken cancellationToken)
+    {
         ArchiveItem item;
         try
         {

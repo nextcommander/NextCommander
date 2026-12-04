@@ -107,6 +107,16 @@ public sealed class CopyMoveJob : FileJob
         }
     }
 
+    /// <inheritdoc/>
+    public override void ReleaseRecords()
+    {
+        lock (_done)
+        {
+            _done.Clear();
+            _done.Capacity = 0;
+        }
+    }
+
     private void Record(CopyMoveDone done)
     {
         lock (_done)

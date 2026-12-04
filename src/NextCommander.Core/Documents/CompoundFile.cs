@@ -5,17 +5,22 @@ namespace NextCommander.Core.Documents;
 
 /// <summary>
 /// A reader of Compound File Binary files (MS-CFB, "OLE2"): the container of the old Office formats (doc, xls, ppt).
-/// The whole file is in memory; streams are read by name (the first one of that name anywhere in the tree) or by their
+/// The file is read through positional reads (a whole file in memory, or a file on disk: <see cref="Open(long, ReadAt)"/>);
+/// streams are read by name (the first one of that name anywhere in the tree) or by their
 /// path through the storages ("__attach_version1.0_#00000000/__substg1.0_3707001F" of an Outlook message).
 /// </summary>
 public sealed class CompoundFile
 {
+    /// <summary>Reads up to <c>buffer.Length</c> bytes of the file at <paramref name="offset"/>; returns the count.</summary>
+    public delegate int ReadAt(long offset, Span<byte> buffer);
+
     private const uint EndOfChain = 0xFFFFFFFE;
     private const uint FreeSector = 0xFFFFFFFF;
 
     private static readonly byte[] s_signature = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 
-    private readonly byte[] _data;
+    private readonly ReadAt _read;
+    private readonly long _length;
     private readonly int _sectorSize;
     private readonly int _miniSectorSize;
     private readonly uint _miniCutoff;
@@ -28,12 +33,20 @@ public sealed class CompoundFile
     private Dictionary<string, int>? _paths;
     private byte[] _miniStream = [];
 
-    private CompoundFile(byte[] data)
+    private readonly byte[] _header = new byte[512];
+
+    private CompoundFile(long length, ReadAt read)
     {
-        _data = data;
-        _sectorSize = 1 << BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(0x1E));
-        _miniSectorSize = 1 << BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(0x20));
-        _miniCutoff = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(0x38));
+        _read = read;
+        _length = length;
+        ReadExactly(0, _header);
+        if (!IsCompoundFile(_header))
+        {
+            throw new InvalidDataException("Not a compound file.");
+        }
+        _sectorSize = 1 << BinaryPrimitives.ReadUInt16LittleEndian(_header.AsSpan(0x1E));
+        _miniSectorSize = 1 << BinaryPrimitives.ReadUInt16LittleEndian(_header.AsSpan(0x20));
+        _miniCutoff = BinaryPrimitives.ReadUInt32LittleEndian(_header.AsSpan(0x38));
         if (_sectorSize is not (512 or 4096) || _miniSectorSize is not 64)
         {
             throw new InvalidDataException("Not a compound file (bad sector size).");
@@ -47,7 +60,72 @@ public sealed class CompoundFile
 
     /// <summary>Reads a compound file; an <see cref="InvalidDataException"/> when it is not one or it is damaged.</summary>
     public static CompoundFile Open(byte[] data) =>
-        IsCompoundFile(data) ? new CompoundFile(data) : throw new InvalidDataException("Not a compound file.");
+        IsCompoundFile(data) ? new CompoundFile(data.Length, (offset, buffer) => ReadArray(data, offset, buffer)) : throw new InvalidDataException("Not a compound file.");
+
+    /// <summary>
+    /// Reads a compound file of <paramref name="length"/> bytes through positional reads: only the tables are kept, the
+    /// streams are read when asked for (memory audit, 4 December 2026: an .msi was copied whole into memory).
+    /// </summary>
+    public static CompoundFile Open(long length, ReadAt read) =>
+        length >= 512 ? new CompoundFile(length, read) : throw new InvalidDataException("Not a compound file.");
+
+    private static int ReadArray(byte[] data, long offset, Span<byte> buffer)
+    {
+        if (offset < 0 || offset >= data.Length)
+        {
+            return 0;
+        }
+        var n = (int)Math.Min(buffer.Length, data.Length - offset);
+        data.AsSpan((int)offset, n).CopyTo(buffer);
+        return n;
+    }
+
+    private void ReadExactly(long offset, Span<byte> buffer)
+    {
+        var done = 0;
+        while (done < buffer.Length)
+        {
+            var n = _read(offset + done, buffer[done..]);
+            if (n <= 0)
+            {
+                throw new InvalidDataException("The compound file is damaged (it ends early).");
+            }
+            done += n;
+        }
+    }
+
+    /// <summary>
+    /// The parts of the file a big stream is stored in, in order (its last part may run past the stream's size: see
+    /// <c>Size</c>), so it can be read in place; null when there is no such stream or it is a small one kept in the
+    /// mini stream (<see cref="Read"/> it).
+    /// </summary>
+    public (IReadOnlyList<(long Offset, int Length)> Parts, long Size)? Extents(string name)
+    {
+        var entry = _entries.FirstOrDefault(e => e.Type == 2 && e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (entry.Name is null || entry.Size < _miniCutoff)
+        {
+            return null;
+        }
+        var parts = new List<(long Offset, int Length)>();
+        long total = 0;
+        var sector = entry.Start;
+        for (var guard = 0; sector < EndOfChain - 2 && guard < _fat.Count + 1 && total < entry.Size; guard++)
+        {
+            CheckSector(sector);
+            var offset = SectorOffset(sector);
+            if (parts.Count > 0 && parts[^1].Offset + parts[^1].Length == offset)
+            {
+                parts[^1] = (parts[^1].Offset, parts[^1].Length + _sectorSize); // neighbours joined
+            }
+            else
+            {
+                parts.Add((offset, _sectorSize));
+            }
+            total += _sectorSize;
+            sector = sector < _fat.Count ? _fat[(int)sector] : EndOfChain;
+        }
+        return (parts, Math.Min(entry.Size, total));
+    }
 
     /// <summary>The names of the streams.</summary>
     public IEnumerable<string> StreamNames => _entries.Where(e => e.Type == 2).Select(e => e.Name);
@@ -130,11 +208,16 @@ public sealed class CompoundFile
 
     private long SectorOffset(uint sector) => ((long)sector + 1) * _sectorSize;
 
-    private uint Sector(uint sector, int index) => BinaryPrimitives.ReadUInt32LittleEndian(_data.AsSpan((int)(SectorOffset(sector) + index * 4)));
+    private uint Sector(uint sector, int index)
+    {
+        Span<byte> value = stackalloc byte[4];
+        ReadExactly(SectorOffset(sector) + index * 4, value);
+        return BinaryPrimitives.ReadUInt32LittleEndian(value);
+    }
 
     private void ReadFat()
     {
-        var header = _data.AsSpan(0, 512);
+        var header = _header.AsSpan();
         var fatSectors = new List<uint>();
         for (var i = 0; i < 109; i++)
         {
@@ -160,12 +243,14 @@ public sealed class CompoundFile
             }
             difat = Sector(difat, perSector);
         }
+        var fatSector = new byte[_sectorSize];
         foreach (var sector in fatSectors)
         {
             CheckSector(sector);
+            ReadExactly(SectorOffset(sector), fatSector);
             for (var i = 0; i < _sectorSize / 4; i++)
             {
-                _fat.Add(Sector(sector, i));
+                _fat.Add(BinaryPrimitives.ReadUInt32LittleEndian(fatSector.AsSpan(i * 4)));
             }
         }
         var miniFatStart = BinaryPrimitives.ReadUInt32LittleEndian(header[0x3C..]);
@@ -181,7 +266,7 @@ public sealed class CompoundFile
 
     private void ReadDirectory()
     {
-        var directory = ReadChain(BinaryPrimitives.ReadUInt32LittleEndian(_data.AsSpan(0x30)), -1);
+        var directory = ReadChain(BinaryPrimitives.ReadUInt32LittleEndian(_header.AsSpan(0x30)), -1);
         for (var offset = 0; offset + 128 <= directory.Length; offset += 128)
         {
             var entry = directory.AsSpan(offset, 128);
@@ -206,7 +291,7 @@ public sealed class CompoundFile
 
     private void CheckSector(uint sector)
     {
-        if (SectorOffset(sector) + _sectorSize > _data.Length)
+        if (SectorOffset(sector) + _sectorSize > _length)
         {
             throw new InvalidDataException("The compound file is damaged (a sector beyond its end).");
         }
@@ -216,11 +301,13 @@ public sealed class CompoundFile
     private byte[] ReadChain(uint start, long size)
     {
         using var result = new MemoryStream();
+        var buffer = new byte[_sectorSize];
         var sector = start;
         for (var guard = 0; sector < EndOfChain - 2 && guard < _fat.Count + 1 && (size < 0 || result.Length < size); guard++)
         {
             CheckSector(sector);
-            result.Write(_data, (int)SectorOffset(sector), _sectorSize);
+            ReadExactly(SectorOffset(sector), buffer);
+            result.Write(buffer);
             if (_fat.Count == 0)
             {
                 break; // reading the FAT itself

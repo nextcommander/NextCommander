@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using NextCommander.Core.Vfs;
+using NextCommander.Core.Collections;
 
 namespace NextCommander.Platform.Mtp;
 
@@ -481,6 +482,7 @@ public sealed class MtpFileSystemProvider(IMtpDeviceSource source) : IFileSystem
             var list = Device.ListChildren(folderId);
             lock (_lock)
             {
+                _children.Bound(1000);
                 _children[folderPath] = list;
             }
             return list;

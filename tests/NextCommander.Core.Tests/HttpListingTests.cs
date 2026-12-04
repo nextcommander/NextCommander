@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using NextCommander.Core.Vfs;
@@ -49,6 +50,22 @@ public sealed class HttpListingTests
         Assert.Equal((1234L, new DateTime(2024, 2, 6, 11, 30, 0)), (items[1].Size!.Value, items[1].Modified!.Value));
         Assert.Equal(145678901L, items[2].Size);
         Assert.Equal(new DateTime(2024, 3, 7, 12, 0, 5), items[2].Modified);
+    }
+
+    /// <summary>A page of one line with many links: each link's line is looked for near it, not across the page (memory audit).</summary>
+    [Fact]
+    public void A_page_without_line_breaks_is_read_in_time()
+    {
+        var page = new StringBuilder("<pre>");
+        for (var i = 0; i < 20_000; i++)
+        {
+            page.Append(CultureInfo.InvariantCulture, $"<a href=\"f{i}.txt\">f{i}.txt</a> 2024-02-06 11:30 {i + 1} ");
+        }
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var items = HttpListingFileSystemProvider.ParseListing(page.ToString(), Folder);
+        Assert.Equal(20_000, items.Count);
+        Assert.Equal(new DateTime(2024, 2, 6, 11, 30, 0), items[^1].Modified);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), watch.Elapsed.ToString());
     }
 
     [Fact]
