@@ -480,6 +480,65 @@ Measured with 20,000 local files (`FM_PERF_FILES=20000`, `Phase1Tests.Local_fold
   (`MtpFileSystemProvider.NextWatchDelay`): a big DCIM folder no longer keeps the device busy all the time. The
   device's own events (WPD / libmtp) are not used.
 
+## Memory and CPU (an audit of the code, user's request, 4 December 2026)
+
+Found by reading the code (Core, remote providers and plugins, the UI, the platform and the file index); the ones
+marked "seen" were checked again in the code. The first group is the one with little code and a large effect.
+
+First group:
+- [x] SQLite plugin: `WriteJson` never flushes its `Utf8JsonWriter`, so a table's whole JSON stays in memory (also
+  when a table folder is only listed: its size is counted by writing it). Seen. Done: flushed every 64 KB.
+- [x] File index: `_dirty` is set after every folder read even when nothing changed, so the index (~120 MB at 2.9M
+  entries) is written again every 5 minutes; its own save fires the watcher. Seen. Done: dirty only on a real change; the index's own folder is left out.
+- [x] Streams of unknown size copied whole into memory, trusting `entry.Size` (an .xz inside an archive reports 0):
+  `RandomAccessSource.OpenAsync` (Lister), `CompareWindow`, `EditorWindow` (open, reinterpret), `DirectoryComparer`
+  (text compare). Seen (`RandomAccessSource`). Done: the Lister spills past 64 MB into a temp file whatever the size says; the others read through a limit (editor 512 MB, compare 64 MB; folder compare falls back to comparing bytes).
+- [x] `FilePanelView`: the `ThumbnailCaptionsChanged` handler is added on every DataContext change and never removed. Seen. Done: a named handler, removed with the others.
+
+Memory:
+- [ ] Archive containers are kept for the whole session (`ArchiveFileSystemProvider._containers`; `Forget` has no
+  caller): each keeps its index, up to 128 MB of `SequentialCache` and, for remote / nested archives, a temp copy. Seen.
+- [ ] Lister / Quick View decode pictures at full size (`ListerView` `new Bitmap(stream)`): ~200 MB for a 50 MP photo,
+  again on every cursor stop in Quick View; decode to the view's width. Seen.
+- [ ] PDF pages at 600 % on a Retina screen: ~1 GB a page (`PdfView.DrawVisible`); cap the pixels or draw tiles.
+- [ ] .msi packages: the whole file and each cabinet copied into arrays (`MsiPackage`, `MsiDatabase.Stream`).
+- [ ] Web server listings: `ResponseContentRead` before the HTML check (a file taken for a folder is read whole), no
+  size limit; `LineAround` searches the whole page per link (O(links × page)), the anchor regex has no timeout.
+- [ ] S3 / Azure: every listing page kept as an `XDocument` until the end; recursive delete / move list the whole
+  prefix; S3 multipart copies each part again for its hash.
+- [ ] Unbounded caches: Git columns (`_logs`, `_single`, `_repositories`) and Git trees, Kubernetes pods (`Shown`,
+  `_pods`, `_deployments`), Google Drive / Box path → id maps, HTTP listings, MTP folder lists, `Localizer._cache`
+  (interpolated texts), descript.ion comments.
+- [ ] File index: removed entries are never reused or compacted while the program runs (`_dead` is only counted); a
+  search builds a path for every match of the whole index before keeping those under the root, without cancellation.
+- [ ] Terminal: the pending output (`TerminalScreen._pending`, `TerminalConsole._pending`) has no limit.
+- [ ] Office content search reads XML parts of up to 64 MB as strings with several copies (8 files in parallel).
+- [ ] JavaScript file systems: files pass as base64 JSON (~5-8× their size); `http(...)` reads bodies without a limit.
+- [ ] Copy jobs keep a record of every copied file for undo while the last 100 jobs are kept.
+- [ ] Picture compare: four full-size copies, the old difference image not disposed.
+- [ ] PC link server: no connection limit or idle timeout; an unpaired peer may send a 64 MB hello.
+
+CPU:
+- [ ] FTP: `GetEntryAsync` lists the whole parent every time: copying N files into one folder is O(N²). Seen.
+- [ ] Archives: every entry opened reopens the archive (headers again, tar / partial zip decompressed up to it):
+  copying N entries out is O(N²). Zip commits wait only 800 ms, so a long copy into a zip rewrites it many times; a
+  failing commit retries every 800 ms forever.
+- [ ] A watched folder with 50k+ files that keeps changing: the panel rebuilds every row on the UI thread every 2 s
+  (`PanelViewModel.RebuildItems`); update only the changed entries. Seen.
+- [ ] Linux / macOS: the drive list (`GetDrives`: lsblk, free space of network mounts, ADB, libmtp) may be read on the
+  UI thread at a drive change; Linux counts any change of /proc/self/mounts (Docker, snaps) as one.
+- [ ] Docker, a stopped container: one file's entry runs `docker cp` of its whole parent tree.
+- [ ] File index: a watcher overflow checks every folder of the root; a changed file lists its whole folder again; the
+  flush has no maximum wait under constant changes.
+- [ ] Trash: every listing sizes every deleted folder recursively and does not use the size.
+- [ ] Checksum verification window: no virtualization (10-15 controls per entry, all rebuilt per keystroke).
+- [ ] Folder sizes filter, Synchronize directories' tree: everything walked and rebuilt per keystroke / expand.
+- [ ] Terminal, compare / merge margins, hex view, treemap: `FormattedText` made on every frame (keep `TextLayout`s).
+- [ ] Picture compare's tolerance slider: a full diff and a PNG encode on the UI thread per tick.
+- [ ] F4 editor: change marks and folding of the whole text after every typing pause on the UI thread.
+- [ ] Git columns: `git status --ignored=matching` again every 3 s per repository, a folder's state by a linear scan.
+- [ ] ADB polled every second (a 300 ms timeout when its server is not running); WPD COM objects left to the GC.
+
 ## Feature ideas (to be evaluated)
 
 Proposed on 23 November 2026 at the user's request. Undo (Ctrl+Z), the command palette (Ctrl+Shift+P) and the Quick

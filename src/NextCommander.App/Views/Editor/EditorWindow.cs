@@ -32,6 +32,12 @@ public enum SaveChoice
 /// </summary>
 public sealed partial class EditorWindow : Window
 {
+    /// <summary>
+    /// The most the editor reads (also after "Open in the editor" for a large file): the read stops there, so a file of
+    /// unknown size (0 inside an archive) cannot fill the memory.
+    /// </summary>
+    internal const long MaxBytes = 512L * 1024 * 1024;
+
     private readonly ToolContext _context;
     private readonly SearchPanel _search;
     private VfsEntry _entry;
@@ -206,9 +212,7 @@ public sealed partial class EditorWindow : Window
             byte[] data;
             await using (var stream = await provider.OpenReadAsync(_entry.Path, CancellationToken.None))
             {
-                using var ms = new MemoryStream();
-                await stream.CopyToAsync(ms);
-                data = ms.ToArray();
+                data = await LimitedRead.ReadAllAsync(stream, MaxBytes, _entry.Name);
             }
             _encoding = EncodingDetector.Detect(data, out var bomLength, complete: true);
             _bom = bomLength > 0;
@@ -520,9 +524,7 @@ public sealed partial class EditorWindow : Window
             return;
         }
         await using var stream = await _context.Registry.Resolve(_entry.Path).OpenReadAsync(_entry.Path, CancellationToken.None);
-        using var ms = new MemoryStream();
-        await stream.CopyToAsync(ms);
-        var data = ms.ToArray();
+        var data = await LimitedRead.ReadAllAsync(stream, MaxBytes, _entry.Name);
         var bom = EncodingDetector.BomLength(data, choice.Encoding);
         Editor.Document.Text = choice.Encoding.GetString(data, bom, data.Length - bom);
         _encoding = choice.Encoding;

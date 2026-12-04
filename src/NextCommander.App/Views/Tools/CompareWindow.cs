@@ -810,9 +810,8 @@ public sealed partial class CompareWindow : Window
             throw new IOException($"{entry.Name} is too large to compare ({entry.Size:N0} bytes).");
         }
         await using var stream = await _context.Registry.Resolve(entry.Path).OpenReadAsync(entry.Path, CancellationToken.None);
-        using var ms = new MemoryStream();
-        await stream.CopyToAsync(ms);
-        return ms.ToArray();
+        // the size may be unknown (0) inside an archive: the read itself stops at the limit
+        return await LimitedRead.ReadAllAsync(stream, MaxTextBytes, entry.Name);
     }
 
 
