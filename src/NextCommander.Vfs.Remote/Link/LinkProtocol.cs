@@ -82,13 +82,17 @@ public static class LinkProtocol
         return JsonNode.Parse(payload) as JsonObject ?? throw new InvalidDataException("PC link: invalid message.");
     }
 
-    /// <summary>The next frame, which must be JSON.</summary>
-    public static async Task<JsonObject> ReadJsonAsync(Stream stream, CancellationToken cancellationToken)
+    /// <summary>The next frame, which must be JSON (no longer than <paramref name="maxLength"/> bytes when given).</summary>
+    public static async Task<JsonObject> ReadJsonAsync(Stream stream, CancellationToken cancellationToken, int maxLength = MaxJsonFrame)
     {
         var (kind, length) = await ReadHeaderAsync(stream, cancellationToken).ConfigureAwait(false);
         if (kind != JsonFrame)
         {
             throw new InvalidDataException("PC link: a message was expected.");
+        }
+        if (length > maxLength)
+        {
+            throw new InvalidDataException("PC link: the message is too long.");
         }
         return await ReadJsonPayloadAsync(stream, length, cancellationToken).ConfigureAwait(false);
     }

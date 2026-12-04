@@ -40,6 +40,26 @@ internal sealed class MsiDatabase
 
     public static MsiDatabase Open(byte[] data) => new(CompoundFile.Open(data));
 
+    /// <summary>A database read in place: only its tables are read into memory.</summary>
+    public static MsiDatabase Open(Blob blob) => new(CompoundFile.Open(blob.Length, blob.Read));
+
+    /// <summary>
+    /// A stream of <paramref name="blob"/> (the file this database was opened from) read in place, or null when there is
+    /// none; a small one comes from memory.
+    /// </summary>
+    public Blob? StreamBlob(Blob blob, string name)
+    {
+        if (!_streams.TryGetValue(name.Replace('!', TableMark), out var stored))
+        {
+            return null;
+        }
+        if (_file.Extents(stored) is { } extents)
+        {
+            return new PartsBlob(blob, extents.Parts, extents.Size);
+        }
+        return _file.Read(stored) is { } bytes ? new MemoryBlob(bytes) : null;
+    }
+
     /// <summary>The streams by their real names (tables start with '!').</summary>
     public IEnumerable<string> StreamNames => _streams.Keys.Select(n => n.Replace(TableMark, '!'));
 

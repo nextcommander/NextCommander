@@ -671,10 +671,11 @@ public sealed partial class ListerView : UserControl
         var entry = Entry!;
         try
         {
-            var (bitmap, rotation) = await Task.Run(() =>
+            var (bitmap, rotation, size) = await Task.Run(() =>
             {
                 using var stream = source.OpenStream(0);
                 var rotation = 0;
+                PixelSize size;
                 if (ExifThumbnailReader.Read(stream) is { } exif)
                 {
                     rotation = exif.RotationDegrees;
@@ -683,18 +684,18 @@ public sealed partial class ListerView : UserControl
                         // RAW: largest embedded JPEG preview.
                         return ExifThumbnailReader.Choose(exif.Previews, int.MaxValue) is { } preview
                             && ExifThumbnailReader.ReadPreview(stream, exif, preview) is { } jpeg
-                            ? (new Bitmap(new MemoryStream(jpeg)), rotation)
-                            : ((Bitmap?)null, 0);
+                            ? (Pictures.Decode(new MemoryStream(jpeg), out size), rotation, size)
+                            : ((Bitmap?)null, 0, default);
                     }
                 }
                 stream.Position = 0;
-                return (new Bitmap(stream), rotation);
+                return (Pictures.Decode(stream, out size), rotation, size);
             }, cancellationToken);
             if (bitmap is null)
             {
                 return false;
             }
-            _image.SetImage(bitmap, rotation);
+            _image.SetImage(bitmap, rotation, size);
             _host.Content = _image;
             return true;
         }
@@ -1264,8 +1265,8 @@ public sealed partial class ListerView : UserControl
                     parts.Add(string.Format(CultureInfo.CurrentCulture, "Page {0}/{1}", pdf.CurrentPage, pdf.PageCount));
                     parts.Add(pdf.FitsWholePage ? $"Whole page ({pdf.ZoomFactor:P0})" : $"Page width ({pdf.ZoomFactor:P0})");
                     break;
-                case ListerMode.Image when _image.Bitmap is { } bmp:
-                    parts.Add($"{bmp.PixelSize.Width}×{bmp.PixelSize.Height}");
+                case ListerMode.Image when _image.Bitmap is not null:
+                    parts.Add($"{_image.ImagePixelSize.Width}×{_image.ImagePixelSize.Height}");
                     parts.Add(_image.IsFit ? $"Fit ({_image.Zoom:P0})" : $"{_image.Zoom:P0}");
                     if (_image.Rotation != 0)
                     {

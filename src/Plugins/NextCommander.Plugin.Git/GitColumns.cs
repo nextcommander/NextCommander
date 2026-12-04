@@ -3,6 +3,7 @@ using System.Globalization;
 using NextCommander.Core.Columns;
 using NextCommander.Core.Localization;
 using NextCommander.Core.Vfs;
+using NextCommander.Core.Collections;
 
 namespace NextCommander.Plugin.Git;
 
@@ -123,7 +124,11 @@ public sealed class GitColumns : IColumnProvider
         return values;
     }
 
-    private string? RepositoryOf(string folder) => _repositories.GetOrAdd(folder, GitTool.RepositoryOf);
+    private string? RepositoryOf(string folder)
+    {
+        _repositories.Bound(5000);
+        return _repositories.GetOrAdd(folder, GitTool.RepositoryOf);
+    }
 
     // ---------------------------------------------------------------- status
 
@@ -263,6 +268,7 @@ public sealed class GitColumns : IColumnProvider
         var slash = relative.LastIndexOf('/');
         var folder = slash < 0 ? string.Empty : relative[..slash];
         var name = slash < 0 ? relative : relative[(slash + 1)..];
+        _logs.Bound(500);
         var log = _logs.GetOrAdd(repository + "\n" + head + "\n" + folder, _ => new Lazy<Task<Dictionary<string, Commit>>>(() => FolderLogAsync(repository, folder)));
         var children = await log.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
         if (children.TryGetValue(name, out var commit))
@@ -270,6 +276,7 @@ public sealed class GitColumns : IColumnProvider
             return commit;
         }
         // older than the folder's log reaches (or never committed: null)
+        _single.Bound(5000);
         var single = _single.GetOrAdd(repository + "\n" + head + "\n" + relative, _ => new Lazy<Task<Commit?>>(async () =>
         {
             var text = await CurrentTool!.RunAsync(repository, ["log", "-1", "--format=%h%x1f%an%x1f%ct%x1f%s", "--", relative], CancellationToken.None).ConfigureAwait(false);

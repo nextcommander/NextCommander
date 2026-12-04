@@ -7,8 +7,8 @@ namespace NextCommander.Plugin.Packages;
 /// A Windows Installer package (.msi, .msm): the files of its embedded cabinets, at the paths they are installed to
 /// (File → Component → Directory tables: "ProgramFilesFolder/App/app.exe"; a folder of the system keeps its property
 /// name). A file of a cabinet that the File table does not name is shown as "&lt;cabinet&gt;/&lt;its name in the cabinet&gt;";
-/// files the installer takes from outside the package are not there. The whole file is read into memory (compound
-/// file reader).
+/// files the installer takes from outside the package are not there. The package is read in place: only its tables
+/// are kept in memory, the cabinets are read from the file (memory audit, 4 December 2026).
 /// </summary>
 internal sealed class MsiPackage : Package
 {
@@ -24,19 +24,15 @@ internal sealed class MsiPackage : Package
 
     protected override void Load()
     {
-        if (Blob.Length > int.MaxValue - 64)
-        {
-            throw new InvalidDataException("Too big.");
-        }
-        _database = MsiDatabase.Open(Blob.ToArray());
+        _database = MsiDatabase.Open(Blob);
         var paths = InstalledPaths();
         foreach (var name in CabinetStreams())
         {
-            if (_database.Stream(name) is not { } bytes || !Cabinet.IsCabinet(bytes))
+            if (_database.StreamBlob(Blob, name) is not { } stream || !Cabinet.IsCabinet(stream.Head(4)))
             {
                 continue;
             }
-            var cabinet = Cabinet.Read(new MemoryBlob(bytes));
+            var cabinet = Cabinet.Read(stream);
             _cabinets.Add((name, cabinet));
             cabinet.AddTo(Root, Owner, e => paths.GetValueOrDefault(e.Name) ?? name + "/" + e.Name);
         }

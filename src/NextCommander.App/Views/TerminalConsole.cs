@@ -399,6 +399,11 @@ public sealed partial class TerminalConsole : TerminalTab
         lock (_pending)
         {
             _pending.Append(text);
+            if (_pending.Length > MaxOutput)
+            {
+                // only the last MaxOutput characters are shown anyway (memory audit, 4 December 2026)
+                _pending.Remove(0, _pending.Length - MaxOutput);
+            }
             if (_flushQueued)
             {
                 return;

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using NextCommander.Core.Plugins;
 using NextCommander.Core.Vfs;
+using NextCommander.Core.Collections;
 
 namespace NextCommander.Plugin.Git;
 
@@ -230,6 +231,7 @@ public sealed class GitFileSystemProvider : IFileSystemProvider, IPluginFolderEn
                 IsLink = fields[0] == "120000",
             });
         }
+        _trees.Bound(200);
         _trees[key] = entries;
         return entries;
     }

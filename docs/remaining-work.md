@@ -495,28 +495,46 @@ First group:
   (text compare). Seen (`RandomAccessSource`). Done: the Lister spills past 64 MB into a temp file whatever the size says; the others read through a limit (editor 512 MB, compare 64 MB; folder compare falls back to comparing bytes).
 - [x] `FilePanelView`: the `ThumbnailCaptionsChanged` handler is added on every DataContext change and never removed. Seen. Done: a named handler, removed with the others.
 
-Memory:
-- [ ] Archive containers are kept for the whole session (`ArchiveFileSystemProvider._containers`; `Forget` has no
+Memory (done 4 December 2026):
+- [x] Archive containers are kept for the whole session (`ArchiveFileSystemProvider._containers`; `Forget` has no
   caller): each keeps its index, up to 128 MB of `SequentialCache` and, for remote / nested archives, a temp copy. Seen.
-- [ ] Lister / Quick View decode pictures at full size (`ListerView` `new Bitmap(stream)`): ~200 MB for a 50 MP photo,
-  again on every cursor stop in Quick View; decode to the view's width. Seen.
-- [ ] PDF pages at 600 % on a Retina screen: ~1 GB a page (`PdfView.DrawVisible`); cap the pixels or draw tiles.
-- [ ] .msi packages: the whole file and each cabinet copied into arrays (`MsiPackage`, `MsiDatabase.Stream`).
-- [ ] Web server listings: `ResponseContentRead` before the HTML check (a file taken for a folder is read whole), no
-  size limit; `LineAround` searches the whole page per link (O(links × page)), the anchor regex has no timeout.
-- [ ] S3 / Azure: every listing page kept as an `XDocument` until the end; recursive delete / move list the whole
-  prefix; S3 multipart copies each part again for its hash.
-- [ ] Unbounded caches: Git columns (`_logs`, `_single`, `_repositories`) and Git trees, Kubernetes pods (`Shown`,
-  `_pods`, `_deployments`), Google Drive / Box path → id maps, HTTP listings, MTP folder lists, `Localizer._cache`
-  (interpolated texts), descript.ion comments.
-- [ ] File index: removed entries are never reused or compacted while the program runs (`_dead` is only counted); a
-  search builds a path for every match of the whole index before keeping those under the root, without cancellation.
-- [ ] Terminal: the pending output (`TerminalScreen._pending`, `TerminalConsole._pending`) has no limit.
-- [ ] Office content search reads XML parts of up to 64 MB as strings with several copies (8 files in parallel).
-- [ ] JavaScript file systems: files pass as base64 JSON (~5-8× their size); `http(...)` reads bodies without a limit.
-- [ ] Copy jobs keep a record of every copied file for undo while the last 100 jobs are kept.
-- [ ] Picture compare: four full-size copies, the old difference image not disposed.
-- [ ] PC link server: no connection limit or idle timeout; an unpaired peer may send a 64 MB hello.
+  Done: an archive not used for 2 minutes, with no file of it open and no change waiting, lets go of its index,
+  decoded entries and temp copy (`ArchiveContainer.Trim`, a timer in the provider); the password is kept.
+- [x] Lister / Quick View decode pictures at full size (`ListerView` `new Bitmap(stream)`): ~200 MB for a 50 MP photo,
+  again on every cursor stop in Quick View. Seen. Done: decoded to at most 16 MP (`Controls/Pictures.Decode`); the
+  image view keeps the picture's own size, so 100 % and the status stay true.
+- [x] PDF pages at 600 % on a Retina screen: ~1 GB a page (`PdfView.DrawVisible`). Done: a page is drawn with at most
+  16 MP (`PdfView.PagePixels`) and stretched beyond it (tiles not done).
+- [x] .msi packages: the whole file and each cabinet copied into arrays (`MsiPackage`, `MsiDatabase.Stream`). Done:
+  `CompoundFile.Open(length, ReadAt)` reads through positional reads, `Extents` gives a stream's file ranges, the
+  cabinets are read in place (`PartsBlob`).
+- [x] Web server listings: `ResponseContentRead` before the HTML check, no size limit; `LineAround` searched the whole
+  page per link, the anchor regex had no timeout. Done: headers first, the page read up to 32 MB, a link's line looked
+  for within 2000 characters, a 5 s regex timeout, at most 200 listings kept.
+- [x] S3 / Azure: every listing page kept as an `XDocument` until the end; recursive delete listed the whole prefix
+  first; S3 multipart copied each part again for its hash. Done: pages streamed (`IAsyncEnumerable`), recursive
+  deletes delete page by page while listing, the part hashed in place. Moves still collect the names first (a target
+  inside the prefix would be listed again).
+- [x] Unbounded caches: Git columns and Git trees, Kubernetes pods, Google Drive / OneDrive / Box path → id maps,
+  HTTP listings, MTP folder lists, `Localizer._cache`, the comment column's descript.ion files. Done: emptied at a size
+  (`Core/Collections/CacheBounds.Bound`).
+- [x] File index: removed entries were never reused or compacted; a search built a path for every match of the whole
+  index. Done: `Compact` makes the store again without them after a save when they are a quarter or more (only while
+  no scan runs); `Query` walks a match's parents up to the folder's entry, can be cancelled.
+- [x] Terminal: the pending output had no limit. Done: 4 M characters, the older half dropped from a line start
+  (`TerminalScreen.TrimPending`); the line console keeps its last 400,000.
+- [x] Office content search read XML parts of up to 64 MB as strings with several copies. Done: read through
+  `XmlReader`, 32 M characters of text at most (an HTML part that is no XML falls back to the old way).
+- [x] JavaScript file systems: files pass as base64 JSON; `http(...)` read bodies without a limit. Done: bodies up to
+  64 MB, writes up to 256 MB, write()'s `base64` / `text` made only when the script reads them. The base64 passing
+  itself stays (the scripts' interface).
+- [x] Copy jobs kept a record of every copied file while the last 100 jobs are kept. Done: only the last 5 finished
+  jobs keep it (`FileJob.ReleaseRecords`; the undo history has its own copy).
+- [x] Picture compare: four full-size copies, the old difference image not disposed. Done: decoded once as BGRA, the
+  difference drawn into one reused bitmap (no PNG), the view disposed when the window shows other files or closes.
+- [x] PC link server: no connection limit; an unpaired peer could send a 64 MB hello. Done: 64 connections, a hello of
+  at most 64 KB within 20 s. No idle timeout: the client's pool cannot tell a connection the server closed, so its
+  next request would fail.
 
 CPU:
 - [ ] FTP: `GetEntryAsync` lists the whole parent every time: copying N files into one folder is O(N²). Seen.

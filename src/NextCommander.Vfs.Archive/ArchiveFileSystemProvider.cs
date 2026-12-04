@@ -44,9 +44,29 @@ public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerP
 
     // ---------------------------------------------------------------- containers
 
+    /// <summary>How long an archive is kept read after its last use.</summary>
+    internal static TimeSpan IdleTime { get; set; } = TimeSpan.FromMinutes(2);
+
+    private Timer? _trimTimer;
+
+    /// <summary>Lets go of what idle archives hold (see <see cref="ArchiveContainer.Trim"/>); returns how many were trimmed.</summary>
+    internal int TrimIdle(TimeSpan idle)
+    {
+        var trimmed = 0;
+        foreach (var container in _containers.Values)
+        {
+            if (!_scheduled.ContainsKey(container) && container.Trim(idle))
+            {
+                trimmed++;
+            }
+        }
+        return trimmed;
+    }
+
     private ArchiveContainer ContainerOf(VfsPath path)
     {
         var file = path.Container ?? throw new ArgumentException($"Not an archive path: {path}", nameof(path));
+        _trimTimer ??= new Timer(_ => TrimIdle(IdleTime), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
         return _containers.GetOrAdd(path.Authority, _ =>
             new ArchiveContainer(this, file, ArchiveFormats.Detect(file.Name, includeDocuments: true)
                 ?? throw new NotSupportedException("Unrecognized archive format: " + file.Name)));
@@ -361,6 +381,10 @@ public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerP
 
     public async ValueTask DisposeAsync()
     {
+        if (_trimTimer is not null)
+        {
+            await _trimTimer.DisposeAsync().ConfigureAwait(false);
+        }
         await FlushAsync().ConfigureAwait(false);
         foreach (var container in _containers.Values)
         {

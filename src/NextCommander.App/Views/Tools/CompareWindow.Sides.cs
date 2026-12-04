@@ -226,6 +226,12 @@ public sealed partial class CompareWindow
         return true;
     }
 
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        (_pictureHost.Child as PictureCompareView)?.Dispose();
+    }
+
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);

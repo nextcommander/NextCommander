@@ -223,6 +223,43 @@ public sealed class LocalFileIndexTests : IDisposable
     }
 
     [Fact]
+    public async Task Removed_entries_are_dropped_from_the_store_and_searches_keep_to_their_folder()
+    {
+        // memory audit, 4 December 2026: removed entries were only counted
+        MakeTree();
+        var junk = Path.Combine(Root, "çıktı");
+        for (var i = 0; i < 300; i++)
+        {
+            _dir.Write(Path.Combine("kök", "çıktı", $"f{i}.o"), "o");
+        }
+        using var index = Create();
+        index.WatchDelay = TimeSpan.FromHours(1);
+        await index.StartAsync();
+        Assert.Equal(300, index.Query(junk, ["*.o"]).Count);
+
+        Directory.Delete(junk, recursive: true);
+        index.Touched(junk);
+        Assert.True(index.Flush(CancellationToken.None));
+        Assert.True(index.Dead > 300);
+        Assert.True(index.Compact(minimum: 1));
+        Assert.Equal(0, index.Dead);
+
+        Assert.Equal(["Rapor 2024.TXT", "derin.bin", "rapor.txt", "ğüşİöç.txt"],
+            Names(index.Query(Root, ["*.txt", "*.bin"])));
+        Assert.Equal(["Rapor 2024.TXT", "derin.bin", "ğüşİöç.txt"], Names(index.Query(Path.Combine(Root, "Belgeler"), ["*.txt", "*.bin"])));
+        Assert.Empty(index.Query(Root, ["*.o"]));
+
+        // it still follows changes after the store was made again
+        _dir.Write(Path.Combine("kök", "Belgeler", "yeni.txt"), "n");
+        index.Touched(Path.Combine(Root, "Belgeler", "yeni.txt"));
+        Assert.True(index.Flush(CancellationToken.None));
+        Assert.Contains("yeni.txt", Names(index.Query(Root, ["*.txt"])));
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        Assert.Throws<OperationCanceledException>(() => index.Query(Root, [], cancelled.Token));
+    }
+
+    [Fact]
     public void The_index_leaves_its_own_folder_out()
     {
         // saving the index is no change of the index (its file lies under the home folder it indexes)

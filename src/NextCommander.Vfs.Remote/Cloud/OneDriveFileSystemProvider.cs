@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using NextCommander.Core.Config;
 using NextCommander.Core.Vfs;
+using NextCommander.Core.Collections;
 
 namespace NextCommander.Vfs.Remote.Cloud;
 
@@ -58,7 +59,13 @@ public sealed partial class OneDriveFileSystemProvider(RemoteHooks hooks) : Clou
     /// <summary>Where a path lives: the drive's Graph address and the path inside it (or a list of sites / libraries).</summary>
     private sealed record Location(Kind Kind, string DriveBase, string Path, string? SiteId = null);
 
-    private ConcurrentDictionary<string, string> IdsOf(VfsPath path) => _ids.GetOrAdd(path.Authority, _ => new(StringComparer.OrdinalIgnoreCase));
+    private ConcurrentDictionary<string, string> IdsOf(VfsPath path)
+    {
+        // path → id, only a shortcut: a path not in it is looked up part by part again (memory audit, 4 December 2026)
+        var ids = _ids.GetOrAdd(path.Authority, _ => new(StringComparer.OrdinalIgnoreCase));
+        ids.Bound(50_000);
+        return ids;
+    }
 
     private bool UsesSharePoint(VfsPath path) => ConnectionOf(path).IncludeSharePoint;
 

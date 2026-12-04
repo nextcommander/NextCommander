@@ -488,6 +488,27 @@ public sealed class PdfView : UserControl, IDisposable
         Dispatcher.UIThread.Post(DrawVisible, DispatcherPriority.Background); // after the layout
     }
 
+    /// <summary>
+    /// The most pixels a page is drawn with (16 MP, 64 MB and as much again while it is handed over): at 600 % on a
+    /// Retina screen an A4 page was ~70 MP, close to 600 MB with its copy (memory audit, 4 December 2026). Beyond it
+    /// the page is drawn smaller and stretched.
+    /// </summary>
+    internal const long MaxPagePixels = 16L * 1000 * 1000;
+
+    /// <summary>The bitmap size of a page shown <paramref name="width"/> pixels wide, within <see cref="MaxPagePixels"/>.</summary>
+    internal static (int Width, int Height) PagePixels(double width, double pageWidth, double pageHeight)
+    {
+        var w = Math.Max(1, (int)Math.Round(width));
+        var h = Math.Max(1, (int)Math.Round(w * pageHeight / Math.Max(1e-6, pageWidth)));
+        if ((long)w * h <= MaxPagePixels)
+        {
+            return (w, h);
+        }
+        var shrink = Math.Sqrt((double)MaxPagePixels / ((long)w * h));
+        w = Math.Max(1, (int)(w * shrink));
+        return (w, Math.Max(1, (int)Math.Round(w * pageHeight / Math.Max(1e-6, pageWidth))));
+    }
+
     /// <summary>Draws the pages in and near the view; pictures of pages far away are given back.</summary>
     private void DrawVisible()
     {
@@ -506,12 +527,11 @@ public sealed class PdfView : UserControl, IDisposable
             var pageHeight = page.Frame.Height;
             var near = y + pageHeight >= top - height && y <= top + 2 * height;
             var far = y + pageHeight < top - 4 * height || y > top + 6 * height;
-            var pixels = (int)Math.Round(page.Frame.Width * scale);
+            var (pixels, pixelHeight) = PagePixels(page.Frame.Width * scale, page.Width, page.Height);
             if (near && page.Drawn != pixels && page.Drawing != pixels)
             {
                 page.Drawing = pixels;
                 var index = i;
-                var pixelHeight = (int)Math.Round(pixels * page.Height / page.Width);
                 _ = Task.Run(() =>
                 {
                     try

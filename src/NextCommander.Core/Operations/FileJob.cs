@@ -48,6 +48,14 @@ public abstract class FileJob
     {
     }
 
+    /// <summary>
+    /// Lets go of the job's record of every item it did, once it is used (the undo step is made from it when the job
+    /// ends): the queue keeps the last finished jobs for their titles and errors only.
+    /// </summary>
+    public virtual void ReleaseRecords()
+    {
+    }
+
     /// <summary>Where the job reads from and writes to, for the progress window (null when it has no such places).</summary>
     public virtual (string Source, string Target)? Route => null;
 

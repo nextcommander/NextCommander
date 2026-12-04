@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
+using NextCommander.Core.Text;
 using NextCommander.Core.Vfs;
 
 namespace NextCommander.Vfs.Remote;
@@ -46,14 +47,29 @@ public sealed partial class HttpListingFileSystemProvider : IFileSystemProvider,
     public async Task<IReadOnlyList<VfsEntry>> ListAsync(VfsPath directory, CancellationToken cancellationToken)
     {
         var url = UrlOf(directory, folder: true);
-        using var response = await SendAsync(HttpMethod.Get, url, cancellationToken).ConfigureAwait(false);
+        // the headers first: a file taken for a folder is not downloaded whole to find out (memory audit, 4 December 2026)
+        using var response = await SendAsync(HttpMethod.Get, url, cancellationToken, headersOnly: true).ConfigureAwait(false);
         var media = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
         if (!media.Contains("html", StringComparison.OrdinalIgnoreCase))
         {
             throw new IOException($"Not a folder listing: {url}");
         }
-        var html = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        var entries = ParseListing(html, response.RequestMessage?.RequestUri ?? url)
+        byte[] bytes;
+        await using (var body = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+        {
+            bytes = await LimitedRead.ReadAllAsync(body, MaxListingBytes, url.ToString(), cancellationToken).ConfigureAwait(false);
+        }
+        var html = EncodingOf(response.Content.Headers.ContentType?.CharSet).GetString(bytes);
+        IReadOnlyList<(string Name, bool IsDirectory, long? Size, DateTime? Modified)> items;
+        try
+        {
+            items = ParseListing(html, response.RequestMessage?.RequestUri ?? url);
+        }
+        catch (RegexMatchTimeoutException ex)
+        {
+            throw new IOException($"Not a folder listing the program can read: {url}", ex);
+        }
+        var entries = items
             .Select(i => new VfsEntry
             {
                 Name = i.Name,
@@ -63,8 +79,30 @@ public sealed partial class HttpListingFileSystemProvider : IFileSystemProvider,
                 LastWriteTime = i.Modified ?? DateTime.MinValue,
             })
             .ToList();
+        if (_listings.Count >= MaxListings)
+        {
+            _listings.Clear(); // only a shortcut for GetEntryAsync: it asks the server again
+        }
         _listings[directory.ToString()] = entries;
         return entries;
+    }
+
+    /// <summary>The largest listing page read (a page is a few KB per hundred files).</summary>
+    internal const long MaxListingBytes = 32L * 1024 * 1024;
+
+    /// <summary>The folders whose listings are kept for <see cref="GetEntryAsync"/>.</summary>
+    private const int MaxListings = 200;
+
+    private static System.Text.Encoding EncodingOf(string? charset)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(charset) ? System.Text.Encoding.UTF8 : System.Text.Encoding.GetEncoding(charset.Trim('"', ' '));
+        }
+        catch (ArgumentException)
+        {
+            return System.Text.Encoding.UTF8;
+        }
     }
 
     public async Task<VfsEntry?> GetEntryAsync(VfsPath path, CancellationToken cancellationToken)
@@ -202,18 +240,25 @@ public sealed partial class HttpListingFileSystemProvider : IFileSystemProvider,
     /// <summary>The text of a link's line without the link itself: from the line's start (a line break, &lt;br&gt; or &lt;tr&gt;) to its end.</summary>
     private static string LineAround(string html, int start, int end)
     {
-        var from = new[] { html.LastIndexOf('\n', start), LastIndexOf(html, "<br", start), LastIndexOf(html, "<tr", start) }.Max();
-        var to = new[] { IndexOf(html, "\n", end), IndexOf(html, "<br", end), IndexOf(html, "</tr", end) }.Min();
-        return html[(from < 0 ? 0 : from)..start] + " " + html[end..to];
+        // looked for near the link only: a page without line breaks was searched to its ends for every link
+        // (memory audit, 4 December 2026)
+        var low = Math.Max(0, start - LineWindow);
+        var high = Math.Min(html.Length, end + LineWindow);
+        var from = new[] { LastIndexOf(html, "\n", start, low), LastIndexOf(html, "<br", start, low), LastIndexOf(html, "<tr", start, low) }.Max();
+        var to = new[] { IndexOf(html, "\n", end, high), IndexOf(html, "<br", end, high), IndexOf(html, "</tr", end, high) }.Min();
+        return html[(from < 0 ? low : from)..start] + " " + html[end..to];
     }
 
-    private static int LastIndexOf(string html, string value, int before) =>
-        before <= 0 ? -1 : html.LastIndexOf(value, before - 1, StringComparison.OrdinalIgnoreCase);
+    /// <summary>How far before and after a link its line is looked for.</summary>
+    private const int LineWindow = 2000;
 
-    private static int IndexOf(string html, string value, int after)
+    private static int LastIndexOf(string html, string value, int before, int low) =>
+        before <= low ? -1 : html.AsSpan(low, before - low).LastIndexOf(value, StringComparison.OrdinalIgnoreCase) is var i and >= 0 ? low + i : -1;
+
+    private static int IndexOf(string html, string value, int after, int high)
     {
-        var index = html.IndexOf(value, after, StringComparison.OrdinalIgnoreCase);
-        return index < 0 ? html.Length : index;
+        var index = after >= high ? -1 : html.AsSpan(after, high - after).IndexOf(value, StringComparison.OrdinalIgnoreCase);
+        return index < 0 ? high : after + index;
     }
 
     private static readonly string[] s_dateFormats =
@@ -255,7 +300,7 @@ public sealed partial class HttpListingFileSystemProvider : IFileSystemProvider,
         return (long)Math.Round(number * factor);
     }
 
-    [GeneratedRegex("""<a\s[^>]*?href\s*=\s*["']?(?<href>[^"' >]+)["']?[^>]*>.*?</a>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    [GeneratedRegex("""<a\s[^>]*?href\s*=\s*["']?(?<href>[^"' >]+)["']?[^>]*>.*?</a>""", RegexOptions.IgnoreCase | RegexOptions.Singleline, matchTimeoutMilliseconds: 5000)]
     private static partial Regex Anchor();
 
     [GeneratedRegex("<[^>]+>")]

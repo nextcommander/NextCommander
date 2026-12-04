@@ -10,6 +10,7 @@ namespace NextCommander.App.Controls;
 public sealed class ImageViewControl : Control
 {
     private Bitmap? _bitmap;
+    private Size _imageSize;
     private int _rotation;
     private double _zoom = 1;
     private bool _fit = true;
@@ -27,6 +28,9 @@ public sealed class ImageViewControl : Control
 
     public Bitmap? Bitmap => _bitmap;
 
+    /// <summary>The picture's own size in pixels (the bitmap may be decoded smaller: <see cref="Pictures.Decode"/>).</summary>
+    public PixelSize ImagePixelSize { get; private set; }
+
     public int Rotation => _rotation;
 
     public bool IsFit => _fit;
@@ -34,9 +38,13 @@ public sealed class ImageViewControl : Control
     /// <summary>Effective zoom factor (in fit mode the computed one).</summary>
     public double Zoom => _fit ? FitZoom() : _zoom;
 
-    public void SetImage(Bitmap? bitmap, int rotation)
+    /// <summary>Shows a picture; <paramref name="pixelSize"/> is its own size when the bitmap was decoded smaller.</summary>
+    public void SetImage(Bitmap? bitmap, int rotation, PixelSize? pixelSize = null)
     {
         _bitmap = bitmap;
+        ImagePixelSize = pixelSize ?? bitmap?.PixelSize ?? default;
+        // zoom 100 % is the picture's own pixels, however small the bitmap was decoded
+        _imageSize = bitmap is null ? default : pixelSize is { } own ? new Size(own.Width, own.Height) : bitmap.Size;
         _rotation = ((rotation % 360) + 360) % 360;
         _fit = true;
         _pan = default;
@@ -75,7 +83,7 @@ public sealed class ImageViewControl : Control
         {
             return default;
         }
-        var s = _bitmap.Size;
+        var s = _imageSize;
         return _rotation is 90 or 270 ? new Size(s.Height, s.Width) : s;
     }
 
@@ -98,7 +106,7 @@ public sealed class ImageViewControl : Control
         }
         var zoom = Zoom;
         var center = new Point(Bounds.Width / 2, Bounds.Height / 2) + _pan;
-        var size = _bitmap.Size * zoom;
+        var size = _imageSize * zoom;
         var matrix = Matrix.CreateTranslation(-size.Width / 2, -size.Height / 2)
             * Matrix.CreateRotation(Math.PI * _rotation / 180)
             * Matrix.CreateTranslation(center.X, center.Y);
