@@ -197,6 +197,42 @@ public sealed class LocalFileIndexTests : IDisposable
     }
 
     [Fact]
+    public async Task A_folder_read_again_unchanged_does_not_make_the_index_be_saved_again()
+    {
+        // memory audit, 4 December 2026: every folder read marked the index changed, so it was written every 5 minutes
+        MakeTree();
+        using (var first = Create())
+        {
+            await first.StartAsync();
+        }
+        using var index = Create();
+        index.WatchDelay = TimeSpan.FromHours(1); // only the reads asked for here
+        await index.StartAsync();
+        index.Save();
+        Assert.False(index.IsDirty);
+
+        var report = Path.Combine(Root, "rapor.txt");
+        index.Touched(report);
+        Assert.True(index.Flush(CancellationToken.None));
+        Assert.False(index.IsDirty);
+
+        File.AppendAllText(report, "more");
+        index.Touched(report);
+        Assert.True(index.Flush(CancellationToken.None));
+        Assert.True(index.IsDirty);
+    }
+
+    [Fact]
+    public void The_index_leaves_its_own_folder_out()
+    {
+        // saving the index is no change of the index (its file lies under the home folder it indexes)
+        Directory.CreateDirectory(Root);
+        using var index = new LocalFileIndex([_dir.Root], IndexFile);
+        index.Touched(IndexFile);
+        Assert.Equal(0, index.PendingCount);
+    }
+
+    [Fact]
     public async Task Follows_changes_while_running()
     {
         MakeTree();

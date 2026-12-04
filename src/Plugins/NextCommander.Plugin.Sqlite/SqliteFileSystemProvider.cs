@@ -331,9 +331,18 @@ public sealed class SqliteFileSystemProvider : IFileSystemProvider, IContainerPr
                 }
             }
             writer.WriteEndObject();
+            // the writer keeps everything until it is flushed: without this a table's whole JSON stayed in memory
+            // (also when its size is only counted; memory audit, 4 December 2026)
+            if (writer.BytesPending >= FlushBytes)
+            {
+                writer.Flush();
+            }
         }
         writer.WriteEndArray();
     }
+
+    /// <summary>How much JSON the writer may keep before it is written out.</summary>
+    internal const int FlushBytes = 64 * 1024;
 
     // ---------------------------------------------------------------- read-only
 

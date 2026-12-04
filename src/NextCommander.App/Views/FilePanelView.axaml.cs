@@ -241,6 +241,8 @@ public partial class FilePanelView : UserControl
         FocusList();
     }
 
+    private void OnThumbnailCaptionsChanged(object? sender, EventArgs e) => Thumbs.InvalidateVisual();
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
@@ -252,13 +254,16 @@ public partial class FilePanelView : UserControl
             _vm.PropertyChanged -= OnVmPropertyChanged;
             _vm.Navigated -= OnVmNavigated;
             _vm.ColumnsChanged -= OnColumnsChanged;
+            _vm.ThumbnailCaptionsChanged -= OnThumbnailCaptionsChanged;
         }
         CloseQuickSearch(clearFilter: false);
         _vm = DataContext as PanelViewModel;
         if (_vm is not null)
         {
             _vm.CursorMoved += OnCursorMoved;
-            _vm.ThumbnailCaptionsChanged += (_, _) => Thumbs.InvalidateVisual();
+            // a named handler, taken off again above (memory audit, 4 December 2026: a lambda was added at every tab
+            // switch and kept the old views alive)
+            _vm.ThumbnailCaptionsChanged += OnThumbnailCaptionsChanged;
             _vm.DriveMenuRequested += OnDriveMenuRequested;
             _vm.SortChanged += OnSortChanged;
             _vm.PropertyChanged += OnVmPropertyChanged;

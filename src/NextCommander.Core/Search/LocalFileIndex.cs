@@ -60,6 +60,9 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
     /// </summary>
     internal static TimeSpan ExitFlushLimit { get; set; } = TimeSpan.FromSeconds(2);
 
+    /// <summary>Something changed since the last save (tests).</summary>
+    internal bool IsDirty => _dirty;
+
     /// <summary>Folders reported and not read yet (tests).</summary>
     internal int PendingCount
     {
@@ -86,6 +89,11 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         var rules = (excluded ?? []).Concat(DefaultExclusions()).Select(e => e.Trim()).Where(e => e.Length > 0).ToList();
         var names = new HashSet<string>(rules.Where(r => r.IndexOfAny(['/', '\\']) < 0), comparer);
         var prefixes = rules.Where(r => r.IndexOfAny(['/', '\\']) >= 0).Select(Normalize).ToList();
+        // the index's own folder: saving the index would otherwise be a change of the index, saved again and again
+        if (System.IO.Path.GetDirectoryName(file) is { Length: > 0 } own)
+        {
+            prefixes.Add(Normalize(System.IO.Path.GetFullPath(own)));
+        }
         _excluded = path =>
         {
             var name = System.IO.Path.GetFileName(path);
@@ -401,10 +409,14 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
             {
                 return;
             }
+            // the index is saved only when something in it changed: a folder read again as it was is no change (before,
+            // every read marked it, so the whole index was written every 5 minutes; memory audit, 4 December 2026)
+            var changed = _nodes.Modified(node) != modified || !_nodes.IsListed(node);
             _nodes.SetModified(node, modified);
             if (!readable)
             {
                 _nodes.MarkListed(node); // the children it had stay
+                _dirty |= changed;
                 return;
             }
             var byName = new Dictionary<string, int>(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
@@ -417,9 +429,10 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
             {
                 if (byName.Remove(name, out var existing) && _nodes.IsDirectory(existing) == isDirectory)
                 {
-                    if (!isDirectory)
+                    if (!isDirectory && (_nodes.Size(existing) != size || _nodes.Modified(existing) != time))
                     {
                         _nodes.SetFile(existing, size, time);
+                        changed = true;
                     }
                     keep.Add(existing);
                 }
@@ -431,14 +444,16 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
                     }
                     // a new folder gets time -1: the walk reads it
                     keep.Add(AddNode(node, name, size, isDirectory ? -1 : time, isDirectory));
+                    changed = true;
                 }
             }
             foreach (var gone in byName.Values)
             {
                 RemoveSubtree(gone);
+                changed = true;
             }
             _nodes.SetChildren(node, keep);
-            _dirty = true;
+            _dirty |= changed;
         }
         finally
         {
@@ -782,7 +797,7 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
     }
 
     /// <summary>A path changed: its folder (and, for a folder, the folder itself) is read again shortly.</summary>
-    private void Touched(string path)
+    internal void Touched(string path)
     {
         if (_disposed || _excluded(path))
         {
