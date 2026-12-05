@@ -183,7 +183,7 @@ public sealed partial class MainWindowViewModel
             Assistant.Add(new AssistantMessage { Text = ex.Message, Usage = answer.UsageText });
             return;
         }
-        await RespondAsync(plan, answer.UsageText);
+        await RespondAsync(plan, answer.UsageText, text);
     }
 
     /// <summary>A folder named in a plan: the active panel's, the other's, a known place or a path.</summary>
@@ -243,13 +243,16 @@ public sealed partial class MainWindowViewModel
         return card;
     }
 
-    private async Task RespondAsync(AssistantPlan plan, string? usage)
+    private async Task RespondAsync(AssistantPlan plan, string? usage, string request = "")
     {
         var reply = plan.Reply.Length > 0 ? plan.Reply : null;
         switch (plan.Intent)
         {
             case AssistantIntent.Help:
                 Assistant.Add(new AssistantMessage { Text = reply ?? T("Tell me what to do with your files, in your own words:"), Usage = usage, Suggestions = HelpSuggestions });
+                return;
+            case AssistantIntent.HowTo:
+                await AnswerHowToAsync(request, plan, usage);
                 return;
             case AssistantIntent.Answer:
                 Say(reply ?? "...", usage);

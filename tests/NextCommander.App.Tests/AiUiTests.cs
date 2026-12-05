@@ -742,6 +742,78 @@ public sealed class AiUiTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "My Photo.jpg"), "jpg");
     }
 
+    /// <summary>Answers the questions in turn (the last answer again after the end).</summary>
+    private sealed class QueuedAi(params string[] replies) : IAiClient
+    {
+        public List<AiRequest> Asked { get; } = [];
+
+        public string Description => "Fake AI";
+
+        public Task<AiAnswer> AskAsync(AiRequest request, CancellationToken cancellationToken)
+        {
+            Asked.Add(request);
+            return Task.FromResult(new AiAnswer(replies[Math.Min(Asked.Count, replies.Length) - 1], "Fake model", 1200, 80, 0.006m));
+        }
+
+        public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>(["fake-1"]);
+    }
+
+    /// <summary>
+    /// "How do I compare two folders?" (5 December 2026): looked up in the built-in user guide, the section goes with the
+    /// question, the answer offers the command and its source.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_assistant_answers_how_to_questions_from_the_user_guide()
+    {
+        var vm = await AssistantAsync();
+        var fake = new QueuedAi(
+            Plan("howTo", "\"topic\": \"synchronize directories compare two folders\""),
+            """{ "answer": "Tools > Synchronize directories compares the two folders.", "sections": [1], "command": "nc_SyncDirs" }""");
+        vm.Ai.ClientOverride = () => fake;
+        await vm.AskAssistantAsync("iki klasörü nasıl karşılaştırırım?");
+
+        Assert.Equal(2, fake.Asked.Count);
+        Assert.Contains("Question: iki klasörü nasıl karşılaştırırım?", fake.Asked[1].User, StringComparison.Ordinal);
+        Assert.Contains("[1] Tools › Synchronize directories", fake.Asked[1].User, StringComparison.Ordinal);
+        Assert.Contains("nc_SyncDirs: Synchronize directories", fake.Asked[1].User, StringComparison.Ordinal);
+        var message = vm.Assistant.Messages.Last();
+        Assert.Equal("Tools > Synchronize directories compares the two folders.", message.Text);
+        Assert.Equal("Synchronize directories", message.Actions[0].Text);
+        Assert.True(message.Actions[0].Primary);
+        var guide = Assert.Single(message.Actions, a => a.Text.StartsWith("Guide: ", StringComparison.Ordinal));
+        Assert.Equal("Guide: Synchronize directories", guide.Text);
+
+        await guide.Run();
+        var shown = _fx.Dialogs.LastLister!.Files.Single();
+        Assert.EndsWith(".md", shown.Name, StringComparison.Ordinal);
+        Assert.Contains("Compare by", await File.ReadAllTextAsync(shown.Path.ToDisplayString()), StringComparison.Ordinal);
+
+        // a section in Turkish when the program is (the same index in the Turkish guide)
+        var english = Services.Guides.English.Sections.First(s => s.Guide == "tools" && s.Title == "Synchronize directories");
+        var turkish = Services.Guides.In(english, "tr");
+        Assert.Equal("tools", turkish.Guide);
+        Assert.NotEqual(english.Title, turkish.Title);
+        Assert.Equal(english.Anchor, Services.Guides.In(english, "en").Anchor);
+    }
+
+    /// <summary>Every shipped guide is built in, and the Turkish ones have as many sections as the English ones.</summary>
+    [AvaloniaFact]
+    public void The_user_guides_are_built_in_with_their_turkish_sections()
+    {
+        var english = Services.Guides.English.Sections;
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "Directory.Packages.props")))
+        {
+            root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("Repository root not found.");
+        }
+        var guides = Directory.GetFiles(Path.Combine(root, "docs", "guide"), "*.md").Select(Path.GetFileNameWithoutExtension).ToList();
+        Assert.Equal(guides.Order(StringComparer.Ordinal), english.Select(s => s.Guide).Distinct().Order(StringComparer.Ordinal));
+        foreach (var section in english.Where(s => s.Index == 0))
+        {
+            Assert.NotEqual(section, Services.Guides.In(section, "tr"));
+        }
+    }
+
     [AvaloniaFact]
     public async Task The_assistant_selects_by_conditions_and_changes_nothing()
     {

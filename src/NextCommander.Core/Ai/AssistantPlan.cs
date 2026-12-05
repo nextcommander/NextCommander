@@ -25,6 +25,8 @@ public enum AssistantIntent
     Zip,
     Rename,
     Undo,
+    /// <summary>How to do something in NextCommander: answered from the user guides (<see cref="AssistantPlan.Topic"/>).</summary>
+    HowTo,
 }
 
 /// <summary>Which files of those matching are kept: the largest, the newest ... (<see cref="FileCriteria.PickCount"/> of them).</summary>
@@ -318,6 +320,9 @@ public sealed record AssistantPlan
     public string? RenameFind { get; init; }
 
     public string? RenameReplace { get; init; }
+
+    /// <summary>A how-to question: English words to look for in the user guides ("synchronize folders compare").</summary>
+    public string? Topic { get; init; }
 
     /// <summary>Whether the plan changes files (asks first, can be undone).</summary>
     public bool ChangesFiles => Intent is AssistantIntent.NewFolder or AssistantIntent.Delete or AssistantIntent.Move or AssistantIntent.Copy

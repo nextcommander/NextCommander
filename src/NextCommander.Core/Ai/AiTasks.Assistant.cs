@@ -21,7 +21,8 @@ public static partial class AiTasks
           "type": "object",
           "properties": {
             "intent": { "type": "string", "enum": ["answer", "help", "select", "go", "sort", "view", "biggest", "space", "oldVersions",
-              "compare", "newFolder", "delete", "move", "copy", "zip", "rename", "undo", "unknown"] },
+              "compare", "newFolder", "delete", "move", "copy", "zip", "rename", "undo", "howTo", "unknown"] },
+            "topic": { "type": "string" },
             "reply": { "type": "string" },
             "useSelection": { "type": "boolean" },
             "source": { "type": "string" },
@@ -57,7 +58,7 @@ public static partial class AiTasks
             "renameFind": { "type": "string" },
             "renameReplace": { "type": "string" }
           },
-          "required": ["intent", "reply", "useSelection", "source", "destination", "groups", "sortBy", "view", "name", "renameKind", "renameFind", "renameReplace"],
+          "required": ["intent", "topic", "reply", "useSelection", "source", "destination", "groups", "sortBy", "view", "name", "renameKind", "renameFind", "renameReplace"],
           "additionalProperties": false
         }
         """);
@@ -79,6 +80,9 @@ public static partial class AiTasks
               rename (renameKind: replace renameFind → renameReplace, datePrefix "yyyy-MM-dd name", lower, upper).
             - undo: undo the assistant's last change. help: what you can do. answer: a question about the files you can
               answer from the list given (count, total size, newest ...) — put the answer in reply.
+            - howTo: a question on using NextCommander itself ("how do I compare two folders", "where is the dark theme",
+              "nasıl ...", "... nerede", "kısayolu ne") — topic: 3-8 English words to look for in its user guide (feature
+              names, menu words, synonyms: "synchronize directories compare folders"); the program looks the answer up.
             - unknown: anything else; say briefly in reply what you can do instead.
             Files: either useSelection true (the user means the selected files: "the selected", "these", "them", "seçili",
             "bunları"; also when a file operation names no files, nothing earlier in the conversation names them and some
@@ -100,6 +104,7 @@ public static partial class AiTasks
             "other" for "the other panel", "same" for a copy in the same folder ("aynı dizinde kopyasını oluştur",
             "duplicate it"), or a path as the user wrote it (C:\x, D:\Archive). Known places:
             Downloads, Documents, Desktop, home — give them as the words "Downloads", "Documents", "Desktop", "home".
+            topic: "" unless howTo.
             reply: one short sentence in {languageName} saying what you understood (not that it is done).
             """;
         var text = new StringBuilder();
@@ -154,6 +159,7 @@ public static partial class AiTasks
             Rename = Choice("renameKind") is { } r && Enum.TryParse<AssistantRename>(r, ignoreCase: true, out var kind) ? kind : AssistantRename.None,
             RenameFind = root.TryGetProperty("renameFind", out var f) && f.ValueKind == JsonValueKind.String && f.GetString() is { Length: > 0 } find ? find : null,
             RenameReplace = root.TryGetProperty("renameReplace", out var rr) && rr.ValueKind == JsonValueKind.String ? rr.GetString() : null,
+            Topic = Text("topic"),
         };
     }
 
