@@ -31,6 +31,7 @@ public partial class MainWindowViewModel
     {
         c.Register("nc_AddToPool", "Add the selected files and folders to a selection pool (parameter: its name; none: chosen)", name => AddToPoolAsync(name));
         c.Register("nc_ShowPool", "Show a selection pool in the panel (parameter: its name; none: the list of pools)", name => ShowPoolAsync(name));
+        c.Register("nc_NewPool", "Make a new selection pool and show it (parameter: its name; none: asked)", name => NewPoolCommandAsync(name));
         c.Register("nc_RemoveFromPool", "Take the selected items out of the pool shown (the files stay)", _ => RemoveFromPoolAsync());
         c.Register("nc_ClearPool", "Empty the pool shown (the files stay)", _ => ClearPoolAsync());
         c.Register("nc_DeletePoolFiles", "Delete the selected files of the pool shown (to the Recycle Bin, after asking)", _ => DeletePoolFilesAsync(permanent: !_settings.DeleteToTrash));
@@ -58,6 +59,7 @@ public partial class MainWindowViewModel
         {
             return;
         }
+        _lastPool = pool;
         var added = Pools.Add(pool, entries.Select(e => e.Path));
         if (added == 0)
         {
@@ -66,7 +68,14 @@ public partial class MainWindowViewModel
         await RefreshPoolPanelsAsync();
     }
 
-    /// <summary>A pool by name (made when it does not exist yet), the only pool, or one the user chooses; null: cancelled.</summary>
+    /// <summary>The pool added to last (first in the list of Add to pool, so Enter adds there again).</summary>
+    private string? _lastPool;
+
+    /// <summary>
+    /// A pool by name (made when it does not exist yet), or one the user chooses from the list, also when there is only
+    /// one: the last used pool first, New pool... at the end (user's request, 5 December 2026: a new pool was nowhere to
+    /// be seen while there was one); null: cancelled.
+    /// </summary>
     private async Task<string?> ChoosePoolAsync(string? name, string title)
     {
         if (!string.IsNullOrWhiteSpace(name))
@@ -79,10 +88,11 @@ public partial class MainWindowViewModel
             }
             return Pools.NameOf(name) ?? (Pools.Create(name) ? name : null);
         }
-        var names = Pools.Names;
-        if (names.Count == 1)
+        var names = Pools.Names.ToList();
+        if (_lastPool is not null && Pools.NameOf(_lastPool) is { } last)
         {
-            return names[0];
+            names.Remove(last);
+            names.Insert(0, last);
         }
         const string NewPool = "\u0001new";
         var items = names.Select(n => new QuickListItem(n, Pools.CountOf(n) == 1 ? "1 item" : $"{Pools.CountOf(n)} items", n)).ToList();
@@ -106,7 +116,7 @@ public partial class MainWindowViewModel
         return name is not null && Pools.Create(name) ? name.Trim() : null;
     }
 
-    /// <summary>The pool (or, without a name and with several pools, the list of pools) in the active panel.</summary>
+    /// <summary>The pool (or, without a name, the list of pools: F7 there makes one) in the active panel.</summary>
     private Task ShowPoolAsync(string? name)
     {
         if (!string.IsNullOrWhiteSpace(name))
@@ -116,8 +126,34 @@ public partial class MainWindowViewModel
                 ? _dialogs.ShowMessageAsync("Pools", $"There is no pool named {name.Trim()}.")
                 : ActivePanel.NavigateAsync(PoolFileSystemProvider.PathOf(known));
         }
-        var names = Pools.Names;
-        return ActivePanel.NavigateAsync(names.Count == 1 ? PoolFileSystemProvider.PathOf(names[0]) : PoolFileSystemProvider.Root);
+        return ActivePanel.NavigateAsync(PoolFileSystemProvider.Root);
+    }
+
+    /// <summary>New pool...: a pool by the name given (or asked), shown in the active panel; the next Add to pool offers it first.</summary>
+    private async Task NewPoolCommandAsync(string? name)
+    {
+        string? made;
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            name = name.Trim().Trim('"');
+            var problem = PoolStore.NameProblem(name) ?? (Pools.Exists(name) ? $"A pool named {name} exists." : null);
+            if (problem is not null)
+            {
+                await _dialogs.ShowMessageAsync("New pool", problem);
+                return;
+            }
+            made = Pools.Create(name) ? name : null;
+        }
+        else
+        {
+            made = await NewPoolAsync();
+        }
+        if (made is not null)
+        {
+            _lastPool = made;
+            await RefreshPoolPanelsAsync();
+            await ActivePanel.NavigateAsync(PoolFileSystemProvider.PathOf(made));
+        }
     }
 
     /// <summary>

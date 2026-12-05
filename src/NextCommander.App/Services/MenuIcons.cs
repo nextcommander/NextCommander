@@ -255,6 +255,7 @@ public static class MenuIcons
         ["nc_OpenSavedSearch"] = new("MiSearch", Blue, "OvArrowRight", Green),
         ["nc_ShowPool"] = new("MiStacked", Teal),
         ["nc_AddToPool"] = new("MiStacked", Teal, "OvPlus", Green),
+        ["nc_NewPool"] = new("MiStacked", Yellow, "OvPlus", Green),
         ["nc_RemoveFromPool"] = new("MiStacked", Gray, "OvX", Red),
         ["nc_DeletePoolFiles"] = new("MiTrash", Red),
         ["nc_ClearPool"] = new("MiStacked", Gray, "OvX", Gray),

@@ -469,10 +469,12 @@ panel is next to it, *Folder...* scans another folder (chosen in the folder tree
 A selection pool gathers files and folders from any places (local folders, servers, archives, phones) into one
 list, to work on them together. A pool holds only their paths: nothing is copied.
 
-- **Add to pool...** (Alt+Insert, *Mark* menu and the file list's right click menu) adds the selected items. With
-  more than one pool it asks which one, or makes a new one. *Find files* and *Duplicate files* have an **Add to pool**
+- **Add to pool...** (Alt+Insert, *Mark* menu and the file list's right click menu) adds the selected items. It
+  asks which pool: the one used last is first, so Alt+Insert, Enter adds there again; **New pool...** at the end of
+  the list makes another one. *Find files* and *Duplicate files* have an **Add to pool**
   button for their results, and a drag onto a panel showing a pool adds to it too, as do F5 and F6.
-- *Commands > Selection pools* lists the pools with their item counts. A pool opens in the panel (`pool:///name`) with
+- *Commands > Selection pools* lists the pools with their item counts, then **Show the pools** (the list of pools)
+  and **New pool...** (asks the name and opens the new pool). A pool opens in the panel (`pool:///name`) with
   a **Location** column: the folder each item came from. Two files of the same name from different folders are both
   in it.
 - Every command works on the real files: view, edit, copy and move elsewhere, pack, Multi-Rename, checksums ...
