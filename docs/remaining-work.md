@@ -414,6 +414,14 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Other images DiscUtils reads: VHD / VHDX / VMDK / VDI / DMG as the disk image plugin (read-only, 22 November 2026); Windows mounts .vhd / .vhdx.
 - [x] Disk image plugin and Windows mounting of .vhd / .vhdx (consent dialog, drive letters): tried by the user with
   real disks (28 November 2026): they work. Tested with disks made by DiscUtils too.
+- [x] macOS: Enter on a .dmg mounts it like Finder (seen in Finder's sidebar) and opens its volume with the cursor on
+  its app; Ctrl+PgDn still browses it without mounting. Files > Archive > Install application (`nc_InstallApp`; also
+  the file list menu on a .dmg / app / .pkg): the app copied into /Applications (~/Applications when not writable) with
+  ditto, the same app there replaced after a question (the old one to the trash), a .pkg opened in Apple's Installer,
+  then Unmount (and trash the image) / Keep (user's request, 5 December 2026). Tested with a real .dmg made by
+  hdiutil create (mount, install, replace, unmount).
+- [ ] macOS .dmg: a license agreement (the text read from hdiutil answered "N" with `PAGER=cat`, then "Y") and an
+  encrypted image (`-stdinpass`) are tested with a fake hdiutil only: to be tried with real images.
 
 ## Shipped plugins (22 November 2026)
 - [x] Plugin settings drawn by the program (`IConfigurablePlugin`): **Configure...** in the plugins window tried by

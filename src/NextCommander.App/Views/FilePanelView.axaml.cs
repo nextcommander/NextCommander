@@ -40,6 +40,8 @@ public partial class FilePanelView : UserControl
         // shown only on a disc image the system can mount (.iso)
         ("Mount disc image", null, "nc_MountImage"),
         ("Unmount disc image", null, "nc_UnmountImage"),
+        // macOS: on a .dmg, an app or an installer package
+        ("Install application", null, "nc_InstallApp"),
         ("-", null, string.Empty),
         ("Copy full path", "Ctrl+Shift+C", "nc_CopyFullNamesToClip"),
         // shown only where links can be made (S3, Azure, cloud drives)
@@ -62,6 +64,11 @@ public partial class FilePanelView : UserControl
     /// <summary>The entry under the cursor is a disc image of this computer the system can mount (user's request, 21 November 2026).</summary>
     private bool CursorIsMountableImage() =>
         _vm?.CursorItem?.Entry is { IsDirectory: false, Path.IsLocal: true } entry && Platform.DiskImages.CanMount(entry.Name);
+
+    /// <summary>macOS: the cursor on a .dmg, an app bundle or an installer package of this computer (nc_InstallApp).</summary>
+    private bool CursorIsInstallable() =>
+        OperatingSystem.IsMacOS() && _vm?.CursorItem?.Entry is { Path.IsLocal: true } entry
+        && (Platform.DiskImages.IsAppleImage(entry.Name) || Platform.MacApplications.IsBundle(entry.Path.Path) || Platform.MacAppInstaller.IsPackage(entry.Name));
 
     private PanelViewModel? _vm;
 
@@ -327,6 +334,7 @@ public partial class FilePanelView : UserControl
         var inTrash = _vm?.CurrentPath?.Scheme == Platform.Trash.TrashFileSystemProvider.TrashScheme;
         var image = CursorIsMountableImage();
         var shares = CanShareHere();
+        var installable = CursorIsInstallable();
         AddPluginActions(menu);
         foreach (var control in menu.Items.OfType<Control>())
         {
@@ -337,6 +345,10 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_CopyShareLink")
             {
                 control.IsVisible = shares;
+            }
+            else if (control.Tag is "nc_InstallApp")
+            {
+                control.IsVisible = installable;
             }
             else if (IsImageOnly(control.Tag))
             {

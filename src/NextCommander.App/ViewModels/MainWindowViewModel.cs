@@ -1448,6 +1448,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_TestArchive", "Test selected archives (Alt+Shift+F9)", _ => TestArchivesAsync());
         c.Register("nc_MountImage", "Mount the disc image under the cursor and open its drive", _ => MountImageAsync());
         c.Register("nc_UnmountImage", "Unmount the disc image under the cursor", _ => UnmountImageAsync());
+        c.Register("nc_InstallApp", "Install the app of the disk image under the cursor or of the mounted image (macOS)", _ => InstallAppAsync());
         c.Register("nc_OpenArchive", "Open file under cursor as archive (Ctrl+PgDn)", _ => ActivePanel.OpenAsArchiveAsync());
         c.Register("nc_SearchFor", "Find files (Alt+F7)", _ => FindFilesAsync(null, autoStart: false));
         c.Register("LOADSEARCH", "Open and start saved search (LOADSEARCH name)", p => LoadSearchAsync(p));
@@ -3091,7 +3092,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var association = _settings.Associations.FirstOrDefault(a => WildcardMatcher.Parse(a.Mask).MatchesFile(entry.Name));
         if (association is null)
         {
-            return false;
+            return await MountAppleImageOnEnterAsync(entry); // macOS: a .dmg is mounted like Finder does
         }
         await RunAssociationAsync(association, entry);
         return true;
@@ -4348,7 +4349,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             return entry.Path.Path;
         }
-        await _dialogs.ShowMessageAsync(title, "Put the cursor on a disc image (.iso; on Windows also a virtual disk .vhd / .vhdx) on this computer.");
+        await _dialogs.ShowMessageAsync(title, "Put the cursor on a disc image (.iso; on Windows also a virtual disk .vhd / .vhdx, on macOS a .dmg) on this computer.");
         return null;
     }
 
@@ -4388,14 +4389,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             return;
         }
-        try
+        if (await MountWithQuestionsAsync(image, "Mount disc image") is { } folder)
         {
-            var folder = await NextCommander.Platform.DiskImages.MountAsync(image, CancellationToken.None);
-            await ActivePanel.NavigateAsync(VfsPath.Local(folder));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
-        {
-            await _dialogs.ShowMessageAsync("Mount disc image", ex.Message);
+            await OpenMountedAsync(folder);
         }
     }
 
