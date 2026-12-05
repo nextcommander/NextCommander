@@ -1,3 +1,4 @@
+using NextCommander.Core.Search;
 using NextCommander.Core.Ai;
 using NextCommander.Core.Config;
 
@@ -160,6 +161,123 @@ public sealed class AiService(AppSettings settings, IDialogService dialogs)
             return null;
         }
     }
+
+    /// <summary>The settings folder (the search by meaning keeps its vectors in semantic/ there; null: in memory only).</summary>
+    public string? IndexFolder { get; set; }
+
+    /// <summary>The embedding client of the settings (tests give a fake one).</summary>
+    public Func<IEmbeddingClient>? EmbeddingOverride { get; set; }
+
+    private readonly SemaphoreSlim _semanticGate = new(1, 1);
+    private SemanticIndex? _semantic;
+
+    /// <summary>The embedding service of the settings; OpenAI uses the OpenAI service's key.</summary>
+    public async Task<IEmbeddingClient> EmbeddingClientAsync()
+    {
+        if (EmbeddingOverride is { } fake)
+        {
+            return fake();
+        }
+        var (service, url, model) = EmbeddingSettings();
+        if (url.Length == 0)
+        {
+            throw new AiException("The search by meaning has no address: Configuration > Operation > AI.");
+        }
+        string? key = null;
+        if (service == AiEmbeddingService.OpenAI)
+        {
+            key = await KeyAsync(settings, AiProviders.Of(AiProvider.OpenAI)).ConfigureAwait(true);
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                throw new AiException("No OpenAI API key: Configuration > Operation > AI (choose OpenAI as the service to type it).");
+            }
+        }
+        return new EmbeddingClient(service, url, key, model, Http());
+    }
+
+    private (AiEmbeddingService Service, string Url, string Model) EmbeddingSettings()
+    {
+        var service = settings.AiEmbeddingService;
+        var url = settings.AiEmbeddingUrl.Trim() is { Length: > 0 } typed ? typed : EmbeddingClient.DefaultUrl(service);
+        var model = settings.AiEmbeddingModel.Trim() is { Length: > 0 } m ? m : EmbeddingClient.DefaultModel(service);
+        return (service, url, model);
+    }
+
+    /// <summary>The vectors kept for the service of the settings: files and parts (the settings page).</summary>
+    public (int Files, int Chunks) SemanticIndexSize
+    {
+        get
+        {
+            var description = EmbeddingOverride is { } fake ? fake().Description : EmbeddingClient.Describe(EmbeddingSettings().Service, EmbeddingSettings().Url, EmbeddingSettings().Model);
+            if ((_semantic is null || _semantic.Model != description) && IndexFolder is { } folder)
+            {
+                var path = Path.Combine(folder, "semantic", IndexFileName(description));
+                if (File.Exists(path))
+                {
+                    _semantic = SemanticIndex.Load(path, description);
+                }
+            }
+            return _semantic is { } index && index.Model == description ? (index.FileCount, index.ChunkCount) : (0, 0);
+        }
+    }
+
+    /// <summary>Forgets the vectors of every model (the settings page's Clear).</summary>
+    public void ClearSemanticIndex()
+    {
+        _semantic = null;
+        if (IndexFolder is { } folder && Directory.Exists(Path.Combine(folder, "semantic")))
+        {
+            Directory.Delete(Path.Combine(folder, "semantic"), recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// The files closest in meaning to <paramref name="question"/> (user's request, 5 December 2026). A service that is
+    /// not on this computer is asked about first, as file contents go to it; null when cancelled or failed (shown).
+    /// </summary>
+    public async Task<IReadOnlyList<SemanticHit>?> SearchByMeaningAsync(IReadOnlyList<Core.Vfs.VfsEntry> files, string question,
+        Func<Core.Vfs.VfsEntry, CancellationToken, Task<string?>> readText, IProgress<(int Done, int Total)>? progress, CancellationToken cancellationToken)
+    {
+        await _semanticGate.WaitAsync(cancellationToken).ConfigureAwait(true);
+        try
+        {
+            var client = await EmbeddingClientAsync().ConfigureAwait(true);
+            if (!client.IsLocal && settings.AiShowsWhatIsSent && !await dialogs.ConfirmAsync("Search by meaning",
+                Core.Localization.Localizer.T($"The text of up to {files.Count} files (the ones not indexed yet) and the question go to {client.Description}. Send?"), "Send").ConfigureAwait(true))
+            {
+                return null;
+            }
+            var path = IndexFolder is { } folder ? Path.Combine(folder, "semantic", IndexFileName(client.Description)) : null;
+            if (_semantic is null || _semantic.Model != client.Description)
+            {
+                _semantic = path is null ? new SemanticIndex(client.Description) : SemanticIndex.Load(path, client.Description);
+            }
+            var hits = await _semantic.SearchAsync(files, question, client, readText, progress, cancellationToken).ConfigureAwait(true);
+            if (path is not null)
+            {
+                _semantic.Save(path);
+            }
+            return hits;
+        }
+        catch (AiException ex)
+        {
+            await dialogs.ShowMessageAsync("AI", ex.Message).ConfigureAwait(true);
+            return null;
+        }
+        catch (IOException ex)
+        {
+            await dialogs.ShowMessageAsync("Search by meaning", ex.Message).ConfigureAwait(true);
+            return null;
+        }
+        finally
+        {
+            _semanticGate.Release();
+        }
+    }
+
+    /// <summary>One index file per service and model ("ollama-nomic-embed-text.bin").</summary>
+    private static string IndexFileName(string description) =>
+        string.Concat(description.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-')).Trim('-') + ".bin";
 
     /// <summary>The settings window's Get the models: the models of the service of <paramref name="working"/>.</summary>
     public async Task<IReadOnlyList<string>> ListModelsAsync(AppSettings working) =>

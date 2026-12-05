@@ -83,7 +83,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Services.PathAutoComplete.Settings = settings;
         _store = store;
         _dialogs = dialogs;
-        Ai = new AiService(settings, dialogs) { LoadKey = LoadAiKeyAsync };
+        Ai = new AiService(settings, dialogs) { LoadKey = LoadAiKeyAsync, IndexFolder = store.Directory };
         AiService.Shared = Ai; // not a static of a window class: view models are made off the UI thread in plain tests
         _jobs = jobs;
         _frequent = new FrequentDirectories(settings.FrequentDirectories) { MaxEntries = settings.FrequentMaxSaved };
@@ -2875,6 +2875,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Views.Dialogs.SettingsView.AiKeySaved = secretId => _remote?.Secrets?.Contains(secretId) == true;
         Views.Dialogs.SettingsView.ListAiModels = Ai.ListModelsAsync;
         Views.Dialogs.SettingsView.TestAi = Ai.TestAsync;
+        Views.Dialogs.SettingsView.SemanticIndexSize = () => Ai.SemanticIndexSize;
+        Views.Dialogs.SettingsView.ClearSemanticIndex = Ai.ClearSemanticIndex;
         Views.Dialogs.SettingsView.AskAiForSettings = AiOffered ? FindSettingsWithAiAsync : null;
         Views.Dialogs.ThemeEditorDialog.AskAi = AiOffered ? ThemeFromDescriptionAsync : null;
         await _dialogs.ShowSettingsAsync(_settings, ApplySettings, extras, search);

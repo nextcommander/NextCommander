@@ -454,6 +454,67 @@ public sealed class AiUiTests : IDisposable
         Assert.Empty(window.ResultEntries); // filled in only: nothing searched
     }
 
+    /// <summary>A vector per text: how often each topic word occurs.</summary>
+    private sealed class FakeEmbeddings(bool local) : IEmbeddingClient
+    {
+        public string Description => local ? "Fake · words" : "Cloud · words";
+
+        public bool IsLocal => local;
+
+        public int Texts { get; private set; }
+
+        public Task<float[][]> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken)
+        {
+            Texts += texts.Count;
+            return Task.FromResult(texts.Select(t => new[] { "invoice", "cat", "recipe" }
+                .Select(w => (float)t.Split(' ', '.', '\n').Count(x => x.Equals(w, StringComparison.OrdinalIgnoreCase)) + 0.01f).ToArray()).ToArray());
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_search_by_meaning_lists_the_closest_files_and_asks_before_a_cloud_service()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        var folder = _fx.L("meaning");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "bills.txt"), "The invoice of November. Pay the invoice.");
+        File.WriteAllText(Path.Combine(folder, "pets.md"), "My cat sleeps. The cat eats.");
+        File.WriteAllText(Path.Combine(folder, "soup.txt"), "A recipe for soup.");
+        File.WriteAllBytes(Path.Combine(folder, "photo.jpg"), [0xFF, 0xD8, 0xFF]);
+        vm.Settings.AiEnabled = true;
+        var local = new FakeEmbeddings(local: true);
+        vm.Ai.EmbeddingOverride = () => local;
+        var request = new Services.FindFilesRequest(vm.Tools, folder, null, false, vm.FeedSearchResultsAsync, vm.GoToFileAsync);
+        var window = _fx.Track(new Views.Search.FindFilesWindow(request));
+        window.Show();
+        await SettleAsync(2);
+        Assert.NotNull(window.AiMeaningButton);
+        window.SetFields("*", folder);
+        window.AiSearchBox!.Text = "cat";
+        await window.SearchByMeaningAsync();
+        Assert.Equal("pets.md", window.ResultEntries[0].Name);
+        Assert.Equal(["bills.txt", "pets.md", "soup.txt"], window.ResultEntries.Select(e => e.Name).Order(StringComparer.Ordinal)); // the picture has no text
+        Assert.Equal(0, _fx.Dialogs.Confirmations); // on this computer: nothing asked
+        Assert.Equal(4, local.Texts);
+        Assert.Equal((3, 3), vm.Ai.SemanticIndexSize);
+
+        window.AiSearchBox.Text = "invoice";
+        await window.SearchByMeaningAsync();
+        Assert.Equal("bills.txt", window.ResultEntries[0].Name);
+        Assert.Equal(5, local.Texts); // only the question: the files were known
+        vm.Ai.ClearSemanticIndex();
+        Assert.Equal((0, 0), vm.Ai.SemanticIndexSize);
+
+        // a service off the computer: asked first, refused = nothing sent
+        var cloud = new FakeEmbeddings(local: false);
+        vm.Ai.EmbeddingOverride = () => cloud;
+        _fx.Dialogs.ConfirmAnswer = false;
+        await window.SearchByMeaningAsync();
+        Assert.Contains("Cloud · words", _fx.Dialogs.ConfirmMessages.Single(), StringComparison.Ordinal);
+        Assert.Equal(0, cloud.Texts);
+        Assert.Empty(window.ResultEntries);
+    }
+
     [AvaloniaFact]
     public async Task Translations_are_suggested_for_the_empty_boxes_and_shown_to_be_checked()
     {

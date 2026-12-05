@@ -23,6 +23,12 @@ public sealed partial class SettingsView
     /// <summary>The models of the service of the working settings (Get the models; set by the main window).</summary>
     public static Func<AppSettings, Task<IReadOnlyList<string>>>? ListAiModels { get; set; }
 
+    /// <summary>The size of the search by meaning's index: files, text parts (set by the main window).</summary>
+    public static Func<(int Files, int Chunks)>? SemanticIndexSize { get; set; }
+
+    /// <summary>Forgets the search by meaning's index (set by the main window).</summary>
+    public static Action? ClearSemanticIndex { get; set; }
+
     private static IEnumerable<SettingItem> AiItems()
     {
         const string page = AiPage;
@@ -48,6 +54,7 @@ public sealed partial class SettingsView
             s => s.AiAssistantKeepsHistory, (s, v) => s.AiAssistantKeepsHistory = v, indent: true);
         yield return ServiceItem(page);
         yield return SpeechItem(page);
+        yield return MeaningItem(page);
         yield return new SettingItem(page, "Test", "Test the service",
             "Sends one short fixed question (no file names, no logs) and shows the answer and what it used.", (s, _) =>
             {
@@ -359,5 +366,100 @@ public sealed partial class SettingsView
             to.AiWhisperModel = from.AiWhisperModel;
             to.AiWhisperUrl = from.AiWhisperUrl;
             to.AiWhisperServerModel = from.AiWhisperServerModel;
+        });
+
+    /// <summary>
+    /// Where the search by meaning (Find files) turns texts into vectors (user's request, 5 December 2026): Ollama or
+    /// LM Studio on this computer, OpenAI or another address; the index's size and Clear.
+    /// </summary>
+    private static SettingItem MeaningItem(string page) => new(page, "Search by meaning", "Search by meaning",
+        "Find files' By meaning button reads the text of the files found and works out how close it is to the words typed. The texts go to this service; on this computer they stay here.",
+        (s, changed) =>
+        {
+            (string Text, AiEmbeddingService Value)[] services =
+            [
+                ("Ollama on this computer", AiEmbeddingService.Ollama), ("LM Studio on this computer", AiEmbeddingService.LmStudio),
+                ("OpenAI (file contents leave the computer)", AiEmbeddingService.OpenAI), ("Another address (OpenAI-compatible)", AiEmbeddingService.Custom),
+            ];
+            var combo = new ComboBox { ItemsSource = services.Select(e => e.Text).ToList(), MinWidth = 300 };
+            Avalonia.Automation.AutomationProperties.SetName(combo, "Search by meaning");
+            var address = new TextBox { MinWidth = 300, MaxWidth = 420, Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(address, "Embedding address");
+            var model = new TextBox { MinWidth = 300, MaxWidth = 420, Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(model, "Embedding model");
+            var hint = new TextBlock { FontSize = 12, Opacity = 0.65, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 520 };
+            var size = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+            var clear = new Button { Content = "Clear the index", IsEnabled = ClearSemanticIndex is not null };
+
+            static Control Row(string label, Control control)
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row.Children.Add(new TextBlock { Text = label, Width = 90, VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(control);
+                return row;
+            }
+            void ShowSize()
+            {
+                var (files, chunks) = SemanticIndexSize?.Invoke() ?? (0, 0);
+                size.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                    "The index: {0:N0} files, {1:N0} text parts", files, chunks);
+            }
+            clear.Click += (_, _) =>
+            {
+                ClearSemanticIndex?.Invoke();
+                ShowSize();
+            };
+            var loading = false;
+            void Show()
+            {
+                loading = true;
+                var service = s.AiEmbeddingService;
+                combo.SelectedIndex = Math.Max(0, Array.FindIndex(services, e => e.Value == service));
+                address.Text = s.AiEmbeddingUrl;
+                address.PlaceholderText = service == AiEmbeddingService.Custom ? "http://server:port/v1" : EmbeddingClient.DefaultUrl(service);
+                model.Text = s.AiEmbeddingModel;
+                model.PlaceholderText = EmbeddingClient.DefaultModel(service);
+                hint.Text = Core.Localization.Localizer.T(service switch
+                {
+                    AiEmbeddingService.Ollama => "ollama pull nomic-embed-text, then keep Ollama running.",
+                    AiEmbeddingService.LmStudio => "Load an embedding model in LM Studio (e.g. nomic-embed-text) and start its server.",
+                    AiEmbeddingService.OpenAI => "Uses the key of the OpenAI service. The text of the files is sent to OpenAI; it is asked first while \"Show what is sent\" is on.",
+                    _ => "The address of an OpenAI-compatible API with /embeddings (LocalAI, vLLM, Infinity ...). A key is not sent.",
+                });
+                loading = false;
+            }
+            combo.SelectionChanged += (_, _) =>
+            {
+                if (loading || combo.SelectedIndex < 0)
+                {
+                    return;
+                }
+                s.AiEmbeddingService = services[combo.SelectedIndex].Value;
+                Show();
+                changed();
+            };
+            void Typed(TextBox box, Func<string> get, Action<string> set) => box.TextChanged += (_, _) =>
+            {
+                if (!loading && !string.Equals(box.Text?.Trim() ?? string.Empty, get(), StringComparison.Ordinal))
+                {
+                    set(box.Text?.Trim() ?? string.Empty);
+                    changed();
+                }
+            };
+            Typed(address, () => s.AiEmbeddingUrl, v => s.AiEmbeddingUrl = v);
+            Typed(model, () => s.AiEmbeddingModel, v => s.AiEmbeddingModel = v);
+            Show();
+            ShowSize();
+            var indexRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            indexRow.Children.AddRange([clear, size]);
+            var panel = new StackPanel { Spacing = 8 };
+            panel.Children.AddRange([combo, Row("Address", address), Row("Model", model), hint, indexRow]);
+            return panel;
+        },
+        (from, to) =>
+        {
+            to.AiEmbeddingService = from.AiEmbeddingService;
+            to.AiEmbeddingUrl = from.AiEmbeddingUrl;
+            to.AiEmbeddingModel = from.AiEmbeddingModel;
         });
 }
