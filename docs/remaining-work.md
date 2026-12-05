@@ -777,7 +777,9 @@ Commands and help:
   command line, the terminal's **AI ▾** menu; `AiTasks.SuggestCommand` / `ExplainTerminalOutput`; the suggestion is
   only put on the line or typed without Enter).
 - [x] These tried by the user with a real service: they work (user, 1 December 2026).
-- [ ] Settings search in plain words ("dark theme", "deleted files not to the Recycle Bin") goes to the setting.
+- [x] Settings search in plain words ("dark theme", "deleted files not to the Recycle Bin") goes to the setting.
+  Done 5 December 2026 (`SettingsView.AiSearch.cs`: Enter or Ask the AI when the words find nothing; up to three
+  settings shown with a note, nothing changed).
 - [ ] Help: answer "how do I ..." questions from the user guide (docs/guide).
 - [x] The assistant after the user's main-window template (29 November 2026): a panel at the right (Ctrl+Shift+I, the
   toolbar's button; its own resizable prompt box at the bottom, Ctrl+K; the conversation history), requests in words become plans (select, go, sort, view, biggest, free

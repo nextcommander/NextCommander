@@ -139,6 +139,7 @@ public sealed partial class SettingsView : UserControl
             [!Border.BorderBrushProperty] = Resource("SystemControlForegroundBaseLowBrush"),
         };
         _search.TextChanged += (_, _) => ShowItems();
+        HookAiSearch();
         var navTop = new StackPanel { Margin = new Thickness(12, 16, 12, 10) };
         navTop.Children.AddRange([brand, _search]);
         BuildNav();
@@ -605,11 +606,12 @@ public sealed partial class SettingsView : UserControl
             || Fold(Core.Localization.Localizer.T(s)).Contains(query, StringComparison.Ordinal));
         bool HasPage(string page) => page.Split('/').Any(Has);
         var searching = query.Length > 0;
-        var visible = searching
-            ? _items.Where(i => Has(i.Label) || Has(i.Description) || HasPage(i.Page) || Has(i.Group)).ToList()
+        var aiResults = searching && ShowsAiResults;
+        var visible = aiResults ? _aiPicked!
+            : searching ? _items.Where(i => Has(i.Label) || Has(i.Description) || HasPage(i.Page) || Has(i.Group)).ToList()
             : _items.Where(i => i.Page == _page).ToList();
         var slash = _page.LastIndexOf('/');
-        _title.Text = searching ? $"Results for “{_search.Text!.Trim()}”" : _page[(slash + 1)..];
+        _title.Text = aiResults ? $"AI suggestions for “{_search.Text!.Trim()}”" : searching ? $"Results for “{_search.Text!.Trim()}”" : _page[(slash + 1)..];
         _breadcrumb.Text = searching ? "Search" : slash < 0 ? "Configuration" : "Configuration › " + string.Join(" › ", _page[..slash].Split('/').Select(Core.Localization.Localizer.T));
         _rows.Children.Clear();
         _changedMarks.Clear();
@@ -642,9 +644,17 @@ public sealed partial class SettingsView : UserControl
                 FontWeight = FontWeight.SemiBold,
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
-            if (searching)
+            if (searching && !aiResults)
             {
                 empty.Children.Add(new TextBlock { Text = "Try a shorter word, such as “tab”, “font” or “proxy”.", Opacity = 0.7, HorizontalAlignment = HorizontalAlignment.Center });
+                if (AskAiForSettings is not null && !_aiBusy)
+                {
+                    // the words found nothing: the AI may know the setting by what it does (Enter in the box does the same)
+                    var ask = AskAiButton();
+                    ask.HorizontalAlignment = HorizontalAlignment.Center;
+                    ask.Margin = new Thickness(0, 8, 0, 0);
+                    empty.Children.Add(ask);
+                }
             }
             _rows.Children.Add(CardBorder(empty));
         }
@@ -660,7 +670,8 @@ public sealed partial class SettingsView : UserControl
         _meta.Children.Clear();
         if (searching)
         {
-            _meta.Children.Add(new TextBlock { Text = found == 1 ? "1 setting found" : $"{found} settings found", FontSize = 12.5, Opacity = 0.75 });
+            _meta.Children.Add(new TextBlock { Text = found == 1 ? "1 setting found" : $"{found} settings found", FontSize = 12.5, Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center });
+            AddAiSearchMeta();
             return;
         }
         var count = _changedMarks.Values.Count(m => m.IsVisible);

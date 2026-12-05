@@ -172,6 +172,60 @@ public sealed class AiUiTests : IDisposable
         Assert.Equal("The server wants a key.", _fx.Dialogs.AiAnswers.Single().Text);
     }
 
+    /// <summary>The settings search in plain words (5 December 2026): the words find nothing, the AI points at the setting.</summary>
+    [AvaloniaFact]
+    public async Task The_settings_search_asks_the_ai_when_the_words_find_nothing()
+    {
+        string? asked = null;
+        IReadOnlyList<SettingEntry>? sent = null;
+        SettingsView.AskAiForSettings = (request, entries) =>
+        {
+            (asked, sent) = (request, entries);
+            var index = entries.ToList().FindIndex(e => e.Label == "Delete to Recycle Bin");
+            return Task.FromResult<SettingMatches?>(new SettingMatches([index], "Turn off “Delete to Recycle Bin”."));
+        };
+        try
+        {
+            var window = _fx.Track(new SettingsWindow(new AppSettings(), () => { }, []));
+            window.Show();
+            await SettleAsync(3);
+            window.Search("silinen dosyalar çöpe gitmesin");
+            await SettleAsync(2);
+            Assert.Empty(window.VisibleLabels);
+            var ask = window.GetLogicalDescendants().OfType<Button>().Where(b => Equals(b.Content, "Ask the AI")).ToList();
+            Assert.NotEmpty(ask); // under the title and in the empty results
+
+            await window.View.AskAiAsync();
+            await SettleAsync(2);
+            Assert.Equal("silinen dosyalar çöpe gitmesin", asked);
+            Assert.Contains(sent!, e => e.Label == "Delete to Recycle Bin" && e.Page == "Operation/Copy and delete" && e.Description!.Contains("Shift+Del", StringComparison.Ordinal));
+            Assert.Equal(["Delete to Recycle Bin"], window.VisibleLabels);
+            Assert.StartsWith("AI suggestions for", window.PageTitle, StringComparison.Ordinal);
+            Assert.Equal("Turn off “Delete to Recycle Bin”.", window.View.AiSearchReply);
+            Assert.True(window.GetLogicalDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "Delete to Recycle Bin")).IsChecked); // shown, not changed
+            if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+            {
+                window.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "settings-ai-search.png"));
+            }
+
+            // other words: the usual search again
+            window.Search("solid");
+            await SettleAsync(2);
+            Assert.Equal(["Create solid archives"], window.VisibleLabels);
+            Assert.Equal(string.Empty, window.View.AiSearchReply);
+
+            // the AI features off: no button
+            SettingsView.AskAiForSettings = null;
+            window.Search("nothing like this at all");
+            await SettleAsync(2);
+            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<Button>(), b => Equals(b.Content, "Ask the AI"));
+        }
+        finally
+        {
+            SettingsView.AskAiForSettings = null;
+        }
+    }
+
     [AvaloniaFact]
     public async Task The_AI_page_keeps_the_key_out_of_the_settings_file_and_tests_the_service()
     {
