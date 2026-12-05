@@ -692,17 +692,29 @@ public sealed class AssistantPanel : UserControl
         stack.Children.Add(head);
 
         // what was understood: the conditions (a × widens the search while it can still change)
-        var conditions = plan.Criteria.Describe(b => SizeFormatter.Human(b));
-        if (!card.FixedFiles && conditions.Count > 0)
+        var groups = plan.Criteria.Describe(b => SizeFormatter.Human(b));
+        if (!card.FixedFiles && groups.Count > 0)
         {
             var chips = new WrapPanel { ItemSpacing = 4, LineSpacing = 4, Margin = new Thickness(12, 0, 12, 8) };
             chips.Children.Add(new TextBlock { Text = "Understood as", FontSize = 11, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
             var editable = card.Status is AssistantCardStatus.Pending or AssistantCardStatus.Info;
-            foreach (var (key, text) in conditions)
+            for (var g = 0; g < groups.Count; g++)
             {
-                chips.Children.Add(Chip(Localizer.T(text), editable ? () => _ = _vm.WidenCardAsync(card, key) : null));
+                if (g > 0)
+                {
+                    // the groups are alternatives: a file meeting any one of them is taken
+                    chips.Children.Add(new TextBlock { Text = "or", FontSize = 11, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0) });
+                }
+                foreach (var (key, text) in groups[g])
+                {
+                    chips.Children.Add(Chip(Localizer.T(text), editable ? () => _ = _vm.WidenCardAsync(card, key) : null));
+                }
             }
             stack.Children.Add(chips);
+        }
+        if (card.Note is { } cardNote && card.Status is AssistantCardStatus.Pending or AssistantCardStatus.Info)
+        {
+            stack.Children.Add(new TextBlock { Text = cardNote, FontSize = 11.5, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 0, 12, 8) });
         }
         else if (card.FixedFiles && card.Files.Count > 0 && card.Status != AssistantCardStatus.Info)
         {

@@ -62,6 +62,9 @@ public sealed class AssistantCard
 
     public string? InfoText { get; set; }
 
+    /// <summary>A remark on how the files were found (creation dates missing ...), shown under the conditions.</summary>
+    public string? Note { get; set; }
+
     /// <summary>A rename's new names, by the old name.</summary>
     public Func<VfsEntry, string>? NewName { get; init; }
 }

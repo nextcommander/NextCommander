@@ -707,9 +707,100 @@ public sealed class AiUiTests : IDisposable
         Assert.True(File.Exists(_fx.L("old setup.exe")));
 
         // a condition taken away: the newer one matches too
-        await vm.WidenCardAsync(card, "older");
+        await vm.WidenCardAsync(card, "0:older");
         Assert.Equal(2, card.Files.Count);
         Assert.Equal(2, vm.Left.MarkedFullNames().Count);
+    }
+
+    /// <summary>
+    /// "Copy the biggest file to the other panel", then "make a copy of the file in the same folder" (5 December 2026):
+    /// the largest file, not the one under the cursor; the follow-up sees the conversation and duplicates in place.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_biggest_file_is_copied_and_a_named_file_is_duplicated_in_its_folder()
+    {
+        var vm = await AssistantAsync();
+        Setup(_fx.L());
+        File.WriteAllText(_fx.L("windows.iso"), new string('x', 9000));
+        await vm.Left.RefreshAsync();
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "My Photo.jpg"); // the cursor elsewhere, as in the report
+
+        // the model sets useSelection too: pick wins
+        vm.Ai.ClientOverride = () => new FakeAi(Plan("copy", "\"useSelection\": true, \"pick\": \"largest\", \"pickCount\": 1, \"destination\": \"other\""));
+        await vm.AskAssistantAsync("copy the biggest file to the other panel");
+        var card = vm.Assistant.Pending!;
+        Assert.Equal(["windows.iso"], card.Files.Select(f => f.Name));
+        Assert.Equal(_fx.R(), card.Target!.Path);
+        vm.CancelCard(card);
+
+        // the follow-up: the earlier turns go with it, the file by its name, a copy beside it
+        vm.Ai.ClientOverride = () => new FakeAi(Plan("copy", "\"names\": [\"windows.iso\"], \"destination\": \"same\""));
+        await vm.AskAssistantAsync("make a copy of the file in the same folder");
+        var sent = _fx.Dialogs.AiSent.Last();
+        Assert.Contains("Earlier in this conversation:", sent, StringComparison.Ordinal);
+        Assert.Contains("User: copy the biggest file to the other panel", sent, StringComparison.Ordinal);
+        Assert.Contains("windows.iso", sent[..sent.IndexOf("Request:", StringComparison.Ordinal)], StringComparison.Ordinal);
+        Assert.DoesNotContain("make a copy of the file", sent[..sent.IndexOf("Request:", StringComparison.Ordinal)], StringComparison.Ordinal);
+
+        var copy = vm.Assistant.Pending!;
+        Assert.Equal(["windows.iso"], copy.Files.Select(f => f.Name));
+        Assert.Equal(_fx.L(), copy.Target!.Path);
+        await vm.RunCardAsync(copy);
+        Assert.Equal(Services.AssistantCardStatus.Done, copy.Status);
+        Assert.True(File.Exists(_fx.L("windows (2).iso")));
+        Assert.False(File.Exists(_fx.R("windows.iso")));
+    }
+
+    /// <summary>"The pdf files created in the last 3 days and the dmg files over 15 MB" (5 December 2026): two groups, "or" on the card.</summary>
+    [AvaloniaFact]
+    public async Task Two_groups_of_conditions_select_the_files_of_either()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        vm.Settings.AiEnabled = true;
+        vm.ApplyOperationSettings();
+        var now = DateTime.Now;
+        vm.AssistantNow = () => now;
+        void Make(string name, long size, int createdDaysAgo, int changedDaysAgo)
+        {
+            var path = _fx.L(name);
+            using (var stream = File.Create(path))
+            {
+                stream.SetLength(size);
+            }
+            File.SetCreationTime(path, now.AddDays(-createdDaysAgo));
+            File.SetLastWriteTime(path, now.AddDays(-changedDaysAgo));
+        }
+        Make("new.pdf", 1000, 1, 1);
+        Make("old.pdf", 1000, 30, 2); // made long ago, changed lately: not "created in the last 3 days"
+        Make("big.dmg", 20 << 20, 90, 90);
+        Make("small.dmg", 1 << 20, 1, 1);
+        await vm.Left.RefreshAsync();
+        var groups = """
+            "groups": [
+              { "dateField": "created", "extensions": ["pdf"], "newerThanDays": 3 },
+              { "dateField": "modified", "extensions": ["dmg"], "minSizeBytes": 15728640 } ]
+            """;
+        vm.Ai.ClientOverride = () => new FakeAi(Plan("select", groups));
+        await vm.AskAssistantAsync("dizinde son 3 gün içerisinde oluşturulan pdf dosyalarını ve 15 mb üzerindeki dmg dosyalarını seç");
+
+        Assert.Equal(["big.dmg", "new.pdf"], vm.Left.MarkedFullNames().Order());
+        var card = vm.Assistant.Messages.Last().Card!;
+        Assert.Equal(2, card.Plan.Criteria.Groups.Count);
+        Assert.Null(card.Note); // local files have their creation dates
+
+        w.Assistant!.Render();
+        await SettleAsync(2);
+        var texts = w.Assistant.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        Assert.Contains("or", texts);
+        Assert.Contains(texts, t => t is not null && t.Contains("pdf", StringComparison.Ordinal));
+        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+        {
+            w.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "assistant-two-groups.png"));
+        }
+
+        // one condition less in the second group: the small dmg too
+        await vm.WidenCardAsync(card, "1:min");
+        Assert.Equal(["big.dmg", "new.pdf", "small.dmg"], vm.Left.MarkedFullNames().Order());
     }
 
     [AvaloniaFact]
