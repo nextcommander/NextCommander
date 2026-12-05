@@ -575,6 +575,30 @@ public sealed class AiTests
         Assert.True(AiTasks.ReadAssistantPlan("""{ "intent": "copy", "useSelection": true, "groups": [] }""").Criteria.IsEmpty);
     }
 
+    /// <summary>The settings search in plain words (5 December 2026): the list numbered, the answer's numbers checked.</summary>
+    [Fact]
+    public void Settings_are_found_by_what_they_do()
+    {
+        SettingEntry[] settings =
+        [
+            new("Layout", "Screen", "Show hidden files", "Files and folders marked hidden are listed."),
+            new("Operation/Copy and delete", "Deleting", "Delete to Recycle Bin", "F8 / Del moves to the Recycle Bin.\nShift+Del deletes permanently."),
+            new("Display", "Fonts", "Panel font", null),
+        ];
+        var request = AiTasks.FindSettings(" silinen dosyalar çöpe gitmesin ", settings, "Turkish");
+        Assert.Contains("Request: silinen dosyalar çöpe gitmesin\n", request.User.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("2. Operation › Copy and delete › Deleting › Delete to Recycle Bin: F8 / Del moves to the Recycle Bin. Shift+Del deletes permanently.", request.User, StringComparison.Ordinal);
+        Assert.Contains("3. Display › Fonts › Panel font\n", request.User.ReplaceLineEndings("\n") + "\n", StringComparison.Ordinal);
+        Assert.Contains("Turkish", request.System, StringComparison.Ordinal);
+        Assert.NotNull(request.Schema);
+
+        var matches = AiTasks.ReadSettingMatches("""{ "ids": [2, 2, 9, 0, 1, 3], "reply": " Turn off Delete to Recycle Bin. " }""", settings.Length);
+        Assert.Equal([1, 0, 2], matches.Indexes); // repeats and numbers outside the list dropped, at most three
+        Assert.Equal("Turn off Delete to Recycle Bin.", matches.Reply);
+        Assert.Empty(AiTasks.ReadSettingMatches("""{ "ids": [], "reply": "There is no such setting." }""", 3).Indexes);
+        Assert.Throws<AiException>(() => AiTasks.ReadSettingMatches("not json", 3));
+    }
+
     /// <summary>The same two requests to the real LM Studio (FM_TEST_LMSTUDIO=1, FM_TEST_LMSTUDIO_MODEL).</summary>
     [Fact]
     public async Task A_local_model_picks_the_biggest_file_and_duplicates_the_named_one()
