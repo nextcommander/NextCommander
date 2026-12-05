@@ -769,9 +769,10 @@ Understanding content:
   background, Documents / Desktop / Downloads by default; a service on this computer only, a minute after the start and
   every 15 minutes, the newest 20,000 text files and documents, the paths from the file index when it covers a folder,
   hidden and build / package folders left out, deleted files forgotten; Find files answers from it when the folders
-  searched are inside these folders and the name pattern is a plain one: only the question is sent).
-- [ ] Find files' other criteria (sizes, dates, depth) with the background index (now only the folders and the name
-  pattern choose its files).
+  searched are inside these folders: only the question is sent).
+- [x] Find files' other criteria (sizes, dates, depth) with the background index. Done 5 December 2026
+  (`FileSearcher.MatchesWithoutReading`: the folders, depth, excluded folders, name pattern or regex, kind, size, time
+  and attributes; a search by contents or for duplicates still reads the files).
 - [x] File comments: suggest descript.ion comments for the selected files. Done 5 December 2026 (`nc_SuggestComments`,
   Files > Suggest comments (AI)...: names, sizes, dates, the comments now, the first 4 KB of text files, one picture as
   a picture; a list to change, the switched-on ones saved, Ctrl+Z puts the earlier comments back).

@@ -237,6 +237,28 @@ public sealed class FileSearcher
         return true;
     }
 
+    /// <summary>
+    /// Whether a local file of a list made elsewhere (the background index of the search by meaning) meets every criterion
+    /// that needs no reading: under one of the folders searched, the depth and excluded folders, name, kind, size, time and
+    /// attributes. False for a search by contents or for duplicates, which need the files.
+    /// </summary>
+    public bool MatchesWithoutReading(VfsEntry entry)
+    {
+        if (_content is not null || _options.Duplicates != DuplicateMode.None || !entry.Path.IsLocal)
+        {
+            return false;
+        }
+        var path = entry.Path.Path;
+        foreach (var folder in _options.SearchIn.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (IsBelow(path, Path.TrimEndingDirectorySeparator(folder), out var relative) && PassesWalkRules(relative))
+            {
+                return MatchesWithoutContent(entry);
+            }
+        }
+        return false;
+    }
+
     /// <summary>The rules the walk applies to folders on the way: depth limit and excluded folders ("| obj\").</summary>
     private bool PassesWalkRules(string[] relative)
     {
