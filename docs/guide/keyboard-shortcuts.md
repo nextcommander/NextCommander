@@ -82,6 +82,7 @@ Operation > Selection (with Num +)* > *Also select directories* makes them take 
 | Shift+Enter | Open with... |
 | Alt+Enter | Properties... |
 | Ctrl+L | Calculate occupied space... |
+| Alt+Insert | Add to pool... (a selection pool) |
 | Alt+Shift+Enter | Calculate folder sizes |
 | Ctrl+Z | Undo the last file operation (copy, move, rename, new folder, to the recycle bin) |
 | Ctrl+Alt+Z | Edit comment... |

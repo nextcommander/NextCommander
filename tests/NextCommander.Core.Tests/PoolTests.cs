@@ -1,0 +1,98 @@
+using NextCommander.Core.Pools;
+using NextCommander.Core.Vfs;
+using NextCommander.Vfs.Local;
+
+namespace NextCommander.Core.Tests;
+
+/// <summary>Selection pools: the store kept in pools.json and the pool:// place a panel shows.</summary>
+public sealed class PoolTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "nc-pools-" + Guid.NewGuid().ToString("N")[..8]);
+
+    public PoolTests()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "one"));
+        Directory.CreateDirectory(Path.Combine(_root, "two", "folder"));
+        File.WriteAllText(Path.Combine(_root, "one", "a.txt"), "1");
+        File.WriteAllText(Path.Combine(_root, "two", "a.txt"), "2");
+        File.WriteAllText(Path.Combine(_root, "two", "folder", "inner.txt"), "3");
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    private VfsPath P(params string[] parts) => VfsPath.Local(Path.Combine([_root, .. parts]));
+
+    [Fact]
+    public void Pools_keep_their_items_in_order_and_are_read_back()
+    {
+        var file = Path.Combine(_root, "settings", "pools.json");
+        var store = new PoolStore(file);
+        Assert.Equal([PoolStore.DefaultName], store.Names); // one pool is always there
+        Assert.Equal(2, store.Add("Pool", [P("one", "a.txt"), P("two", "a.txt")]));
+        Assert.Equal(0, store.Add("pool", [P("one", "a.txt")])); // no item twice, the name case-insensitive
+        Assert.True(store.Create("Reports, 2025"));
+        Assert.False(store.Create("reports, 2025"));
+        Assert.False(store.Create("a/b"));
+        store.Add("Reports, 2025", [P("two", "folder")]);
+
+        var again = new PoolStore(file);
+        Assert.Equal(["Pool", "Reports, 2025"], again.Names);
+        Assert.Equal([P("one", "a.txt"), P("two", "a.txt")], again.ItemsOf("Pool"));
+
+        // moved by the program: the item and what is inside a folder go along
+        again.Moved(P("two", "folder"), P("two", "renamed"));
+        Assert.Equal([P("two", "renamed")], again.ItemsOf("Reports, 2025"));
+        again.Add("Pool", [P("two", "renamed", "inner.txt")]);
+        again.Moved(P("two", "renamed"), P("moved"));
+        Assert.Contains(P("moved", "inner.txt"), again.ItemsOf("Pool"));
+
+        Assert.Equal(1, again.Remove("Pool", [P("one", "a.txt")]));
+        Assert.True(again.Rename("Pool", "Work"));
+        Assert.False(again.Rename("Work", "Reports, 2025"));
+        Assert.True(again.Delete("Work"));
+        Assert.True(again.Delete("Reports, 2025"));
+        Assert.Equal([PoolStore.DefaultName], again.Names); // the last one gone: an empty pool again
+        Assert.Empty(again.ItemsOf(PoolStore.DefaultName));
+    }
+
+    [Fact]
+    public async Task A_pool_lists_the_real_files_and_drops_the_missing_ones()
+    {
+        var store = new PoolStore(null);
+        var registry = new ProviderRegistry([new LocalFileSystemProvider()]);
+        var provider = new PoolFileSystemProvider(store, registry);
+        registry.Register(provider);
+        store.Add("Pool", [P("one", "a.txt"), P("two", "a.txt"), P("two", "folder"), P("gone.txt")]);
+
+        var pools = await provider.ListAsync(PoolFileSystemProvider.Root, CancellationToken.None);
+        Assert.Equal("Pool", Assert.Single(pools).Name);
+        Assert.True(pools[0].IsDirectory);
+
+        var items = await registry.Resolve(PoolFileSystemProvider.PathOf("Pool")).ListAsync(PoolFileSystemProvider.PathOf("Pool"), CancellationToken.None);
+        Assert.Equal([P("one", "a.txt"), P("two", "a.txt"), P("two", "folder")], items.Select(i => i.Path));
+        Assert.True(items[2].IsDirectory);
+        Assert.Equal(3, store.CountOf("Pool")); // the missing one dropped
+        Assert.Equal(Path.Combine(_root, "two"), PoolColumns.LocationOf(items[1].Path));
+
+        // F7, Shift+F6, F8 in the list of pools: a new pool, renamed, deleted (its files stay)
+        await provider.CreateDirectoryAsync(PoolFileSystemProvider.PathOf("New"), CancellationToken.None);
+        await provider.MoveAsync(PoolFileSystemProvider.PathOf("New"), PoolFileSystemProvider.PathOf("Later"), false, CancellationToken.None);
+        Assert.Equal(["Pool", "Later"], store.Names);
+        await provider.DeleteAsync(PoolFileSystemProvider.PathOf("Pool"), true, CancellationToken.None);
+        Assert.True(File.Exists(Path.Combine(_root, "one", "a.txt")));
+        Assert.Equal(["Later"], store.Names);
+        Assert.Null(await provider.GetEntryAsync(PoolFileSystemProvider.PathOf("Pool"), CancellationToken.None));
+        Assert.Equal("Later", PoolFileSystemProvider.PoolOf(PoolFileSystemProvider.PathOf("Later")));
+        Assert.Null(PoolFileSystemProvider.PoolOf(PoolFileSystemProvider.Root));
+        await Assert.ThrowsAsync<IOException>(() => provider.OpenWriteAsync(PoolFileSystemProvider.PathOf("Later").Combine("x.txt"), true, CancellationToken.None));
+    }
+}

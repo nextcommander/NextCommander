@@ -22,6 +22,53 @@ public partial class MainWindow
         SavedSearchesMenu.SubmenuOpened += (_, _) => FillSavedSearchesMenu();
         ScriptsMenu.SubmenuOpened += (_, _) => FillScriptsMenu();
         MacrosMenu.SubmenuOpened += (_, _) => FillMacrosMenu();
+        PoolsMenu.SubmenuOpened += (_, _) => FillPoolsMenu();
+    }
+
+    /// <summary>
+    /// Commands > Selection pools: each pool with its count (opened in the active panel), then the pools' list, Add to
+    /// pool and, in a pool, Remove from pool / Delete the files / Empty the pool.
+    /// </summary>
+    internal void FillPoolsMenu()
+    {
+        if (_vm is null)
+        {
+            return;
+        }
+        var items = PoolsMenu.Items;
+        items.Clear();
+        foreach (var name in _vm.Pools.Names)
+        {
+            var count = _vm.Pools.CountOf(name);
+            var item = new MenuItem { Header = $"{name} ({count})", Icon = Services.MenuIcons.Create("nc_ShowPool") };
+            item.Classes.Add("noloc"); // the user's own names
+            var open = name;
+            item.Click += (_, _) => _ = _vm.ExecuteAsync("nc_ShowPool " + open);
+            items.Add(item);
+        }
+        items.Add(new Separator());
+        void Command(string header, string command, string? gesture = null)
+        {
+            var item = new MenuItem { Header = header, Icon = Services.MenuIcons.Create(command) };
+            if (gesture is not null)
+            {
+                item.InputGesture = Avalonia.Input.KeyGesture.Parse(gesture);
+            }
+            item.Click += (_, _) => _ = _vm.ExecuteAsync(command);
+            items.Add(item);
+        }
+        Command("Show the pools", "nc_ShowPool");
+        Command("Add to pool...", "nc_AddToPool", "Alt+Insert");
+        if (_vm.ActivePanel.InPool)
+        {
+            Command("Remove from pool", "nc_RemoveFromPool", "Delete");
+            Command("Delete the files...", "nc_DeletePoolFiles");
+            Command("Empty the pool...", "nc_ClearPool");
+        }
+        if (!_vm.Settings.ShowMenuIcons)
+        {
+            Services.MenuIcons.Clear(items);
+        }
     }
 
     /// <summary>

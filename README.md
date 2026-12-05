@@ -26,6 +26,8 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
   rights through the system's own dialog.
 - On Windows, a right click can open Windows Explorer's own context menu.
 - Tags with color labels on files and folders, a Tags column and a filter by tag.
+- Selection pools: files and folders from any places (folders, servers, archives) gathered in one list and worked on
+  together; a pool holds only their paths.
 - Rules carried out while the program runs: arriving files moved or copied, folders synchronized every night.
 - Delete securely: files overwritten with random data before they are deleted.
 - Permissions: Unix mode, owner and group (also over SFTP, SCP and in Docker containers) and Windows access lists

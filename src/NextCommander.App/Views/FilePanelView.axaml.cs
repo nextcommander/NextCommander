@@ -45,17 +45,27 @@ public partial class FilePanelView : UserControl
         // shown only where links can be made (S3, Azure, cloud drives)
         ("Copy share link...", null, "nc_CopyShareLink"),
         ("Add to Hotlist", null, "nc_AddToHotlist"),
+        ("Add to pool...", "Alt+Insert", "nc_AddToPool"),
         ("Show in system file manager", "Ctrl+Shift+E", "nc_RevealInExplorer"),
         ("Open terminal here", "Ctrl+Alt+T", "nc_ExecuteTerminal"),
         // shown only while the panel shows the trash
         ("-", null, TrashOnly),
         ("Restore from the trash", null, "nc_RestoreFromTrash"),
         ("Empty the trash...", null, "nc_EmptyTrash"),
+        // shown only while the panel shows a selection pool (in place of Delete, which takes items out of it there)
+        ("-", null, PoolOnly),
+        ("Remove from pool", "Delete", "nc_RemoveFromPool"),
+        ("Delete the files...", null, "nc_DeletePoolFiles"),
+        ("Empty the pool...", null, "nc_ClearPool"),
     ];
 
     private const string TrashOnly = "trash";
 
+    private const string PoolOnly = "pool";
+
     private static bool IsTrashOnly(object? tag) => tag is TrashOnly or "nc_RestoreFromTrash" or "nc_EmptyTrash";
+
+    private static bool IsPoolOnly(object? tag) => tag is PoolOnly or "nc_RemoveFromPool" or "nc_DeletePoolFiles" or "nc_ClearPool";
 
     private static bool IsImageOnly(object? tag) => tag is "nc_MountImage" or "nc_UnmountImage";
 
@@ -325,6 +335,7 @@ public partial class FilePanelView : UserControl
         var selected = _vm?.GetSelectedEntries().Count > 0;
         var icons = _vm?.Settings.ShowMenuIcons != false;
         var inTrash = _vm?.CurrentPath?.Scheme == Platform.Trash.TrashFileSystemProvider.TrashScheme;
+        var inPool = _vm?.InPool == true;
         var image = CursorIsMountableImage();
         var shares = CanShareHere();
         AddPluginActions(menu);
@@ -333,6 +344,14 @@ public partial class FilePanelView : UserControl
             if (IsTrashOnly(control.Tag))
             {
                 control.IsVisible = inTrash;
+            }
+            else if (IsPoolOnly(control.Tag))
+            {
+                control.IsVisible = inPool;
+            }
+            else if (control.Tag is "nc_Delete")
+            {
+                control.IsVisible = !inPool; // in a pool: Remove from pool / Delete the files
             }
             else if (control.Tag is "nc_CopyShareLink")
             {

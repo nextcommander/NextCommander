@@ -57,6 +57,7 @@ public sealed class HotkeyMap
         ["Ctrl+F12"] = "nc_SrcUserSpec",
         ["Ctrl+N"] = "nc_FtpNewConnection",
         ["Ctrl+B"] = "nc_DirBranch",
+        ["Alt+Insert"] = "nc_AddToPool",
         ["Ctrl+Shift+B"] = "nc_DirBranchSel",
         ["Ctrl+F8"] = "nc_ShowTreePane",
         ["Alt+F10"] = "nc_DirTree",
