@@ -92,7 +92,8 @@ public sealed class AttributesDialog : DialogWindow
 
         // the attributes
         var rows = new List<Border>();
-        foreach (var (text, description, letter, flag) in s_flags)
+        // only what this system's files can have (Linux: read-only; macOS: read-only, hidden; Windows: all four)
+        foreach (var (text, description, letter, flag) in s_flags.Where(f => Vfs.Local.LocalFileSystemProvider.SupportedAttributes.HasFlag(f.Flag)))
         {
             var set = entries.Count(e => e.Attributes.HasFlag(flag));
             bool? initial = set == 0 ? false : set == entries.Count ? true : null;
