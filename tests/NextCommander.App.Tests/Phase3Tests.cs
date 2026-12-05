@@ -138,6 +138,34 @@ public sealed class Phase3Tests : IDisposable
         Assert.NotEqual("şeker ve çay, şeker", w.View.Editor.Text);
     }
 
+    /// <summary>A big picture is decoded smaller, but its own size is kept for the zoom and the status (memory audit).</summary>
+    [AvaloniaFact]
+    public void Big_pictures_are_decoded_smaller_and_keep_their_own_size()
+    {
+        var path = _fx.L("big.png");
+        using (var bmp = new WriteableBitmap(new PixelSize(400, 200), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul))
+        {
+            bmp.SavePng(path);
+        }
+        using (var stream = File.OpenRead(path))
+        using (var small = NextCommander.App.Controls.Pictures.Decode(stream, out var size, maxPixels: 20_000))
+        {
+            Assert.Equal(new PixelSize(400, 200), size);
+            Assert.InRange(small.PixelSize.Width, 190, 200);
+            var view = new NextCommander.App.Controls.ImageViewControl();
+            view.SetImage(small, 0, size);
+            view.ToggleFit(); // 100 %
+            Assert.Equal(1, view.Zoom);
+            Assert.Equal(new PixelSize(400, 200), view.ImagePixelSize);
+        }
+        using (var stream = File.OpenRead(path))
+        using (var whole = NextCommander.App.Controls.Pictures.Decode(stream, out var size))
+        {
+            Assert.Equal(new PixelSize(400, 200), whole.PixelSize);
+            Assert.Equal(new PixelSize(400, 200), size);
+        }
+    }
+
     [AvaloniaFact]
     public async Task Lister_shows_images_with_rotation_and_zoom()
     {

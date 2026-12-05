@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using NextCommander.Core.Vfs;
+using NextCommander.Core.Collections;
 
 namespace NextCommander.Vfs.Remote.Cloud;
 
@@ -44,7 +45,13 @@ public sealed partial class BoxFileSystemProvider(RemoteHooks hooks) : CloudProv
 
     public override ProviderCapabilities Capabilities => ProviderCapabilities.Read | ProviderCapabilities.Write | ProviderCapabilities.Rename;
 
-    private ConcurrentDictionary<string, Item> IdsOf(VfsPath path) => _ids.GetOrAdd(path.Authority, _ => new(StringComparer.OrdinalIgnoreCase));
+    private ConcurrentDictionary<string, Item> IdsOf(VfsPath path)
+    {
+        // path → id, only a shortcut: a path not in it is looked up part by part again (memory audit, 4 December 2026)
+        var ids = _ids.GetOrAdd(path.Authority, _ => new(StringComparer.OrdinalIgnoreCase));
+        ids.Bound(50_000);
+        return ids;
+    }
 
     private static async Task<HttpStatusException> ErrorOf(HttpResponseMessage response, string path)
     {

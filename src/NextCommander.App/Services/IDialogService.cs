@@ -93,6 +93,9 @@ public interface IDialogService
 
     Task<string?> PickOpenFileAsync(string title);
 
+    /// <summary>A program to start (start menu, buttons): a file, on macOS also an application bundle.</summary>
+    Task<string?> PickProgramAsync(string title) => PickOpenFileAsync(title);
+
     Task<ConflictResponse> AskConflictAsync(ConflictRequest request);
 
     Task<ErrorAction> AskErrorAsync(JobError error);

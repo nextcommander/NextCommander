@@ -113,6 +113,27 @@ public sealed class DialogService : IDialogService
         return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }
 
+    /// <summary>
+    /// macOS: the applications in <see cref="Views.Dialogs.AppPickerDialog"/> (the system's dialog does not hand back an
+    /// .app bundle; user's report and template, 3 December 2026), with Browse... for any other file; elsewhere the file dialog.
+    /// </summary>
+    public async Task<string?> PickProgramAsync(string title)
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return await PickOpenFileAsync(title);
+        }
+        var apps = await Task.Run(() => NextCommander.Platform.MacApplications.List(NextCommander.Platform.MacApplications.Folders));
+        var dialog = new Views.Dialogs.AppPickerDialog(apps);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result switch
+        {
+            null => null,
+            Views.Dialogs.AppPickerDialog.Browse => await PickOpenFileAsync(title) is { } file ? NextCommander.Platform.MacApplications.BundleOf(file) : null,
+            var path => path,
+        };
+    }
+
     public async Task<ConflictResponse> AskConflictAsync(ConflictRequest request)
     {
         var culture = CultureInfo.CurrentCulture;
@@ -578,7 +599,7 @@ public sealed class DialogService : IDialogService
 
     public async Task<NextCommander.Core.Config.ButtonDefinition?> EditButtonAsync(NextCommander.Core.Config.ButtonDefinition? existing)
     {
-        var dialog = new ButtonEditDialog(existing, () => PickOpenFileAsync("Choose program"), (b, size) => Controls.ButtonBarControl.CreateIcon(b, size, null));
+        var dialog = new ButtonEditDialog(existing, () => PickProgramAsync("Choose program"), (b, size) => Controls.ButtonBarControl.CreateIcon(b, size, null));
         await dialog.ShowDialog(DialogOwner());
         return dialog.Result;
     }
@@ -586,7 +607,7 @@ public sealed class DialogService : IDialogService
     public async Task<ButtonBarEdit?> EditButtonBarAsync(string title, IReadOnlyList<NextCommander.Core.Config.ButtonDefinition> buttons, int iconSize, bool vertical,
         Func<NextCommander.Core.Config.ButtonDefinition, int, Control?> icon)
     {
-        var dialog = new ButtonBarEditorDialog(title, buttons, iconSize, vertical, icon, PickOpenFileAsync);
+        var dialog = new ButtonBarEditorDialog(title, buttons, iconSize, vertical, icon, PickProgramAsync);
         await dialog.ShowDialog(DialogOwner());
         return dialog.Result;
     }

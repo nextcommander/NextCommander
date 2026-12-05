@@ -914,8 +914,11 @@ public sealed class MergeWindow : Window
     {
         public KnownLayer Layer => KnownLayer.Background;
 
+        private readonly NextCommander.App.Controls.TextLayoutCache _texts = new();
+
         public void Draw(TextView textView, DrawingContext context)
         {
+            _texts.NextFrame();
             var rows = owner._paneRows[column];
             if (!textView.VisualLinesValid || owner._merge is not { } merge || rows.Count == 0)
             {
@@ -969,10 +972,10 @@ public sealed class MergeWindow : Window
                 }
                 if (first && column == 2 && Picked(block) is { } picked)
                 {
-                    var text = new FormattedText(picked.ToUpperInvariant(), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, 10.5, new SolidColorBrush(l.Muted));
+                    var text = _texts.Get(picked.ToUpperInvariant(), typeface, 10.5, new SolidColorBrush(l.Muted));
                     var box = new Rect(rect.Right - text.Width - 20, rect.Top + 3, text.Width + 12, Math.Min(rect.Height - 6, text.Height + 2));
                     context.FillRectangle(new SolidColorBrush(l.Surface3), box, 4);
-                    context.DrawText(text, new Point(box.X + 6, box.Y + ((box.Height - text.Height) / 2)));
+                    text.Draw(context, new Point(box.X + 6, box.Y + ((box.Height - text.Height) / 2)));
                 }
             }
         }
@@ -1074,8 +1077,11 @@ public sealed class MergeWindow : Window
 
         private void Changed(object? sender, EventArgs e) => InvalidateVisual();
 
+        private readonly NextCommander.App.Controls.TextLayoutCache _texts = new();
+
         public override void Render(DrawingContext context)
         {
+            _texts.NextFrame();
             var view = TextView;
             if (view is null || !view.VisualLinesValid)
             {
@@ -1090,9 +1096,9 @@ public sealed class MergeWindow : Window
                 {
                     continue;
                 }
-                var text = new FormattedText(number.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, size, brush);
+                var text = _texts.Get(number.ToString(CultureInfo.InvariantCulture), typeface, size, brush);
                 var top = visual.VisualTop - view.ScrollOffset.Y;
-                context.DrawText(text, new Point(Bounds.Width - text.Width - 10, top + ((visual.Height - text.Height) / 2)));
+                text.Draw(context, new Point(Bounds.Width - text.Width - 10, top + ((visual.Height - text.Height) / 2)));
             }
         }
     }

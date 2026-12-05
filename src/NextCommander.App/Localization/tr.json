@@ -3887,6 +3887,7 @@
   "Command.nc_UnmountImage": "İmleçteki disk kalıbının bağlantısını kaldır",
   "Command.nc_Unsplit": "Etkin tarafta yeniden tek dosya paneli",
   "MainWindow.PutTheCursorOnAnImage": "İmleci bu bilgisayardaki bir disk kalıbına (.iso; Windows'ta sanal disk .vhd / .vhdx de olur) getirin.",
+  "MainWindow.PutTheCursorOnAMountedImage": "İmleci bu bilgisayardaki bir disk kalıbına (.iso; Windows'ta sanal disk .vhd / .vhdx de olur) getirin ya da bağlı bir kalıbın sürücüsünü açın.",
   "MainWindow.TheDiscImageIsNotMounted": "Disk kalıbı bağlı değil.",
   "MainWindow.HasNoVolumeWindowsCanRead": "{0} içinde Windows'un okuyabildiği bir birim yok: dosyalarını görmek için Enter ile açın.",
   "PackDialog.IsoDescription": "CD / DVD kalıbı (uzun adlı ISO 9660): diske yazılır ya da disk olarak bağlanır; sıkıştırma yok; dosyalar en çok 4 GB.",
@@ -4835,5 +4836,19 @@
   "AiEditPreviewDialog.Proposed": "Önerilen",
   "PanelViewModel.Free": "{0} boş",
   "PanelViewModel.UsedOfFull": "{0} / {1} kullanılıyor · %{2} dolu",
-  "LimitedRead.TooLarge": "{0} bunun için çok büyük ({1} MB'tan fazla)."
+  "LimitedRead.TooLarge": "{0} bunun için çok büyük ({1} MB'tan fazla).",
+  "MacAppMenu.Services": "Servisler",
+  "MacAppMenu.HideNextCommander": "NextCommander'ı Gizle",
+  "MacAppMenu.HideOthers": "Diğerlerini Gizle",
+  "MacAppMenu.ShowAll": "Tümünü Göster",
+  "MacAppMenu.QuitNextCommander": "NextCommander'dan Çık",
+  "AppPicker.ChooseApplication": "Uygulama seçin",
+  "AppPicker.SearchApplications": "Uygulamalarda ara...",
+  "AppPicker.Applications": "Uygulamalar",
+  "AppPicker.Utilities": "İzlenceler",
+  "AppPicker.Navigate": "gezin",
+  "AppPicker.Choose": "seç",
+  "AppPicker.NoMatch": "\"{0}\" ile eşleşen uygulama yok",
+  "AppPicker.TryAnother": "Başka bir ad deneyin ya da Gözat... ile seçin",
+  "AppPicker.AnyProgram": "Diskteki herhangi bir program ya da betik"
 }

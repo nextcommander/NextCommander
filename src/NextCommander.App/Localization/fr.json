@@ -3887,6 +3887,7 @@
   "Command.nc_UnmountImage": "Démonter l’image disque sous le curseur",
   "Command.nc_Unsplit": "De nouveau un seul panneau de fichiers du côté actif",
   "MainWindow.PutTheCursorOnAnImage": "Placez le curseur sur une image disque (.iso ; sous Windows aussi un disque virtuel .vhd / .vhdx) de cet ordinateur.",
+  "MainWindow.PutTheCursorOnAMountedImage": "Placez le curseur sur une image disque (.iso ; sous Windows aussi un disque virtuel .vhd / .vhdx) de cet ordinateur, ou ouvrez le lecteur d'une image montée.",
   "MainWindow.TheDiscImageIsNotMounted": "L’image disque n’est pas montée.",
   "MainWindow.HasNoVolumeWindowsCanRead": "{0} n'a aucun volume que Windows puisse lire : ouvrez-le avec Entrée pour voir ses fichiers.",
   "PackDialog.IsoDescription": "Une image CD / DVD (ISO 9660 avec noms longs) : gravée ou montée comme un disque ; sans compression ; fichiers jusqu’à 4 Go.",
@@ -4835,5 +4836,19 @@
   "AiEditPreviewDialog.Proposed": "Proposé",
   "PanelViewModel.Free": "{0} libres",
   "PanelViewModel.UsedOfFull": "{0} utilisés sur {1} · {2} % plein",
-  "LimitedRead.TooLarge": "{0} est trop volumineux pour cela (plus de {1} Mo)."
+  "LimitedRead.TooLarge": "{0} est trop volumineux pour cela (plus de {1} Mo).",
+  "MacAppMenu.Services": "Services",
+  "MacAppMenu.HideNextCommander": "Masquer NextCommander",
+  "MacAppMenu.HideOthers": "Masquer les autres",
+  "MacAppMenu.ShowAll": "Tout afficher",
+  "MacAppMenu.QuitNextCommander": "Quitter NextCommander",
+  "AppPicker.ChooseApplication": "Choisir une application",
+  "AppPicker.SearchApplications": "Rechercher des applications...",
+  "AppPicker.Applications": "Applications",
+  "AppPicker.Utilities": "Utilitaires",
+  "AppPicker.Navigate": "naviguer",
+  "AppPicker.Choose": "choisir",
+  "AppPicker.NoMatch": "Aucune application ne correspond à \"{0}\"",
+  "AppPicker.TryAnother": "Essayez un autre nom ou utilisez Parcourir...",
+  "AppPicker.AnyProgram": "N'importe quel programme ou script du disque"
 }

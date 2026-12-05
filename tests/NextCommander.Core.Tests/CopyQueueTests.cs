@@ -154,6 +154,31 @@ public sealed class CopyQueueTests : IDisposable
         Assert.Equal(JobState.Cancelled, two.State);
     }
 
+    /// <summary>Older finished jobs let go of their record of every file (memory audit, 4 December 2026).</summary>
+    [Fact]
+    public async Task Older_finished_jobs_let_go_of_their_records()
+    {
+        Directory.CreateDirectory(Path.Combine(_tmp.Root, "dst"));
+        await using var queue = new JobQueue();
+        var jobs = new List<CopyMoveJob>();
+        for (var i = 0; i < JobQueue.KeepRecords + 2; i++)
+        {
+            _tmp.Write($"src/r{i}.txt", "r");
+            var job = new CopyMoveJob(_registry, [await Entry("src", $"r{i}.txt")], _tmp.VPath("dst"), move: false);
+            jobs.Add(job);
+            queue.Enqueue(job);
+            var until = DateTime.UtcNow.AddSeconds(10);
+            while (queue.FinishedJobs.Count <= i && DateTime.UtcNow < until)
+            {
+                await Task.Delay(20);
+            }
+        }
+        Assert.Empty(jobs[0].Done);
+        Assert.Empty(jobs[1].Done);
+        Assert.Single(jobs[^1].Done);
+        Assert.Single(jobs[2].Done);
+    }
+
     [Fact]
     public async Task Waiting_jobs_can_be_moved_and_run_in_the_new_order()
     {

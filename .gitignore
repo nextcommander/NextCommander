@@ -9,6 +9,8 @@ publish/
 TestResults/
 *.DotSettings.user
 dist/
+# macOS Finder's folder view files
+.DS_Store
 # local test servers (tests/servers)
 .venv/
 tests/servers/host_key

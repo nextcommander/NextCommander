@@ -30,16 +30,38 @@ public static class RandomAccessSource
             return new FileSource(entry.Path.Path);
         }
         await using var stream = await provider.OpenReadAsync(entry.Path, cancellationToken).ConfigureAwait(false);
+        // the size is only a hint: an .xz inside an archive or a server's entry may say 0 (memory audit, 4 December
+        // 2026: such a file was copied whole into memory); what is read beyond the limit goes to a temp file
+        var head = new MemoryStream();
         if (entry.Size <= MaxInMemory)
         {
-            var ms = new MemoryStream();
-            await stream.CopyToAsync(ms, cancellationToken).ConfigureAwait(false);
-            return new MemorySource(ms.ToArray());
+            var buffer = new byte[81920];
+            int read;
+            while (head.Length <= MaxInMemory && (read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+            {
+                head.Write(buffer, 0, read);
+            }
+            if (head.Length <= MaxInMemory)
+            {
+                return new MemorySource(head.ToArray());
+            }
         }
         var temp = Path.Combine(Path.GetTempPath(), "fm-lister-" + Guid.NewGuid().ToString("N") + Path.GetExtension(entry.Name));
-        await using (var output = File.Create(temp))
+        try
         {
-            await stream.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
+            await using (var output = File.Create(temp))
+            {
+                head.Position = 0;
+                await head.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
+                head.SetLength(0);
+                head.Capacity = 0;
+                await stream.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch
+        {
+            File.Delete(temp);
+            throw;
         }
         return new FileSource(temp, deleteOnDispose: true);
     }

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -184,23 +185,26 @@ public sealed partial class AzureBlobFileSystemProvider(RemoteHooks hooks) : Rem
             : null;
 
     /// <summary>All pages of a list request (containers or blobs).</summary>
-    private static async Task<List<XElement>> ListPagesAsync(HttpRemoteClient client, string? container, Func<string?, string> query, string what, CancellationToken ct)
+    /// <remarks>Each page is read when the one before is done with (memory audit, 4 December 2026).</remarks>
+    private static async IAsyncEnumerable<XElement> ListPagesAsync(HttpRemoteClient client, string? container, Func<string?, string> query, string what,
+        [EnumeratorCancellation] CancellationToken ct)
     {
-        var pages = new List<XElement>();
         string? marker = null;
         do
         {
-            using var response = await SendAsync(client, HttpMethod.Get, container, string.Empty, query(marker), ct).ConfigureAwait(false);
-            await EnsureSuccessAsync(response, what).ConfigureAwait(false);
-            var root = XDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Root!;
-            pages.Add(root);
+            XElement root;
+            using (var response = await SendAsync(client, HttpMethod.Get, container, string.Empty, query(marker), ct).ConfigureAwait(false))
+            {
+                await EnsureSuccessAsync(response, what).ConfigureAwait(false);
+                root = XDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Root!;
+            }
             marker = Child(root, "NextMarker")?.Value is { Length: > 0 } next ? next : null;
+            yield return root;
         }
         while (marker is not null);
-        return pages;
     }
 
-    private static Task<List<XElement>> ListBlobsAsync(HttpRemoteClient client, string container, string prefix, bool delimited, int? max, CancellationToken ct) =>
+    private static IAsyncEnumerable<XElement> ListBlobsAsync(HttpRemoteClient client, string container, string prefix, bool delimited, int? max, CancellationToken ct) =>
         ListPagesAsync(client, container, marker => Query(("restype", "container"), ("comp", "list"), ("prefix", prefix.Length > 0 ? prefix : null),
             ("delimiter", delimited ? "/" : null), ("include", "metadata"), ("maxresults", max?.ToString(CultureInfo.InvariantCulture)),
             ("marker", max is null ? marker : null)), "/" + container + "/" + prefix, ct);
@@ -218,8 +222,8 @@ public sealed partial class AzureBlobFileSystemProvider(RemoteHooks hooks) : Rem
             var result = new List<VfsEntry>();
             if (container.Length == 0)
             {
-                var pages = await ListPagesAsync(client, null, marker => Query(("comp", "list"), ("marker", marker)), "/", cancellationToken).ConfigureAwait(false);
-                foreach (var c in pages.SelectMany(p => Children(Child(p, "Containers"), "Container")))
+                await foreach (var page in ListPagesAsync(client, null, marker => Query(("comp", "list"), ("marker", marker)), "/", cancellationToken).ConfigureAwait(false))
+                foreach (var c in Children(Child(page, "Containers"), "Container"))
                 {
                     if (Child(c, "Name")?.Value is { Length: > 0 } n)
                     {
@@ -229,7 +233,7 @@ public sealed partial class AzureBlobFileSystemProvider(RemoteHooks hooks) : Rem
                 return result;
             }
             var prefix = name.Length > 0 ? name.TrimEnd('/') + "/" : string.Empty;
-            foreach (var page in await ListBlobsAsync(client, container, prefix, delimited: true, null, cancellationToken).ConfigureAwait(false))
+            await foreach (var page in ListBlobsAsync(client, container, prefix, delimited: true, null, cancellationToken).ConfigureAwait(false))
             {
                 foreach (var folder in Prefixes(page))
                 {
@@ -287,8 +291,12 @@ public sealed partial class AzureBlobFileSystemProvider(RemoteHooks hooks) : Rem
                     }
                 }
                 // a folder: anything under "name/"
-                var pages = await ListBlobsAsync(client, container, name.TrimEnd('/') + "/", delimited: true, max: 1, cancellationToken).ConfigureAwait(false);
-                return pages.Any(p => Blobs(p).Any() || Prefixes(p).Any())
+                var any = false;
+                await foreach (var page in ListBlobsAsync(client, container, name.TrimEnd('/') + "/", delimited: true, max: 1, cancellationToken).ConfigureAwait(false))
+                {
+                    any = Blobs(page).Any() || Prefixes(page).Any();
+                }
+                return any
                     ? ToEntry(path, path.Path, path.Name, isDirectory: true, isLink: false, 0, DateTime.MinValue)
                     : null;
             }, cancellationToken).ConfigureAwait(false);
@@ -422,9 +430,27 @@ public sealed partial class AzureBlobFileSystemProvider(RemoteHooks hooks) : Rem
     }
 
     /// <summary>All blob names under a prefix (folder markers included).</summary>
-    private static async Task<List<string>> AllNamesAsync(HttpRemoteClient client, string container, string prefix, CancellationToken ct) =>
-        (await ListBlobsAsync(client, container, prefix, delimited: false, null, ct).ConfigureAwait(false))
-            .SelectMany(Blobs).Select(b => Child(b, "Name")?.Value).OfType<string>().ToList();
+    private static async Task<List<string>> AllNamesAsync(HttpRemoteClient client, string container, string prefix, CancellationToken ct)
+    {
+        var names = new List<string>();
+        await foreach (var name in NamesAsync(client, container, prefix, ct).ConfigureAwait(false))
+        {
+            names.Add(name);
+        }
+        return names;
+    }
+
+    /// <summary>The blob names under a prefix (folder markers included), page by page.</summary>
+    private static async IAsyncEnumerable<string> NamesAsync(HttpRemoteClient client, string container, string prefix, [EnumeratorCancellation] CancellationToken ct)
+    {
+        await foreach (var page in ListBlobsAsync(client, container, prefix, delimited: false, null, ct).ConfigureAwait(false))
+        {
+            foreach (var name in Blobs(page).Select(b => Child(b, "Name")?.Value).OfType<string>())
+            {
+                yield return name;
+            }
+        }
+    }
 
     public override async Task DeleteAsync(VfsPath path, bool recursive, CancellationToken cancellationToken)
     {
@@ -439,10 +465,15 @@ public sealed partial class AzureBlobFileSystemProvider(RemoteHooks hooks) : Rem
                 return;
             }
             var prefix = name.Length > 0 ? name.TrimEnd('/') + "/" : string.Empty;
-            var names = await AllNamesAsync(client, container, prefix, cancellationToken).ConfigureAwait(false);
-            if (!recursive && names.Any(n => n != prefix))
+            if (!recursive)
             {
-                throw new IOException($"Folder is not empty: {path.Name}");
+                await foreach (var n in NamesAsync(client, container, prefix, cancellationToken).ConfigureAwait(false))
+                {
+                    if (n != prefix)
+                    {
+                        throw new IOException($"Folder is not empty: {path.Name}");
+                    }
+                }
             }
             if (name.Length == 0)
             {
@@ -451,9 +482,9 @@ public sealed partial class AzureBlobFileSystemProvider(RemoteHooks hooks) : Rem
                 await EnsureSuccessAsync(response, path.Path).ConfigureAwait(false);
                 return;
             }
-            foreach (var n in names)
+            // deleted page by page while listed (memory audit, 4 December 2026: the whole prefix was listed first)
+            await foreach (var n in NamesAsync(client, container, prefix, cancellationToken).ConfigureAwait(false))
             {
-                cancellationToken.ThrowIfCancellationRequested();
                 using var response = await SendAsync(client, HttpMethod.Delete, container, n, null, cancellationToken).ConfigureAwait(false);
                 if (response.StatusCode != HttpStatusCode.NotFound)
                 {

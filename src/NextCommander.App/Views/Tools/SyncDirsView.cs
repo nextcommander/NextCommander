@@ -189,7 +189,24 @@ public sealed partial class SyncDirsView : UserControl
         {
             toggle.IsCheckedChanged += (_, _) => Render();
         }
-        _filter.TextChanged += (_, _) => Render();
+        // a moment after the last key: every key walked the whole comparison (memory audit, 4 December 2026)
+        _filterPause.Tick += (_, _) =>
+        {
+            _filterPause.Stop();
+            Render();
+        };
+        _filter.TextChanged += (_, _) =>
+        {
+            _filterPause.Stop();
+            if (string.IsNullOrEmpty(_filter.Text))
+            {
+                Render();
+            }
+            else
+            {
+                _filterPause.Start();
+            }
+        };
         _all.Click += (_, _) => SelectAll(_all2.Any(r => !r.Item.IsDirectory && !_selected.Contains(r)));
 
         Content = BuildLayout();
@@ -233,7 +250,29 @@ public sealed partial class SyncDirsView : UserControl
     }
 
     /// <summary>The lines shown (the tree as filtered and opened).</summary>
-    public ObservableCollection<SyncNode> Rows { get; } = [];
+    public LineCollection Rows { get; } = [];
+
+    /// <summary>The lines put in at once with one reset (one event per line made the list slow for a big comparison).</summary>
+    public sealed class LineCollection : ObservableCollection<SyncNode>
+    {
+        public void ReplaceAll(IEnumerable<SyncNode> lines)
+        {
+            Items.Clear();
+            foreach (var line in lines)
+            {
+                Items.Add(line);
+            }
+            OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(Count)));
+            OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs("Item[]"));
+            OnCollectionChanged(new System.Collections.Specialized.NotifyCollectionChangedEventArgs(System.Collections.Specialized.NotifyCollectionChangedAction.Reset));
+        }
+    }
+
+    /// <summary>The nodes the last <see cref="Render"/> showed with the filter and the kinds (folders with such lines in them too).</summary>
+    private HashSet<SyncNode> _visible = [];
+
+    /// <summary>The filter's text applied a moment after the last key.</summary>
+    private readonly Avalonia.Threading.DispatcherTimer _filterPause = new() { Interval = TimeSpan.FromMilliseconds(200) };
 
     /// <summary>Every compared item (tests).</summary>
     public IReadOnlyList<SyncRow> AllRows => _all2;
@@ -665,49 +704,111 @@ public sealed partial class SyncDirsView : UserControl
         _ => _showDifferent.IsChecked == true,
     };
 
-    private bool Visible(SyncNode node, string filter)
+    /// <summary>
+    /// The nodes shown with the filter and the kinds, each decided once from below (a folder asked its whole subtree
+    /// again at every level: every key and every fold walked it many times; memory audit, 4 December 2026).
+    /// </summary>
+    private HashSet<SyncNode> VisibleNodes(string filter)
     {
-        if (!node.IsDirectory)
+        var visible = new HashSet<SyncNode>(ReferenceEqualityComparer.Instance);
+        bool Visit(SyncNode node)
         {
-            return node.Row is { } row && Shown(CategoryOf(row.Item.Status))
-                && (filter.Length == 0 || node.RelativePath.Contains(filter, StringComparison.CurrentCultureIgnoreCase));
+            bool shown;
+            if (!node.IsDirectory)
+            {
+                shown = node.Row is { } row && Shown(CategoryOf(row.Item.Status))
+                    && (filter.Length == 0 || node.RelativePath.Contains(filter, StringComparison.CurrentCultureIgnoreCase));
+            }
+            else
+            {
+                shown = false;
+                foreach (var child in node.Children)
+                {
+                    shown |= Visit(child); // every child visited: its own flag is needed too
+                }
+                // an empty folder on one side only
+                shown = shown || (node.Row is { } own && node.Children.Count == 0 && Shown(CategoryOf(own.Item.Status))
+                    && (filter.Length == 0 || node.RelativePath.Contains(filter, StringComparison.CurrentCultureIgnoreCase)));
+            }
+            if (shown)
+            {
+                visible.Add(node);
+            }
+            return shown;
         }
-        if (node.Children.Any(c => Visible(c, filter)))
+        Visit(_root);
+        return visible;
+    }
+
+    /// <summary>The lines below a node as it is opened now (depths set).</summary>
+    private void LinesUnder(SyncNode node, int depth, List<SyncNode> lines)
+    {
+        foreach (var child in node.Children)
         {
-            return true;
+            if (!_visible.Contains(child))
+            {
+                continue;
+            }
+            child.Depth = depth;
+            lines.Add(child);
+            if (child.IsDirectory && child.IsOpen)
+            {
+                LinesUnder(child, depth + 1, lines);
+            }
         }
-        // an empty folder on one side only
-        return node.Row is { } own && node.Children.Count == 0 && Shown(CategoryOf(own.Item.Status))
-            && (filter.Length == 0 || node.RelativePath.Contains(filter, StringComparison.CurrentCultureIgnoreCase));
+    }
+
+    /// <summary>A folder opened or closed: its lines put in or taken out where they are, not the whole tree again.</summary>
+    internal void SetOpen(SyncNode node, bool open)
+    {
+        node.IsOpen = open;
+        var index = Rows.IndexOf(node);
+        if (index < 0)
+        {
+            Render();
+            return;
+        }
+        var end = index + 1;
+        while (end < Rows.Count && Rows[end].Depth > node.Depth)
+        {
+            end++;
+        }
+        var added = new List<SyncNode>();
+        if (open)
+        {
+            LinesUnder(node, node.Depth + 1, added);
+        }
+        var selected = _list.SelectedItem;
+        if (added.Count + (end - index - 1) > 400)
+        {
+            var lines = Rows.Take(index + 1).Concat(added).Concat(Rows.Skip(end)).ToList();
+            Rows.ReplaceAll(lines);
+        }
+        else
+        {
+            for (var i = end - 1; i > index; i--)
+            {
+                Rows.RemoveAt(i);
+            }
+            for (var i = 0; i < added.Count; i++)
+            {
+                Rows.Insert(index + 1 + i, added[i]);
+            }
+        }
+        // the folder's own line again: its twisty shows the new state
+        Rows.RemoveAt(index);
+        Rows.Insert(index, node);
+        _list.SelectedItem = selected is SyncNode line && Rows.Contains(line) ? line : node;
     }
 
     /// <summary>Shows the tree as filtered and opened, the counts, the check box above, the bar and the plan.</summary>
     private void Render()
     {
         var filter = _filter.Text?.Trim() ?? string.Empty;
+        _visible = VisibleNodes(filter);
         var lines = new List<SyncNode>();
-        void Walk(SyncNode node, int depth)
-        {
-            foreach (var child in node.Children)
-            {
-                if (!Visible(child, filter))
-                {
-                    continue;
-                }
-                child.Depth = depth;
-                lines.Add(child);
-                if (child.IsDirectory && child.IsOpen)
-                {
-                    Walk(child, depth + 1);
-                }
-            }
-        }
-        Walk(_root, 0);
-        Rows.Clear();
-        foreach (var line in lines)
-        {
-            Rows.Add(line);
-        }
+        LinesUnder(_root, 0, lines);
+        Rows.ReplaceAll(lines);
 
         var files = _all2.Where(r => !r.Item.IsDirectory).ToList();
         _countDifferent.Text = files.Count(f => CategoryOf(f.Item.Status) == Category.Different).ToString(CultureInfo.CurrentCulture);
@@ -815,11 +916,7 @@ public sealed partial class SyncDirsView : UserControl
                 VerticalContentAlignment = VerticalAlignment.Center,
                 Focusable = false,
             };
-            twisty.Click += (_, _) =>
-            {
-                node.IsOpen = !node.IsOpen;
-                Render();
-            };
+            twisty.Click += (_, _) => SetOpen(node, !node.IsOpen);
             name.Children.Add(twisty);
         }
         else
@@ -1091,8 +1188,7 @@ public sealed partial class SyncDirsView : UserControl
         switch (e.Key)
         {
             case Key.Right when e.KeyModifiers == KeyModifiers.None && _list.SelectedItem is SyncNode { IsDirectory: true, IsOpen: false } closed:
-                closed.IsOpen = true;
-                Render();
+                SetOpen(closed, open: true);
                 e.Handled = true;
                 break;
             case Key.Right:

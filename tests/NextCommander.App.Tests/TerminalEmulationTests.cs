@@ -23,6 +23,24 @@ public sealed class TerminalEmulationTests : IDisposable
         return screen;
     }
 
+    /// <summary>Output coming faster than the screen draws keeps only its newer half, from a line start (memory audit).</summary>
+    [AvaloniaFact]
+    public void Waiting_output_is_cut_at_a_line_start()
+    {
+        var pending = new System.Text.StringBuilder();
+        for (var i = 0; i < 300; i++)
+        {
+            pending.Append("line ").Append(i).Append(" \u001b[1mbold\u001b[0m\n");
+        }
+        var length = pending.Length;
+        TerminalScreen.TrimPending(pending, 2000);
+        Assert.InRange(pending.Length, 1, 1000);
+        Assert.StartsWith("line ", pending.ToString(), StringComparison.Ordinal);
+        Assert.EndsWith("line 299 \u001b[1mbold\u001b[0m\n", pending.ToString(), StringComparison.Ordinal);
+        TerminalScreen.TrimPending(pending, 1_000_000);
+        Assert.InRange(pending.Length, 1, length);
+    }
+
     [AvaloniaFact]
     public void Text_line_feeds_and_wrapping()
     {

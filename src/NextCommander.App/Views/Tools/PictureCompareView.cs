@@ -10,7 +10,7 @@ using SkiaSharp;
 namespace NextCommander.App.Views.Tools;
 
 /// <summary>Two pictures compared pixel by pixel: how many differ and a picture of where.</summary>
-public sealed record PictureDifference(int LeftWidth, int LeftHeight, int RightWidth, int RightHeight, long Different, long Compared, byte[] DifferencePng)
+public sealed record PictureDifference(int LeftWidth, int LeftHeight, int RightWidth, int RightHeight, long Different, long Compared)
 {
     public bool SameSize => LeftWidth == RightWidth && LeftHeight == RightHeight;
 
@@ -19,25 +19,29 @@ public sealed record PictureDifference(int LeftWidth, int LeftHeight, int RightW
     /// <summary>
     /// Compares two decoded pictures in their common area: a pixel differs when a channel differs by more than
     /// <paramref name="threshold"/> (0..255). The difference picture is the left one faded to gray with the differing
-    /// pixels in red.
+    /// pixels in red, written into <paramref name="picture"/> (BGRA, the left one's size, rows of its width × 4 bytes)
+    /// when one is given. Pictures already in BGRA are not copied (memory audit, 4 December 2026: both were copied, and
+    /// the difference made into a PNG and decoded again, at every move of the tolerance slider).
     /// </summary>
-    public static PictureDifference Compute(SKBitmap left, SKBitmap right, int threshold)
+    public static PictureDifference Compute(SKBitmap left, SKBitmap right, int threshold, byte[]? picture = null)
     {
-        using var a = left.Copy(SKColorType.Bgra8888);
-        using var b = right.Copy(SKColorType.Bgra8888);
+        using var copyA = left.ColorType == SKColorType.Bgra8888 ? null : left.Copy(SKColorType.Bgra8888);
+        using var copyB = right.ColorType == SKColorType.Bgra8888 ? null : right.Copy(SKColorType.Bgra8888);
+        var a = copyA ?? left;
+        var b = copyB ?? right;
         var width = Math.Min(a.Width, b.Width);
         var height = Math.Min(a.Height, b.Height);
-        using var difference = new SKBitmap(Math.Max(1, a.Width), Math.Max(1, a.Height), SKColorType.Bgra8888, SKAlphaType.Premul);
         var pa = a.GetPixelSpan();
         var pb = b.GetPixelSpan();
-        var pd = difference.GetPixelSpan();
+        var pd = picture is null ? [] : picture.AsSpan();
+        var drawing = pd.Length >= a.Width * a.Height * 4;
         long different = 0;
         for (var y = 0; y < a.Height; y++)
         {
             for (var x = 0; x < a.Width; x++)
             {
                 var ia = (y * a.RowBytes) + (x * 4);
-                var id = (y * difference.RowBytes) + (x * 4);
+                var id = ((y * a.Width) + x) * 4;
                 var outside = x >= width || y >= height;
                 var differs = outside;
                 if (!outside)
@@ -48,6 +52,10 @@ public sealed record PictureDifference(int LeftWidth, int LeftHeight, int RightW
                         differs = Math.Abs(pa[ia + c] - pb[ib + c]) > threshold;
                     }
                     different += differs ? 1 : 0;
+                }
+                if (!drawing)
+                {
+                    continue;
                 }
                 if (differs)
                 {
@@ -66,9 +74,7 @@ public sealed record PictureDifference(int LeftWidth, int LeftHeight, int RightW
                 }
             }
         }
-        using var image = SKImage.FromBitmap(difference);
-        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
-        return new PictureDifference(left.Width, left.Height, right.Width, right.Height, different, (long)width * height, png.ToArray());
+        return new PictureDifference(left.Width, left.Height, right.Width, right.Height, different, (long)width * height);
     }
 }
 
@@ -77,7 +83,7 @@ public sealed record PictureDifference(int LeftWidth, int LeftHeight, int RightW
 /// side, overlaid (the right one over the left with a slider), or their difference (the differing pixels in red; how
 /// much a color may change before it counts).
 /// </summary>
-public sealed class PictureCompareView : UserControl
+public sealed class PictureCompareView : UserControl, IDisposable
 {
     private readonly SKBitmap _left;
     private readonly SKBitmap _right;
@@ -92,7 +98,8 @@ public sealed class PictureCompareView : UserControl
     private readonly StackPanel _blendRow = new() { Orientation = Orientation.Horizontal, Spacing = 8, IsVisible = false };
     private readonly StackPanel _thresholdRow = new() { Orientation = Orientation.Horizontal, Spacing = 8, IsVisible = false };
     private readonly Panel _stage = new();
-    private Bitmap? _differenceImage;
+    private readonly WriteableBitmap _differenceImage;
+    private readonly byte[] _differencePixels;
 
     private PictureCompareView(SKBitmap left, SKBitmap right, Bitmap leftImage, Bitmap rightImage)
     {
@@ -100,6 +107,10 @@ public sealed class PictureCompareView : UserControl
         _right = right;
         _leftImage = leftImage;
         _rightImage = rightImage;
+        // one difference picture, drawn again in place
+        _differenceImage = new WriteableBitmap(new PixelSize(Math.Max(1, left.Width), Math.Max(1, left.Height)), new Vector(96, 96),
+            Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+        _differencePixels = new byte[Math.Max(1, left.Width) * Math.Max(1, left.Height) * 4];
         foreach (var (toggle, mode) in new[] { (_sideBySide, 0), (_overlay, 1), (_difference, 2) })
         {
             toggle.Click += (_, _) => Show(mode);
@@ -107,7 +118,8 @@ public sealed class PictureCompareView : UserControl
         _blend.ValueChanged += (_, _) => Show(1);
         _threshold.ValueChanged += (_, _) =>
         {
-            Recompute();
+            _thresholdText.Text = Threshold.ToString(CultureInfo.CurrentCulture);
+            RecomputeLater();
             Show(2);
         };
         _blendRow.Children.AddRange([new TextBlock { Text = "Left", VerticalAlignment = VerticalAlignment.Center }, _blend, new TextBlock { Text = "Right", VerticalAlignment = VerticalAlignment.Center }]);
@@ -131,8 +143,8 @@ public sealed class PictureCompareView : UserControl
     /// <summary>The view for two pictures; null when one of them is not a picture.</summary>
     public static PictureCompareView? TryCreate(byte[] left, byte[] right)
     {
-        var a = SKBitmap.Decode(left);
-        var b = SKBitmap.Decode(right);
+        var a = DecodeBgra(left);
+        var b = DecodeBgra(right);
         if (a is null || b is null)
         {
             a?.Dispose();
@@ -142,6 +154,30 @@ public sealed class PictureCompareView : UserControl
         return new PictureCompareView(a, b, new Bitmap(new MemoryStream(left)), new Bitmap(new MemoryStream(right)));
     }
 
+    /// <summary>A picture decoded straight into BGRA (null: not a picture).</summary>
+    private static SKBitmap? DecodeBgra(byte[] data)
+    {
+        using var codec = SKCodec.Create(new SKMemoryStream(data));
+        return codec is null ? null : SKBitmap.Decode(codec, codec.Info.WithColorType(SKColorType.Bgra8888).WithAlphaType(SKAlphaType.Premul));
+    }
+
+    /// <summary>The bitmaps let go (the compare window shows other files or closes).</summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        // a comparison still running reads the decoded pictures: they go when it is done
+        var left = _left;
+        var right = _right;
+        _ = _computing.ContinueWith(_ =>
+        {
+            left.Dispose();
+            right.Dispose();
+        }, TaskScheduler.Default);
+        _leftImage.Dispose();
+        _rightImage.Dispose();
+        _differenceImage.Dispose();
+    }
+
     /// <summary>How much a channel may change before the pixel counts as different (0..128).</summary>
     public int Threshold
     {
@@ -149,10 +185,56 @@ public sealed class PictureCompareView : UserControl
         set => _threshold.Value = value;
     }
 
-    private void Recompute()
+    private bool _disposed;
+    private Task _computing = Task.CompletedTask;
+    private bool _again;
+
+    /// <summary>The comparison running for the tolerance (tests wait for it).</summary>
+    public Task Computing => _computing;
+
+    /// <summary>
+    /// The tolerance moved: the comparison on a worker, the slider's ticks meanwhile folded into one more run (a whole
+    /// diff per tick on the UI thread made the slider stick on a big picture; memory audit, 4 December 2026).
+    /// </summary>
+    private void RecomputeLater()
     {
-        Result = PictureDifference.Compute(_left, _right, Threshold);
-        _differenceImage = new Bitmap(new MemoryStream(Result.DifferencePng));
+        if (!_computing.IsCompleted)
+        {
+            _again = true;
+            return;
+        }
+        _computing = RecomputeAsync();
+    }
+
+    private async Task RecomputeAsync()
+    {
+        do
+        {
+            _again = false;
+            var threshold = Threshold;
+            var result = await Task.Run(() => PictureDifference.Compute(_left, _right, threshold, _differencePixels));
+            if (_disposed)
+            {
+                return;
+            }
+            Apply(result);
+        }
+        while (_again && !_disposed);
+    }
+
+    private void Recompute() => Apply(PictureDifference.Compute(_left, _right, Threshold, _differencePixels));
+
+    private void Apply(PictureDifference result)
+    {
+        Result = result;
+        using (var buffer = _differenceImage.Lock())
+        {
+            var row = _differenceImage.PixelSize.Width * 4;
+            for (var y = 0; y < _differenceImage.PixelSize.Height; y++)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(_differencePixels, y * row, buffer.Address + (y * buffer.RowBytes), row);
+            }
+        }
         _thresholdText.Text = Threshold.ToString(CultureInfo.CurrentCulture);
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -184,7 +266,7 @@ public sealed class PictureCompareView : UserControl
                 _stage.Children.Add(layers);
                 break;
             case 2:
-                _stage.Children.Add(Picture(_differenceImage!));
+                _stage.Children.Add(Picture(_differenceImage));
                 break;
             default:
                 var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };

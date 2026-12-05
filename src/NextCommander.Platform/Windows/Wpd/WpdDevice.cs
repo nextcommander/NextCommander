@@ -46,9 +46,21 @@ internal sealed unsafe class WpdDevice : IMtpDevice
         client.SetUnsignedIntegerValue(&major, 1);
         client.SetUnsignedIntegerValue(&minor, 0);
         client.SetUnsignedIntegerValue(&revision, 0);
-        fixed (char* id = deviceId)
+        try
         {
-            WpdNative.Check(device.Open(id, client));
+            fixed (char* id = deviceId)
+            {
+                WpdNative.Check(device.Open(id, client));
+            }
+        }
+        catch
+        {
+            WpdNative.Release(device);
+            throw;
+        }
+        finally
+        {
+            WpdNative.Release(client); // the device keeps what it needs
         }
         return new WpdDevice(device);
     }
@@ -78,19 +90,26 @@ internal sealed unsafe class WpdDevice : IMtpDevice
         }
         var result = new List<string>();
         var batch = stackalloc IntPtr[64];
-        while (true)
+        try
         {
-            uint fetched = 0;
-            var hr = ids.Next(64, batch, &fetched);
-            WpdNative.Check(hr);
-            for (var i = 0; i < fetched; i++)
+            while (true)
             {
-                result.Add(WpdNative.TakeString(batch[i]));
+                uint fetched = 0;
+                var hr = ids.Next(64, batch, &fetched);
+                WpdNative.Check(hr);
+                for (var i = 0; i < fetched; i++)
+                {
+                    result.Add(WpdNative.TakeString(batch[i]));
+                }
+                if (hr == WpdNative.SFalse || fetched == 0)
+                {
+                    break;
+                }
             }
-            if (hr == WpdNative.SFalse || fetched == 0)
-            {
-                break;
-            }
+        }
+        finally
+        {
+            WpdNative.Release(ids);
         }
         return result;
     }
@@ -104,19 +123,33 @@ internal sealed unsafe class WpdDevice : IMtpDevice
         keys.Add(&capacityKey);
         keys.Add(&freeKey);
         IPortableDeviceValues values;
-        fixed (char* id = storageId)
+        try
         {
-            if (_properties.GetValues(id, keys, out values) < 0)
+            fixed (char* id = storageId)
+            {
+                if (_properties.GetValues(id, keys, out values) < 0)
+                {
+                    return null;
+                }
+            }
+        }
+        finally
+        {
+            WpdNative.Release(keys);
+        }
+        try
+        {
+            ulong capacity = 0, free = 0;
+            if (values.GetUnsignedLargeIntegerValue(&capacityKey, &capacity) < 0 || values.GetUnsignedLargeIntegerValue(&freeKey, &free) < 0 || capacity == 0)
             {
                 return null;
             }
+            return ((long)Math.Min(capacity, long.MaxValue), (long)Math.Min(free, long.MaxValue));
         }
-        ulong capacity = 0, free = 0;
-        if (values.GetUnsignedLargeIntegerValue(&capacityKey, &capacity) < 0 || values.GetUnsignedLargeIntegerValue(&freeKey, &free) < 0 || capacity == 0)
+        finally
         {
-            return null;
+            WpdNative.Release(values);
         }
-        return ((long)Math.Min(capacity, long.MaxValue), (long)Math.Min(free, long.MaxValue));
     }
 
     private MtpObject? Describe(string objectId)
@@ -129,15 +162,22 @@ internal sealed unsafe class WpdDevice : IMtpDevice
                 return null;
             }
         }
-        var name = String(values, WpdNative.ObjectOriginalFileName) is { Length: > 0 } original ? original : String(values, WpdNative.ObjectName) ?? objectId;
-        var type = WpdNative.ObjectContentType;
-        Guid contentType;
-        var folder = values.GetGuidValue(&type, &contentType) >= 0
-            && (contentType == WpdNative.ContentTypeFolder || contentType == WpdNative.ContentTypeFunctionalObject);
-        var sizeKey = WpdNative.ObjectSize;
-        ulong size = 0;
-        values.GetUnsignedLargeIntegerValue(&sizeKey, &size);
-        return new MtpObject(objectId, name, folder, (long)Math.Min(size, long.MaxValue), Date(values, WpdNative.ObjectDateModified));
+        try
+        {
+            var name = String(values, WpdNative.ObjectOriginalFileName) is { Length: > 0 } original ? original : String(values, WpdNative.ObjectName) ?? objectId;
+            var type = WpdNative.ObjectContentType;
+            Guid contentType;
+            var folder = values.GetGuidValue(&type, &contentType) >= 0
+                && (contentType == WpdNative.ContentTypeFolder || contentType == WpdNative.ContentTypeFunctionalObject);
+            var sizeKey = WpdNative.ObjectSize;
+            ulong size = 0;
+            values.GetUnsignedLargeIntegerValue(&sizeKey, &size);
+            return new MtpObject(objectId, name, folder, (long)Math.Min(size, long.MaxValue), Date(values, WpdNative.ObjectDateModified));
+        }
+        finally
+        {
+            WpdNative.Release(values); // one per file of a listing
+        }
     }
 
     private static string? String(IPortableDeviceValues values, PropertyKey key)
@@ -193,7 +233,27 @@ internal sealed unsafe class WpdDevice : IMtpDevice
             values.SetValue(&dateKey, &date);
         }
         uint optimal = 0;
-        WpdNative.Check(_content.CreateObjectWithPropertiesAndData(values, out var target, &optimal, null));
+        IWpdStream target;
+        try
+        {
+            WpdNative.Check(_content.CreateObjectWithPropertiesAndData(values, out target, &optimal, null));
+        }
+        finally
+        {
+            WpdNative.Release(values);
+        }
+        try
+        {
+            WriteAll(target, data, optimal);
+        }
+        finally
+        {
+            WpdNative.Release(target); // not committed: the object is not made
+        }
+    }
+
+    private static void WriteAll(IWpdStream target, Stream data, uint optimal)
+    {
         var buffer = new byte[Math.Clamp((int)optimal, 64 * 1024, 1024 * 1024)];
         int read;
         while ((read = data.Read(buffer, 0, buffer.Length)) > 0)
@@ -222,7 +282,14 @@ internal sealed unsafe class WpdDevice : IMtpDevice
         WpdNative.EnsureMta();
         var values = NewObjectValues(parentId, name, WpdNative.ContentTypeFolder, WpdNative.FormatPropertiesOnly);
         IntPtr id;
-        WpdNative.Check(_content.CreateObjectWithPropertiesOnly(values, &id));
+        try
+        {
+            WpdNative.Check(_content.CreateObjectWithPropertiesOnly(values, &id));
+        }
+        finally
+        {
+            WpdNative.Release(values);
+        }
         return new MtpObject(WpdNative.TakeString(id), name, true, 0, DateTime.Now);
     }
 
@@ -259,7 +326,14 @@ internal sealed unsafe class WpdDevice : IMtpDevice
         {
             Marshal.FreeCoTaskMem(value.Pointer); // the collection keeps its own copy
         }
-        WpdNative.Check(_content.Delete(recursive ? WpdNative.DeleteWithRecursion : WpdNative.DeleteNoRecursion, ids, null));
+        try
+        {
+            WpdNative.Check(_content.Delete(recursive ? WpdNative.DeleteWithRecursion : WpdNative.DeleteNoRecursion, ids, null));
+        }
+        finally
+        {
+            WpdNative.Release(ids);
+        }
     }
 
     public void Rename(string objectId, string newName)
@@ -272,12 +346,21 @@ internal sealed unsafe class WpdDevice : IMtpDevice
             values.SetStringValue(&fileNameKey, n);
         }
         IPortableDeviceValues results;
-        fixed (char* id = objectId)
+        try
         {
-            WpdNative.Check(_properties.SetValues(id, values, out results));
+            fixed (char* id = objectId)
+            {
+                WpdNative.Check(_properties.SetValues(id, values, out results));
+            }
+        }
+        finally
+        {
+            WpdNative.Release(values);
         }
         int error = 0;
-        if (results.GetErrorValue(&fileNameKey, &error) >= 0 && error < 0)
+        var failed = results.GetErrorValue(&fileNameKey, &error) >= 0 && error < 0;
+        WpdNative.Release(results);
+        if (failed)
         {
             throw WpdNative.ErrorFor(error);
         }
@@ -304,6 +387,11 @@ internal sealed unsafe class WpdDevice : IMtpDevice
         catch (Exception ex) when (ex is COMException or InvalidOperationException or AggregateException)
         {
             // the device is gone already
+        }
+        // the device's objects let go now, not at some later collection
+        foreach (var com in new object[] { _listKeys, _resources, _properties, _content, _device })
+        {
+            WpdNative.Release(com);
         }
     }
 
@@ -356,5 +444,14 @@ internal sealed unsafe class WpdDevice : IMtpDevice
         public override void SetLength(long value) => throw new NotSupportedException();
 
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                WpdNative.Release(stream); // the device's transfer ends now
+            }
+            base.Dispose(disposing);
+        }
     }
 }

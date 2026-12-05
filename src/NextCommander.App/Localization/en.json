@@ -3887,6 +3887,7 @@
   "Command.nc_UnmountImage": "Unmount the disc image under the cursor",
   "Command.nc_Unsplit": "One file panel on the active side again",
   "MainWindow.PutTheCursorOnAnImage": "Put the cursor on a disc image (.iso; on Windows also a virtual disk .vhd / .vhdx) on this computer.",
+  "MainWindow.PutTheCursorOnAMountedImage": "Put the cursor on a disc image (.iso; on Windows also a virtual disk .vhd / .vhdx) on this computer, or open the drive of a mounted one.",
   "MainWindow.TheDiscImageIsNotMounted": "The disc image is not mounted.",
   "MainWindow.HasNoVolumeWindowsCanRead": "{0} has no volume Windows can read: open it with Enter to see its files.",
   "PackDialog.IsoDescription": "A CD / DVD image (ISO 9660 with long names): burned or mounted as a disc; no compression; files up to 4 GB.",
@@ -4835,5 +4836,19 @@
   "AiEditPreviewDialog.Proposed": "Proposed",
   "PanelViewModel.Free": "{0} free",
   "PanelViewModel.UsedOfFull": "{0} used of {1} · {2}% full",
-  "LimitedRead.TooLarge": "{0} is too large for this (more than {1} MB)."
+  "LimitedRead.TooLarge": "{0} is too large for this (more than {1} MB).",
+  "MacAppMenu.Services": "Services",
+  "MacAppMenu.HideNextCommander": "Hide NextCommander",
+  "MacAppMenu.HideOthers": "Hide Others",
+  "MacAppMenu.ShowAll": "Show All",
+  "MacAppMenu.QuitNextCommander": "Quit NextCommander",
+  "AppPicker.ChooseApplication": "Choose application",
+  "AppPicker.SearchApplications": "Search applications...",
+  "AppPicker.Applications": "Applications",
+  "AppPicker.Utilities": "Utilities",
+  "AppPicker.Navigate": "navigate",
+  "AppPicker.Choose": "select",
+  "AppPicker.NoMatch": "No applications match \"{0}\"",
+  "AppPicker.TryAnother": "Try another name or use Browse...",
+  "AppPicker.AnyProgram": "Any program or script on the disk"
 }

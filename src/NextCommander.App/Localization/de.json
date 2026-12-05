@@ -3887,6 +3887,7 @@
   "Command.nc_UnmountImage": "Das Disc-Image unter dem Cursor auswerfen",
   "Command.nc_Unsplit": "Wieder ein Dateifenster auf der aktiven Seite",
   "MainWindow.PutTheCursorOnAnImage": "Setzen Sie den Cursor auf ein Disc-Image (.iso; unter Windows auch einen virtuellen Datenträger .vhd / .vhdx) auf diesem Computer.",
+  "MainWindow.PutTheCursorOnAMountedImage": "Setzen Sie den Cursor auf ein Disc-Image (.iso; unter Windows auch einen virtuellen Datenträger .vhd / .vhdx) auf diesem Computer, oder öffnen Sie das Laufwerk eines eingebundenen Images.",
   "MainWindow.TheDiscImageIsNotMounted": "Das Disc-Image ist nicht eingebunden.",
   "MainWindow.HasNoVolumeWindowsCanRead": "{0} hat kein Volume, das Windows lesen kann: Öffnen Sie es mit der Eingabetaste, um seine Dateien zu sehen.",
   "PackDialog.IsoDescription": "Ein CD-/DVD-Image (ISO 9660 mit langen Namen): als Disc gebrannt oder eingebunden; keine Komprimierung; Dateien bis 4 GB.",
@@ -4835,5 +4836,19 @@
   "AiEditPreviewDialog.Proposed": "Vorgeschlagen",
   "PanelViewModel.Free": "{0} frei",
   "PanelViewModel.UsedOfFull": "{0} von {1} belegt · {2} % voll",
-  "LimitedRead.TooLarge": "{0} ist dafür zu groß (mehr als {1} MB)."
+  "LimitedRead.TooLarge": "{0} ist dafür zu groß (mehr als {1} MB).",
+  "MacAppMenu.Services": "Dienste",
+  "MacAppMenu.HideNextCommander": "NextCommander ausblenden",
+  "MacAppMenu.HideOthers": "Andere ausblenden",
+  "MacAppMenu.ShowAll": "Alle einblenden",
+  "MacAppMenu.QuitNextCommander": "NextCommander beenden",
+  "AppPicker.ChooseApplication": "Programm auswählen",
+  "AppPicker.SearchApplications": "Programme durchsuchen...",
+  "AppPicker.Applications": "Programme",
+  "AppPicker.Utilities": "Dienstprogramme",
+  "AppPicker.Navigate": "bewegen",
+  "AppPicker.Choose": "auswählen",
+  "AppPicker.NoMatch": "Kein Programm passt zu \"{0}\"",
+  "AppPicker.TryAnother": "Versuchen Sie einen anderen Namen oder Durchsuchen...",
+  "AppPicker.AnyProgram": "Ein beliebiges Programm oder Skript auf dem Datenträger"
 }

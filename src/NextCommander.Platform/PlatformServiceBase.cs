@@ -118,6 +118,12 @@ public abstract class PlatformServiceBase : IPlatformService
 
     public void StartProgram(string program, string? arguments, string workingDirectory, NextCommander.Core.Config.ProgramWindowState window = default)
     {
+        if (OperatingSystem.IsMacOS() && MacApplications.IsBundle(program))
+        {
+            // an .app bundle is a folder: Launch Services starts it and gives it the files of the arguments (%P%N ...)
+            Process.Start(new ProcessStartInfo("open") { WorkingDirectory = workingDirectory, Arguments = MacOpenArguments(program, arguments) })?.Dispose();
+            return;
+        }
         var psi = new ProcessStartInfo(program)
         {
             WorkingDirectory = workingDirectory,
@@ -131,6 +137,10 @@ public abstract class PlatformServiceBase : IPlatformService
         }
         Process.Start(psi)?.Dispose();
     }
+
+    /// <summary>open's arguments for an application bundle: <c>-a "/Applications/X.app" [files to open with it]</c>.</summary>
+    public static string MacOpenArguments(string bundle, string? arguments) =>
+        "-a \"" + bundle.TrimEnd('/').Replace("\"", "\\\"", StringComparison.Ordinal) + "\"" + (string.IsNullOrWhiteSpace(arguments) ? string.Empty : " " + arguments.Trim());
 
     /// <summary>The process window style of a button's window state.</summary>
     protected static ProcessWindowStyle WindowStyleOf(NextCommander.Core.Config.ProgramWindowState window) => window switch

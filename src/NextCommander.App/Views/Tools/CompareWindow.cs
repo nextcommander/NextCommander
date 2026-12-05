@@ -810,9 +810,8 @@ public sealed partial class CompareWindow : Window
             throw new IOException($"{entry.Name} is too large to compare ({entry.Size:N0} bytes).");
         }
         await using var stream = await _context.Registry.Resolve(entry.Path).OpenReadAsync(entry.Path, CancellationToken.None);
-        using var ms = new MemoryStream();
-        await stream.CopyToAsync(ms);
-        return ms.ToArray();
+        // the size may be unknown (0) inside an archive: the read itself stops at the limit
+        return await LimitedRead.ReadAllAsync(stream, MaxTextBytes, entry.Name);
     }
 
 
@@ -1410,8 +1409,11 @@ public sealed partial class CompareWindow : Window
 
         private void OnVisualLinesChanged(object? sender, EventArgs e) => InvalidateVisual();
 
+        private readonly NextCommander.App.Controls.TextLayoutCache _texts = new();
+
         public override void Render(DrawingContext context)
         {
+            _texts.NextFrame();
             var view = TextView;
             var lines = pane.Lines;
             var p = pane.Colors;
@@ -1438,22 +1440,21 @@ public sealed partial class CompareWindow : Window
                 {
                     if (numbers[c] is { } n)
                     {
-                        var text = new FormattedText(n.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, size, faint);
-                        context.DrawText(text, new Point(ArrowWidth + (c + 1) * NumberWidth - 10 - text.Width, rect.Top + (rect.Height - text.Height) / 2));
+                        var text = _texts.Get(n.ToString(CultureInfo.InvariantCulture), typeface, size, faint);
+                        text.Draw(context, new Point(ArrowWidth + (c + 1) * NumberWidth - 10 - text.Width, rect.Top + (rect.Height - text.Height) / 2));
                     }
                 }
                 if (line.Sign != ' ')
                 {
-                    var sign = new FormattedText(line.Sign.ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, pane.Editor.FontSize,
+                    var sign = _texts.Get(line.Sign.ToString(), typeface, pane.Editor.FontSize,
                         new SolidColorBrush(line.Look switch { Look.Del => p.DelFg, Look.Moved => p.MovedFg, _ => p.AddFg }));
-                    context.DrawText(sign, new Point(ArrowWidth + columns * NumberWidth + (SignWidth - sign.Width) / 2, rect.Top + (rect.Height - sign.Height) / 2));
+                    sign.Draw(context, new Point(ArrowWidth + columns * NumberWidth + (SignWidth - sign.Width) / 2, rect.Top + (rect.Height - sign.Height) / 2));
                 }
                 if (pane.IsLeft is { } isLeft && pane.CanCopyFromHere && IsFirstOfHunk(index))
                 {
                     // the copy arrow: this side's lines of the difference go to the other side
-                    var arrow = new FormattedText(isLeft ? "→" : "←", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, pane.Editor.FontSize,
-                        new SolidColorBrush(p.Accent));
-                    context.DrawText(arrow, new Point((ArrowWidth - arrow.Width) / 2 + 2, rect.Top + (rect.Height - arrow.Height) / 2));
+                    var arrow = _texts.Get(isLeft ? "→" : "←", typeface, pane.Editor.FontSize, new SolidColorBrush(p.Accent));
+                    arrow.Draw(context, new Point((ArrowWidth - arrow.Width) / 2 + 2, rect.Top + (rect.Height - arrow.Height) / 2));
                 }
                 Frame(context, lines, index, rect, pane.CurrentHunk, p);
                 if (pane.CurrentHunk >= 0 && line.Hunk == pane.CurrentHunk)

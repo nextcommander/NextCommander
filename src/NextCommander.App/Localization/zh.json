@@ -3887,6 +3887,7 @@
   "Command.nc_UnmountImage": "卸载光标处的光盘映像",
   "Command.nc_Unsplit": "活动侧恢复为一个文件面板",
   "MainWindow.PutTheCursorOnAnImage": "请将光标置于本机上的光盘映像 (.iso；在 Windows 上也可以是虚拟磁盘 .vhd / .vhdx)。",
+  "MainWindow.PutTheCursorOnAMountedImage": "请将光标置于本机上的光盘映像 (.iso；在 Windows 上也可以是虚拟磁盘 .vhd / .vhdx)，或打开已装载映像的驱动器。",
   "MainWindow.TheDiscImageIsNotMounted": "光盘映像未装载。",
   "MainWindow.HasNoVolumeWindowsCanRead": "{0} 中没有 Windows 可读取的卷：按 Enter 打开即可查看其文件。",
   "PackDialog.IsoDescription": "CD / DVD 映像（带长文件名的 ISO 9660）：可刻录或作为光盘装载；不压缩；单个文件最大 4 GB。",
@@ -4835,5 +4836,19 @@
   "AiEditPreviewDialog.Proposed": "建议的",
   "PanelViewModel.Free": "{0} 可用",
   "PanelViewModel.UsedOfFull": "已用 {0}，共 {1} · {2}% 已满",
-  "LimitedRead.TooLarge": "{0} 太大，无法处理（超过 {1} MB）。"
+  "LimitedRead.TooLarge": "{0} 太大，无法处理（超过 {1} MB）。",
+  "MacAppMenu.Services": "服务",
+  "MacAppMenu.HideNextCommander": "隐藏 NextCommander",
+  "MacAppMenu.HideOthers": "隐藏其他",
+  "MacAppMenu.ShowAll": "全部显示",
+  "MacAppMenu.QuitNextCommander": "退出 NextCommander",
+  "AppPicker.ChooseApplication": "选择应用程序",
+  "AppPicker.SearchApplications": "搜索应用程序...",
+  "AppPicker.Applications": "应用程序",
+  "AppPicker.Utilities": "实用工具",
+  "AppPicker.Navigate": "移动",
+  "AppPicker.Choose": "选择",
+  "AppPicker.NoMatch": "没有与“{0}”匹配的应用程序",
+  "AppPicker.TryAnother": "请尝试其他名称，或使用“浏览...”",
+  "AppPicker.AnyProgram": "磁盘上的任意程序或脚本"
 }

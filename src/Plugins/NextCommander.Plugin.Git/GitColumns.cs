@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using NextCommander.Core.Columns;
 using NextCommander.Core.Localization;
 using NextCommander.Core.Vfs;
+using NextCommander.Core.Collections;
 
 namespace NextCommander.Plugin.Git;
 
@@ -82,7 +84,50 @@ public sealed class GitColumns : IColumnProvider
     internal sealed record Commit(string Hash, string Author, DateTime Time, string Subject);
 
     /// <summary>The changed paths of a repository (relative, with /), the ignored folders and the untracked ones.</summary>
-    internal sealed record Status(Dictionary<string, string> Files, List<string> IgnoredFolders, List<string> UntrackedFolders);
+    internal sealed record Status(Dictionary<string, string> Files, List<string> IgnoredFolders, List<string> UntrackedFolders)
+    {
+        /// <summary>The folders as sets, and every folder with a change below it: a row's state by a few lookups, not a
+        /// scan of every changed path (memory audit, 4 December 2026).</summary>
+        public HashSet<string> Ignored { get; } = new(IgnoredFolders, StringComparer.Ordinal);
+
+        public HashSet<string> Untracked { get; } = new(UntrackedFolders, StringComparer.Ordinal);
+
+        public HashSet<string> ChangedFolders { get; } = FoldersAbove(
+            Files.Where(f => f.Value != "!!").Select(f => f.Key).Concat(UntrackedFolders));
+
+        private static HashSet<string> FoldersAbove(IEnumerable<string> paths)
+        {
+            var folders = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var path in paths)
+            {
+                for (var slash = path.LastIndexOf('/'); slash > 0; slash = path.LastIndexOf('/', slash - 1))
+                {
+                    if (!folders.Add(path[..slash]))
+                    {
+                        break; // its folders above are in already
+                    }
+                }
+            }
+            return folders;
+        }
+
+        /// <summary>Whether the path or a folder above it is in <paramref name="folders"/>.</summary>
+        public static bool InOrUnder(HashSet<string> folders, string relative)
+        {
+            if (folders.Count == 0)
+            {
+                return false;
+            }
+            for (var end = relative.Length; end > 0; end = relative.LastIndexOf('/', end - 1))
+            {
+                if (folders.Contains(relative[..end]))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
 
     public async Task<IReadOnlyDictionary<string, object?>> GetValuesAsync(VfsEntry entry, IReadOnlyCollection<string> fieldIds, ProviderRegistry registry,
         CancellationToken cancellationToken)
@@ -123,12 +168,19 @@ public sealed class GitColumns : IColumnProvider
         return values;
     }
 
-    private string? RepositoryOf(string folder) => _repositories.GetOrAdd(folder, GitTool.RepositoryOf);
+    private string? RepositoryOf(string folder)
+    {
+        _repositories.Bound(5000);
+        return _repositories.GetOrAdd(folder, GitTool.RepositoryOf);
+    }
 
     // ---------------------------------------------------------------- status
 
     private async Task<Status> StatusAsync(string repository, CancellationToken cancellationToken)
     {
+        // a status read since this call began is used whatever its age: a run longer than Fresh (a big repository)
+        // would otherwise be thrown away and run again for ever
+        var asked = DateTime.UtcNow;
         while (true)
         {
             var lazy = _status.GetOrAdd(repository, r => new Lazy<Task<(DateTime, Status)>>(() => ReadStatusAsync(r)));
@@ -143,7 +195,8 @@ public sealed class GitColumns : IColumnProvider
                 throw;
             }
             var (at, status) = read;
-            if (DateTime.UtcNow - at < Fresh)
+            var age = DateTime.UtcNow - at;
+            if (at >= asked || age < Fresh || (age < QuietFresh && Quiet(repository, at)))
             {
                 return status;
             }
@@ -151,10 +204,84 @@ public sealed class GitColumns : IColumnProvider
         }
     }
 
+    /// <summary>How long a status is used while nothing in the repository changed (a watcher tells).</summary>
+    internal static TimeSpan QuietFresh { get; set; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>Per repository: its watcher and when it last saw a change (UTC ticks).</summary>
+    private readonly ConcurrentDictionary<string, (FileSystemWatcher? Watcher, StrongBox<long> Changed)> _watched = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether nothing changed in the repository since <paramref name="since"/>: then its status is used again
+    /// instead of running "git status" every 3 s while a panel shows it (memory audit, 4 December 2026). Windows and
+    /// macOS only, where watching a whole tree is one handle; elsewhere false (the 3 s stay).
+    /// </summary>
+    private bool Quiet(string repository, DateTime since)
+    {
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS())
+        {
+            return false;
+        }
+        var (watcher, changed) = _watched.GetOrAdd(repository, r =>
+        {
+            var box = new StrongBox<long>(DateTime.UtcNow.Ticks);
+            try
+            {
+                var w = new FileSystemWatcher(r)
+                {
+                    IncludeSubdirectories = true,
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
+                };
+                void Seen(string path)
+                {
+                    // git's own work in .git (status refreshes the index, takes locks) is no change of the files; HEAD,
+                    // refs and the index written by a commit, a switch or a stage elsewhere are
+                    var inside = Path.GetRelativePath(r, path).Replace('\\', '/');
+                    if (inside.StartsWith(".git/", StringComparison.Ordinal)
+                        && (inside.EndsWith(".lock", StringComparison.Ordinal) || inside.StartsWith(".git/objects/", StringComparison.Ordinal)
+                            || (inside == ".git/index" && Volatile.Read(ref _readingStatus) > 0)))
+                    {
+                        return;
+                    }
+                    Volatile.Write(ref box.Value, DateTime.UtcNow.Ticks);
+                }
+                w.Changed += (_, e) => Seen(e.FullPath);
+                w.Created += (_, e) => Seen(e.FullPath);
+                w.Deleted += (_, e) => Seen(e.FullPath);
+                w.Renamed += (_, e) => Seen(e.FullPath);
+                w.Error += (_, _) => Volatile.Write(ref box.Value, DateTime.MaxValue.Ticks); // overflow: never quiet again
+                w.EnableRaisingEvents = true;
+                return (w, box);
+            }
+            catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException or PlatformNotSupportedException)
+            {
+                return (null, new StrongBox<long>(DateTime.MaxValue.Ticks));
+            }
+        });
+        return watcher is not null && Volatile.Read(ref changed.Value) < since.Ticks;
+    }
+
+    /// <summary>Status reads running now (their index refresh is not a change).</summary>
+    private int _readingStatus;
+
     private async Task<(DateTime, Status)> ReadStatusAsync(string repository)
     {
+        Interlocked.Increment(ref _readingStatus);
+        try
+        {
+            return await ReadStatusCoreAsync(repository).ConfigureAwait(false);
+        }
+        finally
+        {
+            // the index written at the end of the run comes a moment later
+            _ = Task.Delay(500).ContinueWith(_ => Interlocked.Decrement(ref _readingStatus), TaskScheduler.Default);
+        }
+    }
+
+    private async Task<(DateTime, Status)> ReadStatusCoreAsync(string repository)
+    {
+        var at = DateTime.UtcNow; // before the run: a change while it runs makes it stale
         var text = await CurrentTool!.RunAsync(repository, ["status", "--porcelain=v1", "-z", "--untracked-files=normal", "--ignored=matching"], CancellationToken.None).ConfigureAwait(false);
-        return (DateTime.UtcNow, ParseStatus(text));
+        return (at, ParseStatus(text));
     }
 
     /// <summary>"XY path\0" records (a rename or copy is followed by its old path).</summary>
@@ -197,18 +324,16 @@ public sealed class GitColumns : IColumnProvider
     /// <summary>A file's state, or a folder's: ignored, or changes inside it. Null: unchanged.</summary>
     internal static string? StateOf(Status status, string relative, bool directory)
     {
-        if (status.IgnoredFolders.Any(f => relative == f || relative.StartsWith(f + "/", StringComparison.Ordinal)))
+        if (Status.InOrUnder(status.Ignored, relative))
         {
             return "Ignored";
         }
-        var inUntracked = status.UntrackedFolders.Any(f => relative == f || relative.StartsWith(f + "/", StringComparison.Ordinal));
+        var inUntracked = Status.InOrUnder(status.Untracked, relative);
         if (!directory)
         {
             return status.Files.TryGetValue(relative, out var code) ? Describe(code) : inUntracked ? "Untracked" : null;
         }
-        var prefix = relative + "/";
-        return inUntracked || status.UntrackedFolders.Any(f => f.StartsWith(prefix, StringComparison.Ordinal))
-            || status.Files.Any(f => f.Key.StartsWith(prefix, StringComparison.Ordinal) && f.Value != "!!") ? "Changes inside" : null;
+        return inUntracked || status.ChangedFolders.Contains(relative) ? "Changes inside" : null;
     }
 
     internal static string Describe(string code) => code switch
@@ -233,10 +358,14 @@ public sealed class GitColumns : IColumnProvider
 
     private async Task<string> HeadAsync(string repository, CancellationToken cancellationToken)
     {
+        var asked = DateTime.UtcNow; // as for the status: a read since this call began is used
         while (true)
         {
             var lazy = _heads.GetOrAdd(repository, r => new Lazy<Task<(DateTime, string)>>(async () =>
-                (DateTime.UtcNow, (await CurrentTool!.RunAsync(r, ["rev-parse", "HEAD"], CancellationToken.None).ConfigureAwait(false)).Trim())));
+            {
+                var at = DateTime.UtcNow;
+                return (at, (await CurrentTool!.RunAsync(r, ["rev-parse", "HEAD"], CancellationToken.None).ConfigureAwait(false)).Trim());
+            }));
             (DateTime At, string Hash) read;
             try
             {
@@ -248,7 +377,8 @@ public sealed class GitColumns : IColumnProvider
                 throw;
             }
             var (at, hash) = read;
-            if (DateTime.UtcNow - at < Fresh)
+            var age = DateTime.UtcNow - at;
+            if (at >= asked || age < Fresh || (age < QuietFresh && Quiet(repository, at)))
             {
                 return hash;
             }
@@ -263,6 +393,7 @@ public sealed class GitColumns : IColumnProvider
         var slash = relative.LastIndexOf('/');
         var folder = slash < 0 ? string.Empty : relative[..slash];
         var name = slash < 0 ? relative : relative[(slash + 1)..];
+        _logs.Bound(500);
         var log = _logs.GetOrAdd(repository + "\n" + head + "\n" + folder, _ => new Lazy<Task<Dictionary<string, Commit>>>(() => FolderLogAsync(repository, folder)));
         var children = await log.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
         if (children.TryGetValue(name, out var commit))
@@ -270,6 +401,7 @@ public sealed class GitColumns : IColumnProvider
             return commit;
         }
         // older than the folder's log reaches (or never committed: null)
+        _single.Bound(5000);
         var single = _single.GetOrAdd(repository + "\n" + head + "\n" + relative, _ => new Lazy<Task<Commit?>>(async () =>
         {
             var text = await CurrentTool!.RunAsync(repository, ["log", "-1", "--format=%h%x1f%an%x1f%ct%x1f%s", "--", relative], CancellationToken.None).ConfigureAwait(false);

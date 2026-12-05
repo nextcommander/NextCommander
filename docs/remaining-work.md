@@ -324,6 +324,8 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] The .deb package installs and runs on Ubuntu (17 November 2026). Ubuntu's App Center warns about any .deb that does not come from a repository; `sudo apt install ./NextCommander-....deb` does not. Removing the warning would need an APT repository / PPA, Snap or Flatpak.
 - [x] The .rpm package installed on a real Fedora system: it works (user, 21 November 2026).
 - [ ] Media playback with VLC should be tried in a real environment.
+- [x] macOS checked by the user (3 December 2026): the app and its terminal, the application menu, the DMG, Spotlight,
+  the folder and Trash icons, the Samsung phone over MTP, reading .dmg images and the trash in a panel all work.
 - [x] DMG packaging on a Mac (3 December 2026, macOS 27.2, Apple silicon): `publish.ps1 -Rid osx-arm64` made the .app,
   the zip and a UDZO .dmg (NextCommander.app + an Applications link) that passes `hdiutil verify`; the app inside has
   libmtp / libusb from Homebrew's bottles at `@loader_path` and an ad-hoc signature that `codesign --verify --deep
@@ -405,7 +407,10 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Packing into a new .iso (the pack dialog's ISO: ISO 9660 + Joliet with DiscUtils' CDBuilder; files up to 4 GB).
 - [x] Mounting an image through the system (Files > Archive > Mount / Unmount disc image: Windows Mount-DiskImage,
   Linux udisks, macOS hdiutil; `Platform/DiskImages`). Tried on Windows with a real mount (`FM_TEST_MOUNT=1`); the
-  Linux and macOS commands are tested with recorded output, to be tried on those systems.
+  Linux and macOS commands are tested with recorded output, to be tried on Linux. macOS: a real mount with
+  `FM_TEST_MOUNT=1` passes (3 December 2026, macOS 27.2: hdiutil attach, the file read, detached again). Unmount also
+  works from the image's own drive, where mounting leaves the panel (user's report and check, 3 December 2026): the
+  panel goes back to the image file first.
 - [x] Other images DiscUtils reads: VHD / VHDX / VMDK / VDI / DMG as the disk image plugin (read-only, 22 November 2026); Windows mounts .vhd / .vhdx.
 - [x] Disk image plugin and Windows mounting of .vhd / .vhdx (consent dialog, drive letters): tried by the user with
   real disks (28 November 2026): they work. Tested with disks made by DiscUtils too.
@@ -474,6 +479,101 @@ Measured with 20,000 local files (`FM_PERF_FILES=20000`, `Phase1Tests.Local_fold
 - [x] MTP: a watched folder is read again after the interval or five times the last reading, at most a minute
   (`MtpFileSystemProvider.NextWatchDelay`): a big DCIM folder no longer keeps the device busy all the time. The
   device's own events (WPD / libmtp) are not used.
+
+## Memory and CPU (an audit of the code, user's request, 4 December 2026)
+
+Found by reading the code (Core, remote providers and plugins, the UI, the platform and the file index); the ones
+marked "seen" were checked again in the code. The first group is the one with little code and a large effect.
+
+First group:
+- [x] SQLite plugin: `WriteJson` never flushes its `Utf8JsonWriter`, so a table's whole JSON stays in memory (also
+  when a table folder is only listed: its size is counted by writing it). Seen. Done: flushed every 64 KB.
+- [x] File index: `_dirty` is set after every folder read even when nothing changed, so the index (~120 MB at 2.9M
+  entries) is written again every 5 minutes; its own save fires the watcher. Seen. Done: dirty only on a real change; the index's own folder is left out.
+- [x] Streams of unknown size copied whole into memory, trusting `entry.Size` (an .xz inside an archive reports 0):
+  `RandomAccessSource.OpenAsync` (Lister), `CompareWindow`, `EditorWindow` (open, reinterpret), `DirectoryComparer`
+  (text compare). Seen (`RandomAccessSource`). Done: the Lister spills past 64 MB into a temp file whatever the size says; the others read through a limit (editor 512 MB, compare 64 MB; folder compare falls back to comparing bytes).
+- [x] `FilePanelView`: the `ThumbnailCaptionsChanged` handler is added on every DataContext change and never removed. Seen. Done: a named handler, removed with the others.
+
+Memory (done 4 December 2026):
+- [x] Archive containers are kept for the whole session (`ArchiveFileSystemProvider._containers`; `Forget` has no
+  caller): each keeps its index, up to 128 MB of `SequentialCache` and, for remote / nested archives, a temp copy. Seen.
+  Done: an archive not used for 2 minutes, with no file of it open and no change waiting, lets go of its index,
+  decoded entries and temp copy (`ArchiveContainer.Trim`, a timer in the provider); the password is kept.
+- [x] Lister / Quick View decode pictures at full size (`ListerView` `new Bitmap(stream)`): ~200 MB for a 50 MP photo,
+  again on every cursor stop in Quick View. Seen. Done: decoded to at most 16 MP (`Controls/Pictures.Decode`); the
+  image view keeps the picture's own size, so 100 % and the status stay true.
+- [x] PDF pages at 600 % on a Retina screen: ~1 GB a page (`PdfView.DrawVisible`). Done: a page is drawn with at most
+  16 MP (`PdfView.PagePixels`) and stretched beyond it (tiles not done).
+- [x] .msi packages: the whole file and each cabinet copied into arrays (`MsiPackage`, `MsiDatabase.Stream`). Done:
+  `CompoundFile.Open(length, ReadAt)` reads through positional reads, `Extents` gives a stream's file ranges, the
+  cabinets are read in place (`PartsBlob`).
+- [x] Web server listings: `ResponseContentRead` before the HTML check, no size limit; `LineAround` searched the whole
+  page per link, the anchor regex had no timeout. Done: headers first, the page read up to 32 MB, a link's line looked
+  for within 2000 characters, a 5 s regex timeout, at most 200 listings kept.
+- [x] S3 / Azure: every listing page kept as an `XDocument` until the end; recursive delete listed the whole prefix
+  first; S3 multipart copied each part again for its hash. Done: pages streamed (`IAsyncEnumerable`), recursive
+  deletes delete page by page while listing, the part hashed in place. Moves still collect the names first (a target
+  inside the prefix would be listed again).
+- [x] Unbounded caches: Git columns and Git trees, Kubernetes pods, Google Drive / OneDrive / Box path → id maps,
+  HTTP listings, MTP folder lists, `Localizer._cache`, the comment column's descript.ion files. Done: emptied at a size
+  (`Core/Collections/CacheBounds.Bound`).
+- [x] File index: removed entries were never reused or compacted; a search built a path for every match of the whole
+  index. Done: `Compact` makes the store again without them after a save when they are a quarter or more (only while
+  no scan runs); `Query` walks a match's parents up to the folder's entry, can be cancelled.
+- [x] Terminal: the pending output had no limit. Done: 4 M characters, the older half dropped from a line start
+  (`TerminalScreen.TrimPending`); the line console keeps its last 400,000.
+- [x] Office content search read XML parts of up to 64 MB as strings with several copies. Done: read through
+  `XmlReader`, 32 M characters of text at most (an HTML part that is no XML falls back to the old way).
+- [x] JavaScript file systems: files pass as base64 JSON; `http(...)` read bodies without a limit. Done: bodies up to
+  64 MB, writes up to 256 MB, write()'s `base64` / `text` made only when the script reads them. The base64 passing
+  itself stays (the scripts' interface).
+- [x] Copy jobs kept a record of every copied file while the last 100 jobs are kept. Done: only the last 5 finished
+  jobs keep it (`FileJob.ReleaseRecords`; the undo history has its own copy).
+- [x] Picture compare: four full-size copies, the old difference image not disposed. Done: decoded once as BGRA, the
+  difference drawn into one reused bitmap (no PNG), the view disposed when the window shows other files or closes.
+- [x] PC link server: no connection limit; an unpaired peer could send a 64 MB hello. Done: 64 connections, a hello of
+  at most 64 KB within 20 s. No idle timeout: the client's pool cannot tell a connection the server closed, so its
+  next request would fail.
+
+CPU:
+- [x] FTP: `GetEntryAsync` lists the whole parent every time: copying N files into one folder is O(N²). Seen. Done:
+  one MLST where the server has it, else the parent's listing kept 5 s and dropped at every change.
+- [x] Archives: every entry opened reopens the archive (headers again, tar / partial zip decompressed up to it):
+  copying N entries out is O(N²). Zip commits wait only 800 ms, so a long copy into a zip rewrites it many times; a
+  failing commit retries every 800 ms forever. Done: opened archives kept for the next entry (`HandlePool`, let go
+  at a change, a commit, a new password), a partial zip read once front to back (`SequentialCache`), no commit while
+  a file is being written into the zip, a failed commit tried again later and later, 8 times.
+- [x] A watched folder with 50k+ files that keeps changing: the panel rebuilds every row on the UI thread every 2 s
+  (`PanelViewModel.RebuildItems`); update only the changed entries. Seen. Done: a watched change keeps the entries that did not change
+  with their rows (texts, columns, icons), and an unchanged listing rebuilds nothing.
+- [x] Linux / macOS: the drive list (`GetDrives`: lsblk, free space of network mounts, ADB, libmtp) may be read on the
+  UI thread at a drive change; Linux counts any change of /proc/self/mounts (Docker, snaps) as one. Done: read on a
+  worker; the Linux signature leaves out pseudo, container and snap mounts, mount options and loop devices.
+- [x] Docker, a stopped container: one file's entry runs `docker cp` of its whole parent tree. Done: the first tar
+  header of the item's own `docker cp`, the process stopped after it.
+- [x] File index: a watcher overflow checks every folder of the root; a changed file lists its whole folder again; the
+  flush has no maximum wait under constant changes. Done: a changed file updates its own size and time,
+  overflows check a root at most once a minute, the flush comes at most 10 s after the first change.
+- [x] Trash: every listing sizes every deleted folder recursively and does not use the size. Done: folders are
+  not sized.
+- [x] Checksum verification window: no virtualization (10-15 controls per entry, all rebuilt per keystroke). Done: the
+  rows in a virtualized list; a selection repaints the rows shown, the list stays.
+- [x] Folder sizes filter, Synchronize directories' tree: everything walked and rebuilt per keystroke / expand. Done:
+  the filters wait for a pause in typing; a fold changes its rows in place; the sync tree decides what is shown once
+  per node and puts the lines in with one reset.
+- [x] Terminal, compare / merge margins, hex view, treemap: `FormattedText` made on every frame (keep `TextLayout`s). Done:
+  `Controls/TextLayoutCache` keeps the layouts a frame used for the next one.
+- [x] Picture compare's tolerance slider: a full diff and a PNG encode on the UI thread per tick. Done: the diff
+  runs on a worker, the ticks meanwhile folded into one more run.
+- [x] F4 editor: change marks and folding of the whole text after every typing pause on the UI thread. Done: computed
+  on a worker from a copy of the text; a result for an older text is dropped.
+- [x] Git columns: `git status --ignored=matching` again every 3 s per repository, a folder's state by a linear scan. Done:
+  on Windows / macOS a watcher keeps a status (and HEAD) up to a minute while the repository is quiet; a row's state
+  by set lookups; a read slower than the 3 s is no longer thrown away and run again for ever.
+- [x] ADB polled every second (a 300 ms timeout when its server is not running); WPD COM objects left to the GC. Done: a
+  server that did not answer is asked again after 15 s; the WPD objects of a listing, a transfer, a device check and a
+  closed device are released at once.
 
 ## Feature ideas (to be evaluated)
 

@@ -4,6 +4,7 @@ using System.Text.Json;
 using NextCommander.Core.Plugins;
 using NextCommander.Core.Vfs;
 using static NextCommander.Core.Vfs.PosixShell;
+using NextCommander.Core.Collections;
 
 namespace NextCommander.Plugin.Kubernetes;
 
@@ -419,6 +420,7 @@ public sealed class KubernetesFileSystemProvider : IFileSystemProvider, IUploadT
             {
                 foreach (var (set, deployment) in ParseReplicaSetOwners(result.Output))
                 {
+                    _deployments.Bound(5000);
                     _deployments[$"{where.Context}/{where.Namespace}/{set}"] = deployment;
                 }
             }
@@ -436,7 +438,9 @@ public sealed class KubernetesFileSystemProvider : IFileSystemProvider, IUploadT
     private void Remember(string context, string @namespace, Pod pod)
     {
         var path = PathOf(context, @namespace, pod.Name);
+        _pods.Bound(5000);
         _pods[path] = pod;
+        Shown.Bound(20000);
         Shown[path] = new Details(pod.Status, $"{pod.ReadyCount}/{pod.Containers.Count}", pod.Restarts, pod.Node);
         foreach (var container in pod.Containers)
         {

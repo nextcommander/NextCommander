@@ -69,6 +69,7 @@ public sealed partial class CompareWindow
         Mode = CompareMode.Text;
         IsBinary = false;
         _pictureHost.IsVisible = false;
+        (_pictureHost.Child as PictureCompareView)?.Dispose(); // its four pictures (memory audit, 4 December 2026)
         _pictureHost.Child = null;
         if (a is not null && b is not null)
         {
