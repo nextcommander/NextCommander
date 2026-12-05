@@ -17,6 +17,12 @@ public enum AiProvider
     OpenRouter,
     /// <summary>Any OpenAI-compatible server at an address of the settings (LM Studio, a company server, Azure OpenAI ...).</summary>
     Custom,
+
+    /// <summary>LM Studio's server on this computer (user's request, 5 December 2026).</summary>
+    LmStudio,
+
+    /// <summary>mlx_lm.server (Apple's MLX) on this computer (user's request, 5 December 2026).</summary>
+    Mlx,
 }
 
 /// <summary>How a service is asked for an answer as data.</summary>
@@ -49,8 +55,14 @@ public enum AiSpeechMode
 /// <param name="KeyUrl">Where a key is made (the settings' Get a key... button).</param>
 /// <param name="Speech">How it turns speech into text; <paramref name="SpeechModel"/> the default model for <see cref="AiSpeechMode.Transcriptions"/>.</param>
 public sealed record AiProviderInfo(AiProvider Provider, string Id, string Name, string BaseUrl, string? EnvVar, string? KeyUrl, AiJsonMode JsonMode,
-    bool NeedsKey = true, AiSpeechMode Speech = AiSpeechMode.None, string? SpeechModel = null)
+    bool NeedsKey = true, AiSpeechMode Speech = AiSpeechMode.None, string? SpeechModel = null, string? StartHint = null)
 {
+    /// <summary>A server on this computer: nothing leaves it.</summary>
+    public bool IsLocal => Provider is AiProvider.Ollama or AiProvider.LmStudio or AiProvider.Mlx;
+
+    /// <summary>Its address is a setting (the local servers and Other).</summary>
+    public bool HasAddress => IsLocal || Provider == AiProvider.Custom;
+
     /// <summary>The key's id in the password store.</summary>
     public string SecretId => "ai:" + Id;
 
@@ -61,6 +73,12 @@ public sealed record AiProviderInfo(AiProvider Provider, string Id, string Name,
 /// <summary>The services the AI features can use (the settings' list, in this order).</summary>
 public static class AiProviders
 {
+    /// <summary>LM Studio's server address (Developer › Start Server).</summary>
+    public const string DefaultLmStudioUrl = "http://localhost:1234/v1";
+
+    /// <summary>mlx_lm.server's address (its default port).</summary>
+    public const string DefaultMlxUrl = "http://localhost:8080/v1";
+
     public static readonly IReadOnlyList<AiProviderInfo> All =
     [
         new(AiProvider.Claude, "claude", "Claude (Anthropic)", "https://api.anthropic.com", "ANTHROPIC_API_KEY", "https://console.anthropic.com/settings/keys", AiJsonMode.Schema),
@@ -76,6 +94,10 @@ public static class AiProviders
         new(AiProvider.XAi, "xai", "xAI (Grok)", "https://api.x.ai/v1", "XAI_API_KEY", "https://console.x.ai", AiJsonMode.Schema),
         new(AiProvider.OpenRouter, "openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY", "https://openrouter.ai/keys", AiJsonMode.JsonObject),
         new(AiProvider.Ollama, "ollama", "Ollama (a model on this computer)", AiModels.DefaultOllamaUrl, null, null, AiJsonMode.Schema, NeedsKey: false),
+        new(AiProvider.LmStudio, "lmstudio", "LM Studio (a model on this computer)", DefaultLmStudioUrl, null, null, AiJsonMode.Schema, NeedsKey: false,
+            StartHint: "start its server (Developer › Start Server, or lms server start) and load a model"),
+        new(AiProvider.Mlx, "mlx", "MLX (mlx_lm.server on this computer)", DefaultMlxUrl, null, null, AiJsonMode.JsonObject, NeedsKey: false,
+            StartHint: "start it (mlx_lm.server --model <model>)"),
         new(AiProvider.Custom, "custom", "Other (OpenAI-compatible address)", string.Empty, null, null, AiJsonMode.JsonObject, NeedsKey: false,
             Speech: AiSpeechMode.Transcriptions, SpeechModel: "whisper-1"),
     ];

@@ -614,8 +614,8 @@ public sealed class AiTests
     [Fact]
     public void The_service_table_and_the_settings_give_each_service_its_model_key_and_address()
     {
-        Assert.Equal(10, AiProviders.All.Count);
-        Assert.All(AiProviders.All.Where(p => p.Provider is not (AiProvider.Ollama or AiProvider.Custom)), p => Assert.True(p.NeedsKey && p.EnvVar is not null && p.KeyUrl is not null));
+        Assert.Equal(12, AiProviders.All.Count); // with LM Studio and MLX (5 December 2026)
+        Assert.All(AiProviders.All.Where(p => !p.HasAddress), p => Assert.True(p.NeedsKey && p.EnvVar is not null && p.KeyUrl is not null));
         Assert.Equal("ai:claude", AiProviders.Of(AiProvider.Claude).SecretId); // the key saved before stays
         Assert.Equal(AiProvider.XAi, AiProviders.ById("XAI")!.Provider);
         var settings = new Config.AppSettings();
@@ -694,5 +694,100 @@ public sealed class AiTests
         var fixedWav = Platform.Audio.Wav.FixSizes(wav);
         Assert.Equal((wav.Length - 8, 16000), (BitConverter.ToInt32(fixedWav, 4), BitConverter.ToInt32(fixedWav, 40)));
         Assert.Equal(new byte[] { 1, 2 }, Platform.Audio.Wav.FixSizes([1, 2])); // not a WAV: left alone
+    }
+
+    // ---------------------------------------------------------------- local servers: LM Studio, MLX (user's request, 5 December 2026)
+
+    [Fact]
+    public void Lm_studio_and_mlx_are_local_services_without_a_key_with_their_own_addresses()
+    {
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        var mlx = AiProviders.Of(AiProvider.Mlx);
+        Assert.Equal(("lmstudio", "http://localhost:1234/v1", false, true, AiJsonMode.Schema), (lmStudio.Id, lmStudio.BaseUrl, lmStudio.NeedsKey, lmStudio.IsLocal, lmStudio.JsonMode));
+        Assert.Equal(("mlx", "http://localhost:8080/v1", false, true, AiJsonMode.JsonObject), (mlx.Id, mlx.BaseUrl, mlx.NeedsKey, mlx.IsLocal, mlx.JsonMode));
+        Assert.True(lmStudio.IsOpenAiCompatible && mlx.IsOpenAiCompatible);
+        Assert.True(lmStudio.HasAddress && mlx.HasAddress && AiProviders.Of(AiProvider.Ollama).HasAddress && AiProviders.Of(AiProvider.Custom).HasAddress);
+        Assert.False(AiProviders.Of(AiProvider.OpenAI).HasAddress);
+        // listed with the local ones: after Ollama, before Other
+        var ids = AiProviders.All.Select(p => p.Id).ToList();
+        Assert.Equal(["ollama", "lmstudio", "mlx", "custom"], ids[ids.IndexOf("ollama")..]);
+
+        // each keeps its own address and model; none set: the table's
+        var s = new NextCommander.Core.Config.AppSettings();
+        Assert.Equal("http://localhost:1234/v1", s.AiUrlFor(AiProvider.LmStudio));
+        s.SetAiUrl(AiProvider.Mlx, " http://studio.local:9000/v1 ");
+        s.SetAiModel(AiProvider.Mlx, "mlx-community/Qwen3-4B-4bit");
+        Assert.Equal("http://studio.local:9000/v1", s.AiUrlFor(AiProvider.Mlx));
+        Assert.Equal("http://localhost:1234/v1", s.AiUrlFor(AiProvider.LmStudio));
+        Assert.Equal("mlx-community/Qwen3-4B-4bit", s.AiModelFor(AiProvider.Mlx));
+        s.SetAiUrl(AiProvider.Mlx, "");
+        Assert.Equal("http://localhost:8080/v1", s.AiUrlFor(AiProvider.Mlx));
+    }
+
+    [Fact]
+    public async Task Lm_studio_gets_the_strict_schema_and_mlx_the_schema_in_the_instructions()
+    {
+        const string reply = """{ "choices": [ { "message": { "content": "{\"a\":\"b\"}" } } ], "usage": { "prompt_tokens": 9, "completion_tokens": 3 } }""";
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        var lmServer = new FakeServer(HttpStatusCode.OK, reply);
+        var answer = await new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, "qwen/qwen3.8-27b", new HttpClient(lmServer))
+            .AskAsync(new AiRequest("sys", "usr", s_schema), CancellationToken.None);
+        Assert.Equal("""{"a":"b"}""", answer.Text);
+        var (request, body) = lmServer.Requests.Single();
+        Assert.Equal("http://localhost:1234/v1/chat/completions", request.RequestUri!.ToString());
+        Assert.Null(request.Headers.Authorization);
+        Assert.Equal("json_schema", JsonElement.Parse(body).GetProperty("response_format").GetProperty("type").GetString());
+
+        var mlx = AiProviders.Of(AiProvider.Mlx);
+        var mlxServer = new FakeServer(HttpStatusCode.OK, reply);
+        await new OpenAiCompatibleClient(mlx, mlx.BaseUrl, null, "mlx-community/Qwen3-4B-4bit", new HttpClient(mlxServer))
+            .AskAsync(new AiRequest("sys", "usr", s_schema), CancellationToken.None);
+        var mlxBody = JsonElement.Parse(mlxServer.Requests.Single().Body);
+        Assert.Equal("http://localhost:8080/v1/chat/completions", mlxServer.Requests.Single().Request.RequestUri!.ToString());
+        Assert.Contains("\"additionalProperties\"", mlxBody.GetProperty("messages")[0].GetProperty("content").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_local_server_that_is_not_running_says_how_to_start_it()
+    {
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        var down = new HttpClient(new FakeServer(HttpStatusCode.OK, "") { Unreachable = true });
+        var error = await Assert.ThrowsAsync<AiException>(() => new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, "m", down)
+            .AskAsync(new AiRequest("s", "u"), CancellationToken.None));
+        Assert.Equal("LM Studio (a model on this computer) does not answer at http://localhost:1234/v1: start its server (Developer › Start Server, or lms server start) and load a model, or correct the address in Configuration > Operation > AI.", error.Message);
+
+        var mlx = AiProviders.Of(AiProvider.Mlx);
+        var mlxError = await Assert.ThrowsAsync<AiException>(() => new OpenAiCompatibleClient(mlx, mlx.BaseUrl, null, "m", down)
+            .ListModelsAsync(CancellationToken.None));
+        Assert.Contains("mlx_lm.server --model", mlxError.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_reasoning_model_that_answers_in_reasoning_content_is_read()
+    {
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        var server = new FakeServer(HttpStatusCode.OK,
+            """{"choices":[{"message":{"role":"assistant","content":"","reasoning_content":"{\"a\": \"hello\"}"},"finish_reason":"stop"}]}""");
+        var answer = await new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, "qwen", new HttpClient(server))
+            .AskAsync(new AiRequest("s", "u", s_schema, 100), CancellationToken.None);
+        Assert.Equal("""{"a": "hello"}""", answer.Text);
+    }
+
+    /// <summary>The real LM Studio of this computer (FM_TEST_LMSTUDIO=1, its server running with a model loaded).</summary>
+    [Fact]
+    public async Task A_running_lm_studio_lists_its_models_and_answers()
+    {
+        if (Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO") != "1")
+        {
+            return;
+        }
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        var models = await new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, string.Empty, http).ListModelsAsync(CancellationToken.None);
+        Assert.NotEmpty(models);
+        var model = Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO_MODEL") ?? models.First(m => !m.Contains("embed", StringComparison.OrdinalIgnoreCase));
+        var answer = await new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, model, http)
+            .AskAsync(new AiRequest("Answer as data.", "Put the word hello into a.", s_schema, 2000), CancellationToken.None);
+        Assert.Equal(JsonValueKind.String, JsonElement.Parse(answer.Text).GetProperty("a").ValueKind);
     }
 }

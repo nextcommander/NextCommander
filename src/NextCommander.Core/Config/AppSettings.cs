@@ -1173,6 +1173,27 @@ public sealed class AppSettings
     /// <summary>The address of the "Other (OpenAI-compatible)" service, its API's base (…/v1).</summary>
     public string AiCustomUrl { get; set; } = string.Empty;
 
+    /// <summary>The addresses of the local OpenAI-compatible servers (LM Studio, MLX) by service id; none: the table's.</summary>
+    public Dictionary<string, string> AiServiceUrls { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Sets the address of a service whose address is a setting (empty: its default).</summary>
+    public void SetAiUrl(NextCommander.Core.Ai.AiProvider provider, string url)
+    {
+        url = url.Trim();
+        switch (provider)
+        {
+            case NextCommander.Core.Ai.AiProvider.Ollama:
+                AiOllamaUrl = url.Length > 0 ? url : NextCommander.Core.Ai.AiModels.DefaultOllamaUrl;
+                break;
+            case NextCommander.Core.Ai.AiProvider.Custom:
+                AiCustomUrl = url;
+                break;
+            default:
+                AiServiceUrls[NextCommander.Core.Ai.AiProviders.Of(provider).Id] = url;
+                break;
+        }
+    }
+
     /// <summary>The model chosen for <paramref name="provider"/>.</summary>
     public string AiModelFor(NextCommander.Core.Ai.AiProvider provider) => provider switch
     {
@@ -1210,7 +1231,8 @@ public sealed class AppSettings
     {
         NextCommander.Core.Ai.AiProvider.Ollama => AiOllamaUrl,
         NextCommander.Core.Ai.AiProvider.Custom => AiCustomUrl,
-        _ => NextCommander.Core.Ai.AiProviders.Of(provider).BaseUrl,
+        _ => AiServiceUrls.GetValueOrDefault(NextCommander.Core.Ai.AiProviders.Of(provider).Id) is { Length: > 0 } url
+            ? url : NextCommander.Core.Ai.AiProviders.Of(provider).BaseUrl,
     };
 
     /// <summary>The assistant is offered (its panel, menu item and toolbar button) while the AI features are on.</summary>

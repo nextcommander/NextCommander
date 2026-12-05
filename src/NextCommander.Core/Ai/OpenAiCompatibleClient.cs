@@ -19,7 +19,7 @@ public sealed class OpenAiCompatibleClient(AiProviderInfo provider, string baseU
 
     public bool CanTranscribe => provider.Speech != AiSpeechMode.None;
 
-    public string Description => provider.Name + " (" + model + ")" + (provider.Provider == AiProvider.Custom ? " " + baseUrl : string.Empty);
+    public string Description => provider.Name + " (" + model + ")" + (provider.HasAddress ? " " + baseUrl : string.Empty);
 
     private Uri Endpoint(string path) => new(new Uri(baseUrl.TrimEnd('/') + "/"), path);
 
@@ -93,6 +93,12 @@ public sealed class OpenAiCompatibleClient(AiProviderInfo provider, string baseU
             throw new AiException($"{provider.Name} declined to answer this request.");
         }
         var content = choice.TryGetProperty("message", out var m) && m.TryGetProperty("content", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() ?? string.Empty : string.Empty;
+        if (string.IsNullOrWhiteSpace(content) && m.ValueKind == JsonValueKind.Object
+            && m.TryGetProperty("reasoning_content", out var r) && r.ValueKind == JsonValueKind.String)
+        {
+            // LM Studio's reasoning models put a structured answer into reasoning_content and leave content empty.
+            content = r.GetString() ?? string.Empty;
+        }
         long Count(string name) => root.TryGetProperty("usage", out var usage) && usage.TryGetProperty(name, out var v) && v.TryGetInt64(out var n) ? n : 0;
         return new AiAnswer(StripFence(content), model, Count("prompt_tokens"), Count("completion_tokens"), CostUsd: null);
     }
@@ -175,6 +181,11 @@ public sealed class OpenAiCompatibleClient(AiProviderInfo provider, string baseU
         try
         {
             response = await http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex) when (provider.StartHint is { } hint)
+        {
+            // a server of this computer that is not running: how to start it (LM Studio, MLX)
+            throw new AiException($"{provider.Name} does not answer at {baseUrl.TrimEnd('/')}: {hint}, or correct the address in Configuration > Operation > AI.", ex);
         }
         catch (HttpRequestException ex)
         {
