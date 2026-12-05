@@ -46,7 +46,8 @@ public sealed class EscRootAndTransferTests : IDisposable
         await SettleAsync(4);
         editor.Editor.TextArea.Focus(); // the focus in the text: the text area would keep Esc for itself
         await SettleAsync();
-        Press(editor, Key.F, RawInputModifiers.Control); // find panel open: Esc closes it first
+        // find panel open (AvaloniaEdit's Find: Cmd+F on macOS, Ctrl+F elsewhere): Esc closes it first
+        Press(editor, Key.F, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
         await SettleAsync();
         Esc(editor);
         await SettleAsync();
