@@ -125,18 +125,18 @@ public sealed partial class SettingsView
                 key.Text = s.AiApiKeyChanges.TryGetValue(p.Id, out var typed) ? typed : null;
                 key.PlaceholderText = Core.Localization.Localizer.T(saved ? "saved (type to change)" : p.NeedsKey ? "Not set" : "Optional");
                 forget.IsEnabled = saved || (typed?.Length ?? 0) > 0;
-                keyRow.IsVisible = p.Provider != AiProvider.Ollama;
+                keyRow.IsVisible = !p.IsLocal; // Ollama, LM Studio, MLX: no key
                 getKey.IsVisible = p.KeyUrl is not null;
                 keyHint.IsVisible = keyRow.IsVisible;
                 keyHint.Text = p.EnvVar is { } env
                     ? Core.Localization.Localizer.T($"Kept in the password store. Empty: the {env} environment variable, when it is set.")
                     : Core.Localization.Localizer.T("Kept in the password store.");
-                addressRow.IsVisible = p.Provider is AiProvider.Ollama or AiProvider.Custom;
+                addressRow.IsVisible = p.HasAddress;
                 speechRow.IsVisible = p.Speech == AiSpeechMode.Transcriptions;
                 speech.Text = s.AiSpeechModelFor(p.Provider);
                 speech.PlaceholderText = p.SpeechModel;
                 address.Text = s.AiUrlFor(p.Provider);
-                address.PlaceholderText = p.Provider == AiProvider.Ollama ? AiModels.DefaultOllamaUrl : "http://localhost:1234/v1";
+                address.PlaceholderText = p.Provider switch { AiProvider.Ollama => AiModels.DefaultOllamaUrl, AiProvider.Custom => "http://localhost:1234/v1", _ => p.BaseUrl };
                 loading = false;
             }
             combo.SelectionChanged += (_, _) =>
@@ -168,20 +168,13 @@ public sealed partial class SettingsView
             };
             address.TextChanged += (_, _) =>
             {
-                // TextChanged may come after Show() filled the box: only a typed change of Ollama's / the custom address
-                if (loading || Current().Provider is not (AiProvider.Ollama or AiProvider.Custom)
+                // TextChanged may come after Show() filled the box: only a typed change of an address that is a setting
+                if (loading || !Current().HasAddress
                     || string.Equals(address.Text?.Trim() ?? string.Empty, s.AiUrlFor(Current().Provider), StringComparison.Ordinal))
                 {
                     return;
                 }
-                if (Current().Provider == AiProvider.Ollama)
-                {
-                    s.AiOllamaUrl = string.IsNullOrWhiteSpace(address.Text) ? AiModels.DefaultOllamaUrl : address.Text.Trim();
-                }
-                else
-                {
-                    s.AiCustomUrl = address.Text?.Trim() ?? string.Empty;
-                }
+                s.SetAiUrl(Current().Provider, address.Text ?? string.Empty);
                 changed();
             };
             key.TextChanged += (_, _) =>
@@ -262,6 +255,7 @@ public sealed partial class SettingsView
             to.AiOllamaModel = from.AiOllamaModel;
             to.AiOllamaUrl = from.AiOllamaUrl;
             to.AiCustomUrl = from.AiCustomUrl;
+            to.AiServiceUrls = new Dictionary<string, string>(from.AiServiceUrls, StringComparer.OrdinalIgnoreCase);
             to.AiServiceModels = new Dictionary<string, string>(from.AiServiceModels, StringComparer.OrdinalIgnoreCase);
             to.AiApiKeyChanges = new Dictionary<string, string>(from.AiApiKeyChanges, StringComparer.OrdinalIgnoreCase);
         });
