@@ -34,6 +34,10 @@ public sealed class SearchResultItem
             : SizeFormatter.Bytes(entry.Size) + "   " + entry.LastWriteTime.ToString("g", CultureInfo.CurrentCulture);
     }
 
+    /// <summary>A file found by meaning: the hit column shows how close it came and the part that came closest.</summary>
+    public SearchResultItem(VfsEntry entry, string hit)
+        : this(entry) => Hit = hit;
+
     public SearchResultItem(string header)
     {
         Display = header;

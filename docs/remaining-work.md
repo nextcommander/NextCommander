@@ -756,8 +756,16 @@ Understanding content:
 - [x] Compare window: explain the differences of two versions in plain words. Done 29 November 2026 (the *⋯* menu,
   `CompareWindow.Ai.cs`, `AiTasks.ExplainDifferences`: the patch, at most 12,000 characters).
 - [x] These three tried by the user with a real service: they work (user, 1 December 2026).
-- [ ] Meaning-based search ("rental contracts", "2025 invoices") on top of the program's own file index (summaries or
-  a vector index of the contents).
+- [x] Meaning-based search ("rental contracts", "2025 invoices") on top of the program's own file index (summaries or
+  a vector index of the contents). Done 5 December 2026 (Find files, the AI card's By meaning: the form's criteria choose
+  up to 1,000 text files and documents, their text (64 KB, 12 parts of ~1,200 characters) becomes vectors through an
+  embedding service (Operation/AI, Search by meaning: Ollama or LM Studio on this computer by default, OpenAI or another
+  address asked first), kept per model in `semantic/` of the settings folder (30,000 parts at most), so only new or
+  changed files are read again; the 30 closest shown with the part that came closest).
+- [ ] To be tried by the user: the search by meaning with a real embedding model (Ollama's nomic-embed-text or one in
+  LM Studio; only a fake client so far).
+- [ ] The search by meaning on the program's own file index (`LocalFileIndex`) instead of the form's files, kept up to
+  date in the background.
 - [x] File comments: suggest descript.ion comments for the selected files. Done 5 December 2026 (`nc_SuggestComments`,
   Files > Suggest comments (AI)...: names, sizes, dates, the comments now, the first 4 KB of text files, one picture as
   a picture; a list to change, the switched-on ones saved, Ctrl+Z puts the earlier comments back).

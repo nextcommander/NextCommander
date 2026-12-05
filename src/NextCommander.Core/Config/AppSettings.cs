@@ -1219,6 +1219,15 @@ public sealed class AppSettings
         }
     }
 
+    /// <summary>The search by meaning's embedding service (user's request, 5 December 2026); a local one by default.</summary>
+    public NextCommander.Core.Ai.AiEmbeddingService AiEmbeddingService { get; set; } = NextCommander.Core.Ai.AiEmbeddingService.Ollama;
+
+    /// <summary>Its address (empty: the service's default).</summary>
+    public string AiEmbeddingUrl { get; set; } = string.Empty;
+
+    /// <summary>Its model (empty: the service's default).</summary>
+    public string AiEmbeddingModel { get; set; } = string.Empty;
+
     /// <summary>What writes down the assistant's recordings (user's request, 5 December 2026): the service, or a local Whisper.</summary>
     public NextCommander.Core.Ai.AiSpeechEngine AiSpeechEngine { get; set; } = NextCommander.Core.Ai.AiSpeechEngine.Service;
 
