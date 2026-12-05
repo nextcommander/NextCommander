@@ -4175,6 +4175,7 @@
   "MainWindow.MacroNameAgain": "{0}\n\n用户命令名称（uc_...）：",
   "MainWindow.MacroSaved": "已保存为 {0}。在 配置 > 命令和快捷键 中可为其设置快捷键；在按钮栏编辑器中可添加按钮。",
   "MainWindow.MacroSavedWithLeftOut": "已保存为 {0}。在 配置 > 命令和快捷键 中可为其设置快捷键；在按钮栏编辑器中可添加按钮。\n\n{1} 个参数中含逗号的命令无法保留。",
+  "MainWindow.MakeANewSelectionPool": "新建选择池并显示（参数：池名称；为空：询问）",
   "MainWindow.MarkThreeFilesToMerge": "标记两个文件以并排合并，或标记三个文件（共同祖先及由其派生的两个版本），或将光标放在带冲突标记的文件上。",
   "MainWindow.Merge": "合并",
   "MainWindow.MergeFiles": "合并文件",

@@ -4175,6 +4175,7 @@
   "MainWindow.MacroNameAgain": "{0}\n\nNom de la commande utilisateur (uc_...) :",
   "MainWindow.MacroSaved": "Enregistré comme {0}. Configuration > Commandes et raccourcis lui donne une touche ; l'éditeur de la barre de boutons, un bouton.",
   "MainWindow.MacroSavedWithLeftOut": "Enregistré comme {0}. Configuration > Commandes et raccourcis lui donne une touche ; l'éditeur de la barre de boutons, un bouton.\n\n{1} commandes avec une virgule dans leur paramètre n'ont pas pu être gardées.",
+  "MainWindow.MakeANewSelectionPool": "Créer une nouvelle réserve de sélection et l'afficher (paramètre : son nom ; vide : demandé)",
   "MainWindow.MarkThreeFilesToMerge": "Marquez deux fichiers pour les fusionner côte à côte, trois (l'ancêtre commun et les deux versions qui en sont issues), ou placez le curseur sur un fichier avec des marqueurs de conflit.",
   "MainWindow.Merge": "Fusionner",
   "MainWindow.MergeFiles": "Fusionner des fichiers",

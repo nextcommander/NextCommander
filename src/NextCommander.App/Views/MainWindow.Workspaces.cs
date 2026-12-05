@@ -26,8 +26,8 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Commands > Selection pools: each pool with its count (opened in the active panel), then the pools' list, Add to
-    /// pool and, in a pool, Remove from pool / Delete the files / Empty the pool.
+    /// Commands > Selection pools: each pool with its count (opened in the active panel), then the pools' list, New pool,
+    /// Add to pool and, in a pool, Remove from pool / Delete the files / Empty the pool.
     /// </summary>
     internal void FillPoolsMenu()
     {
@@ -58,6 +58,7 @@ public partial class MainWindow
             items.Add(item);
         }
         Command("Show the pools", "nc_ShowPool");
+        Command("New pool...", "nc_NewPool");
         Command("Add to pool...", "nc_AddToPool", "Alt+Insert");
         if (_vm.ActivePanel.InPool)
         {

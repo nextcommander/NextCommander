@@ -4175,6 +4175,7 @@
   "MainWindow.MacroNameAgain": "{0}\n\nName of the user command (uc_...):",
   "MainWindow.MacroSaved": "Saved as {0}. Configuration > Commands and shortcuts gives it a key; the button bar's editor a button.",
   "MainWindow.MacroSavedWithLeftOut": "Saved as {0}. Configuration > Commands and shortcuts gives it a key; the button bar's editor a button.\n\n{1} commands with a comma in their parameter could not be kept.",
+  "MainWindow.MakeANewSelectionPool": "Make a new selection pool and show it (parameter: its name; none: asked)",
   "MainWindow.MarkThreeFilesToMerge": "Mark two files to merge them side by side, three (the common ancestor and the two versions made from it), or place the cursor on a file with conflict markers.",
   "MainWindow.Merge": "Merge",
   "MainWindow.MergeFiles": "Merge files",

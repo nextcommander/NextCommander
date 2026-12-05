@@ -22,7 +22,8 @@ public sealed class PoolUiTests : IDisposable
         Directory.CreateDirectory(_fx.L("other"));
         File.WriteAllText(_fx.L("other", "a.txt"), "second a");
 
-        // from the left folder and one below it: two a.txt
+        // from the left folder and one below it: two a.txt (the list of pools asks; Enter takes the first)
+        _fx.Dialogs.QuickListHandler = items => new Services.QuickListResult(items[0], -1);
         vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "a.txt");
         await vm.ExecuteAsync("nc_AddToPool");
         await vm.Left.NavigateAsync(P(_fx.L("other")));
@@ -33,7 +34,7 @@ public sealed class PoolUiTests : IDisposable
         Assert.Equal([P(_fx.L("a.txt")), P(_fx.L("other", "a.txt"))], vm.Pools.ItemsOf("Pool"));
 
         // shown in the panel: the real files, the Location column chosen by itself
-        await vm.ExecuteAsync("nc_ShowPool");
+        await vm.ExecuteAsync("nc_ShowPool Pool");
         Assert.Equal("pool:///Pool", vm.Left.CurrentPath?.ToString());
         var items = vm.Left.Items.Where(i => i.Entry is not null).ToList();
         Assert.Equal(2, items.Count);
@@ -90,6 +91,45 @@ public sealed class PoolUiTests : IDisposable
 
         // kept for the next start
         Assert.Equal(vm.Pools.ItemsOf("Pool"), new PoolStore(vm.Pools.File).ItemsOf("Pool"));
+    }
+
+    [AvaloniaFact]
+    public async Task A_new_pool_is_in_sight_with_one_pool_and_the_last_used_comes_first()
+    {
+        // user's request, 5 December 2026: with the one default pool, a new pool was nowhere to be seen
+        var (w, vm) = await _fx.OpenAsync();
+        List<string>? offered = null;
+        _fx.Dialogs.QuickListHandler = items =>
+        {
+            offered = [.. items.Select(i => i.Text)];
+            return new Services.QuickListResult(items[0], -1);
+        };
+        vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "a.txt");
+        await vm.ExecuteAsync("nc_AddToPool");
+        Assert.Equal(["Pool", "New pool..."], offered); // asked also with one pool
+        Assert.Single(vm.Pools.ItemsOf("Pool"));
+
+        // New pool...: asked, made and shown
+        _fx.Dialogs.NextPrompt = "Photos";
+        await vm.ExecuteAsync("nc_NewPool");
+        Assert.Equal(["Pool", "Photos"], vm.Pools.Names);
+        Assert.Equal("pool:///Photos", vm.Left.CurrentPath?.ToString());
+        await vm.ExecuteAsync("nc_NewPool Photos"); // taken: said, nothing made
+        Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("A pool named Photos exists", StringComparison.Ordinal));
+
+        // the pool made or added to last is first: Enter adds there
+        await vm.Left.NavigateAsync(P(_fx.L()));
+        vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "b.log");
+        await vm.ExecuteAsync("nc_AddToPool");
+        Assert.Equal(["Photos", "Pool", "New pool..."], offered);
+        Assert.Equal([P(_fx.L("b.log"))], vm.Pools.ItemsOf("Photos"));
+
+        // Show the pools: always the list (F7 makes one there), each pool also in the menu
+        await vm.ExecuteAsync("nc_ShowPool");
+        Assert.Equal("pool:///", vm.Left.CurrentPath?.ToString());
+        w.FillPoolsMenu();
+        var headers = w.PoolsMenu.Items.OfType<Avalonia.Controls.MenuItem>().Select(m => m.Header as string).ToList();
+        Assert.Equal(["Pool (1)", "Photos (1)", "Show the pools", "New pool...", "Add to pool..."], headers);
     }
 
     [AvaloniaFact]

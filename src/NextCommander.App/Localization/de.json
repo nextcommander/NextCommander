@@ -4175,6 +4175,7 @@
   "MainWindow.MacroNameAgain": "{0}\n\nName des Benutzerbefehls (uc_...):",
   "MainWindow.MacroSaved": "Gespeichert als {0}. Konfiguration > Befehle und Tastenkürzel gibt ihm eine Taste, der Editor der Schaltflächenleiste eine Schaltfläche.",
   "MainWindow.MacroSavedWithLeftOut": "Gespeichert als {0}. Konfiguration > Befehle und Tastenkürzel gibt ihm eine Taste, der Editor der Schaltflächenleiste eine Schaltfläche.\n\n{1} Befehle mit einem Komma im Parameter konnten nicht übernommen werden.",
+  "MainWindow.MakeANewSelectionPool": "Einen neuen Auswahl-Pool anlegen und zeigen (Parameter: sein Name; leer: wird gefragt)",
   "MainWindow.MarkThreeFilesToMerge": "Markieren Sie zwei Dateien, um sie nebeneinander zusammenzuführen, drei (den gemeinsamen Vorfahren und die zwei daraus entstandenen Fassungen) oder setzen Sie den Cursor auf eine Datei mit Konfliktmarkierungen.",
   "MainWindow.Merge": "Zusammenführen",
   "MainWindow.MergeFiles": "Dateien zusammenführen",

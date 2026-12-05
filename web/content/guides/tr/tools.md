@@ -469,11 +469,13 @@ düğme) onu yeniden diğer panelin üstüne koyar; sekmesinin ×, ✕ veya Esc 
 Seçim havuzu, her yerden (yerel klasörler, sunucular, arşivler, telefonlar) dosya ve klasörleri birlikte çalışmak
 için tek bir listede toplar. Havuz yalnızca yollarını tutar: hiçbir şey kopyalanmaz.
 
-- **Havuza ekle...** (Alt+Insert, *İşaretle* menüsü ve dosya listesinin sağ tık menüsü) seçili öğeleri ekler. Birden
-  fazla havuz varsa hangisine ekleneceğini sorar ya da yeni bir havuz oluşturur. *Dosya bul* ve *Yinelenen
+- **Havuza ekle...** (Alt+Insert, *İşaretle* menüsü ve dosya listesinin sağ tık menüsü) seçili öğeleri ekler. Hangi
+  havuza ekleneceğini sorar: en son kullanılan en üsttedir, yani Alt+Insert, Enter yine oraya ekler; listenin sonundaki
+  **Yeni havuz...** bir havuz daha oluşturur. *Dosya bul* ve *Yinelenen
   dosyalar* sonuçlar için bir **Havuza ekle** düğmesi sunar; havuz gösteren bir panele sürüklemek de, F5 ve F6 da
   havuza ekler.
-- *Komutlar > Seçim havuzları* havuzları öğe sayılarıyla listeler. Havuz panelde açılır (`pool:///ad`) ve bir
+- *Komutlar > Seçim havuzları* havuzları öğe sayılarıyla listeler, ardından **Havuzları göster** (havuzların
+  listesi) ve **Yeni havuz...** (adı sorar ve yeni havuzu açar) gelir. Havuz panelde açılır (`pool:///ad`) ve bir
   **Konum** sütunu her öğenin geldiği klasörü gösterir. Farklı klasörlerden aynı adlı iki dosyanın ikisi de havuzda
   olur.
 - Her komut gerçek dosyalar üzerinde çalışır: görüntüle, düzenle, başka yere kopyala ve taşı, paketle, çoklu
