@@ -767,7 +767,12 @@ Tidying up:
   choice, to the Recycle Bin. Done 29 November 2026 (`DiskUsageView.Ai.cs`: the 200 largest folders, relative paths,
   the findings listed and highlighted in the map; `DuplicatesView.Ai.cs`: Smart mark marks the copies in the folders
   found, one copy of each group kept; `AiTasks.FindCleanupFolders`).
-- [ ] Downloads folder: a plan of folders by kind and content, carried out by the move job with a preview.
+- [x] Downloads folder: a plan of folders by kind and content, carried out by the move job with a preview. Done
+  5 December 2026: the assistant's `organize` intent ("İndirilenler klasörünü düzenle"), `AiTasks.OrganizeFolder`
+  (names, kinds, sizes, dates, the subfolders there), a card with the folders and their files, always asked; Run makes
+  the folders and moves the files, one undo step puts everything back and removes the folders it made.
+- [ ] To be tried by the user: organizing with a real model (the live test
+  `A_local_model_organizes_the_downloads_folder` has not run yet: LM Studio was off).
 - [x] Synchronize directories: sum up the risks of the plan ("12 files deleted for good, 3 of them newer on the right").
   Done 29 November 2026 (the summary before Start, `SyncDirsView.Ai.cs`; the risks counted by `AiTasks.SyncRisks`,
   only the facts with relative paths are sent).

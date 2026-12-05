@@ -254,6 +254,9 @@ public sealed partial class MainWindowViewModel
             case AssistantIntent.HowTo:
                 await AnswerHowToAsync(request, plan, usage);
                 return;
+            case AssistantIntent.Organize:
+                await OrganizeAsync(request, plan, usage);
+                return;
             case AssistantIntent.Answer:
                 Say(reply ?? "...", usage);
                 return;
@@ -681,6 +684,9 @@ public sealed partial class MainWindowViewModel
                         await _registry.Resolve(archive).DeleteAsync(archive, recursive: false, CancellationToken.None);
                         return true;
                     };
+                    break;
+                case AssistantIntent.Organize:
+                    await RunOrganizeAsync(card);
                     break;
                 case AssistantIntent.Rename:
                     var items = card.Files.Select(f => new RenamePlanItem(f, card.NewName!(f), RenameIssue.None)).Where(i => i.Changes).ToList();

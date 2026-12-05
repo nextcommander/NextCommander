@@ -27,6 +27,8 @@ public enum AssistantIntent
     Undo,
     /// <summary>How to do something in NextCommander: answered from the user guides (<see cref="AssistantPlan.Topic"/>).</summary>
     HowTo,
+    /// <summary>Put a folder's files into subfolders (the AI is asked for the folders next: <see cref="AiTasks.OrganizeFolder"/>).</summary>
+    Organize,
 }
 
 /// <summary>Which files of those matching are kept: the largest, the newest ... (<see cref="FileCriteria.PickCount"/> of them).</summary>
@@ -326,10 +328,10 @@ public sealed record AssistantPlan
 
     /// <summary>Whether the plan changes files (asks first, can be undone).</summary>
     public bool ChangesFiles => Intent is AssistantIntent.NewFolder or AssistantIntent.Delete or AssistantIntent.Move or AssistantIntent.Copy
-        or AssistantIntent.Zip or AssistantIntent.Rename;
+        or AssistantIntent.Zip or AssistantIntent.Rename or AssistantIntent.Organize;
 
     /// <summary>Changes that can lose or replace data (asked even when the user chose to be asked only for those).</summary>
-    public bool IsRisky => Intent is AssistantIntent.Delete or AssistantIntent.Move;
+    public bool IsRisky => Intent is AssistantIntent.Delete or AssistantIntent.Move or AssistantIntent.Organize;
 }
 
 /// <summary>Helpers of the assistant's answers that need no screen: older versions of the same program.</summary>

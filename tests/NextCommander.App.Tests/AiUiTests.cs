@@ -823,6 +823,60 @@ public sealed class AiUiTests : IDisposable
         dialog.Close();
     }
 
+    /// <summary>
+    /// "Organize this folder" (5 December 2026): the AI's folders as a tree card, asked before running; Run makes the new
+    /// folders and moves the files; the one undo step puts them back and removes the folders made.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_assistant_organizes_a_folder_into_subfolders_and_undoes_it()
+    {
+        var vm = await AssistantAsync();
+        vm.Settings.AiAssistantAsksEveryChange = false; // still asked: organizing is risky
+        Directory.CreateDirectory(_fx.L("dl", "Installers"));
+        File.WriteAllText(_fx.L("dl", "Installers", "old.msi"), "x");
+        foreach (var name in new[] { "setup.exe", "a.jpg", "b.jpg", "invoice.pdf", "keep.txt" })
+        {
+            File.WriteAllText(_fx.L("dl", name), name);
+        }
+        await vm.Left.RefreshAsync();
+        var fake = new QueuedAi(
+            Plan("organize", "\"source\": " + System.Text.Json.JsonSerializer.Serialize(_fx.L("dl"))),
+            """{ "folders": [ { "name": "installers", "files": [5] }, { "name": "Pictures", "files": [1, 2] }, { "name": "Invoices", "files": [3] } ], "reply": "By kind." }""");
+        vm.Ai.ClientOverride = () => fake;
+        await vm.AskAssistantAsync("organize this folder");
+
+        Assert.Contains("Subfolders already there: Installers", fake.Asked[1].User, StringComparison.Ordinal);
+        Assert.Contains("1. a.jpg | picture | ", fake.Asked[1].User, StringComparison.Ordinal);
+        var message = vm.Assistant.Messages.Last();
+        Assert.Equal("By kind.", message.Text);
+        var card = message.Card!;
+        Assert.Equal(Services.AssistantCardStatus.Pending, card.Status);
+        Assert.Equal(["Installers", "Pictures", "Invoices"], card.Groups.Select(g => g.Folder));
+        Assert.Equal([false, true, true], card.Groups.Select(g => g.IsNew));
+        Assert.Equal(["setup.exe"], card.Groups[0].Files.Select(f => f.Name));
+        Assert.False(Directory.Exists(_fx.L("dl", "Pictures"))); // nothing yet
+
+        await vm.RunCardAsync(card);
+        Assert.Equal(Services.AssistantCardStatus.Done, card.Status);
+        Assert.True(File.Exists(_fx.L("dl", "Installers", "setup.exe")));
+        Assert.True(File.Exists(_fx.L("dl", "Pictures", "a.jpg")));
+        Assert.True(File.Exists(_fx.L("dl", "Pictures", "b.jpg")));
+        Assert.True(File.Exists(_fx.L("dl", "Invoices", "invoice.pdf")));
+        Assert.True(File.Exists(_fx.L("dl", "keep.txt")));
+        Assert.StartsWith("Organizing ", vm.Undo.Next!.Title, StringComparison.Ordinal);
+        Assert.Equal(1, vm.Undo.Count); // the three moves as one step
+
+        await vm.UndoCardAsync(card);
+        Assert.Equal(Services.AssistantCardStatus.Undone, card.Status);
+        Assert.True(File.Exists(_fx.L("dl", "setup.exe")));
+        Assert.True(File.Exists(_fx.L("dl", "a.jpg")));
+        Assert.True(File.Exists(_fx.L("dl", "invoice.pdf")));
+        Assert.False(Directory.Exists(_fx.L("dl", "Pictures")));
+        Assert.False(Directory.Exists(_fx.L("dl", "Invoices")));
+        Assert.True(File.Exists(_fx.L("dl", "Installers", "old.msi"))); // the folder that was there stays
+        Assert.Equal(0, vm.Undo.Count);
+    }
+
     /// <summary>Answers the questions in turn (the last answer again after the end).</summary>
     private sealed class QueuedAi(params string[] replies) : IAiClient
     {
