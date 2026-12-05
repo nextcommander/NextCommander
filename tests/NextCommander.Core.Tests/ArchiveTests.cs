@@ -287,6 +287,39 @@ public sealed class ArchiveTests : IAsyncLifetime
         Assert.Equal(new string('x', 200), File.ReadAllText(Path.Combine(target, "many", "f1999.txt"))); // 1999 % 26 = 23
     }
 
+    [Theory]
+    [InlineData(PackFormat.Zip)]
+    [InlineData(PackFormat.Tar)]
+    public async Task Entries_read_one_by_one_keep_the_archive_open_and_see_a_commit(PackFormat format)
+    {
+        // memory audit, 4 December 2026: every entry opened the archive again and read every header (O(N²))
+        const int count = 2000;
+        for (var i = 0; i < count; i++)
+        {
+            _dir.Write(Path.Combine("many", $"f{i:D4}.txt"), $"entry {i}");
+        }
+        var many = (await _registry.Resolve(VfsPath.Local(_dir.Root)).GetEntryAsync(VfsPath.Local(Path.Combine(_dir.Root, "many")), CancellationToken.None))!;
+        var file = Path.Combine(_dir.Root, format == PackFormat.Zip ? "many.zip" : "many.tar");
+        await new PackJob(_registry, [many], VfsPath.Local(file), new PackOptions { Format = format }).RunAsync();
+        var root = Root(file);
+        var entries = await _registry.Resolve(root).ListAsync(root.Combine("many"), CancellationToken.None);
+        Assert.Equal(count, entries.Count);
+        await Parallel.ForEachAsync(entries, new ParallelOptions { MaxDegreeOfParallelism = 4 }, async (e, _) =>
+            Assert.Equal("entry " + int.Parse(e.Name[1..5]), await ReadText(e.Path)));
+        if (format != PackFormat.Zip)
+        {
+            return; // read-only
+        }
+        var changed = root.Combine("many").Combine("f0007.txt");
+        await using (var stream = await _registry.Resolve(changed).OpenWriteAsync(changed, overwrite: true, CancellationToken.None))
+        {
+            await stream.WriteAsync(Encoding.UTF8.GetBytes("changed"));
+        }
+        await _registry.FlushAsync(); // rewrites the zip: the archives kept open must not serve the old file
+        Assert.Equal("changed", await ReadText(changed));
+        Assert.Equal("entry 1999", await ReadText(root.Combine("many").Combine("f1999.txt")));
+    }
+
     [Fact]
     public async Task Pack_options_paths_subfolders_and_base_folder()
     {

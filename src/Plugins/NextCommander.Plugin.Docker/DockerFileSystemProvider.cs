@@ -380,10 +380,10 @@ public sealed partial class DockerFileSystemProvider : IFileSystemProvider, IUpl
         {
             return null;
         }
-        catch (ContainerStoppedException) when (!target.IsVolume && path.Parent is { } parent)
+        catch (ContainerStoppedException) when (!target.IsVolume)
         {
-            // a stopped container: its folder through docker cp
-            return (await ListStoppedAsync(parent, cancellationToken).ConfigureAwait(false)).FirstOrDefault(e => e.Name == path.Name);
+            // a stopped container: the first header of docker cp's tar of the item itself
+            return await StatStoppedAsync(path, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -424,6 +424,46 @@ public sealed partial class DockerFileSystemProvider : IFileSystemProvider, IUpl
             throw new DirectoryNotFoundException($"Not found: {directory.Path}");
         }
         return entries;
+    }
+
+    /// <summary>
+    /// One item of a stopped container: the first header of "docker cp container:/item -" is the item itself; the rest
+    /// is not read (the process is stopped). Was its parent's whole tree, for every file (memory audit, 4 December 2026).
+    /// </summary>
+    private async Task<VfsEntry?> StatStoppedAsync(VfsPath path, CancellationToken cancellationToken)
+    {
+        await using var stream = Runner.OpenOutput(["cp", path.Authority + ":" + path.Path, "-"]);
+        return await Task.Run(() => ReadTarItem(stream, path), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The item a docker cp tar starts with; null when the stream is empty (not there).</summary>
+    internal static VfsEntry? ReadTarItem(Stream tar, VfsPath path)
+    {
+        using var reader = new TarReader(tar, leaveOpen: true);
+        TarEntry? entry;
+        try
+        {
+            entry = reader.GetNextEntry(copyData: false);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or FormatException)
+        {
+            return null;
+        }
+        if (entry is null)
+        {
+            return null;
+        }
+        var isDirectory = entry.EntryType == TarEntryType.Directory;
+        return new VfsEntry
+        {
+            Name = path.Name,
+            Path = path,
+            IsDirectory = isDirectory,
+            IsLink = entry.EntryType is TarEntryType.SymbolicLink or TarEntryType.HardLink,
+            LinkTarget = string.IsNullOrEmpty(entry.LinkName) ? null : entry.LinkName,
+            Size = isDirectory ? 0 : entry.Length,
+            LastWriteTime = entry.ModificationTime.LocalDateTime,
+        };
     }
 
     /// <summary>The direct entries of a folder from docker cp's tar ("dir/", "dir/file"; the root: "/", "/file"); null when the stream is empty.</summary>

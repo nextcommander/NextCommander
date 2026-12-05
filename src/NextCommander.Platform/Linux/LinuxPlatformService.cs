@@ -214,13 +214,51 @@ internal sealed class LinuxPlatformService : PlatformServiceBase, IPlatformServi
     /// </summary>
     protected override string DriveSignature()
     {
-        var mounts = File.ReadAllText("/proc/self/mounts");
-        var blocks = Directory.Exists("/sys/block") ? string.Join('|', Directory.GetFileSystemEntries("/sys/block").Order(StringComparer.Ordinal)) : string.Empty;
+        var mounts = MountSignature(File.ReadAllText("/proc/self/mounts"));
+        var blocks = Directory.Exists("/sys/block") ? string.Join('|', Directory.GetFileSystemEntries("/sys/block")
+            .Where(b => !IsVirtualBlock(Path.GetFileName(b))).Order(StringComparer.Ordinal)) : string.Empty;
         var phones = GvfsFolder() is { } gvfs && Directory.Exists(gvfs) ? string.Join('|', Directory.GetDirectories(gvfs).Order(StringComparer.Ordinal)) : string.Empty;
         // the MTP devices by name (libmtp searches only when the USB devices changed)
         var mtp = string.Join('|', _portableDevices.GetDevices().Select(d => d.Name));
         return mounts + "\n" + blocks + "\n" + phones + "\n" + mtp;
     }
+
+    /// <summary>File systems of the kernel and of containers / snaps: never a drive of the list.</summary>
+    private static readonly HashSet<string> s_pseudoFileSystems = new(StringComparer.Ordinal)
+    {
+        "proc", "sysfs", "cgroup", "cgroup2", "overlay", "squashfs", "nsfs", "devpts", "mqueue", "tracefs", "debugfs",
+        "securityfs", "pstore", "bpf", "fusectl", "configfs", "hugetlbfs", "binfmt_misc", "efivarfs", "rpc_pipefs", "tmpfs",
+        "devtmpfs", "ramfs", "autofs", "fuse.lxcfs", "fuse.snapfuse", "fuse.portal",
+    };
+
+    /// <summary>Where containers and snaps mount their own file systems (also bind mounts of a real disk).</summary>
+    private static readonly string[] s_containerMountPrefixes =
+        ["/proc/", "/sys/", "/var/lib/docker/", "/run/docker/", "/var/lib/containers/", "/run/containers/", "/snap/", "/var/snap/",
+         "/run/snapd/", "/run/netns/", "/var/lib/kubelet/", "/run/k3s/", "/var/lib/lxd/"];
+
+    /// <summary>
+    /// The mount table without what a container or a snap mounts: Docker and snaps change it all the time and every
+    /// change read the whole drive list again (memory audit, 4 December 2026). Lines are "device folder type options ...".
+    /// </summary>
+    internal static string MountSignature(string mounts)
+    {
+        var kept = new System.Text.StringBuilder();
+        foreach (var line in mounts.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var fields = line.Split(' ');
+            if (fields.Length < 3 || s_pseudoFileSystems.Contains(fields[2])
+                || s_containerMountPrefixes.Any(p => (fields[1] + "/").StartsWith(p, StringComparison.Ordinal)))
+            {
+                continue;
+            }
+            kept.Append(fields[0]).Append(' ').Append(fields[1]).Append(' ').Append(fields[2]).Append('\n'); // not the options
+        }
+        return kept.ToString();
+    }
+
+    /// <summary>Loop devices (snaps, images), RAM disks and zram: no drive to list.</summary>
+    internal static bool IsVirtualBlock(string name) =>
+        name.StartsWith("loop", StringComparison.Ordinal) || name.StartsWith("ram", StringComparison.Ordinal) || name.StartsWith("zram", StringComparison.Ordinal);
 
     /// <summary>The file system type of a mount ("nfs4", "cifs", "autofs" ...); empty when it cannot be read.</summary>
     private static string FormatOf(DriveInfo drive)

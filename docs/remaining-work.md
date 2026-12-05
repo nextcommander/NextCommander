@@ -537,25 +537,43 @@ Memory (done 4 December 2026):
   next request would fail.
 
 CPU:
-- [ ] FTP: `GetEntryAsync` lists the whole parent every time: copying N files into one folder is O(N²). Seen.
-- [ ] Archives: every entry opened reopens the archive (headers again, tar / partial zip decompressed up to it):
+- [x] FTP: `GetEntryAsync` lists the whole parent every time: copying N files into one folder is O(N²). Seen. Done:
+  one MLST where the server has it, else the parent's listing kept 5 s and dropped at every change.
+- [x] Archives: every entry opened reopens the archive (headers again, tar / partial zip decompressed up to it):
   copying N entries out is O(N²). Zip commits wait only 800 ms, so a long copy into a zip rewrites it many times; a
-  failing commit retries every 800 ms forever.
-- [ ] A watched folder with 50k+ files that keeps changing: the panel rebuilds every row on the UI thread every 2 s
-  (`PanelViewModel.RebuildItems`); update only the changed entries. Seen.
-- [ ] Linux / macOS: the drive list (`GetDrives`: lsblk, free space of network mounts, ADB, libmtp) may be read on the
-  UI thread at a drive change; Linux counts any change of /proc/self/mounts (Docker, snaps) as one.
-- [ ] Docker, a stopped container: one file's entry runs `docker cp` of its whole parent tree.
-- [ ] File index: a watcher overflow checks every folder of the root; a changed file lists its whole folder again; the
-  flush has no maximum wait under constant changes.
-- [ ] Trash: every listing sizes every deleted folder recursively and does not use the size.
-- [ ] Checksum verification window: no virtualization (10-15 controls per entry, all rebuilt per keystroke).
-- [ ] Folder sizes filter, Synchronize directories' tree: everything walked and rebuilt per keystroke / expand.
-- [ ] Terminal, compare / merge margins, hex view, treemap: `FormattedText` made on every frame (keep `TextLayout`s).
-- [ ] Picture compare's tolerance slider: a full diff and a PNG encode on the UI thread per tick.
-- [ ] F4 editor: change marks and folding of the whole text after every typing pause on the UI thread.
-- [ ] Git columns: `git status --ignored=matching` again every 3 s per repository, a folder's state by a linear scan.
-- [ ] ADB polled every second (a 300 ms timeout when its server is not running); WPD COM objects left to the GC.
+  failing commit retries every 800 ms forever. Done: opened archives kept for the next entry (`HandlePool`, let go
+  at a change, a commit, a new password), a partial zip read once front to back (`SequentialCache`), no commit while
+  a file is being written into the zip, a failed commit tried again later and later, 8 times.
+- [x] A watched folder with 50k+ files that keeps changing: the panel rebuilds every row on the UI thread every 2 s
+  (`PanelViewModel.RebuildItems`); update only the changed entries. Seen. Done: a watched change keeps the entries that did not change
+  with their rows (texts, columns, icons), and an unchanged listing rebuilds nothing.
+- [x] Linux / macOS: the drive list (`GetDrives`: lsblk, free space of network mounts, ADB, libmtp) may be read on the
+  UI thread at a drive change; Linux counts any change of /proc/self/mounts (Docker, snaps) as one. Done: read on a
+  worker; the Linux signature leaves out pseudo, container and snap mounts, mount options and loop devices.
+- [x] Docker, a stopped container: one file's entry runs `docker cp` of its whole parent tree. Done: the first tar
+  header of the item's own `docker cp`, the process stopped after it.
+- [x] File index: a watcher overflow checks every folder of the root; a changed file lists its whole folder again; the
+  flush has no maximum wait under constant changes. Done: a changed file updates its own size and time,
+  overflows check a root at most once a minute, the flush comes at most 10 s after the first change.
+- [x] Trash: every listing sizes every deleted folder recursively and does not use the size. Done: folders are
+  not sized.
+- [x] Checksum verification window: no virtualization (10-15 controls per entry, all rebuilt per keystroke). Done: the
+  rows in a virtualized list; a selection repaints the rows shown, the list stays.
+- [x] Folder sizes filter, Synchronize directories' tree: everything walked and rebuilt per keystroke / expand. Done:
+  the filters wait for a pause in typing; a fold changes its rows in place; the sync tree decides what is shown once
+  per node and puts the lines in with one reset.
+- [x] Terminal, compare / merge margins, hex view, treemap: `FormattedText` made on every frame (keep `TextLayout`s). Done:
+  `Controls/TextLayoutCache` keeps the layouts a frame used for the next one.
+- [x] Picture compare's tolerance slider: a full diff and a PNG encode on the UI thread per tick. Done: the diff
+  runs on a worker, the ticks meanwhile folded into one more run.
+- [x] F4 editor: change marks and folding of the whole text after every typing pause on the UI thread. Done: computed
+  on a worker from a copy of the text; a result for an older text is dropped.
+- [x] Git columns: `git status --ignored=matching` again every 3 s per repository, a folder's state by a linear scan. Done:
+  on Windows / macOS a watcher keeps a status (and HEAD) up to a minute while the repository is quiet; a row's state
+  by set lookups; a read slower than the 3 s is no longer thrown away and run again for ever.
+- [x] ADB polled every second (a 300 ms timeout when its server is not running); WPD COM objects left to the GC. Done: a
+  server that did not answer is asked again after 15 s; the WPD objects of a listing, a transfer, a device check and a
+  closed device are released at once.
 
 ## Feature ideas (to be evaluated)
 

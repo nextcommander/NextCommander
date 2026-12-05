@@ -1314,9 +1314,40 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             return; // navigated meanwhile
         }
         var (cursorName, marked, cursorIndex) = Keep();
-        _entries = [.. list];
+        List<VfsEntry> fresh = [.. list];
+        var reuseRows = false;
+        if (fromWatch && _readError is null && _entries.Count > 0)
+        {
+            // a watched change: the unchanged entries keep their objects and rows, an unchanged folder is not rebuilt
+            // (memory audit, 4 December 2026: a busy folder of 50,000 files made every row again every 2 s)
+            var before = new Dictionary<string, VfsEntry>(_entries.Count, StringComparer.Ordinal);
+            foreach (var entry in _entries)
+            {
+                before.TryAdd(entry.Name, entry);
+            }
+            var unchanged = fresh.Count == _entries.Count;
+            for (var i = 0; i < fresh.Count; i++)
+            {
+                if (before.TryGetValue(fresh[i].Name, out var old) && old == fresh[i])
+                {
+                    fresh[i] = old;
+                }
+                else
+                {
+                    unchanged = false;
+                }
+            }
+            if (unchanged)
+            {
+                _changeRefresh = false;
+                UpdateFreeSpace();
+                return;
+            }
+            reuseRows = true;
+        }
+        _entries = fresh;
         _readError = null;
-        RebuildItems(cursorName, marked, cursorIndex);
+        RebuildItems(cursorName, marked, cursorIndex, reuseRows);
         UpdateFreeSpace();
     }
 
@@ -1930,8 +1961,22 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     private string DisplayNameOf(VfsEntry e) => _virtualNames is not null && _virtualNames.TryGetValue(e, out var n) ? n : e.Name;
 
-    private void RebuildItems(string? focusName, HashSet<string>? marked, int fallbackIndex = 0)
+    /// <param name="reuseRows">The rows of entries still in <see cref="_entries"/> (the same objects) are kept as they are:
+    /// a watched change with the same settings (their texts, colors, columns and icons stay right).</param>
+    private void RebuildItems(string? focusName, HashSet<string>? marked, int fallbackIndex = 0, bool reuseRows = false)
     {
+        Dictionary<VfsEntry, FileItemViewModel>? previous = null;
+        if (reuseRows)
+        {
+            previous = new Dictionary<VfsEntry, FileItemViewModel>(Items.Count, ReferenceEqualityComparer.Instance);
+            foreach (var item in Items)
+            {
+                if (item.Entry is { } kept)
+                {
+                    previous.TryAdd(kept, item);
+                }
+            }
+        }
         var showHidden = _settings.ShowHidden;
         var showSystem = _settings.ShowSystem;
         var filter = string.IsNullOrEmpty(Filter) ? null : new QuickMatcher(Filter, QuickMatchMode.Anywhere);
@@ -1971,6 +2016,16 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
         foreach (var entry in sorted)
         {
+            if (previous is not null && previous.Remove(entry, out var row))
+            {
+                row.IsMarked = marked is not null && marked.Contains(row.FullName);
+                if (entry.IsDirectory && _directorySizes.TryGetValue(entry.Name, out var rowSize))
+                {
+                    row.DirectorySize = rowSize;
+                }
+                items.Add(row);
+                continue;
+            }
             var vm = new FileItemViewModel(entry, options, colorize(entry), isVirtual ? DisplayNameOf(entry) : null)
             {
                 Brackets = _settings.DirectoryBrackets,

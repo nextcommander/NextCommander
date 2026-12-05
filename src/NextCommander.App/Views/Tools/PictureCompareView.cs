@@ -118,7 +118,8 @@ public sealed class PictureCompareView : UserControl, IDisposable
         _blend.ValueChanged += (_, _) => Show(1);
         _threshold.ValueChanged += (_, _) =>
         {
-            Recompute();
+            _thresholdText.Text = Threshold.ToString(CultureInfo.CurrentCulture);
+            RecomputeLater();
             Show(2);
         };
         _blendRow.Children.AddRange([new TextBlock { Text = "Left", VerticalAlignment = VerticalAlignment.Center }, _blend, new TextBlock { Text = "Right", VerticalAlignment = VerticalAlignment.Center }]);
@@ -163,8 +164,15 @@ public sealed class PictureCompareView : UserControl, IDisposable
     /// <summary>The bitmaps let go (the compare window shows other files or closes).</summary>
     public void Dispose()
     {
-        _left.Dispose();
-        _right.Dispose();
+        _disposed = true;
+        // a comparison still running reads the decoded pictures: they go when it is done
+        var left = _left;
+        var right = _right;
+        _ = _computing.ContinueWith(_ =>
+        {
+            left.Dispose();
+            right.Dispose();
+        }, TaskScheduler.Default);
         _leftImage.Dispose();
         _rightImage.Dispose();
         _differenceImage.Dispose();
@@ -177,9 +185,48 @@ public sealed class PictureCompareView : UserControl, IDisposable
         set => _threshold.Value = value;
     }
 
-    private void Recompute()
+    private bool _disposed;
+    private Task _computing = Task.CompletedTask;
+    private bool _again;
+
+    /// <summary>The comparison running for the tolerance (tests wait for it).</summary>
+    public Task Computing => _computing;
+
+    /// <summary>
+    /// The tolerance moved: the comparison on a worker, the slider's ticks meanwhile folded into one more run (a whole
+    /// diff per tick on the UI thread made the slider stick on a big picture; memory audit, 4 December 2026).
+    /// </summary>
+    private void RecomputeLater()
     {
-        Result = PictureDifference.Compute(_left, _right, Threshold, _differencePixels);
+        if (!_computing.IsCompleted)
+        {
+            _again = true;
+            return;
+        }
+        _computing = RecomputeAsync();
+    }
+
+    private async Task RecomputeAsync()
+    {
+        do
+        {
+            _again = false;
+            var threshold = Threshold;
+            var result = await Task.Run(() => PictureDifference.Compute(_left, _right, threshold, _differencePixels));
+            if (_disposed)
+            {
+                return;
+            }
+            Apply(result);
+        }
+        while (_again && !_disposed);
+    }
+
+    private void Recompute() => Apply(PictureDifference.Compute(_left, _right, Threshold, _differencePixels));
+
+    private void Apply(PictureDifference result)
+    {
+        Result = result;
         using (var buffer = _differenceImage.Lock())
         {
             var row = _differenceImage.PixelSize.Width * 4;

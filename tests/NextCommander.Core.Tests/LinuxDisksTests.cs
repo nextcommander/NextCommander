@@ -139,4 +139,31 @@ public sealed class LinuxDisksTests
         Assert.EndsWith("GB", LinuxDisks.SizeText(500_107_862_016), StringComparison.Ordinal);
         Assert.EndsWith("TB", LinuxDisks.SizeText(2_000_398_934_016), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Container_and_snap_mounts_do_not_change_the_drive_signature()
+    {
+        // memory audit, 4 December 2026: every Docker container started or a snap refreshed read the drive list again
+        const string mounts = """
+            /dev/nvme0n1p2 / ext4 rw,relatime 0 0
+            proc /proc proc rw,nosuid 0 0
+            /dev/sdb1 /media/user/STICK vfat rw,nosuid 0 0
+            //nas/share /mnt/nas cifs rw,vers=3.0 0 0
+            tmpfs /run/user/1000 tmpfs rw 0 0
+            """;
+        const string busy = mounts + """
+
+            overlay /var/lib/docker/overlay2/abc/merged overlay rw,lowerdir=x 0 0
+            nsfs /run/docker/netns/1 nsfs rw 0 0
+            /dev/loop7 /snap/firefox/123 squashfs ro 0 0
+            /dev/nvme0n1p2 /var/lib/docker/volumes/v/_data ext4 rw 0 0
+            """;
+        Assert.Equal(LinuxPlatformService.MountSignature(mounts), LinuxPlatformService.MountSignature(busy));
+        Assert.Contains("/media/user/STICK", LinuxPlatformService.MountSignature(mounts), StringComparison.Ordinal);
+        Assert.Contains("/mnt/nas", LinuxPlatformService.MountSignature(mounts), StringComparison.Ordinal);
+        // a remount with other options is no drive change
+        Assert.Equal(LinuxPlatformService.MountSignature(mounts), LinuxPlatformService.MountSignature(mounts.Replace("vfat rw,nosuid", "vfat ro", StringComparison.Ordinal)));
+        Assert.True(LinuxPlatformService.IsVirtualBlock("loop12"));
+        Assert.False(LinuxPlatformService.IsVirtualBlock("sda"));
+    }
 }

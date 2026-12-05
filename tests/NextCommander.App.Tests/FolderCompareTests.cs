@@ -49,6 +49,15 @@ public sealed class FolderCompareTests : IDisposable
         vm.Settings.CompareOptions.IgnoreCase = false;
         await view.CompareAsync();
 
+        // a folder closed and opened again changes its lines in place (memory audit, 4 December 2026)
+        var src = view.Rows.Single(n => n.IsDirectory && n.Name == "src");
+        var shown = view.Rows.Select(n => n.RelativePath).ToList();
+        view.SetOpen(src, open: false);
+        Assert.DoesNotContain(view.Rows, n => n.RelativePath.StartsWith("src/", StringComparison.Ordinal));
+        Assert.Equal(shown.Count(p => !p.StartsWith("src/", StringComparison.Ordinal)), view.Rows.Count);
+        view.SetOpen(src, open: true);
+        Assert.Equal(shown, view.Rows.Select(n => n.RelativePath));
+
         // the list without folders: paths in full
         view.FlatList = true;
         Assert.Contains(view.Rows, n => n.Name == "src/one.txt" && !n.IsDirectory);

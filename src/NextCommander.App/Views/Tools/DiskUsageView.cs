@@ -119,6 +119,7 @@ public sealed partial class DiskUsageView : UserControl
     private readonly ListBox _tree = new() { SelectionMode = SelectionMode.Single, Padding = new Thickness(0) };
     private readonly Grid _columns = RowGrid();
     private readonly TreemapControl _map = new() { MinHeight = 120 };
+    private readonly DispatcherTimer _filterPause = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly TextBox _filter = new() { PlaceholderText = "Filter by name", Width = 200, MinHeight = 32, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly StackPanel _crumbs = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _kpis = new() { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
@@ -185,7 +186,25 @@ public sealed partial class DiskUsageView : UserControl
         };
         _filter.InnerLeftContent = new Viewbox { Width = 14, Height = 14, Margin = new Thickness(10, 0, 0, 0), Child = Icon("MiSearch") };
         Avalonia.Automation.AutomationProperties.SetName(_filter, "Filter by name");
-        _filter.TextChanged += (_, _) => Rebuild();
+        // the rows again a moment after the last key, not at every key: the filter walks the whole scanned tree
+        // (memory audit, 4 December 2026)
+        _filterPause.Tick += (_, _) =>
+        {
+            _filterPause.Stop();
+            Rebuild();
+        };
+        _filter.TextChanged += (_, _) =>
+        {
+            _filterPause.Stop();
+            if (string.IsNullOrEmpty(_filter.Text))
+            {
+                Rebuild(); // cleared: at once
+            }
+            else
+            {
+                _filterPause.Start();
+            }
+        };
         _scan.Click += (_, _) =>
         {
             if (_cts is not null)
@@ -996,7 +1015,7 @@ public sealed partial class DiskUsageView : UserControl
 
     public void Expand(UsageRow row)
     {
-        if (row.HasChildren && _open.Add(row.Node))
+        if (row.HasChildren && _open.Add(row.Node) && !ChangeInPlace(row, open: true))
         {
             Rebuild();
         }
@@ -1004,10 +1023,86 @@ public sealed partial class DiskUsageView : UserControl
 
     public void Collapse(UsageRow row)
     {
-        if (!ReferenceEquals(row.Node, ViewRoot) && _open.Remove(row.Node))
+        if (!ReferenceEquals(row.Node, ViewRoot) && _open.Remove(row.Node) && !ChangeInPlace(row, open: false))
         {
             Rebuild();
         }
+    }
+
+    /// <summary>Most rows a fold changes one by one; more is one reset (<see cref="Rebuild"/>).</summary>
+    private const int InPlaceRows = 400;
+
+    /// <summary>
+    /// Opens or closes one folder's rows in the list as it is, not every row of the tree made again (memory audit,
+    /// 4 December 2026); false when that cannot be done here (a filter, a big folder, the row not shown).
+    /// </summary>
+    private bool ChangeInPlace(UsageRow row, bool open)
+    {
+        if (Rows is not { } rows || ViewRoot is not { } view || !string.IsNullOrEmpty(_filter.Text?.Trim()))
+        {
+            return false;
+        }
+        var index = -1;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (ReferenceEquals(rows[i].Node, row.Node))
+            {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0)
+        {
+            return false;
+        }
+        var end = index + 1;
+        while (end < rows.Count && rows[end].Depth > rows[index].Depth)
+        {
+            end++;
+        }
+        var added = new List<UsageRow>();
+        if (open)
+        {
+            void Add(UsageNode node, int depth)
+            {
+                var folderOpen = node.IsDirectory && node.Children.Count > 0 && _open.Contains(node);
+                added.Add(RowOf(node, depth, folderOpen, view.Size));
+                if (folderOpen && added.Count <= InPlaceRows)
+                {
+                    foreach (var child in Sorted(node.Children))
+                    {
+                        Add(child, depth + 1);
+                    }
+                }
+            }
+            foreach (var child in Sorted(row.Node.Children))
+            {
+                Add(child, rows[index].Depth + 1);
+            }
+        }
+        if (added.Count + (end - index - 1) > InPlaceRows)
+        {
+            return false;
+        }
+        _syncing = true;
+        try
+        {
+            for (var i = end - 1; i > index; i--)
+            {
+                rows.RemoveAt(i);
+            }
+            rows[index] = RowOf(row.Node, rows[index].Depth, open, view.Size);
+            for (var i = 0; i < added.Count; i++)
+            {
+                rows.Insert(index + 1 + i, added[i]);
+            }
+            _tree.SelectedItem = rows.FirstOrDefault(r => ReferenceEquals(r.Node, _selected));
+        }
+        finally
+        {
+            _syncing = false;
+        }
+        return true;
     }
 
     private void Select(UsageNode node)
