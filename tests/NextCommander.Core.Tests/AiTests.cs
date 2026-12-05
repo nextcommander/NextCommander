@@ -680,6 +680,45 @@ public sealed class AiTests
         Assert.Equal("synchronize directories", plan.Topic);
     }
 
+    /// <summary>Organizing a folder (5 December 2026): the files go with their kinds; the folders of the answer are checked.</summary>
+    [Fact]
+    public void A_folder_is_organized_into_checked_subfolders()
+    {
+        VfsEntryInfo[] files =
+        [
+            new("7z2602-x64.exe", 1_600_000, new DateTime(2026, 2, 1)),
+            new("IMG_0001.HEIC", 2_000_000, new DateTime(2026, 7, 1)),
+            new("invoice-10.pdf", 80_000, new DateTime(2026, 10, 3)),
+            new("notes", 10, new DateTime(2026, 10, 3)),
+        ];
+        Assert.Equal(["installer", "picture", "document", "other"], files.Select(f => AiTasks.KindOf(f.Name)));
+        var request = AiTasks.OrganizeFolder("organize my downloads, pictures by year", "/Users/me/Downloads", files, ["Installers"], "Turkish");
+        var user = request.User.ReplaceLineEndings("\n");
+        Assert.Contains("Request: organize my downloads, pictures by year\n", user, StringComparison.Ordinal);
+        Assert.Contains("Subfolders already there: Installers\n", user, StringComparison.Ordinal);
+        Assert.Contains("2. IMG_0001.HEIC | picture | 1.9 MB | 2026-07-01", user, StringComparison.Ordinal);
+        Assert.Contains("Turkish", request.System, StringComparison.Ordinal);
+
+        var plan = AiTasks.ReadOrganizePlan("""
+            { "folders": [
+                { "name": "installers", "files": [1] },
+                { "name": "Photos 2026", "files": [2, 2, 9] },
+                { "name": "../Escape", "files": [3] },
+                { "name": "Empty", "files": [] },
+                { "name": "photos 2026", "files": [3, 1] },
+                { "name": "Docs.", "files": [4] } ],
+              "reply": " By kind. " }
+            """, files.Length, ["Installers"]);
+        Assert.Equal(["Installers", "Photos 2026", "Docs"], plan.Groups.Select(g => g.Folder)); // the folder's own spelling; a path refused; the same name once
+        Assert.Equal([0], plan.Groups[0].Files);
+        Assert.Equal([1, 2], plan.Groups[1].Files); // a file in one folder only, numbers outside dropped
+        Assert.Equal([3], plan.Groups[2].Files);
+        Assert.Equal("By kind.", plan.Reply);
+        Assert.Throws<AiException>(() => AiTasks.ReadOrganizePlan("""{ "reply": "x" }""", 3, []));
+        Assert.Equal(AssistantIntent.Organize, AiTasks.ReadAssistantPlan("""{ "intent": "organize", "reply": "" }""").Intent);
+        Assert.True(AiTasks.ReadAssistantPlan("""{ "intent": "organize", "reply": "" }""").IsRisky); // always asked
+    }
+
     /// <summary>Comments for files (5 December 2026): names, sizes, the comment now and the start of a text go; the answer is checked.</summary>
     [Fact]
     public void Comments_are_suggested_from_names_and_the_start_of_texts()
@@ -815,6 +854,37 @@ public sealed class AiTests
         Assert.NotEmpty(answer.Answer);
         Assert.Equal("nc_SyncDirs", answer.Command);
         Assert.Contains(answer.Sections, i => sections[i].Title == "Synchronize directories");
+    }
+
+    /// <summary>Organizing Downloads with the real LM Studio (FM_TEST_LMSTUDIO=1): the intent, then folders for every kind.</summary>
+    [Fact]
+    public async Task A_local_model_organizes_the_downloads_folder()
+    {
+        if (Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO") != "1" || Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO_MODEL") is not { } model)
+        {
+            return;
+        }
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        var client = new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, model, http);
+        const string request = "İndirilenler klasörünü düzenle";
+        var plan = AiTasks.ReadAssistantPlan((await client.AskAsync(AiTasks.Assistant(request,
+            new AssistantContext("/Users/me/Downloads", "/Users/me/Projects", "left", 0, [], new DateTime(2026, 12, 5)), "Turkish"), CancellationToken.None)).Text);
+        Assert.Equal(AssistantIntent.Organize, plan.Intent);
+        VfsEntryInfo[] files =
+        [
+            new("7z2602-x64.exe", 1_600_000, new DateTime(2026, 2, 1)), new("VSCode-darwin-arm64.zip", 150_000_000, new DateTime(2026, 11, 1)),
+            new("IMG_0001.jpg", 2_000_000, new DateTime(2026, 7, 1)), new("IMG_0002.jpg", 2_100_000, new DateTime(2026, 7, 1)),
+            new("Fatura-Ekim-2026.pdf", 80_000, new DateTime(2026, 10, 3)), new("Fatura-Kasim-2026.pdf", 81_000, new DateTime(2026, 11, 3)),
+            new("song.mp3", 5_000_000, new DateTime(2026, 5, 3)),
+        ];
+        var organize = AiTasks.ReadOrganizePlan((await client.AskAsync(AiTasks.OrganizeFolder(request, "/Users/me/Downloads", files, [], "Turkish"), CancellationToken.None)).Text,
+            files.Length, []);
+        Assert.InRange(organize.Groups.Count, 2, 7);
+        Assert.True(organize.Groups.Sum(g => g.Files.Count) >= 6);
+        var pictures = organize.Groups.Single(g => g.Files.Contains(2));
+        Assert.Contains(3, pictures.Files); // the two pictures together
+        Assert.Contains(organize.Groups, g => g.Files.Contains(4) && g.Files.Contains(5)); // the invoices together
     }
 
     [Fact]

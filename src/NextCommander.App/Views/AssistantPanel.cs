@@ -649,6 +649,7 @@ public sealed class AssistantPanel : UserControl
         AssistantIntent.Rename => "nc_MultiRenameFiles",
         AssistantIntent.NewFolder => "nc_MkDir",
         AssistantIntent.Compare => "nc_CompareDirs",
+        AssistantIntent.Organize => "nc_MkDir",
         _ => "nc_SelectAll",
     };
 
@@ -668,6 +669,7 @@ public sealed class AssistantPanel : UserControl
                 AssistantIntent.Copy => (Localizer.T($"Copy {What(card.Files)}"), size + " → " + card.Target?.ToDisplayString()),
                 AssistantIntent.Zip => (Localizer.T($"Zip {What(card.Files)}"), size + " · " + card.Folder.ToDisplayString()),
                 AssistantIntent.Rename => (Localizer.T($"Rename {What(card.Files)}"), card.Folder.ToDisplayString()),
+                AssistantIntent.Organize => (Localizer.T($"Organize {What(card.Files)} into {card.Groups.Count} folders"), size + " · " + card.Folder.ToDisplayString()),
                 _ => (string.Empty, string.Empty),
             };
         if (card.Files.Count == 0 && plan.Intent != AssistantIntent.NewFolder && card.Status == AssistantCardStatus.Pending)
@@ -716,7 +718,7 @@ public sealed class AssistantPanel : UserControl
         {
             stack.Children.Add(new TextBlock { Text = cardNote, FontSize = 11.5, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 0, 12, 8) });
         }
-        else if (card.FixedFiles && card.Files.Count > 0 && card.Status != AssistantCardStatus.Info)
+        else if (card.FixedFiles && card.Files.Count > 0 && card.Status != AssistantCardStatus.Info && card.Groups.Count == 0)
         {
             var chips = new WrapPanel { Margin = new Thickness(12, 0, 12, 8) };
             chips.Children.Add(Chip(Localizer.T($"{card.Files.Count} chosen items"), null));
@@ -736,8 +738,13 @@ public sealed class AssistantPanel : UserControl
             stack.Children.Add(row);
         }
 
+        // organize: the folders with their files
+        if (card.Groups.Count > 0)
+        {
+            stack.Children.Add(Line(new ScrollViewer { Content = GroupTree(card), MaxHeight = 320 }, new Thickness(0, 1, 0, 0)));
+        }
         // the files (a rename: old → new)
-        if (card.Files.Count > 0)
+        else if (card.Files.Count > 0)
         {
             var files = new StackPanel { Margin = new Thickness(0, 2) };
             foreach (var file in card.Files.Take(6))
@@ -780,6 +787,41 @@ public sealed class AssistantPanel : UserControl
             border[!Border.BorderBrushProperty] = new DynamicResourceExtension("NcMwStrokeBrush");
         }
         return border;
+    }
+
+    /// <summary>An organizing card's folders, each with its first files.</summary>
+    private static Control GroupTree(AssistantCard card)
+    {
+        var tree = new StackPanel { Margin = new Thickness(0, 4) };
+        foreach (var group in card.Groups)
+        {
+            var name = new TextBlock { Text = group.Folder + "/", FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Classes = { "noloc" } };
+            var meta = new TextBlock
+            {
+                Text = (group.IsNew ? Localizer.T("new") + " · " : string.Empty) + Localizer.T($"{group.Files.Count} files") + " · " + SizeFormatter.Human(group.Files.Sum(f => f.Size)),
+                FontSize = 11.5, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
+            };
+            if (group.IsNew)
+            {
+                meta.Foreground = s_ok;
+                meta.Opacity = 0.9;
+            }
+            var folderIcon = new Viewbox { Width = 13, Height = 13, Margin = new Thickness(0, 0, 6, 0), Child = MenuIcons.Create("nc_MkDir") ?? new Panel() };
+            var head = new DockPanel { Margin = new Thickness(12, 4, 12, 1) };
+            DockPanel.SetDock(folderIcon, Dock.Left);
+            DockPanel.SetDock(meta, Dock.Right);
+            head.Children.AddRange([folderIcon, meta, name]);
+            tree.Children.Add(head);
+            foreach (var file in group.Files.Take(4))
+            {
+                tree.Children.Add(new TextBlock { Text = file.Name, FontSize = 11.5, Opacity = 0.8, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(31, 0, 12, 0), Classes = { "noloc" } });
+            }
+            if (group.Files.Count > 4)
+            {
+                tree.Children.Add(new TextBlock { Text = Localizer.T($"and {group.Files.Count - 4} more"), FontSize = 11, Opacity = 0.55, Margin = new Thickness(31, 0, 12, 2) });
+            }
+        }
+        return tree;
     }
 
     private static Control Chip(string text, Action? remove)

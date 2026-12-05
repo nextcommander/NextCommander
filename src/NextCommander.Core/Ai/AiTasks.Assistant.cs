@@ -21,7 +21,7 @@ public static partial class AiTasks
           "type": "object",
           "properties": {
             "intent": { "type": "string", "enum": ["answer", "help", "select", "go", "sort", "view", "biggest", "space", "oldVersions",
-              "compare", "newFolder", "delete", "move", "copy", "zip", "rename", "undo", "howTo", "unknown"] },
+              "compare", "newFolder", "delete", "move", "copy", "zip", "rename", "undo", "howTo", "organize", "unknown"] },
             "topic": { "type": "string" },
             "reply": { "type": "string" },
             "useSelection": { "type": "boolean" },
@@ -83,6 +83,9 @@ public static partial class AiTasks
             - howTo: a question on using NextCommander itself ("how do I compare two folders", "where is the dark theme",
               "nasıl ...", "... nerede", "kısayolu ne") — topic: 3-8 English words to look for in its user guide (feature
               names, menu words, synonyms: "synchronize directories compare folders"); the program looks the answer up.
+            - organize: put the files of a folder into subfolders ("organize my downloads", "İndirilenler klasörünü düzenle",
+              "bu klasörü toparla"; source: the folder) — the program asks for the folders next; "only the pictures", "by
+              year" and other wishes stay in the request.
             - unknown: anything else; say briefly in reply what you can do instead.
             Files: either useSelection true (the user means the selected files: "the selected", "these", "them", "seçili",
             "bunları"; also when a file operation names no files, nothing earlier in the conversation names them and some
