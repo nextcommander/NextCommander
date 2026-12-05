@@ -342,7 +342,7 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] System icons of the user folders (documents, downloads ...): tried on Windows and Linux (icon theme, SVG drawn with Svg.Skia; 14 November 2026); the macOS NSWorkspace icon is right too (user, 1 December 2026; `SystemFolderIconsTests` checks the user folders and both trash images on macOS and writes them with `FM_SCREENSHOT_DIR`, 3 December 2026). The Trash's icon on macOS was a plain folder (the icon of ~/.Trash); since 18 November 2026 it is AppKit's NSTrashEmpty / NSTrashFull image (user's report; checked on a Mac by the user, 18 November 2026: right).
 - [x] "Show admin shares": in the network view (drive box `\`) the SMB shares of the machines are listed (Windows); when on, admin shares such as C$, ADMIN$ too.
 - [x] SMB shares on Linux / macOS: the machine's "SMB" entry in the network view opens the shares with the built-in client.
-- [x] Drive lists refresh by themselves when a USB disk, memory card or phone (as a disk) is plugged in or removed, or a network drive is mapped (`IPlatformService.WatchDrives`, `DriveWatcher`: a cheap signature read every second; Windows: drive letters and media in removable drives, Linux: `/proc/self/mounts` + `/sys/block`, macOS: mount points). A panel on a removed drive goes to the nearest existing folder or home. Tried on Windows (tests) and on Linux with real devices (14 November 2026); to be tried on macOS.
+- [x] Drive lists refresh by themselves when a USB disk, memory card or phone (as a disk) is plugged in or removed, or a network drive is mapped (`IPlatformService.WatchDrives`, `DriveWatcher`: a cheap signature read every second; Windows: drive letters and media in removable drives, Linux: `/proc/self/mounts` + `/sys/block`, macOS: mount points). A panel on a removed drive goes to the nearest existing folder or home. Tried on Windows (tests) and on Linux with real devices (14 November 2026); on macOS by the user (5 December 2026): works.
 - [x] Phones, cameras and players over MTP / PTP as drives (`DriveKind.Phone`). Windows: the system's WPD API through source-generated COM (`Platform/Windows/Wpd`), provider `mtp://<device>/<storage>/...` (`Platform/Mtp/MtpFileSystemProvider`): list, read, write (collected first: MTP needs the size up front), new folder, rename, delete; a move to another folder is copy + delete; file times can only be given with the upload. Linux: the folders gvfs mounts (`$XDG_RUNTIME_DIR/gvfs/mtp:host=...`, `gphoto2:`). Tested with a fake device and the WPD value objects; tried with a real phone on Windows (incl. the phone's Explorer icon and right-click menu) and Linux (14 November 2026).
 - [x] MTP on macOS (the system has no MTP) and on Linux desktops without gvfs (KDE uses kio-mtp, no folders): through libmtp (`Platform/Mtp/LibMtp`), loaded when it is installed; the deb / rpm recommend it; `publish.ps1` puts Homebrew's bottles into the .app on any system (`build/macos/bundle_libmtp.py`, 17 November 2026).
 - [x] MTP through libmtp works with a real phone on Ubuntu (17 November 2026).
@@ -425,6 +425,10 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] macOS 27 deprecates hdiutil (5 December 2026): the release .dmg (`build/publish.ps1`) and the test images are
   made with `diskutil image create from` where the system has it (an APFS volume), else hdiutil; the warning it
   prints is left out of mount errors. The plugin's DMG test keeps hdiutil (HFS+: DiscUtils does not read APFS).
+- [x] macOS: Eject from the panel (user's request, 5 December 2026): the file list's right click (the volume under the
+  cursor or the panel's), the drive buttons' and the drive box's menu, Files > Archive; `diskutil eject`, `diskutil
+  unmount` for network shares (`Platform/MacOS/MacVolumes`). Tested with a real disk image; the drive button's menu
+  tried by the user (5 December 2026): works.
 - [ ] Mounting at run time still uses hdiutil (attach / info / detach / imageinfo / isencrypted, the license answer
   on its input): `diskutil image` has no list of attached images and no license step. Move over when Apple removes
   hdiutil or `diskutil image` gains them.
@@ -636,7 +640,8 @@ File management
   `SmbLsaTests.A_real_servers_lsa_names_accounts` with `FM_TEST_SMB_LSA=host|DOMAIN\user|password` (this computer refuses
   anonymous logins).
 - [ ] To be tried by the user: permissions over SCP against a real server and in a real Docker container.
-- [ ] To be tried by the user: permissions on Linux / macOS (owner by name) and against a real SFTP server.
+- [x] Permissions on macOS (owner by name) tried by the user (5 December 2026): they work.
+- [ ] To be tried by the user: permissions on Linux (owner by name) and against a real SFTP server.
 
 Media and documents
 - [ ] Batch picture operations: resize, convert, rotate, rename by the EXIF date.
@@ -787,6 +792,9 @@ Commands and help:
 - [ ] Voice input with Claude, DeepSeek, xAI, OpenRouter or Ollama chosen (they take no audio): a local Whisper model.
 - [ ] To be tried by the user: the microphone with a real key on Windows, Linux and macOS (only fakes so far).
 - [x] The assistant tried by the user with a real service: it works (user, 1 December 2026).
+- [x] Local models (user's request, 5 December 2026): LM Studio (`localhost:1234/v1`) and MLX (`mlx_lm.server`,
+  `localhost:8080/v1`) as services without a key; tried by the user on a Mac with Qwen (5 December 2026): both work
+  (MLX after it got `json_schema` instead of `json_object`, which mlx_lm.server refuses).
 - [ ] Theme editor: a theme from a description ("navy, high-contrast dark theme"); the readability checks are there.
 
 Design rules (to keep with the project's rules):
