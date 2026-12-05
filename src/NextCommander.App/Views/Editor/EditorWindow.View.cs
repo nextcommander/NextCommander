@@ -81,13 +81,26 @@ public sealed partial class EditorWindow
     /// <summary>The folds of the text by its kind (XML elements or braces); none when folding is off or for plain text.</summary>
     private void RefreshFoldings()
     {
+        var kind = FoldingKind();
+        ApplyFoldings(kind, kind is null ? null
+            : kind == "xml" ? [.. new XmlFoldingStrategy().CreateNewFoldings(Editor.Document!, out _)]
+            : [.. BraceFolding.Find(Editor.Document!)]);
+    }
+
+    /// <summary>"xml", "brace" or null (folding off, plain text).</summary>
+    private string? FoldingKind()
+    {
         var extension = _entry.Extension;
-        var document = Editor.Document;
-        var kind = !_context.Settings.EditorFolding || document is null ? null
+        return !_context.Settings.EditorFolding || Editor.Document is null ? null
             : s_xmlFolding.Contains(extension) ? "xml"
             : s_braceFolding.Contains(extension) || CommentSyntax.For(extension)?.Line == "//" ? "brace"
             : null;
-        if (kind is null)
+    }
+
+    /// <summary>Puts folds found for the text in (null kind: folding taken away).</summary>
+    private void ApplyFoldings(string? kind, List<NewFolding>? folds)
+    {
+        if (kind is null || folds is null)
         {
             if (_folding is not null)
             {
@@ -97,14 +110,7 @@ public sealed partial class EditorWindow
             return;
         }
         _folding ??= FoldingManager.Install(Editor.TextArea);
-        if (kind == "xml")
-        {
-            new XmlFoldingStrategy().UpdateFoldings(_folding, document!);
-        }
-        else
-        {
-            _folding.UpdateFoldings(BraceFolding.Find(document!), -1);
-        }
+        _folding.UpdateFoldings(folds, -1);
     }
 
     /// <summary>The number of folds now (tests).</summary>

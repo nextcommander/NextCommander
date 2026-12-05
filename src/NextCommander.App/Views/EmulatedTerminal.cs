@@ -556,8 +556,12 @@ internal sealed class TerminalScreen : Control
         return (line, column).CompareTo((start.Line, start.Column)) >= 0 && (line, column).CompareTo((end.Line, end.Column)) <= 0;
     }
 
+    /// <summary>The text runs of the last frame, kept for the next (most of a screen stays as it was).</summary>
+    private readonly NextCommander.App.Controls.TextLayoutCache _texts = new();
+
     public override void Render(DrawingContext context)
     {
+        _texts.NextFrame();
         var background = Scheme?.Background ?? DefaultBackground;
         var foreground = Scheme?.Foreground ?? ForegroundFor(background);
         context.FillRectangle(new SolidColorBrush(background), new Rect(Bounds.Size));
@@ -621,8 +625,7 @@ internal sealed class TerminalScreen : Control
                 if (content.Trim().Length > 0 && !style.Flags.HasFlag(VtFlags.Hidden))
                 {
                     var brush = new SolidColorBrush(fg);
-                    var formatted = new FormattedText(content, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface(style.Flags), _fontSize, brush);
-                    context.DrawText(formatted, rect.TopLeft);
+                    _texts.Get(content, Typeface(style.Flags), _fontSize, brush).Draw(context, rect.TopLeft);
                     if (style.Flags.HasFlag(VtFlags.Underline))
                     {
                         context.DrawLine(new Pen(brush), new Point(rect.Left, rect.Bottom - 1), new Point(rect.Right, rect.Bottom - 1));

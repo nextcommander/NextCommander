@@ -893,13 +893,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             Log.Warning(ex, "Drive letters could not be read");
         }
-        if (letters is null)
+        if (letters is not null)
         {
-            LeftSide.ActiveTab.RefreshDrives();
-            SetDriveLists(LeftSide.ActiveTab.Drives);
-            return;
+            SetDriveLists(WithKnownDetails(letters, LeftSide.ActiveTab.Drives));
         }
-        SetDriveLists(WithKnownDetails(letters, LeftSide.ActiveTab.Drives));
+        // Linux / macOS have no quick list: the whole one (lsblk, network mounts' free space, phones) is read on a
+        // worker too, not on the UI thread (memory audit, 4 December 2026)
         IReadOnlyList<DriveItem>? full;
         try
         {

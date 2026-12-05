@@ -233,6 +233,15 @@ public sealed class DockerPluginTests
         // nothing came (docker cp failed): not found
         Assert.Null(DockerFileSystemProvider.ReadTarListing(new MemoryStream(), folder, CancellationToken.None));
 
+        // one item: the first header of its own tar, not its parent's whole tree (memory audit, 4 December 2026)
+        var item = DockerFileSystemProvider.ReadTarItem(Tar(("apk/", TarEntryType.Directory, null), ("apk/arch", TarEntryType.RegularFile, "x86_64")), folder)!;
+        Assert.True(item.IsDirectory);
+        Assert.Equal("apk", item.Name);
+        var file = DockerFileSystemProvider.ReadTarItem(Tar(("arch", TarEntryType.RegularFile, "x86_64")), folder.Combine("arch"))!;
+        Assert.Equal(6, file.Size);
+        Assert.Equal("/etc/apk/arch", file.Path.Path);
+        Assert.Null(DockerFileSystemProvider.ReadTarItem(new MemoryStream(), folder));
+
         // links are followed by the plugin (docker cp -L resolves relative ones against the wrong folder)
         Assert.Equal("/usr/lib/os-release", DockerFileSystemProvider.ResolveLink("/etc/os-release", "../usr/lib/os-release"));
         Assert.Equal("/bin/busybox", DockerFileSystemProvider.ResolveLink("/bin/sh", "/bin/busybox"));

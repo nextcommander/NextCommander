@@ -34,6 +34,12 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
     private readonly Func<string, bool> _excluded;
     private readonly List<FileSystemWatcher> _watchers = [];
     private readonly HashSet<string> _pending;
+    /// <summary>Files whose contents changed (size, time): only their own node is updated, not their folder read again.</summary>
+    private readonly HashSet<string> _changedFiles;
+    /// <summary>When each root was last checked whole after a watcher overflow (Environment.TickCount64).</summary>
+    private readonly Dictionary<string, long> _overflowChecked = [];
+    /// <summary>When the first change not yet flushed came (Environment.TickCount64; 0 = none).</summary>
+    private long _firstPending;
     private readonly object _pendingLock = new();
     private readonly StringComparison _comparison;
     private CancellationTokenSource? _cts;
@@ -73,7 +79,7 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         {
             lock (_pendingLock)
             {
-                return _pending.Count;
+                return _pending.Count + _changedFiles.Count;
             }
         }
     }
@@ -87,6 +93,7 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         var comparer = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
         _rootNodes = new Dictionary<string, int>(comparer);
         _pending = new HashSet<string>(comparer);
+        _changedFiles = new HashSet<string>(comparer);
         Roots = roots.Select(Normalize).Where(r => r.Length > 0).Distinct(comparer).ToList();
         _file = file;
         var rules = (excluded ?? []).Concat(DefaultExclusions()).Select(e => e.Trim()).Where(e => e.Length > 0).ToList();
@@ -133,6 +140,12 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
 
     /// <summary>Delay between a change report and reading the folder again.</summary>
     public TimeSpan WatchDelay { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>The longest a change waits under constant changes (each one moved the flush later: it never came).</summary>
+    public TimeSpan MaxWatchDelay { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>The least time between two whole checks of a root after watcher overflows.</summary>
+    public TimeSpan OverflowInterval { get; set; } = TimeSpan.FromMinutes(1);
 
     /// <summary>At start, learn the changes from the NTFS change journal (Windows) instead of the folder times.</summary>
     public bool UseChangeJournal { get; set; }
@@ -586,13 +599,13 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
                 };
                 watcher.Created += (_, e) => Touched(e.FullPath);
                 watcher.Deleted += (_, e) => Touched(e.FullPath);
-                watcher.Changed += (_, e) => Touched(e.FullPath);
+                watcher.Changed += (_, e) => ContentChanged(e.FullPath);
                 watcher.Renamed += (_, e) =>
                 {
                     Touched(e.OldFullPath);
                     Touched(e.FullPath);
                 };
-                watcher.Error += (_, _) => Overflow(root);
+                watcher.Error += (_, _) => Overflowed(root);
                 watcher.EnableRaisingEvents = true;
                 _watchers.Add(watcher);
             }
@@ -817,7 +830,24 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         Schedule();
     }
 
-    private void Overflow(string root)
+    /// <summary>
+    /// A path's contents changed (the watcher's Changed): a file's own size and time are read again, not its whole
+    /// folder (memory audit, 4 December 2026: a log written all the time listed its folder every second).
+    /// </summary>
+    internal void ContentChanged(string path)
+    {
+        if (_disposed || _excluded(path))
+        {
+            return;
+        }
+        lock (_pendingLock)
+        {
+            _changedFiles.Add(path);
+        }
+        Schedule();
+    }
+
+    internal void Overflowed(string root)
     {
         lock (_pendingLock)
         {
@@ -826,11 +856,16 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         Schedule();
     }
 
+    /// <summary>A flush after <see cref="WatchDelay"/> of quiet, but at most <see cref="MaxWatchDelay"/> after the first change.</summary>
     private void Schedule()
     {
+        var now = Environment.TickCount64;
+        var first = Interlocked.CompareExchange(ref _firstPending, now, 0);
+        var waited = first == 0 ? 0 : now - first;
+        var delay = Math.Max(0, Math.Min(WatchDelay.TotalMilliseconds, MaxWatchDelay.TotalMilliseconds - waited));
         try
         {
-            _flushTimer?.Change(WatchDelay, Timeout.InfiniteTimeSpan);
+            _flushTimer?.Change(TimeSpan.FromMilliseconds(delay), Timeout.InfiniteTimeSpan);
         }
         catch (ObjectDisposedException)
         {
@@ -848,14 +883,70 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
     internal bool Flush(CancellationToken ct)
     {
         List<string> paths;
+        List<string> files;
+        var deferred = new List<string>();
+        var deferFor = long.MaxValue;
+        Interlocked.Exchange(ref _firstPending, 0);
         lock (_pendingLock)
         {
-            paths = [.. _pending];
+            paths = [];
+            var now = Environment.TickCount64;
+            foreach (var path in _pending)
+            {
+                // overflows again and again (a build, an unpacked archive): the whole root once a minute, not each time
+                if (path.StartsWith('*') && _overflowChecked.TryGetValue(path, out var last)
+                    && now - last < (long)OverflowInterval.TotalMilliseconds)
+                {
+                    deferred.Add(path);
+                    deferFor = Math.Min(deferFor, last + (long)OverflowInterval.TotalMilliseconds - now);
+                    continue;
+                }
+                if (path.StartsWith('*'))
+                {
+                    _overflowChecked[path] = now;
+                }
+                paths.Add(path);
+            }
             _pending.Clear();
+            _pending.UnionWith(deferred);
+            // a file whose folder is read anyway needs nothing of its own
+            var reading = new HashSet<string>(paths, _pending.Comparer);
+            files = [.. _changedFiles.Where(f => !reading.Contains(f)
+                && (System.IO.Path.GetDirectoryName(f) is not { } parent || !reading.Contains(parent)))];
+            _changedFiles.Clear();
         }
-        if (paths.Count == 0 || _nodes.Count == 0)
+        if (deferred.Count > 0)
         {
-            return true;
+            try
+            {
+                // the deferred root at its time (a change reported meanwhile flushes sooner and defers it again)
+                _flushTimer?.Change(TimeSpan.FromMilliseconds(Math.Max(deferFor, 0)), Timeout.InfiniteTimeSpan);
+            }
+            catch (ObjectDisposedException)
+            {
+                // closing
+            }
+        }
+        if ((paths.Count == 0 && files.Count == 0) || _nodes.Count == 0)
+        {
+            return deferred.Count == 0;
+        }
+        foreach (var file in files)
+        {
+            if (!UpdateFile(file))
+            {
+                paths.Add(file); // not a known file (a folder, or new): as a reported path
+                if (System.IO.Path.GetDirectoryName(file) is { } parent)
+                {
+                    paths.Add(parent);
+                }
+            }
+        }
+        if (paths.Count == 0)
+        {
+            LastUpdated = DateTime.Now;
+            Changed?.Invoke(this, EventArgs.Empty);
+            return deferred.Count == 0;
         }
         Interlocked.Increment(ref _busy);
         var done = 0;
@@ -913,6 +1004,72 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         {
             Interlocked.Decrement(ref _busy);
         }
+    }
+
+    /// <summary>A known file's size and time read again; false when the path is no indexed file (or is gone).</summary>
+    private bool UpdateFile(string path)
+    {
+        if (System.IO.Path.GetDirectoryName(path) is not { } parent)
+        {
+            return false;
+        }
+        var name = System.IO.Path.GetFileName(path);
+        int node = -1;
+        _lock.EnterReadLock();
+        try
+        {
+            var folder = FindDirectoryLocked(parent);
+            if (folder < 0)
+            {
+                return true; // not in the index (excluded, or not read yet): nothing to update
+            }
+            for (var child = _nodes.FirstChild(folder); child >= 0; child = _nodes.NextSibling(child))
+            {
+                if (!_nodes.IsRemoved(child) && _nodes.NameEquals(child, name, _comparison))
+                {
+                    node = _nodes.IsDirectory(child) ? -1 : child;
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            _lock.ExitReadLock();
+        }
+        if (node < 0)
+        {
+            return false;
+        }
+        long size;
+        long modified;
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists)
+            {
+                return false;
+            }
+            size = info.Length;
+            modified = info.LastWriteTimeUtc.Ticks;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true; // being written: the next change reads it
+        }
+        _lock.EnterWriteLock();
+        try
+        {
+            if (node < _nodes.Count && !_nodes.IsRemoved(node) && (_nodes.Size(node) != size || _nodes.Modified(node) != modified))
+            {
+                _nodes.SetFile(node, size, modified);
+                _dirty = true;
+            }
+        }
+        finally
+        {
+            _lock.ExitWriteLock();
+        }
+        return true;
     }
 
     /// <summary>Folders under a node never read yet (time -1: added by a change report) are read with all their subfolders.</summary>

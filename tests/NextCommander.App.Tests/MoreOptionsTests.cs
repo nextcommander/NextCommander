@@ -190,6 +190,29 @@ public sealed class MoreOptionsTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_watched_change_keeps_the_rows_of_unchanged_files()
+    {
+        // memory audit, 4 December 2026: a busy folder made every row again at every change
+        var (_, vm) = await _fx.OpenAsync();
+        vm.Settings.AutoRefresh = true;
+        vm.ApplySettings();
+        vm.Left.RefreshWatcher();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs(); // the settings' posted rebuild (tags) first
+        var kept = vm.Left.Items.Single(i => i.FullName == "b.log");
+        kept.IsMarked = true;
+        File.WriteAllText(_fx.L("watched-new.txt"), "x");
+        await WaitUntilAsync(() => vm.Left.Items.Any(i => i.FullName == "watched-new.txt"), 8000);
+        var row = vm.Left.Items.Single(i => i.FullName == "b.log");
+        Assert.Same(kept, row);
+        Assert.True(row.IsMarked);
+
+        File.WriteAllText(_fx.L("b.log"), "longer contents than before");
+        await WaitUntilAsync(() => vm.Left.Items.Single(i => i.FullName == "b.log").Entry!.Size == 27, 8000);
+        Assert.NotSame(kept, vm.Left.Items.Single(i => i.FullName == "b.log")); // changed: a new row
+        Assert.True(vm.Left.Items.Single(i => i.FullName == "b.log").IsMarked);
+    }
+
+    [AvaloniaFact]
     public async Task Text_thumbnails_captions_and_removing_stale_ones()
     {
         var (_, vm) = await _fx.OpenAsync();

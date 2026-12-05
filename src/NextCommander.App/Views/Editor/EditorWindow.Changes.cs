@@ -28,8 +28,7 @@ public sealed partial class EditorWindow
         _refresh.Tick += (_, _) =>
         {
             _refresh.Stop();
-            RefreshChanges();
-            RefreshFoldings();
+            _ = RefreshInBackgroundAsync();
         };
     }
 
@@ -42,8 +41,65 @@ public sealed partial class EditorWindow
 
     private void ScheduleRefresh()
     {
+        _textGeneration++;
         _refresh.Stop();
         _refresh.Start();
+    }
+
+    /// <summary>Counts the text's changes: a result computed for an older text is not shown (another one comes).</summary>
+    private int _textGeneration;
+
+    private bool _refreshing;
+
+    /// <summary>
+    /// The change marks and the folds after a pause in typing, computed on a worker from a copy of the text (the
+    /// whole text diffed and scanned on the UI thread after every pause; memory audit, 4 December 2026).
+    /// </summary>
+    private async Task RefreshInBackgroundAsync()
+    {
+        if (_refreshing || Editor.Document is not { } document)
+        {
+            ScheduleAgainIfBusy();
+            return;
+        }
+        _refreshing = true;
+        try
+        {
+            var generation = _textGeneration;
+            var text = document.CreateSnapshot().Text;
+            var saved = _savedLines;
+            var marks = _context.Settings.EditorChangeMarkers && document.LineCount <= MaxMarkedLines;
+            var foldKind = FoldingKind();
+            var (changes, folds) = await Task.Run(() =>
+            {
+                var lines = marks ? LineChanges.Of(saved, SplitLines(text)) : LineChanges.None;
+                List<AvaloniaEdit.Folding.NewFolding>? found = null;
+                if (foldKind is not null)
+                {
+                    var copy = new AvaloniaEdit.Document.TextDocument(text); // its own, on this thread
+                    found = foldKind == "xml" ? [.. new AvaloniaEdit.Folding.XmlFoldingStrategy().CreateNewFoldings(copy, out _)] : [.. BraceFolding.Find(copy)];
+                }
+                return (lines, found);
+            });
+            if (generation != _textGeneration || !ReferenceEquals(Editor.Document, document))
+            {
+                return; // typed meanwhile: the next pause computes it
+            }
+            _changeMargin.Changes = changes;
+            ApplyFoldings(foldKind, folds);
+        }
+        finally
+        {
+            _refreshing = false;
+        }
+    }
+
+    private void ScheduleAgainIfBusy()
+    {
+        if (_refreshing)
+        {
+            _refresh.Start();
+        }
     }
 
     private static string[] SplitLines(string text) => text.Split(["\r\n", "\n", "\r"], StringSplitOptions.None);

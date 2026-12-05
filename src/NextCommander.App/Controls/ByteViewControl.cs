@@ -298,8 +298,12 @@ public sealed class ByteViewControl : Control
     private FormattedText Format(string text, IBrush brush) =>
         new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, _typeface, _fontSize, brush);
 
+    /// <summary>The rows' text of the last frame, kept for the next.</summary>
+    private readonly TextLayoutCache _texts = new();
+
     public override void Render(DrawingContext context)
     {
+        _texts.NextFrame();
         var background = this.FindResource("SystemControlBackgroundAltHighBrush") as IBrush ?? Brushes.White;
         context.FillRectangle(background, new Rect(Bounds.Size));
         var foreground = this.FindResource("SystemControlForegroundBaseHighBrush") as IBrush ?? Brushes.Black;
@@ -320,12 +324,12 @@ public sealed class ByteViewControl : Control
             }
             if (_mode == ByteViewMode.Hex)
             {
-                context.DrawText(Format(row.Text[..8], offsetBrush), new Point(x0, y));
-                context.DrawText(Format(row.Text[8..], foreground), new Point(x0 + 8 * _charWidth, y));
+                _texts.Get(row.Text[..8], _typeface, _fontSize, offsetBrush).Draw(context, new Point(x0, y));
+                _texts.Get(row.Text[8..], _typeface, _fontSize, foreground).Draw(context, new Point(x0 + 8 * _charWidth, y));
             }
             else
             {
-                context.DrawText(Format(row.Text, foreground), new Point(x0, y));
+                _texts.Get(row.Text, _typeface, _fontSize, foreground).Draw(context, new Point(x0, y));
             }
         }
     }

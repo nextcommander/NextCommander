@@ -126,6 +126,26 @@ public sealed class GitPluginTests : IDisposable
         Assert.Equal("First: the files", sub[GitColumns.SubjectField]);
         Assert.Null((await Values(Path.Combine("sub", "b.txt")))[GitColumns.StatusField]);
 
+        // a status is used again while the repository is quiet, and read again after a change (memory audit,
+        // 4 December 2026: "git status" every 3 s)
+        var fresh = GitColumns.Fresh;
+        GitColumns.Fresh = TimeSpan.Zero;
+        try
+        {
+            File.AppendAllText(Path.Combine(_root, "sub", "b.txt"), "more");
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (!Equals((await Values(Path.Combine("sub", "b.txt")))[GitColumns.StatusField], "Changed"))
+            {
+                Assert.True(DateTime.UtcNow < deadline, "the change was not seen");
+                await Task.Delay(100);
+            }
+            Assert.Equal("Changes inside", (await Values("sub", directory: true))[GitColumns.StatusField]);
+        }
+        finally
+        {
+            GitColumns.Fresh = fresh;
+        }
+
         // outside a repository: no values
         var outside = await columns.GetValuesAsync(new VfsEntry { Name = "x", Path = VfsPath.Local(Path.Combine(Path.GetTempPath(), "x")) }, all, registry, CancellationToken.None);
         Assert.Empty(outside);

@@ -131,6 +131,12 @@ public sealed class AdbBridge(IAdbRunner? runner, Func<IReadOnlyList<AdbDevice>>
 
     private static int s_startTried;
 
+    /// <summary>When the ADB server is asked next (Environment.TickCount64) after it did not answer.</summary>
+    private static long s_nextQuery;
+
+    /// <summary>How long a server that did not answer is left alone (ms).</summary>
+    internal const int NoServerWait = 15_000;
+
     /// <summary>
     /// The devices from the ADB server's host protocol (no process started). When no server runs yet, adb starts one
     /// once in the background; its phones show up with the next drive check.
@@ -141,10 +147,20 @@ public sealed class AdbBridge(IAdbRunner? runner, Func<IReadOnlyList<AdbDevice>>
         {
             return [];
         }
+        // no server answered lately: asked again only after a while (the drive watch asks every second, and each
+        // try waited up to 300 ms on Windows for a port nobody listens on; memory audit, 4 December 2026)
+        var now = Environment.TickCount64;
+        if (now < Interlocked.Read(ref s_nextQuery))
+        {
+            return [];
+        }
         if (QueryServer("host:devices-l") is { } text)
         {
+            Interlocked.Exchange(ref s_nextQuery, 0);
             return ParseDevices(text);
         }
+        // the first miss starts a server below: asked again soon; later misses wait longer
+        Interlocked.Exchange(ref s_nextQuery, now + (Volatile.Read(ref s_startTried) == 0 ? 2_000 : NoServerWait));
         if (Interlocked.Exchange(ref s_startTried, 1) == 0)
         {
             _ = Task.Run(() => runner.RunAsync(["start-server"], CancellationToken.None));

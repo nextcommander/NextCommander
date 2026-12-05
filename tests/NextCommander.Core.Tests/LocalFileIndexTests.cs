@@ -223,6 +223,41 @@ public sealed class LocalFileIndexTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_written_to_updates_only_itself_and_overflows_are_spaced()
+    {
+        // memory audit, 4 December 2026: a changed file listed its whole folder again; overflows checked the root each time
+        MakeTree();
+        using var index = Create();
+        index.WatchDelay = TimeSpan.FromHours(1);
+        await index.StartAsync();
+        index.Save();
+
+        var report = Path.Combine(Root, "rapor.txt");
+        _dir.Write(Path.Combine("kök", "sessiz.txt"), "not reported");
+        File.AppendAllText(report, "more");
+        index.ContentChanged(report);
+        Assert.True(index.Flush(CancellationToken.None));
+        Assert.True(index.IsDirty); // its size changed
+        Assert.DoesNotContain("sessiz.txt", Names(index.Query(Root, ["*.txt"]))); // the folder was not read again
+
+        // a path the index does not know as a file: its folder is read
+        var fresh = Path.Combine(Root, "yeni.txt");
+        File.WriteAllText(fresh, "n");
+        index.ContentChanged(fresh);
+        Assert.True(index.Flush(CancellationToken.None));
+        Assert.Contains("yeni.txt", Names(index.Query(Root, ["*.txt"])));
+        Assert.Contains("sessiz.txt", Names(index.Query(Root, ["*.txt"])));
+
+        // a second overflow within the interval waits for it
+        index.OverflowInterval = TimeSpan.FromHours(1);
+        index.Overflowed(Root);
+        Assert.True(index.Flush(CancellationToken.None));
+        index.Overflowed(Root);
+        Assert.False(index.Flush(CancellationToken.None));
+        Assert.Equal(1, index.PendingCount);
+    }
+
+    [Fact]
     public async Task Removed_entries_are_dropped_from_the_store_and_searches_keep_to_their_folder()
     {
         // memory audit, 4 December 2026: removed entries were only counted

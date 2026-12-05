@@ -295,17 +295,70 @@ public sealed class FtpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBas
         {
             return new VfsEntry { Name = path.Authority, Path = path, IsDirectory = true, LastWriteTime = DateTime.Now };
         }
-        // Listing the parent works on every server (MLST is optional).
+        // one MLST where the server has it; else the parent's listing, kept a few seconds: copying N files into a
+        // folder listed it N times, with N growing (memory audit, 4 December 2026)
+        var mlst = await UseAsync<(bool Known, VfsEntry? Entry)>(path, async client =>
+        {
+            // MLST: one stat per lookup instead of listing the parent
+            if (!client.HasFeature(FtpCapability.MLST) || s_forceList.TryGetValue(client, out _))
+            {
+                return (false, null);
+            }
+            var item = await client.GetObjectInfo(path.Path, dateModified: true, cancellationToken).ConfigureAwait(false);
+            if (item is null)
+            {
+                return (true, null); // 550: not there
+            }
+            var isDirectory = item.Type switch
+            {
+                FtpObjectType.Directory => true,
+                FtpObjectType.Link => await client.DirectoryExists(path.Path, cancellationToken).ConfigureAwait(false),
+                _ => false,
+            };
+            return (true, ToEntry(path, path.Path, path.Name, isDirectory, item.Type == FtpObjectType.Link, item.Size, item.Modified));
+        }, cancellationToken).ConfigureAwait(false);
+        if (mlst.Known)
+        {
+            return mlst.Entry;
+        }
         var parent = path.Parent!;
         try
         {
-            var siblings = await ListAsync(parent, cancellationToken).ConfigureAwait(false);
+            var siblings = await RecentListingAsync(parent, cancellationToken).ConfigureAwait(false);
             return siblings.FirstOrDefault(e => e.Name == path.Name);
         }
         catch (FileNotFoundException)
         {
             return null;
         }
+    }
+
+    /// <summary>How long a folder's listing answers <see cref="GetEntryAsync"/> (servers without MLST).</summary>
+    private static readonly TimeSpan RecentListingTime = TimeSpan.FromSeconds(5);
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Time, IReadOnlyList<VfsEntry> Entries)> _recent = new(StringComparer.Ordinal);
+
+    private async Task<IReadOnlyList<VfsEntry>> RecentListingAsync(VfsPath folder, CancellationToken cancellationToken)
+    {
+        var key = folder.ToString();
+        if (_recent.TryGetValue(key, out var known) && DateTime.UtcNow - known.Time < RecentListingTime)
+        {
+            return known.Entries;
+        }
+        var entries = await ListAsync(folder, cancellationToken).ConfigureAwait(false);
+        NextCommander.Core.Collections.CacheBounds.Bound(_recent, 100);
+        _recent[key] = (DateTime.UtcNow, entries);
+        return entries;
+    }
+
+    /// <summary>A change in a folder: its kept listing no longer answers.</summary>
+    private void Changed(VfsPath path)
+    {
+        if (path.Parent is { } parent)
+        {
+            _recent.TryRemove(parent.ToString(), out _);
+        }
+        _recent.TryRemove(path.ToString(), out _);
     }
 
     public override Task<Stream> OpenReadAsync(VfsPath path, CancellationToken cancellationToken) =>
@@ -318,16 +371,25 @@ public sealed class FtpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBas
         {
             throw new IOException($"Already exists: {path.Name}");
         }
+        Changed(path);
         return await OpenStreamAsync(path, c => c.OpenWrite(path.Path, DataTypeOf(path.Name), checkIfFileExists: false, cancellationToken),
-            c => c.GetReply(cancellationToken), cancellationToken).ConfigureAwait(false);
+            async c =>
+            {
+                await c.GetReply(cancellationToken).ConfigureAwait(false);
+                Changed(path);
+            }, cancellationToken).ConfigureAwait(false);
     }
 
-    public override Task CreateDirectoryAsync(VfsPath path, CancellationToken cancellationToken) =>
-        UseAsync(path, c => c.CreateDirectory(path.Path, force: true, cancellationToken), cancellationToken);
+    public override Task CreateDirectoryAsync(VfsPath path, CancellationToken cancellationToken)
+    {
+        Changed(path);
+        return UseAsync(path, c => c.CreateDirectory(path.Path, force: true, cancellationToken), cancellationToken);
+    }
 
     public override async Task DeleteAsync(VfsPath path, bool recursive, CancellationToken cancellationToken)
     {
         var entry = await GetEntryAsync(path, cancellationToken).ConfigureAwait(false) ?? throw new FileNotFoundException($"Not found: {path.Path}");
+        Changed(path);
         if (!entry.IsDirectory || entry.IsLink)
         {
             await UseAsync(path, c => c.DeleteFile(path.Path, cancellationToken), cancellationToken).ConfigureAwait(false);
@@ -349,6 +411,8 @@ public sealed class FtpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBas
         {
             throw new CrossDeviceMoveException("Moving between different servers is done by copying.");
         }
+        Changed(source);
+        Changed(destination);
         if (await GetEntryAsync(destination, cancellationToken).ConfigureAwait(false) is { } existing
             && !string.Equals(source.Path, destination.Path, StringComparison.OrdinalIgnoreCase))
         {
@@ -367,6 +431,7 @@ public sealed class FtpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBas
         {
             return;
         }
+        Changed(path);
         try
         {
             await UseAsync(path, c => c.SetModifiedTime(path.Path, time.Kind == DateTimeKind.Utc ? time.ToLocalTime() : time, cancellationToken), cancellationToken).ConfigureAwait(false);

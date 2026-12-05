@@ -82,18 +82,15 @@ public static class TrashFiles
         }
     }
 
-    /// <summary>The size of a file, or of all files below a folder (0 when it cannot be read).</summary>
+    /// <summary>
+    /// The size of a file; 0 for a folder (or when it cannot be read). A folder's size is shown as &lt;DIR&gt; like
+    /// elsewhere: every listing walked every deleted folder for a size nobody used (memory audit, 4 December 2026).
+    /// </summary>
     public static long SizeOf(string path)
     {
         try
         {
-            if (File.Exists(path))
-            {
-                return new FileInfo(path).Length;
-            }
-            return Directory.Exists(path)
-                ? new DirectoryInfo(path).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 }).Sum(f => f.Length)
-                : 0;
+            return File.Exists(path) ? new FileInfo(path).Length : 0;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
