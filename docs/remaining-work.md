@@ -758,7 +758,9 @@ Understanding content:
 - [x] These three tried by the user with a real service: they work (user, 1 December 2026).
 - [ ] Meaning-based search ("rental contracts", "2025 invoices") on top of the program's own file index (summaries or
   a vector index of the contents).
-- [ ] File comments: suggest descript.ion comments for the selected files.
+- [x] File comments: suggest descript.ion comments for the selected files. Done 5 December 2026 (`nc_SuggestComments`,
+  Files > Suggest comments (AI)...: names, sizes, dates, the comments now, the first 4 KB of text files, one picture as
+  a picture; a list to change, the switched-on ones saved, Ctrl+Z puts the earlier comments back).
 
 Tidying up:
 - [x] Folder sizes / duplicate files: point out what is probably build output or cache; deleting stays the user's

@@ -71,6 +71,13 @@ public sealed class DialogService : IDialogService
         return dialog.Result;
     }
 
+    public async Task<IReadOnlyList<(string Name, string Comment)>?> ChooseCommentsAsync(IReadOnlyList<CommentSuggestion> suggestions, NextCommander.Core.Ai.AiAnswer answer)
+    {
+        var dialog = new CommentSuggestionsDialog(suggestions, answer);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result;
+    }
+
     public async Task<bool> ConfirmAsync(string title, string message, string okText = "OK")
     {
         var dialog = new ChoiceDialog<bool>(title, message, [(okText, true), ("Cancel", false)], cancelValue: false);

@@ -37,6 +37,7 @@
         <MenuItem Header="Properties..." InputGesture="Alt+Enter" Command="{Binding RunCommandCommand}" CommandParameter="nc_Properties" />
         <MenuItem Header="Calculate occupied space..." InputGesture="Ctrl+L" Command="{Binding RunCommandCommand}" CommandParameter="nc_GetFileSpace" />
         <MenuItem Header="Edit comment..." InputGesture="Ctrl+Alt+Z" Command="{Binding RunCommandCommand}" CommandParameter="nc_EditComment" />
+        <MenuItem Header="Suggest comments (AI)..." IsVisible="{Binding AiOffered}" Command="{Binding RunCommandCommand}" CommandParameter="nc_SuggestComments" />
         <MenuItem Header="Print" Tag="nc_PrintFile">
           <MenuItem Header="File list..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PrintFileList" />
           <MenuItem Header="Selected files" Command="{Binding RunCommandCommand}" CommandParameter="nc_PrintFile" />

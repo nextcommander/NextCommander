@@ -680,6 +680,39 @@ public sealed class AiTests
         Assert.Equal("synchronize directories", plan.Topic);
     }
 
+    /// <summary>Comments for files (5 December 2026): names, sizes, the comment now and the start of a text go; the answer is checked.</summary>
+    [Fact]
+    public void Comments_are_suggested_from_names_and_the_start_of_texts()
+    {
+        CommentFile[] files =
+        [
+            new("invoice-2026-10.txt", 2048, new DateTime(2026, 11, 2), false, null, "ACME Ltd\nInvoice no. 4711\n\nTotal: 1,200 EUR"),
+            new("7z2602-x64.exe", 1_600_000, new DateTime(2026, 2, 1), false, "7-Zip", null),
+            new("Photos", 0, new DateTime(2026, 1, 1), true, null, null),
+        ];
+        var request = AiTasks.SuggestComments(files, "Turkish");
+        var user = request.User.ReplaceLineEndings("\n");
+        Assert.Contains("1. invoice-2026-10.txt | 2.0 KB | 2026-11-02\n   text begins:\n   | ACME Ltd\n   | Invoice no. 4711\n   | Total: 1,200 EUR\n", user, StringComparison.Ordinal);
+        Assert.Contains("2. 7z2602-x64.exe | ", user, StringComparison.Ordinal);
+        Assert.Contains("   comment now: 7-Zip", user, StringComparison.Ordinal);
+        Assert.Contains("3. Photos/ | folder | 2026-01-01", user, StringComparison.Ordinal);
+        Assert.Contains("Turkish", request.System, StringComparison.Ordinal);
+        Assert.Null(request.Image);
+        var withPicture = AiTasks.SuggestComments([files[0]], "English", [1, 2, 3]);
+        Assert.Equal([1, 2, 3], withPicture.Image);
+        Assert.Contains("The picture is the file's contents.", withPicture.User, StringComparison.Ordinal);
+
+        var comments = AiTasks.ReadComments("""
+            { "comments": [ { "id": 1, "comment": " “ACME invoice for October.” " }, { "id": 1, "comment": "again" },
+              { "id": 2, "comment": "" }, { "id": 9, "comment": "no such file" }, { "id": 3, "comment": "Holiday\nphotos" } ] }
+            """, files.Length);
+        Assert.Equal("ACME invoice for October", comments[0]);
+        Assert.False(comments.ContainsKey(1));
+        Assert.Equal("Holiday photos", comments[2]);
+        Assert.Equal(2, comments.Count);
+        Assert.Throws<AiException>(() => AiTasks.ReadComments("""{ "ids": [] }""", 3));
+    }
+
     /// <summary>The settings search in plain words (5 December 2026): the list numbered, the answer's numbers checked.</summary>
     [Fact]
     public void Settings_are_found_by_what_they_do()

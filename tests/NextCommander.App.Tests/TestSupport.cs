@@ -188,6 +188,18 @@ internal sealed class FakeDialogs : IDialogService
         return Task.FromResult(AiCommandAnswer(command));
     }
 
+    /// <summary>ChooseCommentsAsync: the suggestions shown, and the answer (default: every suggestion as it is).</summary>
+    public List<IReadOnlyList<NextCommander.App.Views.Dialogs.CommentSuggestion>> CommentSuggestions { get; } = [];
+
+    public Func<IReadOnlyList<NextCommander.App.Views.Dialogs.CommentSuggestion>, IReadOnlyList<(string Name, string Comment)>?> CommentAnswer { get; set; } =
+        suggestions => [.. suggestions.Select(s => (s.Name, s.Suggested))];
+
+    public Task<IReadOnlyList<(string Name, string Comment)>?> ChooseCommentsAsync(IReadOnlyList<NextCommander.App.Views.Dialogs.CommentSuggestion> suggestions, NextCommander.Core.Ai.AiAnswer answer)
+    {
+        CommentSuggestions.Add(suggestions);
+        return Task.FromResult(CommentAnswer(suggestions));
+    }
+
     public Task ShowAiAnswerAsync(string title, NextCommander.Core.Ai.AiAnswer answer)
     {
         AiAnswers.Add(answer);
