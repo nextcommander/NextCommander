@@ -9,22 +9,80 @@ public sealed record EncodingChoice(string Name, Encoding Encoding);
 /// <summary>Guesses the encoding of text files from a sample (BOM, UTF-8 validity, UTF-16 zero patterns, legacy code page).</summary>
 public static class EncodingDetector
 {
-    static EncodingDetector()
+    // The legacy code pages first: static fields are set in the order they are written, all before a static constructor's
+    // body ran, and Choices below asks for Ansi (its "ANSI" entry was Latin-1 on a Turkish system while the provider was
+    // registered in the static constructor; 6 December 2026).
+    private static readonly bool s_codePages = RegisterCodePages();
+
+    private static bool RegisterCodePages()
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        return true;
     }
 
     /// <summary>Makes sure the legacy code pages (1254, 866, KOI8-R...) are available.</summary>
-    public static void EnsureCodePages()
+    public static void EnsureCodePages() => _ = s_codePages;
+
+    /// <summary>
+    /// The ANSI code page of old files without a BOM (1254 for Turkish), Latin-1 as fallback: on Windows the system's own
+    /// (its "language for non-Unicode programs"), elsewhere the culture's, by its region when its language gives the
+    /// Western one (<see cref="RegionalCodePage"/>: en_TR reads 1254, not 1252).
+    /// </summary>
+    public static Encoding Ansi => (OperatingSystem.IsWindows() ? SystemAnsi() : null)
+        ?? Get(RegionalCodePage(CultureInfo.CurrentCulture, t => t.ANSICodePage)) ?? Encoding.Latin1;
+
+    /// <summary>The DOS/OEM code page (857 for Turkish), by the region like <see cref="Ansi"/>.</summary>
+    public static Encoding Oem => Get(RegionalCodePage(CultureInfo.CurrentCulture, t => t.OEMCodePage)) ?? Encoding.Latin1;
+
+    private const int WesternAnsi = 1252, WesternOem = 850, UsOem = 437;
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, bool), int> s_regional = new();
+
+    /// <summary>
+    /// The code page of a culture (<paramref name="of"/>: ANSI or OEM). When its language gives the Western one (an
+    /// English or other Western language on a Turkish, Greek, Russian ... region: en_TR on a Mac), the one the languages of
+    /// its region agree on (Turkey: 1254 / 857); the language's own otherwise, or when the region's languages differ.
+    /// </summary>
+    public static int RegionalCodePage(CultureInfo culture, Func<TextInfo, int> of)
     {
-        // The static constructor does the work.
+        var own = of(culture.TextInfo);
+        if (own is not (WesternAnsi or WesternOem or UsOem) || culture.IsNeutralCulture || culture.Name.Length == 0)
+        {
+            return own;
+        }
+        var oem = own != WesternAnsi;
+        return s_regional.GetOrAdd((culture.Name, oem), _ =>
+        {
+            string region;
+            try
+            {
+                region = new RegionInfo(culture.Name).TwoLetterISORegionName;
+            }
+            catch (ArgumentException)
+            {
+                return own;
+            }
+            var pages = CultureInfo.GetCultures(CultureTypes.SpecificCultures)
+                .Where(c => c.Name.EndsWith("-" + region, StringComparison.OrdinalIgnoreCase))
+                .Select(c => of(c.TextInfo))
+                .Where(cp => cp is > 1 and not (WesternAnsi or WesternOem or UsOem))
+                .Distinct().ToList();
+            return pages.Count == 1 && Get(pages[0]) is not null ? pages[0] : own;
+        });
     }
 
-    /// <summary>The ANSI code page of the current culture (1254 for Turkish), Latin-1 as fallback.</summary>
-    public static Encoding Ansi => Get(CultureInfo.CurrentCulture.TextInfo.ANSICodePage) ?? Encoding.Latin1;
-
-    /// <summary>The DOS/OEM code page of the current culture (857 for Turkish).</summary>
-    public static Encoding Oem => Get(CultureInfo.CurrentCulture.TextInfo.OEMCodePage) ?? Encoding.Latin1;
+    /// <summary>Windows' active ANSI code page (null when it is UTF-8 or not known).</summary>
+    private static Encoding? SystemAnsi()
+    {
+        try
+        {
+            return CodePagesEncodingProvider.Instance.GetEncoding(0) is { CodePage: not (65001 or 0) } system ? system : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
 
     public static Encoding Utf8NoBom { get; } = new UTF8Encoding(false);
 
