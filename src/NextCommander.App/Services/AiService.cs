@@ -87,7 +87,39 @@ public sealed class AiService(AppSettings settings, IDialogService dialogs)
     }
 
     /// <summary>The service of the settings turns speech into text (the assistant's microphone is offered).</summary>
-    public bool CanTranscribe => ClientOverride is { } fake ? fake() is IAiTranscriber { CanTranscribe: true } : AiProviders.Of(settings.AiProvider).Speech != AiSpeechMode.None;
+    public bool CanTranscribe => settings.AiSpeechEngine != AiSpeechEngine.Service
+        || (ClientOverride is { } fake ? fake() is IAiTranscriber { CanTranscribe: true } : AiProviders.Of(settings.AiProvider).Speech != AiSpeechMode.None);
+
+    /// <summary>Runs whisper-cli / mlx_whisper (tests give a fake one).</summary>
+    public ProgramRunner? WhisperRunner { get; set; }
+
+    /// <summary>
+    /// The local speech engine of the settings (user's request, 5 December 2026), what it is called and whether the
+    /// recording leaves the computer; null: the AI service writes it down.
+    /// </summary>
+    private (IAiTranscriber Transcriber, string Description, bool Leaves)? LocalTranscriber()
+    {
+        switch (settings.AiSpeechEngine)
+        {
+            case AiSpeechEngine.WhisperCli:
+            case AiSpeechEngine.MlxWhisper:
+                var whisper = new LocalWhisper(settings.AiSpeechEngine, settings.AiWhisperProgram, settings.AiWhisperModel, WhisperRunner);
+                return (whisper, whisper.Description, false);
+            case AiSpeechEngine.LocalServer:
+                var url = settings.AiWhisperUrl.Trim();
+                if (url.Length == 0)
+                {
+                    throw new AiException("The speech server has no address: Configuration > Operation > AI, for example http://localhost:8000/v1.");
+                }
+                var server = new AiProviderInfo(AiProvider.Custom, "speech", "Speech server", url, null, null, AiJsonMode.JsonObject, NeedsKey: false,
+                    Speech: AiSpeechMode.Transcriptions, SpeechModel: "whisper-1");
+                var client = new OpenAiCompatibleClient(server, url, null, string.Empty, Http()) { SpeechModel = settings.AiWhisperServerModel };
+                var local = Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.IsLoopback || uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase));
+                return (client, url, !local);
+            default:
+                return null;
+        }
+    }
 
     /// <summary>
     /// The words of a recording (user's request, 29 November 2026): asks first, as the recording leaves the computer
@@ -97,14 +129,26 @@ public sealed class AiService(AppSettings settings, IDialogService dialogs)
     {
         try
         {
-            var client = await ClientAsync().ConfigureAwait(true);
-            if (client is not IAiTranscriber { CanTranscribe: true } transcriber)
+            IAiTranscriber transcriber;
+            string description;
+            var leaves = true;
+            if (LocalTranscriber() is { } local)
             {
-                throw new AiException($"{AiProviders.Of(settings.AiProvider).Name} does not turn speech into text: choose OpenAI, Gemini, Groq, Mistral or an OpenAI-compatible server in Configuration > Operation > AI.");
+                (transcriber, description, leaves) = local;
+            }
+            else
+            {
+                var client = await ClientAsync().ConfigureAwait(true);
+                if (client is not IAiTranscriber { CanTranscribe: true } own)
+                {
+                    throw new AiException($"{AiProviders.Of(settings.AiProvider).Name} does not turn speech into text: choose OpenAI, Gemini, Groq, Mistral or an OpenAI-compatible server, or a local Whisper (Speech to text) in Configuration > Operation > AI.");
+                }
+                (transcriber, description) = (own, client.Description);
             }
             var seconds = Math.Max(1, (int)Math.Round(length.TotalSeconds));
-            if (settings.AiShowsWhatIsSent && !await dialogs.ConfirmAsync("Speech to text",
-                Core.Localization.Localizer.T($"The recording ({seconds} s) goes to {client.Description} to be written down. Nothing else is sent."), "Send").ConfigureAwait(true))
+            // a local Whisper keeps the recording on this computer: nothing to ask
+            if (leaves && settings.AiShowsWhatIsSent && !await dialogs.ConfirmAsync("Speech to text",
+                Core.Localization.Localizer.T($"The recording ({seconds} s) goes to {description} to be written down. Nothing else is sent."), "Send").ConfigureAwait(true))
             {
                 return null;
             }

@@ -802,7 +802,10 @@ Commands and help:
   chosen service: `audio/transcriptions` (OpenAI, Groq, Mistral, OpenAI-compatible servers) or Gemini's chat with
   `input_audio`; recorded by `Platform/Audio/AudioRecorder` (Windows winmm; Linux pw-record / parecord / arecord; macOS
   sox / ffmpeg); asked before the recording leaves, the words put into the box, not sent.
-- [ ] Voice input with Claude, DeepSeek, xAI, OpenRouter or Ollama chosen (they take no audio): a local Whisper model.
+- [x] Voice input with Claude, DeepSeek, xAI, OpenRouter or Ollama chosen (they take no audio): a local Whisper model.
+  Done 5 December 2026 (Operation/AI, Speech to text: whisper-cli with a ggml model file, mlx_whisper, or an
+  OpenAI-compatible speech server; `Core/Ai/LocalWhisper`; a local engine asks nothing: the recording stays here).
+- [ ] To be tried by the user: a real whisper-cli / mlx_whisper (none was installed here; only a fake program so far).
 - [ ] To be tried by the user: the microphone with a real key on Windows, Linux and macOS (only fakes so far).
 - [x] The assistant tried by the user with a real service: it works (user, 1 December 2026).
 - [x] Local models (user's request, 5 December 2026): LM Studio (`localhost:1234/v1`) and MLX (`mlx_lm.server`,

@@ -114,6 +114,69 @@ public sealed class AiUiTests : IDisposable
         Assert.DoesNotContain("Fake model", window.AiStatusText, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A local Whisper for a service without audio (5 December 2026): the microphone is offered, whisper-cli writes the
+    /// recording down, nothing is asked (it stays on this computer); the settings page shows the engine's rows.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_local_whisper_writes_down_for_a_service_without_audio()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        vm.Settings.AiEnabled = true;
+        vm.ApplyOperationSettings();
+        vm.Ai.ClientOverride = () => new FakeAi("answer") { CanTranscribe = false }; // like Claude
+        Assert.False(vm.Ai.CanTranscribe);
+
+        var model = _fx.L("ggml-tiny.bin");
+        File.WriteAllText(model, "model");
+        vm.Settings.AiSpeechEngine = AiSpeechEngine.WhisperCli;
+        vm.Settings.AiWhisperProgram = "/opt/whisper/whisper-cli";
+        vm.Settings.AiWhisperModel = model;
+        var runs = new List<(string Program, IReadOnlyList<string> Arguments)>();
+        vm.Ai.WhisperRunner = (program, arguments, _) =>
+        {
+            runs.Add((program, arguments));
+            File.WriteAllText(arguments[arguments.ToList().IndexOf("-of") + 1] + ".txt", " Select the pictures\n of last week \n");
+            return Task.FromResult((0, "done"));
+        };
+        Assert.True(vm.Ai.CanTranscribe);
+        Assert.Equal("Select the pictures of last week", await vm.Ai.TranscribeAsync([1, 2, 3], TimeSpan.FromSeconds(2), "tr"));
+        var run = runs.Single();
+        Assert.Equal("/opt/whisper/whisper-cli", run.Program);
+        Assert.Equal(["-m", model], run.Arguments.Take(2));
+        Assert.Equal(["-l", "tr"], run.Arguments.TakeLast(2));
+        Assert.Empty(_fx.Dialogs.ConfirmMessages); // nothing leaves the computer: nothing asked
+
+        // no model file: what to do
+        vm.Settings.AiWhisperModel = string.Empty;
+        Assert.Null(await vm.Ai.TranscribeAsync([1], TimeSpan.FromSeconds(1), null));
+        Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("needs a model file", StringComparison.Ordinal));
+
+        // a speech server elsewhere is asked first
+        vm.Settings.AiSpeechEngine = AiSpeechEngine.LocalServer;
+        vm.Settings.AiWhisperUrl = "http://192.0.2.10:8000/v1";
+        _fx.Dialogs.ConfirmAnswer = false;
+        Assert.Null(await vm.Ai.TranscribeAsync([1], TimeSpan.FromSeconds(1), null));
+        Assert.Contains("http://192.0.2.10:8000/v1", _fx.Dialogs.ConfirmMessages.Single(), StringComparison.Ordinal);
+
+        // the settings page: the rows follow the engine
+        var settings = new NextCommander.Core.Config.AppSettings { AiEnabled = true, AiSpeechEngine = AiSpeechEngine.MlxWhisper };
+        var window = _fx.Track(new Views.Dialogs.SettingsWindow(settings, () => { }, []));
+        window.Show();
+        await SettleAsync(3);
+        window.Search("Speech to text");
+        await SettleAsync(2);
+        TextBox Box(string name) => window.GetLogicalDescendants().OfType<TextBox>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == name);
+        Assert.True(Box("Whisper model").IsEffectivelyVisible);
+        Assert.Equal(LocalWhisper.DefaultMlxModel, Box("Whisper model").PlaceholderText);
+        Assert.False(Box("Speech server").IsEffectivelyVisible);
+        var combo = window.GetLogicalDescendants().OfType<ComboBox>().Single(c => Avalonia.Automation.AutomationProperties.GetName(c) == "Speech to text");
+        combo.SelectedIndex = 3;
+        await SettleAsync(2);
+        Assert.True(Box("Speech server").IsEffectivelyVisible);
+        Assert.False(Box("Whisper model").IsEffectivelyVisible);
+    }
+
     /// <summary>The window of what is sent can be turned off (user's request, 5 December 2026); on by default.</summary>
     [AvaloniaFact]
     public async Task What_is_sent_is_shown_first_unless_turned_off()

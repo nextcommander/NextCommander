@@ -47,6 +47,7 @@ public sealed partial class SettingsView
             "The assistant's conversations are kept on this computer (assistant/history.json in the settings folder) and shown by its History button.",
             s => s.AiAssistantKeepsHistory, (s, v) => s.AiAssistantKeepsHistory = v, indent: true);
         yield return ServiceItem(page);
+        yield return SpeechItem(page);
         yield return new SettingItem(page, "Test", "Test the service",
             "Sends one short fixed question (no file names, no logs) and shows the answer and what it used.", (s, _) =>
             {
@@ -258,5 +259,105 @@ public sealed partial class SettingsView
             to.AiServiceUrls = new Dictionary<string, string>(from.AiServiceUrls, StringComparer.OrdinalIgnoreCase);
             to.AiServiceModels = new Dictionary<string, string>(from.AiServiceModels, StringComparer.OrdinalIgnoreCase);
             to.AiApiKeyChanges = new Dictionary<string, string>(from.AiApiKeyChanges, StringComparer.OrdinalIgnoreCase);
+        });
+
+    /// <summary>
+    /// What writes down the assistant's recordings (user's request, 5 December 2026): the service, whisper-cli,
+    /// mlx_whisper or a speech server; the rows follow the choice.
+    /// </summary>
+    private static SettingItem SpeechItem(string page) => new(page, "Speech to text", "Speech to text",
+        "What writes down what is said into the assistant's microphone. Claude, DeepSeek, xAI, OpenRouter and Ollama take no audio: a Whisper on this computer does it for them, and the recording stays here.",
+        (s, changed) =>
+        {
+            (string Text, AiSpeechEngine Value)[] engines =
+            [
+                ("The AI service", AiSpeechEngine.Service), ("whisper-cli (whisper.cpp) on this computer", AiSpeechEngine.WhisperCli),
+                ("mlx_whisper on this computer (Apple silicon)", AiSpeechEngine.MlxWhisper), ("A speech server (OpenAI-compatible)", AiSpeechEngine.LocalServer),
+            ];
+            var combo = new ComboBox { ItemsSource = engines.Select(e => e.Text).ToList(), MinWidth = 300 };
+            Avalonia.Automation.AutomationProperties.SetName(combo, "Speech to text");
+            var program = new TextBox { MinWidth = 300, MaxWidth = 420, Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(program, "Program");
+            var model = new TextBox { MinWidth = 300, MaxWidth = 420, Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(model, "Whisper model");
+            var address = new TextBox { MinWidth = 300, MaxWidth = 420, PlaceholderText = "http://localhost:8000/v1", Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(address, "Speech server");
+            var serverModel = new TextBox { MinWidth = 300, MaxWidth = 420, PlaceholderText = "whisper-1", Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(serverModel, "Server model");
+            var hint = new TextBlock { FontSize = 12, Opacity = 0.65, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 520 };
+
+            static Control Row(string label, Control control)
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row.Children.Add(new TextBlock { Text = label, Width = 90, VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(control);
+                return row;
+            }
+            var programRow = Row("Program", program);
+            var modelRow = Row("Model", model);
+            var addressRow = Row("Address", address);
+            var serverModelRow = Row("Model", serverModel);
+            var loading = false;
+
+            void Show()
+            {
+                loading = true;
+                var engine = s.AiSpeechEngine;
+                combo.SelectedIndex = Math.Max(0, Array.FindIndex(engines, e => e.Value == engine));
+                var local = engine is AiSpeechEngine.WhisperCli or AiSpeechEngine.MlxWhisper;
+                programRow.IsVisible = modelRow.IsVisible = local;
+                addressRow.IsVisible = serverModelRow.IsVisible = engine == AiSpeechEngine.LocalServer;
+                program.Text = s.AiWhisperProgram;
+                program.PlaceholderText = local
+                    ? LocalWhisper.FindProgram(engine, null) ?? Core.Localization.Localizer.T("Not found: install it or type its path")
+                    : null;
+                model.Text = s.AiWhisperModel;
+                model.PlaceholderText = engine == AiSpeechEngine.MlxWhisper ? LocalWhisper.DefaultMlxModel : "/path/to/ggml-large-v3-turbo.bin";
+                address.Text = s.AiWhisperUrl;
+                serverModel.Text = s.AiWhisperServerModel;
+                hint.IsVisible = engine != AiSpeechEngine.Service;
+                hint.Text = Core.Localization.Localizer.T(engine switch
+                {
+                    AiSpeechEngine.WhisperCli => "brew install whisper-cpp (or a build of whisper.cpp); the model is a ggml-*.bin file from huggingface.co/ggerganov/whisper.cpp.",
+                    AiSpeechEngine.MlxWhisper => "pip install mlx-whisper (it needs ffmpeg); the model is downloaded at the first use.",
+                    _ => "faster-whisper-server, LocalAI, Speaches or whisper.cpp's server: the address of its OpenAI-compatible API. On this computer the recording stays here.",
+                });
+                loading = false;
+            }
+            combo.SelectionChanged += (_, _) =>
+            {
+                if (loading || combo.SelectedIndex < 0)
+                {
+                    return;
+                }
+                s.AiSpeechEngine = engines[combo.SelectedIndex].Value;
+                Show();
+                changed();
+            };
+            void Typed(TextBox box, Func<string> get, Action<string> set) => box.TextChanged += (_, _) =>
+            {
+                // TextChanged may come after Show() filled the box: only a change of what is set
+                if (!loading && !string.Equals(box.Text?.Trim() ?? string.Empty, get(), StringComparison.Ordinal))
+                {
+                    set(box.Text?.Trim() ?? string.Empty);
+                    changed();
+                }
+            };
+            Typed(program, () => s.AiWhisperProgram, v => s.AiWhisperProgram = v);
+            Typed(model, () => s.AiWhisperModel, v => s.AiWhisperModel = v);
+            Typed(address, () => s.AiWhisperUrl, v => s.AiWhisperUrl = v);
+            Typed(serverModel, () => s.AiWhisperServerModel, v => s.AiWhisperServerModel = v);
+            Show();
+            var panel = new StackPanel { Spacing = 8 };
+            panel.Children.AddRange([combo, programRow, modelRow, addressRow, serverModelRow, hint]);
+            return panel;
+        },
+        (from, to) =>
+        {
+            to.AiSpeechEngine = from.AiSpeechEngine;
+            to.AiWhisperProgram = from.AiWhisperProgram;
+            to.AiWhisperModel = from.AiWhisperModel;
+            to.AiWhisperUrl = from.AiWhisperUrl;
+            to.AiWhisperServerModel = from.AiWhisperServerModel;
         });
 }
