@@ -336,11 +336,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// A panel's folder at the start: the one it was closed in, or when that is gone (no message) the nearest folder above
+    /// it, the system drive when its drive is gone (<see cref="StartFolder"/>); the home folder when nothing opens.
+    /// </summary>
     private async Task OpenInitialAsync(PanelViewModel panel, string? saved)
     {
-        if (saved is not null && VfsPath.TryParse(saved, out var path) && await panel.NavigateAsync(path!))
+        if (saved is not null && VfsPath.TryParse(saved, out var path) && path is not null)
         {
-            return;
+            // off the UI thread: a network drive that does not answer can take a while to say it is not there
+            var start = await Task.Run(() => StartFolder.For(path));
+            if (await panel.NavigateAsync(start))
+            {
+                return;
+            }
         }
         await panel.NavigateAsync(VfsPath.Local(_platform.HomeDirectory));
     }
