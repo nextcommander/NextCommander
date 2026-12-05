@@ -114,6 +114,37 @@ public sealed class AiUiTests : IDisposable
         Assert.DoesNotContain("Fake model", window.AiStatusText, StringComparison.Ordinal);
     }
 
+    /// <summary>The window of what is sent can be turned off (user's request, 5 December 2026); on by default.</summary>
+    [AvaloniaFact]
+    public async Task What_is_sent_is_shown_first_unless_turned_off()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        Assert.True(new NextCommander.Core.Config.AppSettings().AiShowsWhatIsSent);
+        vm.Settings.AiEnabled = true;
+        var ai = new FakeAi("answer");
+        vm.Ai.ClientOverride = () => ai;
+        var wav = new byte[] { 1, 2, 3 };
+
+        // on: the text and the recording are shown first; cancelled, nothing leaves
+        _fx.Dialogs.AiSendAnswer = false;
+        _fx.Dialogs.ConfirmAnswer = false;
+        Assert.Null(await vm.Ai.AskAsync(new AiRequest("system", "the question")));
+        Assert.Null(await vm.Ai.TranscribeAsync(wav, TimeSpan.FromSeconds(3), null));
+        Assert.Equal(["the question"], _fx.Dialogs.AiSent);
+        Assert.Single(_fx.Dialogs.ConfirmMessages);
+        Assert.Empty(ai.Asked);
+        Assert.Empty(ai.Heard);
+
+        // off: sent at once, nothing shown
+        vm.Settings.AiShowsWhatIsSent = false;
+        Assert.Equal("answer", (await vm.Ai.AskAsync(new AiRequest("system", "another question")))?.Text);
+        Assert.Equal("spoken words", await vm.Ai.TranscribeAsync(wav, TimeSpan.FromSeconds(3), null));
+        Assert.Single(_fx.Dialogs.AiSent);
+        Assert.Single(_fx.Dialogs.ConfirmMessages);
+        Assert.Single(ai.Asked);
+        Assert.Single(ai.Heard);
+    }
+
     [AvaloniaFact]
     public async Task A_connection_error_offers_Explain_while_the_AI_is_on()
     {

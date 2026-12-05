@@ -103,7 +103,7 @@ public sealed class AiService(AppSettings settings, IDialogService dialogs)
                 throw new AiException($"{AiProviders.Of(settings.AiProvider).Name} does not turn speech into text: choose OpenAI, Gemini, Groq, Mistral or an OpenAI-compatible server in Configuration > Operation > AI.");
             }
             var seconds = Math.Max(1, (int)Math.Round(length.TotalSeconds));
-            if (!await dialogs.ConfirmAsync("Speech to text",
+            if (settings.AiShowsWhatIsSent && !await dialogs.ConfirmAsync("Speech to text",
                 Core.Localization.Localizer.T($"The recording ({seconds} s) goes to {client.Description} to be written down. Nothing else is sent."), "Send").ConfigureAwait(true))
             {
                 return null;
@@ -122,15 +122,15 @@ public sealed class AiService(AppSettings settings, IDialogService dialogs)
         await (await ClientAsync(working).ConfigureAwait(true)).ListModelsAsync(CancellationToken.None).ConfigureAwait(true);
 
     /// <summary>
-    /// Shows what leaves the computer, sends it when the user agrees and returns the answer; null when cancelled or
-    /// failed (the failure is shown).
+    /// Shows what leaves the computer (unless <see cref="AppSettings.AiShowsWhatIsSent"/> is off), sends it when the user
+    /// agrees and returns the answer; null when cancelled or failed (the failure is shown).
     /// </summary>
     public async Task<AiAnswer?> AskAsync(AiRequest request, CancellationToken cancellationToken = default)
     {
         try
         {
             var client = await ClientAsync().ConfigureAwait(true);
-            if (!await dialogs.ConfirmAiSendAsync(client.Description, request.User).ConfigureAwait(true))
+            if (settings.AiShowsWhatIsSent && !await dialogs.ConfirmAiSendAsync(client.Description, request.User).ConfigureAwait(true))
             {
                 return null;
             }

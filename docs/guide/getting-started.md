@@ -312,6 +312,10 @@ this computer through Ollama, or any other OpenAI-compatible server (Configurati
 service keeps its own API key in the password store (*Get a key...* opens the page where it is made); *Get the
 models* lists the service's models, or type a model's name.
 
+Before every request, the text that leaves the computer (for speech, the recording's length) is shown, to send or to
+cancel. *Show what is sent before every request* (Configuration > Operation > AI) turns that window off: requests are
+then sent at once.
+
 - Its panel at the right opens with the **toolbar's assistant button**, **Ctrl+Shift+I** (*Commands > Assistant (AI)*)
   or **Ctrl+K** (which puts the cursor in its box). Requests are typed in the box at the bottom of the panel (the
   command line stays a command line): Enter sends, Shift+Enter starts a new line, ↑ in an empty box brings the last

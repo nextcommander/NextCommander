@@ -27,8 +27,12 @@ public sealed partial class SettingsView
     {
         const string page = AiPage;
         yield return Bool(page, "AI", "Offer the AI features",
-            "A rename rule described in words (Multi-Rename) and \"Explain\" in a connection's error. Off: nothing is ever sent. Before every request the text that leaves the computer is shown, to send or to cancel.",
+            "A rename rule described in words (Multi-Rename) and \"Explain\" in a connection's error. Off: nothing is ever sent.",
             s => s.AiEnabled, (s, v) => s.AiEnabled = v);
+        // user's request, 5 December 2026: the window of what is sent can be turned off
+        yield return Bool(page, "AI", "Show what is sent before every request",
+            "The text that leaves the computer (for speech, the recording's length) is shown first, to send or to cancel. Off: requests are sent at once.",
+            s => s.AiShowsWhatIsSent, (s, v) => s.AiShowsWhatIsSent = v, indent: true);
         // the assistant under the AI features: disabled while they are off (user's request, 29 November 2026)
         yield return Bool(page, "AI", "Offer the assistant",
             "A panel at the right (Ctrl+Shift+I, Ctrl+K, its toolbar button) that does what you ask in words; it shows every change in a card first and can undo it.",
