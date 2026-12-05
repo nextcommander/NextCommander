@@ -680,6 +680,30 @@ public sealed class AiTests
         Assert.Equal("synchronize directories", plan.Topic);
     }
 
+    /// <summary>A theme from a description (5 December 2026): the keys go; unknown keys and bad colors are dropped.</summary>
+    [Fact]
+    public void A_theme_is_made_from_a_description()
+    {
+        (string, string)[] keys = [("Accent", "Accent color"), ("Window.Background", "Window background"), ("FileList.Text", "File names")];
+        var request = AiTasks.DescribeTheme(" navy, high-contrast dark theme ", keys, "Turkish");
+        var user = request.User.ReplaceLineEndings("\n");
+        Assert.StartsWith("Description: navy, high-contrast dark theme\nKeys (key: what it colors):\nAccent: Accent color\n", user, StringComparison.Ordinal);
+        Assert.Contains("Turkish", request.System, StringComparison.Ordinal);
+
+        var theme = AiTasks.ReadTheme("""
+            { "name": " Gece ", "dark": true, "reply": "Navy.",
+              "colors": [ { "key": "accent", "color": "#4da3ff" }, { "key": "Window.Background", "color": "navy" },
+                          { "key": "Nope", "color": "#000000" }, { "key": "FileList.Text", "color": "#CCE8EEF8" } ] }
+            """, [.. keys.Select(k => k.Item1)]);
+        Assert.Equal("Gece", theme.Name);
+        Assert.True(theme.Dark);
+        Assert.Equal("Navy.", theme.Reply);
+        Assert.Equal(2, theme.Colors.Count);
+        Assert.Equal("#4DA3FF", theme.Colors["Accent"]); // the key's own spelling
+        Assert.Equal("#CCE8EEF8", theme.Colors["FileList.Text"]);
+        Assert.Throws<AiException>(() => AiTasks.ReadTheme("""{ "name": "x", "dark": false, "colors": [ { "key": "Nope", "color": "#000000" } ] }""", ["Accent"]));
+    }
+
     /// <summary>Organizing a folder (5 December 2026): the files go with their kinds; the folders of the answer are checked.</summary>
     [Fact]
     public void A_folder_is_organized_into_checked_subfolders()
