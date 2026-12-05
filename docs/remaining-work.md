@@ -808,7 +808,10 @@ Commands and help:
 - [x] Local models (user's request, 5 December 2026): LM Studio (`localhost:1234/v1`) and MLX (`mlx_lm.server`,
   `localhost:8080/v1`) as services without a key; tried by the user on a Mac with Qwen (5 December 2026): both work
   (MLX after it got `json_schema` instead of `json_object`, which mlx_lm.server refuses).
-- [ ] Theme editor: a theme from a description ("navy, high-contrast dark theme"); the readability checks are there.
+- [x] Theme editor: a theme from a description ("navy, high-contrast dark theme"); the readability checks are there.
+  Done 5 December 2026 (`ThemeEditorDialog.Ai.cs`: the box at the top of the side panel, `AiTasks.DescribeTheme` with
+  the theme keys and what they color; the colors that fail a check moved toward white or black until they pass; Undo
+  takes the colors from before; nothing saved until Save).
 
 Design rules (to keep with the project's rules):
 - Off by default; before file contents leave the computer, show what is sent; files of remote connections and chosen

@@ -2876,6 +2876,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Views.Dialogs.SettingsView.ListAiModels = Ai.ListModelsAsync;
         Views.Dialogs.SettingsView.TestAi = Ai.TestAsync;
         Views.Dialogs.SettingsView.AskAiForSettings = AiOffered ? FindSettingsWithAiAsync : null;
+        Views.Dialogs.ThemeEditorDialog.AskAi = AiOffered ? ThemeFromDescriptionAsync : null;
         await _dialogs.ShowSettingsAsync(_settings, ApplySettings, extras, search);
         // OK / Apply have applied the changes already (the view's Apply calls ApplySettings); applying everything again
         // here kept the closed page on the screen for a while (the user's report, 24 November 2026). The settings are

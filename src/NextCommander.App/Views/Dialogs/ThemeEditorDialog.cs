@@ -24,7 +24,7 @@ namespace NextCommander.App.Views.Dialogs;
 /// </list>
 /// Saved into the themes folder of the settings; a shipped theme is saved as a copy there.
 /// </summary>
-public sealed class ThemeEditorDialog : Window
+public sealed partial class ThemeEditorDialog : Window
 {
     /// <summary>The groups of the list: the first part of the keys and its title.</summary>
     private static readonly (string Prefix, string Title)[] s_groups =
@@ -153,6 +153,7 @@ public sealed class ThemeEditorDialog : Window
             SideTitle("Accent", top: 22), SideText("One click sets the accent color."), _accents,
             SideTitle("Readability", top: 22), _stats,
         ]);
+        AddAiSection(side);
         var sideBorder = new Border { Child = new ScrollViewer { Content = side }, Width = 340, BorderThickness = new Thickness(1, 0, 0, 0) };
         sideBorder[!Border.BorderBrushProperty] = new DynamicResourceExtension("SystemControlForegroundBaseLowBrush");
         sideBorder[!Border.BackgroundProperty] = new DynamicResourceExtension("FmPanelHeaderBrush");
