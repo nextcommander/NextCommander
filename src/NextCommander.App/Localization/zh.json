@@ -228,6 +228,7 @@
   "Command.nc_DeleteMacro": "删除已录制的宏（参数：其命令 uc_...）",
   "Command.nc_EditTags": "编辑标签及其颜色",
   "Command.nc_EditWorkspaces": "编辑已保存的工作区",
+  "Command.nc_Eject": "推出光标处或面板所在的外置磁盘或磁盘映像",
   "Command.nc_PluginsMenu": "插件菜单：插件的位置（rclone 远程 ...）",
   "Command.nc_SwitchWorkspaceTab": "窗口的下一页：文件、选项、最大化的终端",
   "Command.nc_OpenDirInNewTabOther": "在另一面板的新标签中打开光标处的文件夹",
@@ -649,6 +650,7 @@
   "FilePanelView.CutClipboard": "剪切（剪贴板）",
   "FilePanelView.Date": "日期",
   "FilePanelView.DeleteTheFiles": "删除文件...",
+  "FilePanelView.EjectName": "推出“{0}”",
   "FilePanelView.EmptyThePool": "清空选择池...",
   "FilePanelView.EnterOKEscRemoveFilter": "Enter 确定  Esc 移除筛选",
   "FilePanelView.FavoritesRecentAndFrequentFolders": "收藏夹、最近和常用文件夹",
@@ -3156,6 +3158,7 @@
   "Menu.nc_CopyShareLink": "复制共享链接...",
   "Menu.nc_EditTags": "编辑标签...",
   "Menu.nc_EditWorkspaces": "编辑工作区...",
+  "Menu.nc_Eject": "推出",
   "Menu.nc_FocusOtherPane": "此侧的另一个面板",
   "Menu.nc_FourPanels": "四个面板",
   "Menu.nc_GroupByNone": "不分组",
@@ -4165,6 +4168,7 @@
   "MainWindow.EmptyThePoolShownThe": "清空当前选择池（文件保留）",
   "MainWindow.Disagree": "不同意",
   "MainWindow.DiskImagePassword": "磁盘映像密码",
+  "MainWindow.EjectingFromHereIsFor": "从这里推出仅适用于 macOS；在 Windows 上请使用驱动器自身的菜单。",
   "MainWindow.Explain": "解释",
   "MainWindow.Explanation": "解释",
   "MainWindow.FileNameColon": "文件名：",
@@ -4395,6 +4399,7 @@
   "MainWindow.PutOnTheCommandLine": "放到命令行",
   "MainWindow.RemoveItemsFromThePool": "从选择池 {1} 移除 {0} 项",
   "MainWindow.PutTheCursorOnAn": "请将光标置于应用程序、安装包或 .dmg 磁盘映像上，或打开已装载的磁盘映像。",
+  "MainWindow.PutTheCursorOnAnExternalDisk": "将光标放在外置磁盘或已装载的磁盘映像上，或打开其中一个。",
   "MainWindow.RenameReplaceSpacesWithDashes": "重命名：把空格替换为短横线",
   "MainWindow.RenamedItems": "已重命名 {0} 项",
   "MainWindow.RulesHaveDoneNothing": "规则尚未执行任何操作。",
@@ -4937,5 +4942,6 @@
   "InstallAppWindow.MoveTheDiskImageTo": "将磁盘映像移到废纸篓",
   "InstallAppWindow.OnlyAfterAnAppWas": "仅在从中安装了应用程序之后。",
   "InstallAppWindow.OpenInstaller": "打开安装程序",
-  "InstallAppWindow.ShowInFolder": "在文件夹中显示"
+  "InstallAppWindow.ShowInFolder": "在文件夹中显示",
+  "MacVolumes.CouldNotBeEjected": "无法推出 {0}：{1}"
 }

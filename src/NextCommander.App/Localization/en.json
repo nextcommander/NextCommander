@@ -228,6 +228,7 @@
   "Command.nc_DeleteMacro": "Delete a recorded macro (parameter: its command, uc_...)",
   "Command.nc_EditTags": "Edit the tags and their colors",
   "Command.nc_EditWorkspaces": "Edit saved workspaces",
+  "Command.nc_Eject": "Eject the external disk or disk image under the cursor or of the panel",
   "Command.nc_PluginsMenu": "Plugins menu: the places of the plugins (rclone remotes ...)",
   "Command.nc_SwitchWorkspaceTab": "Next page of the window: files, options, maximized terminal",
   "Command.nc_OpenDirInNewTabOther": "Open folder under cursor in new tab in the other panel",
@@ -649,6 +650,7 @@
   "FilePanelView.CutClipboard": "Cut (clipboard)",
   "FilePanelView.Date": "Date",
   "FilePanelView.DeleteTheFiles": "Delete the files...",
+  "FilePanelView.EjectName": "Eject “{0}”",
   "FilePanelView.EmptyThePool": "Empty the pool...",
   "FilePanelView.EnterOKEscRemoveFilter": "Enter OK  Esc remove filter",
   "FilePanelView.FavoritesRecentAndFrequentFolders": "Favorites, recent and frequent folders",
@@ -3156,6 +3158,7 @@
   "Menu.nc_CopyShareLink": "Copy share link...",
   "Menu.nc_EditTags": "Edit tags...",
   "Menu.nc_EditWorkspaces": "Edit workspaces...",
+  "Menu.nc_Eject": "Eject",
   "Menu.nc_FocusOtherPane": "Other panel of this side",
   "Menu.nc_FourPanels": "Four panels",
   "Menu.nc_GroupByNone": "No groups",
@@ -4165,6 +4168,7 @@
   "MainWindow.EmptyThePoolShownThe": "Empty the pool shown (the files stay)",
   "MainWindow.Disagree": "Disagree",
   "MainWindow.DiskImagePassword": "Disk image password",
+  "MainWindow.EjectingFromHereIsFor": "Ejecting from here is for macOS; on Windows use the drive's own menu.",
   "MainWindow.Explain": "Explain",
   "MainWindow.Explanation": "Explanation",
   "MainWindow.FileNameColon": "File name:",
@@ -4395,6 +4399,7 @@
   "MainWindow.PutOnTheCommandLine": "Put on the command line",
   "MainWindow.RemoveItemsFromThePool": "Remove {0} items from the pool {1}",
   "MainWindow.PutTheCursorOnAn": "Put the cursor on an app, an installer package or a .dmg disk image, or open a mounted disk image.",
+  "MainWindow.PutTheCursorOnAnExternalDisk": "Put the cursor on an external disk or a mounted disk image, or open one.",
   "MainWindow.RenameReplaceSpacesWithDashes": "Rename: replace spaces with dashes",
   "MainWindow.RenamedItems": "Renamed {0} items",
   "MainWindow.RulesHaveDoneNothing": "The rules have done nothing yet.",
@@ -4937,5 +4942,6 @@
   "InstallAppWindow.MoveTheDiskImageTo": "Move the disk image to the trash",
   "InstallAppWindow.OnlyAfterAnAppWas": "Only after an app was installed from it.",
   "InstallAppWindow.OpenInstaller": "Open installer",
-  "InstallAppWindow.ShowInFolder": "Show in folder"
+  "InstallAppWindow.ShowInFolder": "Show in folder",
+  "MacVolumes.CouldNotBeEjected": "{0} could not be ejected: {1}"
 }

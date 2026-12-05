@@ -1459,6 +1459,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_TestArchive", "Test selected archives (Alt+Shift+F9)", _ => TestArchivesAsync());
         c.Register("nc_MountImage", "Mount the disc image under the cursor and open its drive", _ => MountImageAsync());
         c.Register("nc_UnmountImage", "Unmount the disc image under the cursor", _ => UnmountImageAsync());
+        c.Register("nc_Eject", "Eject the external disk or disk image under the cursor or of the panel", _ => EjectAsync());
         c.Register("nc_InstallApp", "Install the app of the disk image under the cursor or of the mounted image (macOS)", _ => InstallAppAsync());
         c.Register("nc_OpenArchive", "Open file under cursor as archive (Ctrl+PgDn)", _ => ActivePanel.OpenAsArchiveAsync());
         c.Register("nc_SearchFor", "Find files (Alt+F7)", _ => FindFilesAsync(null, autoStart: false));

@@ -42,6 +42,8 @@ public partial class FilePanelView : UserControl
         ("Unmount disc image", null, "nc_UnmountImage"),
         // macOS: on a .dmg, an app or an installer package
         ("Install...", null, "nc_InstallApp"),
+        // macOS: on an external disk or a mounted disk image (the volume under the cursor or the panel's)
+        ("Eject", null, "nc_Eject"),
         ("-", null, string.Empty),
         ("Copy full path", "Ctrl+Shift+C", "nc_CopyFullNamesToClip"),
         // shown only where links can be made (S3, Azure, cloud drives)
@@ -79,6 +81,20 @@ public partial class FilePanelView : UserControl
     private bool CursorIsInstallable() =>
         OperatingSystem.IsMacOS() && _vm?.CursorItem?.Entry is { Path.IsLocal: true } entry
         && (Platform.DiskImages.IsAppleImage(entry.Name) || Platform.MacApplications.IsBundle(entry.Path.Path) || Platform.MacAppInstaller.IsPackage(entry.Name));
+
+    /// <summary>macOS: the volume nc_Eject would eject from this panel (the cursor's volume folder, else the panel's), or null.</summary>
+    private string? VolumeHere()
+    {
+        if (!OperatingSystem.IsMacOS() || _vm is null)
+        {
+            return null;
+        }
+        if (_vm.CursorItem?.Entry is { IsDirectory: true, Path.IsLocal: true } folder && Platform.MacOS.MacVolumes.CanEject(folder.Path.Path))
+        {
+            return folder.Path.Path.TrimEnd('/');
+        }
+        return _vm.CurrentPath is { IsLocal: true } here ? Platform.MacOS.MacVolumes.VolumeOf(here.Path) : null;
+    }
 
     private PanelViewModel? _vm;
 
@@ -346,6 +362,7 @@ public partial class FilePanelView : UserControl
         var image = CursorIsMountableImage();
         var shares = CanShareHere();
         var installable = CursorIsInstallable();
+        var volume = VolumeHere();
         AddPluginActions(menu);
         foreach (var control in menu.Items.OfType<Control>())
         {
@@ -368,6 +385,14 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_InstallApp")
             {
                 control.IsVisible = installable;
+            }
+            else if (control.Tag is "nc_Eject")
+            {
+                control.IsVisible = volume is not null;
+                if (volume is not null && control is MenuItem eject)
+                {
+                    eject.Header = $"Eject “{Path.GetFileName(volume)}”"; // the volume's name: it may not be the folder shown
+                }
             }
             else if (IsImageOnly(control.Tag))
             {
@@ -892,6 +917,12 @@ public partial class FilePanelView : UserControl
         if (drive.Kind == Platform.DriveKind.Trash)
         {
             Add("Empty the trash...", "nc_EmptyTrash", () => _ = RunAsync("nc_EmptyTrash"));
+        }
+        // macOS: an external disk, a card, a disk image or a network share is ejected from its drive's menu
+        if (OperatingSystem.IsMacOS() && drive.RootPath.Length > 0 && Platform.MacOS.MacVolumes.CanEject(drive.RootPath)
+            && TopLevel.GetTopLevel(this)?.DataContext is ViewModels.MainWindowViewModel ejectVm)
+        {
+            Add($"Eject “{drive.Name}”", "nc_Eject", () => _ = ejectVm.EjectAsync(drive.RootPath.TrimEnd('/')));
         }
         void SetIcons()
         {

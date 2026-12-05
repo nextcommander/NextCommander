@@ -228,6 +228,7 @@
   "Command.nc_DeleteMacro": "Kaydedilen bir makroyu sil (parametre: komutu, uc_...)",
   "Command.nc_EditTags": "Etiketleri ve renklerini düzenle",
   "Command.nc_EditWorkspaces": "Kayıtlı çalışma alanlarını düzenle",
+  "Command.nc_Eject": "İmleçteki ya da paneldeki harici diski veya disk kalıbını çıkar",
   "Command.nc_PluginsMenu": "Eklentiler menüsü: eklentilerin konumları (rclone uzak bağlantıları ...)",
   "Command.nc_SwitchWorkspaceTab": "Pencerenin sonraki sayfası: dosyalar, seçenekler, büyütülmüş terminal",
   "Command.nc_OpenDirInNewTabOther": "İmleçteki klasörü diğer panelde yeni sekmede aç",
@@ -649,6 +650,7 @@
   "FilePanelView.CutClipboard": "Kes (pano)",
   "FilePanelView.Date": "Tarih",
   "FilePanelView.DeleteTheFiles": "Dosyaları sil...",
+  "FilePanelView.EjectName": "“{0}” diskini çıkar",
   "FilePanelView.EmptyThePool": "Havuzu boşalt...",
   "FilePanelView.EnterOKEscRemoveFilter": "Enter tamam  Esc filtreyi kaldır",
   "FilePanelView.FavoritesRecentAndFrequentFolders": "Favoriler, son ve sık kullanılan klasörler",
@@ -3156,6 +3158,7 @@
   "Menu.nc_CopyShareLink": "Paylaşım bağlantısını kopyala...",
   "Menu.nc_EditTags": "Etiketleri düzenle...",
   "Menu.nc_EditWorkspaces": "Çalışma alanlarını düzenle...",
+  "Menu.nc_Eject": "Çıkar",
   "Menu.nc_FocusOtherPane": "Bu taraftaki diğer panel",
   "Menu.nc_FourPanels": "Dört panel",
   "Menu.nc_GroupByNone": "Gruplama yok",
@@ -4165,6 +4168,7 @@
   "MainWindow.EmptyThePoolShownThe": "Gösterilen havuzu boşalt (dosyalar kalır)",
   "MainWindow.Disagree": "Kabul etme",
   "MainWindow.DiskImagePassword": "Disk kalıbı parolası",
+  "MainWindow.EjectingFromHereIsFor": "Buradan çıkarma macOS içindir; Windows'ta sürücünün kendi menüsünü kullanın.",
   "MainWindow.Explain": "Açıkla",
   "MainWindow.Explanation": "Açıklama",
   "MainWindow.FileNameColon": "Dosya adı:",
@@ -4395,6 +4399,7 @@
   "MainWindow.PutOnTheCommandLine": "Komut satırına koy",
   "MainWindow.RemoveItemsFromThePool": "{1} havuzundan {0} öğe çıkar",
   "MainWindow.PutTheCursorOnAn": "İmleci bir uygulamaya, bir yükleyici paketine ya da bir .dmg disk kalıbına getirin veya bağlı bir disk kalıbını açın.",
+  "MainWindow.PutTheCursorOnAnExternalDisk": "İmleci harici bir diskin ya da bağlı bir disk kalıbının üzerine getirin veya birini açın.",
   "MainWindow.RenameReplaceSpacesWithDashes": "Yeniden adlandır: boşlukları tire yap",
   "MainWindow.RenamedItems": "{0} öğe yeniden adlandırıldı",
   "MainWindow.RulesHaveDoneNothing": "Kurallar henüz bir şey yapmadı.",
@@ -4937,5 +4942,6 @@
   "InstallAppWindow.MoveTheDiskImageTo": "Disk kalıbını çöp kutusuna taşı",
   "InstallAppWindow.OnlyAfterAnAppWas": "Yalnızca ondan bir uygulama yüklendiyse.",
   "InstallAppWindow.OpenInstaller": "Yükleyiciyi aç",
-  "InstallAppWindow.ShowInFolder": "Klasörde göster"
+  "InstallAppWindow.ShowInFolder": "Klasörde göster",
+  "MacVolumes.CouldNotBeEjected": "{0} çıkarılamadı: {1}"
 }
