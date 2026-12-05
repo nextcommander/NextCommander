@@ -143,4 +143,26 @@ public sealed class DmgMountTests
         var none = new DiskImages.MountQuestions { AskPassword = () => Task.FromResult<string?>(null) };
         await Assert.ThrowsAsync<OperationCanceledException>(() => With(cancelled, () => DiskImages.MountAsync(Image, none, CancellationToken.None)));
     }
+
+    [Fact]
+    public async Task The_deprecation_warning_is_not_shown_as_the_reason()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+        var (run, input) = (DiskImages.Run, DiskImages.RunWithInput);
+        DiskImages.Run = (_, arguments, _) => Task.FromResult(arguments[0] == "attach"
+            ? (1, string.Empty, "hdiutil: WARNING: 'hdiutil attach ...' is deprecated. Please use 'diskutil image attach ...' instead.\nhdiutil: attach failed - no mountable file systems\n")
+            : (0, string.Empty, string.Empty));
+        try
+        {
+            var error = await Assert.ThrowsAsync<IOException>(() => DiskImages.MountAsync(Image, null, CancellationToken.None));
+            Assert.Equal("Demo App.dmg could not be mounted: hdiutil: attach failed - no mountable file systems", error.Message);
+        }
+        finally
+        {
+            (DiskImages.Run, DiskImages.RunWithInput) = (run, input);
+        }
+    }
 }

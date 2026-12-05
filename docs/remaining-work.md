@@ -420,6 +420,12 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   ditto, the same app there replaced after a question (the old one to the trash), a .pkg opened in Apple's Installer,
   then Unmount (and trash the image) / Keep (user's request, 5 December 2026). Tested with a real .dmg made by
   hdiutil create (mount, install, replace, unmount).
+- [x] macOS 27 deprecates hdiutil (5 December 2026): the release .dmg (`build/publish.ps1`) and the test images are
+  made with `diskutil image create from` where the system has it (an APFS volume), else hdiutil; the warning it
+  prints is left out of mount errors. The plugin's DMG test keeps hdiutil (HFS+: DiscUtils does not read APFS).
+- [ ] Mounting at run time still uses hdiutil (attach / info / detach / imageinfo / isencrypted, the license answer
+  on its input): `diskutil image` has no list of attached images and no license step. Move over when Apple removes
+  hdiutil or `diskutil image` gains them.
 - [ ] macOS .dmg: a license agreement (the text read from hdiutil answered "N" with `PAGER=cat`, then "Y") and an
   encrypted image (`-stdinpass`) are tested with a fake hdiutil only: to be tried with real images.
 

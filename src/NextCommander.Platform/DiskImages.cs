@@ -500,6 +500,8 @@ public static class DiskImages
 
     private static IOException Failed(string image, int exit, string message, bool unmount = false)
     {
+        // macOS 27 prints that hdiutil is deprecated on every call: not a reason
+        message = string.Join('\n', message.Split('\n').Where(l => !l.Contains("is deprecated", StringComparison.OrdinalIgnoreCase)));
         var reason = message.Trim().Length > 0 ? message.Trim() : "exit code " + exit;
         return new(unmount ? $"{Path.GetFileName(image)} could not be unmounted: {reason}" : $"{Path.GetFileName(image)} could not be mounted: {reason}");
     }

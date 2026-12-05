@@ -14,7 +14,7 @@ public sealed class DmgInstallTests : IDisposable
 
     public void Dispose() => _fx.Dispose();
 
-    /// <summary>A real .dmg with Demo.app and a link to /Applications, as apps come (hdiutil create).</summary>
+    /// <summary>A real .dmg with Demo.app and a link to /Applications, as apps come (diskutil image / hdiutil create).</summary>
     private string MakeDmg(string volumeName)
     {
         var source = Path.Combine(_fx.Root, "dmg-source");
@@ -22,7 +22,16 @@ public sealed class DmgInstallTests : IDisposable
         File.WriteAllText(Path.Combine(source, "Demo.app", "Contents", "MacOS", "Demo"), "#!/bin/sh\n");
         File.CreateSymbolicLink(Path.Combine(source, "Applications"), "/Applications");
         var image = _fx.L("Demo.dmg");
-        using var create = Process.Start("hdiutil", ["create", "-quiet", "-srcfolder", source, "-volname", volumeName, "-format", "UDZO", image])!;
+        // diskutil image where the system has it (macOS 27 deprecates hdiutil), else hdiutil
+        using var probe = Process.Start(new ProcessStartInfo("diskutil", ["image", "create", "from", "--help"]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
+        probe.WaitForExit();
+        var info = probe.ExitCode == 0
+            ? new ProcessStartInfo("diskutil", ["image", "create", "from", "--format", "UDZO", "--volumeName", volumeName, source, image])
+            : new ProcessStartInfo("hdiutil", ["create", "-quiet", "-srcfolder", source, "-volname", volumeName, "-format", "UDZO", image]);
+        info.RedirectStandardOutput = info.RedirectStandardError = true;
+        using var create = Process.Start(info)!;
+        _ = create.StandardOutput.ReadToEndAsync();
+        _ = create.StandardError.ReadToEndAsync();
         create.WaitForExit();
         Assert.Equal(0, create.ExitCode);
         return image;
