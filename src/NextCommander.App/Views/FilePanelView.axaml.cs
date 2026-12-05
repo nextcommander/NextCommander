@@ -41,7 +41,7 @@ public partial class FilePanelView : UserControl
         ("Mount disc image", null, "nc_MountImage"),
         ("Unmount disc image", null, "nc_UnmountImage"),
         // macOS: on a .dmg, an app or an installer package
-        ("Install application", null, "nc_InstallApp"),
+        ("Install...", null, "nc_InstallApp"),
         ("-", null, string.Empty),
         ("Copy full path", "Ctrl+Shift+C", "nc_CopyFullNamesToClip"),
         // shown only where links can be made (S3, Azure, cloud drives)

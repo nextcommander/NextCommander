@@ -68,9 +68,9 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// nc_InstallApp: the app or installer package under the cursor, the one on the .dmg under the cursor (mounted first)
-    /// or on the mounted image the panel shows. An app is copied into Applications (the same app there: replaced after a
-    /// question, the old one to the trash); a package opens in Apple's Installer. Then the image can be unmounted.
+    /// nc_InstallApp (the file list menu's Install...): the install window (<see cref="Views.Dialogs.InstallAppWindow"/>,
+    /// like Finder's image window) for the app or installer package under the cursor, the ones on the .dmg under the
+    /// cursor (mounted first) or on the mounted image the panel shows.
     /// </summary>
     private async Task InstallAppAsync()
     {
@@ -109,78 +109,50 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        if (chosen is null)
+        var items = chosen is not null ? [chosen] : MacAppInstaller.FindInstallables(folder!);
+        if (items.Count == 0)
         {
-            var found = MacAppInstaller.FindInstallables(folder!);
-            if (found.Count == 0)
-            {
-                await _dialogs.ShowMessageAsync(title, Translated("There is no app or installer package on {0}.", Path.GetFileName(image ?? folder!)));
-                return;
-            }
-            chosen = found.Count == 1 ? found[0]
-                : (await _dialogs.ShowQuickListAsync(title, [.. found.Select(f => new QuickListItem(Path.GetFileName(f), null, f))]))?.Item.Value as string;
-            if (chosen is null)
-            {
-                return;
-            }
-        }
-
-        if (MacAppInstaller.IsPackage(chosen))
-        {
-            _platform.OpenWithDefaultApp(chosen); // Apple's Installer
+            await _dialogs.ShowMessageAsync(title, Translated("There is no app or installer package on {0}.", Path.GetFileName(image ?? folder!)));
             return;
         }
-        var target = AppInstallTarget ?? MacAppInstaller.TargetFolder();
-        var name = Path.GetFileName(chosen.TrimEnd('/'));
-        string installed;
+        var volume = folder ?? Path.GetDirectoryName(chosen!)!;
+        await _dialogs.ShowInstallAppAsync(new Views.Dialogs.InstallAppRequest
+        {
+            Title = Path.GetFileName(volume.TrimEnd('/')),
+            ImagePath = image,
+            Items = items,
+            TargetFolder = AppInstallTarget ?? MacAppInstaller.TargetFolder(),
+            MoveToTrash = TrashAsync,
+            Open = _platform.OpenWithDefaultApp, // an app starts, a package opens in Apple's Installer
+            ShowInFolder = installed => ActivePanel.NavigateAsync(VfsPath.Local(Path.GetDirectoryName(installed)!), Path.GetFileName(installed)),
+            Eject = trash => EjectImageAsync(image!, trash),
+        });
+    }
+
+    /// <summary>The install window's eject: panels on the image's volume go to the image's folder first (they would keep it busy).</summary>
+    private async Task EjectImageAsync(string image, bool trash)
+    {
         try
         {
-            var existing = Path.Combine(target, name);
-            if (Directory.Exists(existing))
+            if (await DiskImages.MountedAtAsync(image, CancellationToken.None) is { } mounted && Path.GetDirectoryName(image) is { } imageFolder)
             {
-                if (!await _dialogs.ConfirmAsync(title, Translated("{0} is already in {1}. Replace it? The installed one goes to the trash.", name, target), "Replace"))
+                foreach (var panel in new[] { ActivePanel, OtherPanel })
                 {
-                    return;
+                    if (panel.CurrentPath is { IsLocal: true } here && IsInsideFolder(here.Path, mounted))
+                    {
+                        await panel.NavigateAsync(VfsPath.Local(imageFolder), Path.GetFileName(image));
+                    }
                 }
-                await TrashAsync(existing);
+                await DiskImages.UnmountAsync(image, CancellationToken.None);
             }
-            installed = await MacAppInstaller.InstallAppAsync(chosen, target, CancellationToken.None);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            await _dialogs.ShowMessageAsync(title, ex.Message);
-            return;
-        }
-
-        // the panel shows the installed app (and leaves the image, which it would keep busy)
-        await ActivePanel.NavigateAsync(VfsPath.Local(target), name);
-        if (image is null)
-        {
-            return;
-        }
-        var answer = await _dialogs.ChooseAsync(title, Translated("{0} is installed in {1}.", name, target),
-            ["Unmount and move the image to the trash", "Unmount", "Keep mounted"]);
-        if (answer is not (0 or 1))
-        {
-            return;
-        }
-        try
-        {
-            if (await DiskImages.MountedAtAsync(image, CancellationToken.None) is { } mounted
-                && OtherPanel.CurrentPath is { IsLocal: true } other && IsInsideFolder(other.Path, mounted)
-                && Path.GetDirectoryName(image) is { } imageFolder)
+            if (trash)
             {
-                await OtherPanel.NavigateAsync(VfsPath.Local(imageFolder), Path.GetFileName(image));
-            }
-            await DiskImages.UnmountAsync(image, CancellationToken.None);
-            if (answer == 0)
-            {
-                await _platform.MoveToTrashAsync(image, CancellationToken.None);
+                await TrashAsync(image);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            await _dialogs.ShowMessageAsync(title, ex.Message);
+            await _dialogs.ShowMessageAsync("Install application", ex.Message);
         }
     }
 }

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Avalonia.Headless.XUnit;
 using NextCommander.Core.Vfs;
+using NextCommander.App.Views.Dialogs;
 using NextCommander.Platform;
 using static NextCommander.App.Tests.UiFixture;
 
@@ -61,24 +62,55 @@ public sealed class DmgInstallTests : IDisposable
             Assert.Equal("/Volumes/" + volumeName, vm.Left.CurrentPath!.Path);
             Assert.Equal("Demo.app", vm.Left.CursorItem?.Entry?.Name);
 
-            // Install application: copied; the image unmounted (second choice), the panel on the installed app
-            _fx.Dialogs.ChooseAnswer = 1;
+            // Install...: the install window for the image's app, with the image to eject
             await vm.ExecuteAsync("nc_InstallApp");
-            Assert.True(File.Exists(Path.Combine(target, "Demo.app", "Contents", "MacOS", "Demo")));
-            Assert.Contains(_fx.Dialogs.Choices, c => c.Count == 3);
-            Assert.Null(await DiskImages.MountedAtAsync(image, CancellationToken.None));
-            Assert.True(File.Exists(image)); // only unmounted
-            Assert.Equal(target, vm.Left.CurrentPath!.Path);
-            Assert.Equal("Demo.app", vm.Left.CursorItem?.Entry?.Name);
+            var request = _fx.Dialogs.LastInstallRequest!;
+            Assert.Equal(volumeName, request.Title);
+            Assert.Equal(image, request.ImagePath);
+            Assert.Equal(["Demo.app"], request.Items.Select(Path.GetFileName));
+            Assert.Equal(target, request.TargetFolder);
 
-            // again from the image file itself: the installed one is replaced (old one to the trash), the image kept mounted
-            await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "Demo.dmg");
-            _fx.Dialogs.ConfirmAnswer = true;
-            _fx.Dialogs.ChooseAnswer = 2;
-            await vm.ExecuteAsync("nc_InstallApp");
+            var window = _fx.Track(new InstallAppWindow(request));
+            window.Show();
+            await SettleAsync();
+            Assert.Equal(InstallState.Ready, window.State);
+            Assert.Equal("Install", window.PrimaryText);
+            Assert.Contains("Drag Demo onto Applications", window.StatusText, StringComparison.Ordinal);
+            Assert.True(window.EjectWhenClosing);
+            Assert.False(window.TrashImage);
+            Shot(window, "install-app-ready.png");
+
+            // Install: copied, then Open Demo offered
+            await window.InstallAsync();
+            Assert.Equal(InstallState.Done, window.State);
+            Assert.True(File.Exists(Path.Combine(target, "Demo.app", "Contents", "MacOS", "Demo")));
+            Assert.Equal(Path.Combine(target, "Demo.app"), window.Installed);
+            Assert.Equal("Open Demo", window.PrimaryText);
+            Shot(window, "install-app-done.png");
+            window.EjectWhenClosing = false;
+            window.Close();
+
+            // again: asked first; keeping changes nothing, replacing moves the installed one to the trash
+            var again = _fx.Track(new InstallAppWindow(request));
+            again.Show();
+            await again.InstallAsync();
+            Assert.Equal(InstallState.Asking, again.State);
+            Shot(again, "install-app-replace.png");
+            again.KeepInstalled();
+            Assert.Equal(InstallState.Ready, again.State);
+            Assert.Empty(trashed);
+            await again.InstallAsync();
+            await again.ReplaceAsync();
+            Assert.Equal(InstallState.Done, again.State);
             Assert.Equal([Path.Combine(target, "Demo.app")], trashed);
             Assert.True(Directory.Exists(Path.Combine(target, "Demo.app")));
-            Assert.NotNull(await DiskImages.MountedAtAsync(image, CancellationToken.None));
+
+            // closing ejects the image (the switch on); the image file is kept (the trash switch off)
+            again.Close();
+            await again.Finished!;
+            Assert.Null(await DiskImages.MountedAtAsync(image, CancellationToken.None));
+            Assert.True(File.Exists(image));
+            Assert.Equal(_fx.L(), vm.Left.CurrentPath!.Path); // the panel left the volume
         }
         finally
         {
@@ -96,5 +128,14 @@ public sealed class DmgInstallTests : IDisposable
         await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "a.txt");
         await vm.ExecuteAsync("nc_InstallApp");
         Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("app", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static void Shot(Avalonia.Controls.Window w, string name)
+    {
+        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } dir)
+        {
+            Directory.CreateDirectory(dir);
+            Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(w)!.SavePng(Path.Combine(dir, name));
+        }
     }
 }

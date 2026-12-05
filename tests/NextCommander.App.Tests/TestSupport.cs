@@ -418,6 +418,15 @@ internal sealed class FakeDialogs : IDialogService
 
     public Task<AttributeChange?> ShowAttributesDialogAsync(IReadOnlyList<VfsEntry> entries) => Task.FromResult(NextAttributes);
 
+    /// <summary>The install window's request (macOS disk images); the test opens the window itself.</summary>
+    public NextCommander.App.Views.Dialogs.InstallAppRequest? LastInstallRequest { get; private set; }
+
+    public Task ShowInstallAppAsync(NextCommander.App.Views.Dialogs.InstallAppRequest request)
+    {
+        LastInstallRequest = request;
+        return Task.CompletedTask;
+    }
+
     /// <summary>The checksum dialog: with <see cref="NextChecksum"/> its job runs (one file by that name, or a file each).</summary>
     public async Task<NextCommander.Core.Tools.CreateChecksumsJob?> ShowChecksumDialogAsync(Views.Dialogs.ChecksumDialogRequest request)
     {

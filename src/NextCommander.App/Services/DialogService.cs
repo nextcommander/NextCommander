@@ -309,6 +309,16 @@ public sealed class DialogService : IDialogService
 
     public void ShowVerifyChecksums(VerifyChecksumsRequest request) => ShowTool(new VerifyChecksumsWindow(request));
 
+    public async Task ShowInstallAppAsync(Views.Dialogs.InstallAppRequest request)
+    {
+        var window = new Views.Dialogs.InstallAppWindow(request);
+        await window.ShowDialog(DialogOwner());
+        if (window.Finished is { } finished)
+        {
+            await finished;
+        }
+    }
+
     public async Task<AttributeChange?> ShowAttributesDialogAsync(IReadOnlyList<VfsEntry> entries)
     {
         var dialog = new AttributesDialog(entries);
