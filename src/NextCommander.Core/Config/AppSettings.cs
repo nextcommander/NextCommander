@@ -1149,6 +1149,12 @@ public sealed class AppSettings
     /// <summary>The AI features are offered (a rename rule in words, explaining a connection error).</summary>
     public bool AiEnabled { get; set; }
 
+    /// <summary>
+    /// Before every AI request the text (or the recording's length) that leaves the computer is shown, to send or to
+    /// cancel (default); off: sent at once (user's request, 5 December 2026).
+    /// </summary>
+    public bool AiShowsWhatIsSent { get; set; } = true;
+
     /// <summary>The service that answers: Claude, Ollama, or an OpenAI-compatible service (OpenAI, Gemini, DeepSeek ...).</summary>
     public NextCommander.Core.Ai.AiProvider AiProvider { get; set; } = NextCommander.Core.Ai.AiProvider.Claude;
 
