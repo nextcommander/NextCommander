@@ -59,7 +59,7 @@ public partial class MainWindowViewModel
         {
             return;
         }
-        _lastPool = pool;
+        Pools.Last = pool;
         var added = Pools.Add(pool, entries.Select(e => e.Path));
         if (added == 0)
         {
@@ -68,12 +68,9 @@ public partial class MainWindowViewModel
         await RefreshPoolPanelsAsync();
     }
 
-    /// <summary>The pool added to last (first in the list of Add to pool, so Enter adds there again).</summary>
-    private string? _lastPool;
-
     /// <summary>
     /// A pool by name (made when it does not exist yet), or one the user chooses from the list, also when there is only
-    /// one: the last used pool first, New pool... at the end (user's request, 5 December 2026: a new pool was nowhere to
+    /// one: the last used pool first (<see cref="PoolStore.Last"/>, kept in pools.json), New pool... at the end (user's request, 5 December 2026: a new pool was nowhere to
     /// be seen while there was one); null: cancelled.
     /// </summary>
     private async Task<string?> ChoosePoolAsync(string? name, string title)
@@ -89,7 +86,7 @@ public partial class MainWindowViewModel
             return Pools.NameOf(name) ?? (Pools.Create(name) ? name : null);
         }
         var names = Pools.Names.ToList();
-        if (_lastPool is not null && Pools.NameOf(_lastPool) is { } last)
+        if (Pools.Last is { } last)
         {
             names.Remove(last);
             names.Insert(0, last);
@@ -150,7 +147,7 @@ public partial class MainWindowViewModel
         }
         if (made is not null)
         {
-            _lastPool = made;
+            Pools.Last = made;
             await RefreshPoolPanelsAsync();
             await ActivePanel.NavigateAsync(PoolFileSystemProvider.PathOf(made));
         }
