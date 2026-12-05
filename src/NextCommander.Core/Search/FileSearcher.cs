@@ -182,7 +182,7 @@ public sealed class FileSearcher
 
     /// <summary>
     /// Checks the index candidates below <paramref name="root"/> with every criterion. False (walk instead) when the index
-    /// fails before producing anything.
+    /// fails before producing anything, or when an outside index produces nothing.
     /// </summary>
     private async Task<bool> TryIndexAsync(IFileIndex index, VfsPath root, Action<VfsEntry> found, CancellationToken cancellationToken)
     {
@@ -213,6 +213,13 @@ public sealed class FileSearcher
                 {
                     await CheckAsync(entry, found, cancellationToken).ConfigureAwait(false);
                 }
+            }
+            if (!any && index is not LocalFileIndex)
+            {
+                // Spotlight, Everything and locate answer nothing, without an error, for a folder they do not cover
+                // (Spotlight: /private/var, excluded folders, disks without indexing; locate: files newer than its
+                // database): walked instead. The program's own index refuses a folder it does not cover.
+                return false;
             }
             Progress.IndexUsed = index.Name;
             return true;
