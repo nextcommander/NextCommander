@@ -10,7 +10,11 @@ public sealed class StartFolderTests
 {
     private static readonly string Sep = Path.DirectorySeparatorChar.ToString();
 
-    private static string Root(string drive) => OperatingSystem.IsWindows() ? drive + ":" + Sep : Sep + drive.ToLowerInvariant() + Sep;
+    /// <summary>
+    /// A drive's root: "D:\" on Windows; elsewhere a folder "/d" as a stand-in, written the way <see cref="VfsPath"/> keeps
+    /// it (no trailing "/": its parents are compared with these names, so "/d/" was never found on macOS / Linux).
+    /// </summary>
+    private static string Root(string drive) => OperatingSystem.IsWindows() ? drive + ":" + Sep : Sep + drive.ToLowerInvariant();
 
     private static string Under(string drive, params string[] parts) => Path.Combine([Root(drive), .. parts]);
 
