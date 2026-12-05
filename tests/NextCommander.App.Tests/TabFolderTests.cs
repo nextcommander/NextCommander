@@ -191,4 +191,34 @@ public sealed class TabFolderTests : IDisposable
         Assert.Null(tab.TabGlyph);
         Assert.Null(NextCommander.Platform.KnownFolders.KindOf("/some/other/Downloads"));
     }
+
+    /// <summary>
+    /// A folder the program was closed in that is gone opens its nearest existing parent, a drive that is gone the system
+    /// drive, both without an error message (user's request, 5 December 2026).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_start_folder_that_is_gone_opens_its_parent_or_the_system_drive_without_a_message()
+    {
+        var missingDrive = OperatingSystem.IsWindows()
+            ? "QRSTUVWXYZ".Select(c => c + @":\").FirstOrDefault(r => !Directory.Exists(r))
+            : null;
+        _fx.Configure = s =>
+        {
+            s.Left.Path = _fx.L("gone", "deeper");
+            s.LeftTabs = [];
+            if (missingDrive is not null)
+            {
+                s.Right.Path = Path.Combine(missingDrive, "photos", "2024");
+                s.RightTabs = [];
+            }
+        };
+        var (_, vm) = await _fx.OpenAsync();
+        Assert.Equal(_fx.L(), vm.Left.CurrentPath?.Path);
+        if (missingDrive is not null)
+        {
+            Assert.Equal(StartFolder.SystemDriveRoot, vm.Right.CurrentPath?.Path);
+        }
+        await SettleAsync(4);
+        Assert.Empty(_fx.Dialogs.Messages);
+    }
 }
