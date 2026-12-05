@@ -26,7 +26,7 @@
           <Separator />
           <MenuItem Header="Mount disc image" Command="{Binding RunCommandCommand}" CommandParameter="nc_MountImage" />
           <MenuItem Header="Unmount disc image" Command="{Binding RunCommandCommand}" CommandParameter="nc_UnmountImage" />
-          <MenuItem Header="Install application" Command="{Binding RunCommandCommand}" CommandParameter="nc_InstallApp" IsVisible="{OnPlatform False, macOS=True}" />
+          <MenuItem Header="Install..." Command="{Binding RunCommandCommand}" CommandParameter="nc_InstallApp" IsVisible="{OnPlatform False, macOS=True}" />
         </MenuItem>
         <MenuItem Header="Compare by content..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CompareFilesByContent" />
         <MenuItem Header="Associations" Tag="nc_AssociateWith">

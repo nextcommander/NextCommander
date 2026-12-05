@@ -72,6 +72,22 @@ public static class MacAppInstaller
         }
     }
 
+    /// <summary>The bytes of the files in a folder (links not followed): how much an install copies.</summary>
+    public static long SizeOf(string folder)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return 0;
+        }
+        long total = 0;
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", options))
+        {
+            total += file.Length;
+        }
+        return total;
+    }
+
     /// <summary>Copies the app into the folder and gives its new path; an app of the same name there is an error.</summary>
     public static async Task<string> InstallAppAsync(string app, string targetFolder, CancellationToken cancellationToken)
     {

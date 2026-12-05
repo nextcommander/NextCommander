@@ -123,6 +123,9 @@ public interface IDialogService
 
     Task<AttributeChange?> ShowAttributesDialogAsync(IReadOnlyList<VfsEntry> entries);
 
+    /// <summary>macOS: the install window of a disk image's apps (like Finder's image window).</summary>
+    Task ShowInstallAppAsync(Views.Dialogs.InstallAppRequest request);
+
     /// <summary>Files > Permissions: the change of permissions chosen for the entries (null: cancelled).</summary>
     Task<PermissionChange?> ShowPermissionsDialogAsync(IReadOnlyList<VfsEntry> entries, IReadOnlyList<FilePermissions> current);
 

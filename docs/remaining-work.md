@@ -419,7 +419,9 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   the file list menu on a .dmg / app / .pkg): the app copied into /Applications (~/Applications when not writable) with
   ditto, the same app there replaced after a question (the old one to the trash), a .pkg opened in Apple's Installer,
   then Unmount (and trash the image) / Keep (user's request, 5 December 2026). Tested with a real .dmg made by
-  hdiutil create (mount, install, replace, unmount).
+  hdiutil create (mount, install, replace, unmount). Since the same day the right click's Install... opens an install
+  window like Finder's image window (the app's icon, an arrow, Applications; drag or Install, progress, the Replace
+  question in the window, Open / Show in folder, eject and trash switches; screenshots with `FM_SCREENSHOT_DIR`).
 - [x] macOS 27 deprecates hdiutil (5 December 2026): the release .dmg (`build/publish.ps1`) and the test images are
   made with `diskutil image create from` where the system has it (an APFS volume), else hdiutil; the warning it
   prints is left out of mount errors. The plugin's DMG test keeps hdiutil (HFS+: DiscUtils does not read APFS).
