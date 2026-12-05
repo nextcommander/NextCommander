@@ -181,6 +181,9 @@ public sealed class LocalFileIndexTests : IDisposable
             using (var first = new LocalFileIndex([Root], IndexFile, ["node_modules"]) { WatchDelay = TimeSpan.FromHours(1) })
             {
                 await first.StartAsync();
+                // NTFS writes folder times from a coarse clock (~15 ms): a folder made in the same tick as the start read
+                // its parent leaves the parent's time as it was, and the next start's time comparison would not see it
+                await Task.Delay(50);
                 Directory.CreateDirectory(Path.Combine(Root, "Yeni ağaç", "a", "b"));
                 _dir.Write(Path.Combine("kök", "Yeni ağaç", "a", "b", "son.txt"), "s");
                 await WaitAsync(() => first.PendingCount > 0); // reported, not read (the timer waits an hour)
@@ -227,8 +230,8 @@ public sealed class LocalFileIndexTests : IDisposable
     {
         // memory audit, 4 December 2026: a changed file listed its whole folder again; overflows checked the root each time
         MakeTree();
-        using var index = Create();
-        index.WatchDelay = TimeSpan.FromHours(1);
+        // no watcher: it would report sessiz.txt's creation itself, and the flush below would read the folder for that
+        using var index = new LocalFileIndex([Root], IndexFile, ["node_modules"]) { WatchDelay = TimeSpan.FromHours(1), UsesWatchers = false };
         await index.StartAsync();
         index.Save();
 
@@ -318,7 +321,19 @@ public sealed class LocalFileIndexTests : IDisposable
         _dir.Write(Path.Combine("kök", "Belgeler", "Yeni", "Daha", "iç.txt"), "i");
         await WaitAsync(() => index.Query(Root, ["iç.txt"]).Count == 1);
 
-        Directory.Move(Path.Combine(Root, "Belgeler", "Yeni"), Path.Combine(Root, "Belgeler", "Taşındı"));
+        // the watcher's last reports may still be read: Windows refuses to move a folder that is being listed, so again
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(Path.Combine(Root, "Belgeler", "Yeni"), Path.Combine(Root, "Belgeler", "Taşındı"));
+                break;
+            }
+            catch (IOException) when (attempt < 40)
+            {
+                await Task.Delay(50);
+            }
+        }
         await WaitAsync(() => index.Query(Root, ["iç.txt"]).SingleOrDefault()?.Contains("Taşındı", StringComparison.Ordinal) == true);
 
         File.Delete(Path.Combine(Root, "Belgeler", "canlı.txt"));

@@ -135,6 +135,12 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
     /// <summary>Status or counts changed (any thread).</summary>
     public event EventHandler? Changed;
 
+    /// <summary>
+    /// False: no file system watchers and no periodic refresh, only the changes reported through <see cref="Touched"/> /
+    /// <see cref="ContentChanged"/> (tests whose own file writes must not be reported behind their back).
+    /// </summary>
+    internal bool UsesWatchers { get; init; } = true;
+
     /// <summary>How often the roots are refreshed when a watcher cannot be used.</summary>
     public TimeSpan PeriodicRefresh { get; set; } = TimeSpan.FromMinutes(10);
 
@@ -587,7 +593,7 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
     {
         StopWatching();
         var failed = false;
-        foreach (var root in Roots.Where(Directory.Exists))
+        foreach (var root in Roots.Where(r => UsesWatchers && Directory.Exists(r)))
         {
             try
             {
@@ -615,7 +621,7 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
             }
         }
         _periodicTimer?.Dispose();
-        _periodicTimer = failed || _watchers.Count == 0 ? new Timer(_ => Guarded(RefreshAllQuietly), null, PeriodicRefresh, PeriodicRefresh) : null;
+        _periodicTimer = UsesWatchers && (failed || _watchers.Count == 0) ? new Timer(_ => Guarded(RefreshAllQuietly), null, PeriodicRefresh, PeriodicRefresh) : null;
         _flushTimer ??= new Timer(_ => Guarded(() => Flush(_closing.Token)), null, Timeout.Infinite, Timeout.Infinite);
         _saveTimer ??= new Timer(_ => Guarded(SaveIfDirty), null, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
         // a long-running window does the full checks too; asked every hour (or as often as the interval, if shorter)
