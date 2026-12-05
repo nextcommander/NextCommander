@@ -248,13 +248,14 @@ public sealed partial class FindFilesWindow
     }
 
     /// <summary>
-    /// The files of the background index the form asks for: null when the index is off, a folder searched is outside its
-    /// folders, or the name pattern is not a plain one (the files are then read as without the index).
+    /// The files of the background index the form asks for (every criterion but the contents): null when the index is
+    /// off, a folder searched is outside its folders, or the form searches contents or duplicates (the files are then read
+    /// as without the index).
     /// </summary>
-    private Func<VfsPath, bool>? IndexedFilter(SearchOptions options)
+    private Func<VfsEntry, bool>? IndexedFilter(SearchOptions options)
     {
         var settings = _request.Context.Settings;
-        if (!settings.AiSemanticBackground)
+        if (!settings.AiSemanticBackground || options.ContainingText is not null || options.Duplicates != DuplicateMode.None)
         {
             return null;
         }
@@ -264,13 +265,8 @@ public sealed partial class FindFilesWindow
         {
             return null;
         }
-        folders = [.. folders.Select(f => Path.TrimEndingDirectorySeparator(Path.GetFullPath(f)))];
-        if (FileIndexes.SimplePatterns(options.NameMask, options.NameIsRegex) is not { } patterns)
-        {
-            return null;
-        }
-        var names = patterns.Select(LocalFileIndex.NameMatcher).ToList();
-        return path => path.IsLocal && SemanticIndexer.IsUnder(path.Path, folders) && (names.Count == 0 || names.Any(m => m(path.Name)));
+        var searcher = new FileSearcher(_request.Context.Registry, options);
+        return searcher.MatchesWithoutReading;
     }
 
     /// <summary>Criteria of the folded part (sizes, dates, attributes, duplicates): shown open so the user sees them.</summary>

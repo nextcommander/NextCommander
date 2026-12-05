@@ -408,7 +408,7 @@ public sealed class AiService(AppSettings settings, IDialogService dialogs)
     /// The files of the background index closest in meaning to <paramref name="question"/>, nothing read: null when the
     /// index of the service of the settings is empty (or failed: shown), so the caller reads the files itself.
     /// </summary>
-    public async Task<IReadOnlyList<SemanticHit>?> SearchIndexedAsync(string question, Func<Core.Vfs.VfsPath, bool> include, int limit, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<SemanticHit>?> SearchIndexedAsync(string question, Func<Core.Vfs.VfsEntry, bool> include, int limit, CancellationToken cancellationToken)
     {
         await _semanticGate.WaitAsync(cancellationToken).ConfigureAwait(true);
         try

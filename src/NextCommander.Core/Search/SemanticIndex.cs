@@ -109,18 +109,15 @@ public sealed class SemanticIndex
 
     /// <summary>
     /// The files of the index closest in meaning to <paramref name="question"/>, nothing read (the background index):
-    /// <paramref name="include"/> chooses by path, at most <paramref name="limit"/> hits.
+    /// <paramref name="include"/> chooses by path, size and time, at most <paramref name="limit"/> hits.
     /// </summary>
-    public Task<IReadOnlyList<SemanticHit>> SearchIndexedAsync(string question, IEmbeddingClient client, Func<VfsPath, bool> include, int limit, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<SemanticHit>> SearchIndexedAsync(string question, IEmbeddingClient client, Func<VfsEntry, bool> include, int limit, CancellationToken cancellationToken) =>
         RankAsync(question, client, key =>
         {
             var path = VfsPath.Parse(key);
-            if (!include(path))
-            {
-                return null;
-            }
             var file = _files[key];
-            return new VfsEntry { Name = path.Name, Path = path, Size = file.Size, LastWriteTime = new DateTime(file.Ticks, DateTimeKind.Utc).ToLocalTime() };
+            var entry = new VfsEntry { Name = path.Name, Path = path, Size = file.Size, LastWriteTime = new DateTime(file.Ticks, DateTimeKind.Utc).ToLocalTime() };
+            return include(entry) ? entry : null;
         }, cancellationToken, limit);
 
     /// <summary>

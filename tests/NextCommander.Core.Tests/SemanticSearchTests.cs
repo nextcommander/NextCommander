@@ -75,7 +75,7 @@ public sealed class SemanticSearchTests : IDisposable
         File.WriteAllText(path, text);
         File.SetLastWriteTimeUtc(path, time ?? new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc));
         var info = new FileInfo(path);
-        return new VfsEntry { Name = name, Path = VfsPath.Local(path), Size = info.Length, LastWriteTime = info.LastWriteTime };
+        return new VfsEntry { Name = Path.GetFileName(name), Path = VfsPath.Local(path), Size = info.Length, LastWriteTime = info.LastWriteTime };
     }
 
     private static Task<string?> Read(VfsEntry entry, CancellationToken token) => Task.FromResult<string?>(File.ReadAllText(entry.Path.ToDisplayString()));
@@ -212,10 +212,52 @@ public sealed class SemanticSearchTests : IDisposable
         Assert.Equal(old.Path, hits[0].Entry.Path);
         Assert.Equal(old.Size, hits[0].Entry.Size);
         Assert.Equal(["cat"], client.Embedded);
-        Assert.Single(await index.SearchIndexedAsync("cat", client, p => p.Name == "recent.md", 10, CancellationToken.None));
+        Assert.Single(await index.SearchIndexedAsync("cat", client, e => e.Name == "recent.md", 10, CancellationToken.None));
         Assert.Single(await index.SearchIndexedAsync("cat", client, _ => true, 1, CancellationToken.None));
         Assert.Equal(1, index.Forget(p => p.Name == "old.txt"));
         Assert.Equal(1, index.FileCount);
+    }
+
+    [Fact]
+    public void The_form_criteria_choose_the_files_of_the_index_without_reading()
+    {
+        Directory.CreateDirectory(Path.Combine(_dir, "a", "b"));
+        Directory.CreateDirectory(Path.Combine(_dir, "obj"));
+        var top = Entry("top.txt", new string('x', 100), new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc));
+        var deep = Entry(Path.Combine("a", "b", "deep.txt"), "x", new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc));
+        var old = Entry("old.md", "x", new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        var built = Entry(Path.Combine("obj", "out.txt"), "x");
+        var registry = new ProviderRegistry([new LocalFileSystemProvider()]);
+        bool Matches(SearchOptions o, VfsEntry e) => new FileSearcher(registry, o).MatchesWithoutReading(e);
+        SearchOptions Options() => new() { SearchIn = _dir };
+
+        Assert.True(Matches(Options(), deep));
+        Assert.False(Matches(Options(), deep with { Path = VfsPath.Local(Path.GetTempPath() + "elsewhere.txt") }));
+        var shallow = Options();
+        shallow.MaxDepth = 1;
+        Assert.True(Matches(shallow, top));
+        Assert.False(Matches(shallow, deep));
+        var big = Options();
+        big.MinSize = 50;
+        Assert.True(Matches(big, top));
+        Assert.False(Matches(big, deep));
+        var recent = Options();
+        recent.ModifiedAfter = new DateTime(2026, 1, 1);
+        Assert.False(Matches(recent, old));
+        Assert.True(Matches(recent, top));
+        var mask = Options();
+        mask.NameMask = "*.txt | obj\\";
+        Assert.True(Matches(mask, top));
+        Assert.False(Matches(mask, old));
+        Assert.False(Matches(mask, built));
+        var regex = Options();
+        regex.NameMask = "^d.*";
+        regex.NameIsRegex = true;
+        Assert.True(Matches(regex, deep));
+        Assert.False(Matches(regex, top));
+        var text = Options();
+        text.ContainingText = "x";
+        Assert.False(Matches(text, top)); // contents need the files
     }
 
     [Fact]
