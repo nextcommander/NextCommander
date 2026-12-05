@@ -179,6 +179,46 @@ public sealed class SemanticSearchTests : IDisposable
     }
 
     [Fact]
+    public async Task The_background_folders_are_listed_newest_first_without_hidden_and_build_folders()
+    {
+        Directory.CreateDirectory(Path.Combine(_dir, "notes"));
+        Directory.CreateDirectory(Path.Combine(_dir, "node_modules", "pkg"));
+        Directory.CreateDirectory(Path.Combine(_dir, ".git"));
+        var old = Entry(Path.Combine("notes", "old.txt"), "cat", new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        var recent = Entry("recent.md", "invoice", new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc));
+        Entry(Path.Combine("node_modules", "pkg", "readme.md"), "package");
+        Entry(Path.Combine(".git", "config.txt"), "git");
+        Entry("photo.jpg", "jpg");
+        Entry("README", "no extension");
+        Entry("empty.txt", "");
+
+        var files = SemanticIndexer.ListFiles([_dir], null, CancellationToken.None);
+        Assert.Equal(["recent.md", "old.txt"], files.Select(f => f.Name));
+        Assert.True(SemanticIndexer.IsUnder(old.Path.Path, [_dir]));
+        Assert.True(SemanticIndexer.IsUnder(_dir, [_dir + Path.DirectorySeparatorChar]));
+        Assert.False(SemanticIndexer.IsUnder(_dir + "-other" + Path.DirectorySeparatorChar + "a.txt", [_dir]));
+        Assert.Equal(SemanticIndexer.DefaultRoots(), SemanticIndexer.Roots(" "));
+        Assert.Equal([Path.GetFullPath(_dir)], SemanticIndexer.Roots(_dir + " ; "));
+
+        // the index answers by path without reading, and forgets what is gone
+        var client = new FakeEmbeddings();
+        var index = new SemanticIndex(client.Description);
+        Assert.Equal(2, await index.AddAsync(files, client, Read, null, CancellationToken.None));
+        Assert.False(index.NeedsReading(recent));
+        Assert.True(index.NeedsReading(recent with { Size = 99 }));
+        client.Embedded.Clear();
+        var hits = await index.SearchIndexedAsync("cat", client, _ => true, 10, CancellationToken.None);
+        Assert.Equal(["old.txt", "recent.md"], hits.Select(h => h.Entry.Name));
+        Assert.Equal(old.Path, hits[0].Entry.Path);
+        Assert.Equal(old.Size, hits[0].Entry.Size);
+        Assert.Equal(["cat"], client.Embedded);
+        Assert.Single(await index.SearchIndexedAsync("cat", client, p => p.Name == "recent.md", 10, CancellationToken.None));
+        Assert.Single(await index.SearchIndexedAsync("cat", client, _ => true, 1, CancellationToken.None));
+        Assert.Equal(1, index.Forget(p => p.Name == "old.txt"));
+        Assert.Equal(1, index.FileCount);
+    }
+
+    [Fact]
     public async Task Ollama_gets_its_embed_request_and_its_vectors_are_read()
     {
         var server = new FakeServer(HttpStatusCode.OK, """{ "model": "nomic-embed-text", "embeddings": [[0.1, 0.2], [0.3, 0.4]] }""");

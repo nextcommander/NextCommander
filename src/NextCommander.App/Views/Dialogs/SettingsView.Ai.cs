@@ -26,6 +26,9 @@ public sealed partial class SettingsView
     /// <summary>The size of the search by meaning's index: files, text parts (set by the main window).</summary>
     public static Func<(int Files, int Chunks)>? SemanticIndexSize { get; set; }
 
+    /// <summary>What the search by meaning's background index is doing (set by the main window).</summary>
+    public static Func<string>? SemanticStatus { get; set; }
+
     /// <summary>Forgets the search by meaning's index (set by the main window).</summary>
     public static Action? ClearSemanticIndex { get; set; }
 
@@ -390,6 +393,11 @@ public sealed partial class SettingsView
             var hint = new TextBlock { FontSize = 12, Opacity = 0.65, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 520 };
             var size = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
             var clear = new Button { Content = "Clear the index", IsEnabled = ClearSemanticIndex is not null };
+            var background = new CheckBox { Content = "Keep an index of these folders in the background (a service on this computer only)" };
+            var folders = new TextBox { MinWidth = 300, MaxWidth = 520, Classes = { "noloc" },
+                PlaceholderText = string.Join("; ", Core.Search.SemanticIndexer.DefaultRoots()) };
+            Avalonia.Automation.AutomationProperties.SetName(folders, "Folders to index");
+            var status = new TextBlock { FontSize = 12, Opacity = 0.65, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 520 };
 
             static Control Row(string label, Control control)
             {
@@ -413,6 +421,11 @@ public sealed partial class SettingsView
             void Show()
             {
                 loading = true;
+                background.IsChecked = s.AiSemanticBackground;
+                folders.Text = s.AiSemanticFolders;
+                folders.IsEnabled = s.AiSemanticBackground;
+                status.Text = SemanticStatus?.Invoke() ?? string.Empty;
+                status.IsVisible = s.AiSemanticBackground && status.Text.Length > 0;
                 var service = s.AiEmbeddingService;
                 combo.SelectedIndex = Math.Max(0, Array.FindIndex(services, e => e.Value == service));
                 address.Text = s.AiEmbeddingUrl;
@@ -448,12 +461,22 @@ public sealed partial class SettingsView
             };
             Typed(address, () => s.AiEmbeddingUrl, v => s.AiEmbeddingUrl = v);
             Typed(model, () => s.AiEmbeddingModel, v => s.AiEmbeddingModel = v);
+            Typed(folders, () => s.AiSemanticFolders, v => s.AiSemanticFolders = v);
+            background.IsCheckedChanged += (_, _) =>
+            {
+                if (!loading && background.IsChecked != s.AiSemanticBackground)
+                {
+                    s.AiSemanticBackground = background.IsChecked == true;
+                    Show();
+                    changed();
+                }
+            };
             Show();
             ShowSize();
             var indexRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
             indexRow.Children.AddRange([clear, size]);
             var panel = new StackPanel { Spacing = 8 };
-            panel.Children.AddRange([combo, Row("Address", address), Row("Model", model), hint, indexRow]);
+            panel.Children.AddRange([combo, Row("Address", address), Row("Model", model), hint, background, Row("Folders", folders), status, indexRow]);
             return panel;
         },
         (from, to) =>
@@ -461,5 +484,7 @@ public sealed partial class SettingsView
             to.AiEmbeddingService = from.AiEmbeddingService;
             to.AiEmbeddingUrl = from.AiEmbeddingUrl;
             to.AiEmbeddingModel = from.AiEmbeddingModel;
+            to.AiSemanticBackground = from.AiSemanticBackground;
+            to.AiSemanticFolders = from.AiSemanticFolders;
         });
 }

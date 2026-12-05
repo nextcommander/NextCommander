@@ -2877,6 +2877,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Views.Dialogs.SettingsView.TestAi = Ai.TestAsync;
         Views.Dialogs.SettingsView.SemanticIndexSize = () => Ai.SemanticIndexSize;
         Views.Dialogs.SettingsView.ClearSemanticIndex = Ai.ClearSemanticIndex;
+        Views.Dialogs.SettingsView.SemanticStatus = () => Ai.SemanticStatus;
         Views.Dialogs.SettingsView.AskAiForSettings = AiOffered ? FindSettingsWithAiAsync : null;
         Views.Dialogs.ThemeEditorDialog.AskAi = AiOffered ? ThemeFromDescriptionAsync : null;
         await _dialogs.ShowSettingsAsync(_settings, ApplySettings, extras, search);
@@ -2905,6 +2906,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ApplyPluginSettings();
         Hotkeys.Rebuild(); // the keys of the saved workspaces
         StartRules();
+        ApplySemanticIndexing();
         ApplyTagSettings();
         if (Avalonia.Application.Current is { } app)
         {

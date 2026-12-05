@@ -146,6 +146,7 @@ public partial class App : Application
                 s_listen.Cancel();
                 Program.ReleasePrimary(); // a new start need not wait for the index to be saved
                 NextCommander.App.Services.FileIndexService.Stop();
+                vm.StopSemanticIndexing();
                 Log.CloseAndFlush();
             };
             _ = StartAsync(vm, window, desktop.Args ?? [], store, settings);
@@ -247,6 +248,7 @@ public partial class App : Application
         vm.StartDriveWatch();
         StartupTiming.Mark("drive watch");
         vm.StartRules();
+        vm.ApplySemanticIndexing(); // the search by meaning's background index, when it is on
         StartupTiming.Finish("rules");
         if (store.RestoredBackup is { } backup)
         {

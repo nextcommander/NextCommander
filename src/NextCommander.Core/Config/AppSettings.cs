@@ -1228,6 +1228,12 @@ public sealed class AppSettings
     /// <summary>Its model (empty: the service's default).</summary>
     public string AiEmbeddingModel { get; set; } = string.Empty;
 
+    /// <summary>The search by meaning keeps an index of <see cref="AiSemanticFolders"/> in the background (a service on this computer only).</summary>
+    public bool AiSemanticBackground { get; set; }
+
+    /// <summary>Its folders ("; " separated; empty: Documents, Desktop and Downloads).</summary>
+    public string AiSemanticFolders { get; set; } = string.Empty;
+
     /// <summary>What writes down the assistant's recordings (user's request, 5 December 2026): the service, or a local Whisper.</summary>
     public NextCommander.Core.Ai.AiSpeechEngine AiSpeechEngine { get; set; } = NextCommander.Core.Ai.AiSpeechEngine.Service;
 
