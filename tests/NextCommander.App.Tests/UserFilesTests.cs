@@ -348,6 +348,7 @@ public sealed class UserFilesTests : IDisposable
         var (w, vm) = await _fx.OpenAsync();
         await SettleAsync();
         Assert.True(vm.Settings.RightButtonSelects);
+        w.LeftPanel.MacClicksOverride = false; // the classic clicks (on macOS the secondary click opens the menu at once, as in Finder)
         var grid = w.LeftPanel.GetVisualDescendants().OfType<DataGrid>().First();
         Point RowPoint(string name)
         {
