@@ -46,6 +46,7 @@ public static class MenuIcons
         ["nc_UnpackFiles"] = new("FmArchiveIcon", Purple, "OvArrowDown", Green),
         ["nc_MountImage"] = new("FmArchiveIcon", Blue, "OvPlus", Green),
         ["nc_UnmountImage"] = new("FmArchiveIcon", Blue, "OvX", Red),
+        ["nc_InstallApp"] = new("FmArchiveIcon", Blue, "OvArrowDown", Green),
         ["nc_TestArchive"] = new("FmArchiveIcon", Purple, "OvCheck", Green),
         ["nc_OpenArchive"] = new("FmArchiveIcon", Purple, "OvArrowRight", Blue),
         ["nc_CompareFilesByContent"] = new("MiCompare", Blue),

@@ -5,6 +5,15 @@ namespace NextCommander.Vfs.Local;
 /// <summary>Local disks (all platforms).</summary>
 public sealed partial class LocalFileSystemProvider : IFileSystemProvider, ILinkSupport, IAttributeSupport, IPermissionSupport
 {
+    /// <summary>
+    /// The attributes this system's files can be given: all four on Windows; read-only (the write bits) and hidden (the
+    /// UF_HIDDEN flag) on macOS / FreeBSD; read-only alone on Linux, where only a name starting with a dot hides a file.
+    /// </summary>
+    public static EntryAttributes SupportedAttributes { get; } =
+        OperatingSystem.IsWindows() ? EntryAttributes.ReadOnly | EntryAttributes.Hidden | EntryAttributes.System | EntryAttributes.Archive
+        : OperatingSystem.IsMacOS() || OperatingSystem.IsFreeBSD() ? EntryAttributes.ReadOnly | EntryAttributes.Hidden
+        : EntryAttributes.ReadOnly;
+
     public Task SetAttributesAsync(VfsPath path, EntryAttributes attributes, UnixFileMode? unixMode, CancellationToken cancellationToken)
     {
         var p = path.Path;
@@ -33,11 +42,45 @@ public sealed partial class LocalFileSystemProvider : IFileSystemProvider, ILink
                 File.SetAttributes(p, keep);
             }
         }
-        else if (unixMode is { } mode)
+        else
         {
-            File.SetUnixFileMode(p, mode);
+            if (unixMode is { } mode)
+            {
+                File.SetUnixFileMode(p, mode);
+            }
+            SetUnixAttributes(p, attributes);
         }
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Read-only through the write bits and, on macOS / FreeBSD, hidden through the UF_HIDDEN flag (.NET's
+    /// <see cref="File.SetAttributes(string, FileAttributes)"/> does both); before, only the old mode was written back and
+    /// the change was lost (5 December 2026). Only a flag that differs is written, so a copy's mode stays as it was copied.
+    /// </summary>
+    private static void SetUnixAttributes(string path, EntryAttributes attributes)
+    {
+        var current = File.GetAttributes(path);
+        var wanted = current & (FileAttributes.ReadOnly | FileAttributes.Hidden);
+        var keep = wanted;
+        void Want(EntryAttributes flag, FileAttributes file)
+        {
+            if (SupportedAttributes.HasFlag(flag))
+            {
+                wanted = attributes.HasFlag(flag) ? wanted | file : wanted & ~file;
+            }
+        }
+        Want(EntryAttributes.ReadOnly, FileAttributes.ReadOnly);
+        Want(EntryAttributes.Hidden, FileAttributes.Hidden);
+        if (wanted != keep)
+        {
+            File.SetAttributes(path, wanted);
+        }
+        if (!attributes.HasFlag(EntryAttributes.Hidden)
+            && Path.GetFileName(path.TrimEnd('/')).StartsWith('.') && File.GetAttributes(path).HasFlag(FileAttributes.Hidden))
+        {
+            throw new IOException("A name starting with a dot stays hidden; rename it to show it.");
+        }
     }
 
     private static readonly EnumerationOptions s_enumeration = new()
