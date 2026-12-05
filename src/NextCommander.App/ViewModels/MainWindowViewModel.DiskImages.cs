@@ -53,7 +53,10 @@ public sealed partial class MainWindowViewModel
     private Task OpenMountedAsync(string folder) =>
         ActivePanel.NavigateAsync(VfsPath.Local(folder), MacAppInstaller.FindInstallables(folder).Select(Path.GetFileName).FirstOrDefault());
 
-    /// <summary>Enter on a .dmg (macOS, no association of the user): mounted like Finder does, its volume opened.</summary>
+    /// <summary>
+    /// Enter or a double click on a .dmg (macOS, no association of the user): mounted like Finder does, its volume opened,
+    /// and the install window over it when it holds an app or an installer package (user's request, 5 December 2026).
+    /// </summary>
     private async Task<bool> MountAppleImageOnEnterAsync(VfsEntry entry)
     {
         if (!OperatingSystem.IsMacOS() || !entry.Path.IsLocal || !DiskImages.IsAppleImage(entry.Name))
@@ -63,6 +66,10 @@ public sealed partial class MainWindowViewModel
         if (await MountWithQuestionsAsync(entry.Path.Path, "Mount disc image") is { } folder)
         {
             await OpenMountedAsync(folder);
+            if (MacAppInstaller.FindInstallables(folder) is { Count: > 0 } items)
+            {
+                await ShowInstallWindowAsync(entry.Path.Path, folder, items);
+            }
         }
         return true;
     }
@@ -115,7 +122,12 @@ public sealed partial class MainWindowViewModel
             await _dialogs.ShowMessageAsync(title, Translated("There is no app or installer package on {0}.", Path.GetFileName(image ?? folder!)));
             return;
         }
-        var volume = folder ?? Path.GetDirectoryName(chosen!)!;
+        await ShowInstallWindowAsync(image, folder ?? Path.GetDirectoryName(chosen!)!, items);
+    }
+
+    /// <summary>The install window for the apps / packages on a volume (of the image, when it is a mounted one).</summary>
+    private async Task ShowInstallWindowAsync(string? image, string volume, IReadOnlyList<string> items)
+    {
         await _dialogs.ShowInstallAppAsync(new Views.Dialogs.InstallAppRequest
         {
             Title = Path.GetFileName(volume.TrimEnd('/')),

@@ -7,7 +7,7 @@ using static NextCommander.App.Tests.UiFixture;
 
 namespace NextCommander.App.Tests;
 
-/// <summary>macOS: Enter mounts a .dmg like Finder, Install application copies its app (user's request, 5 December 2026).</summary>
+/// <summary>macOS: Enter / a double click mounts a .dmg like Finder and opens the install window, Install application copies its app (user's request, 5 December 2026).</summary>
 [Collection("DiskImages")]
 public sealed class DmgInstallTests : IDisposable
 {
@@ -61,6 +61,10 @@ public sealed class DmgInstallTests : IDisposable
             await WaitUntilAsync(() => vm.Left.CurrentPath!.Path.StartsWith("/Volumes/" + volumeName, StringComparison.Ordinal));
             Assert.Equal("/Volumes/" + volumeName, vm.Left.CurrentPath!.Path);
             Assert.Equal("Demo.app", vm.Left.CursorItem?.Entry?.Name);
+            // and the install window over it, like Finder's image window (Enter / double click, 5 December 2026)
+            Assert.Equal(image, _fx.Dialogs.LastInstallRequest?.ImagePath);
+            Assert.Equal(["Demo.app"], _fx.Dialogs.LastInstallRequest!.Items.Select(Path.GetFileName));
+            _fx.Dialogs.LastInstallRequest = null;
 
             // Install...: the install window for the image's app, with the image to eject
             await vm.ExecuteAsync("nc_InstallApp");
