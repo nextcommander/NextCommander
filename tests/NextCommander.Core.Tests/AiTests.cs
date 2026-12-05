@@ -704,7 +704,7 @@ public sealed class AiTests
         var lmStudio = AiProviders.Of(AiProvider.LmStudio);
         var mlx = AiProviders.Of(AiProvider.Mlx);
         Assert.Equal(("lmstudio", "http://localhost:1234/v1", false, true, AiJsonMode.Schema), (lmStudio.Id, lmStudio.BaseUrl, lmStudio.NeedsKey, lmStudio.IsLocal, lmStudio.JsonMode));
-        Assert.Equal(("mlx", "http://localhost:8080/v1", false, true, AiJsonMode.JsonObject), (mlx.Id, mlx.BaseUrl, mlx.NeedsKey, mlx.IsLocal, mlx.JsonMode));
+        Assert.Equal(("mlx", "http://localhost:8080/v1", false, true, AiJsonMode.SchemaAndInstructions), (mlx.Id, mlx.BaseUrl, mlx.NeedsKey, mlx.IsLocal, mlx.JsonMode));
         Assert.True(lmStudio.IsOpenAiCompatible && mlx.IsOpenAiCompatible);
         Assert.True(lmStudio.HasAddress && mlx.HasAddress && AiProviders.Of(AiProvider.Ollama).HasAddress && AiProviders.Of(AiProvider.Custom).HasAddress);
         Assert.False(AiProviders.Of(AiProvider.OpenAI).HasAddress);
@@ -725,7 +725,7 @@ public sealed class AiTests
     }
 
     [Fact]
-    public async Task Lm_studio_gets_the_strict_schema_and_mlx_the_schema_in_the_instructions()
+    public async Task Lm_studio_gets_the_strict_schema_and_mlx_the_schema_also_in_the_instructions()
     {
         const string reply = """{ "choices": [ { "message": { "content": "{\"a\":\"b\"}" } } ], "usage": { "prompt_tokens": 9, "completion_tokens": 3 } }""";
         var lmStudio = AiProviders.Of(AiProvider.LmStudio);
@@ -745,6 +745,8 @@ public sealed class AiTests
         var mlxBody = JsonElement.Parse(mlxServer.Requests.Single().Body);
         Assert.Equal("http://localhost:8080/v1/chat/completions", mlxServer.Requests.Single().Request.RequestUri!.ToString());
         Assert.Contains("\"additionalProperties\"", mlxBody.GetProperty("messages")[0].GetProperty("content").GetString(), StringComparison.Ordinal);
+        // mlx_lm.server refuses json_object: "'response_format.type' must be 'json_schema' or 'text'" (5 December 2026)
+        Assert.Equal("json_schema", mlxBody.GetProperty("response_format").GetProperty("type").GetString());
     }
 
     [Fact]

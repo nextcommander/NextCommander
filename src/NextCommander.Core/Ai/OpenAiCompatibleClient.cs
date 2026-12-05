@@ -41,7 +41,7 @@ public sealed class OpenAiCompatibleClient(AiProviderInfo provider, string baseU
     public JsonObject Body(AiRequest request)
     {
         var system = request.System;
-        if (request.Schema is { } schemaForPrompt && provider.JsonMode == AiJsonMode.JsonObject)
+        if (request.Schema is { } schemaForPrompt && provider.JsonMode is AiJsonMode.JsonObject or AiJsonMode.SchemaAndInstructions)
         {
             system += "\n\nAnswer with one JSON object only, following this JSON schema exactly:\n" + schemaForPrompt.GetRawText();
         }
@@ -61,7 +61,7 @@ public sealed class OpenAiCompatibleClient(AiProviderInfo provider, string baseU
         body[provider.Provider == AiProvider.OpenAI ? "max_completion_tokens" : "max_tokens"] = request.MaxTokens;
         if (request.Schema is { } schema)
         {
-            body["response_format"] = provider.JsonMode == AiJsonMode.Schema
+            body["response_format"] = provider.JsonMode is AiJsonMode.Schema or AiJsonMode.SchemaAndInstructions
                 ? new JsonObject
                 {
                     ["type"] = "json_schema",

@@ -33,6 +33,12 @@ public enum AiJsonMode
 
     /// <summary><c>response_format: json_object</c>, the schema written into the instructions (services without schemas).</summary>
     JsonObject,
+
+    /// <summary>
+    /// <c>response_format: json_schema</c> and the schema in the instructions too: mlx_lm.server takes only json_schema or
+    /// text, and older versions of it do not keep to the schema (or ignore response_format).
+    /// </summary>
+    SchemaAndInstructions,
 }
 
 /// <summary>How a service turns speech into text (the assistant's microphone).</summary>
@@ -96,7 +102,7 @@ public static class AiProviders
         new(AiProvider.Ollama, "ollama", "Ollama (a model on this computer)", AiModels.DefaultOllamaUrl, null, null, AiJsonMode.Schema, NeedsKey: false),
         new(AiProvider.LmStudio, "lmstudio", "LM Studio (a model on this computer)", DefaultLmStudioUrl, null, null, AiJsonMode.Schema, NeedsKey: false,
             StartHint: "start its server (Developer › Start Server, or lms server start) and load a model"),
-        new(AiProvider.Mlx, "mlx", "MLX (mlx_lm.server on this computer)", DefaultMlxUrl, null, null, AiJsonMode.JsonObject, NeedsKey: false,
+        new(AiProvider.Mlx, "mlx", "MLX (mlx_lm.server on this computer)", DefaultMlxUrl, null, null, AiJsonMode.SchemaAndInstructions, NeedsKey: false,
             StartHint: "start it (mlx_lm.server --model <model>)"),
         new(AiProvider.Custom, "custom", "Other (OpenAI-compatible address)", string.Empty, null, null, AiJsonMode.JsonObject, NeedsKey: false,
             Speech: AiSpeechMode.Transcriptions, SpeechModel: "whisper-1"),
