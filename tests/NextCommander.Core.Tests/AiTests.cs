@@ -680,6 +680,53 @@ public sealed class AiTests
         Assert.Equal("synchronize directories", plan.Topic);
     }
 
+    /// <summary>whisper-cli and mlx_whisper on a temporary WAV (5 December 2026): their arguments, the text read back, the folder removed.</summary>
+    [Fact]
+    public async Task A_local_whisper_runs_the_program_and_reads_its_text()
+    {
+        var model = Path.Combine(Path.GetTempPath(), $"ggml-test-{Guid.NewGuid():N}.bin");
+        await System.IO.File.WriteAllTextAsync(model, "m");
+        try
+        {
+            string? folder = null;
+            var cli = new LocalWhisper(AiSpeechEngine.WhisperCli, "/x/whisper-cli", model, (program, args, _) =>
+            {
+                Assert.Equal("/x/whisper-cli", program);
+                var input = args[args.ToList().IndexOf("-f") + 1];
+                Assert.Equal([1, 2], System.IO.File.ReadAllBytes(input));
+                folder = Path.GetDirectoryName(input);
+                Assert.Contains("-otxt", args);
+                Assert.Equal(["-l", "auto"], args.TakeLast(2));
+                System.IO.File.WriteAllText(args[args.ToList().IndexOf("-of") + 1] + ".txt", "\n Hello\n world \n");
+                return Task.FromResult((0, string.Empty));
+            });
+            Assert.True(cli.CanTranscribe);
+            Assert.Equal("Hello world", await cli.TranscribeAsync([1, 2], null, CancellationToken.None));
+            Assert.False(Directory.Exists(folder)); // cleaned up
+
+            var mlx = new LocalWhisper(AiSpeechEngine.MlxWhisper, "/x/mlx_whisper", null, (_, args, _) =>
+            {
+                Assert.Equal(["--model", LocalWhisper.DefaultMlxModel], args.Skip(1).Take(2));
+                Assert.Equal(["--language", "tr"], args.TakeLast(2));
+                System.IO.File.WriteAllText(Path.Combine(args[args.ToList().IndexOf("--output-dir") + 1], "speech.txt"), "Merhaba");
+                return Task.FromResult((0, string.Empty));
+            });
+            Assert.Equal("Merhaba", await mlx.TranscribeAsync([1], "tr", CancellationToken.None));
+
+            // nothing written: the program's own words in the error
+            var silent = new LocalWhisper(AiSpeechEngine.MlxWhisper, "/x/mlx_whisper", null, (_, _, _) => Task.FromResult((1, "ffmpeg not found")));
+            var error = await Assert.ThrowsAsync<AiException>(() => silent.TranscribeAsync([1], null, CancellationToken.None));
+            Assert.Contains("exit code 1", error.Message, StringComparison.Ordinal);
+            Assert.Contains("ffmpeg not found", error.Message, StringComparison.Ordinal);
+            await Assert.ThrowsAsync<AiException>(() => new LocalWhisper(AiSpeechEngine.WhisperCli, "/x/whisper-cli", "/no/such/model.bin").TranscribeAsync([1], null, CancellationToken.None));
+            Assert.False(new LocalWhisper(AiSpeechEngine.Service, null, null).CanTranscribe);
+        }
+        finally
+        {
+            System.IO.File.Delete(model);
+        }
+    }
+
     /// <summary>A theme from a description (5 December 2026): the keys go; unknown keys and bad colors are dropped.</summary>
     [Fact]
     public void A_theme_is_made_from_a_description()

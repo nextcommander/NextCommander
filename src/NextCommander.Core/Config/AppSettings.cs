@@ -1219,6 +1219,21 @@ public sealed class AppSettings
         }
     }
 
+    /// <summary>What writes down the assistant's recordings (user's request, 5 December 2026): the service, or a local Whisper.</summary>
+    public NextCommander.Core.Ai.AiSpeechEngine AiSpeechEngine { get; set; } = NextCommander.Core.Ai.AiSpeechEngine.Service;
+
+    /// <summary>whisper-cli / mlx_whisper: the program (empty: found on the PATH and the usual install folders).</summary>
+    public string AiWhisperProgram { get; set; } = string.Empty;
+
+    /// <summary>whisper-cli: the ggml model file; mlx_whisper: the model's name on the Hugging Face hub (empty: its default).</summary>
+    public string AiWhisperModel { get; set; } = string.Empty;
+
+    /// <summary>The local speech server's address, its API's base (…/v1).</summary>
+    public string AiWhisperUrl { get; set; } = "http://localhost:8000/v1";
+
+    /// <summary>The local speech server's model (empty: whisper-1).</summary>
+    public string AiWhisperServerModel { get; set; } = string.Empty;
+
     /// <summary>The speech-to-text model of <paramref name="provider"/> (empty: the service table's default).</summary>
     public string AiSpeechModelFor(NextCommander.Core.Ai.AiProvider provider) =>
         AiServiceModels.GetValueOrDefault(NextCommander.Core.Ai.AiProviders.Of(provider).Id + ":speech") ?? string.Empty;
