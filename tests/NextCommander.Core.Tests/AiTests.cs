@@ -458,9 +458,9 @@ public sealed class AiTests
               "renameKind": "none", "renameFind": "", "renameReplace": "" }
             """);
         Assert.Equal((AssistantIntent.Move, "Moving the old installers.", (string?)null, "D:\\Archive"), (plan.Intent, plan.Reply, plan.Source, plan.Destination));
-        Assert.Equal(["exe", "msi"], plan.Criteria.Extensions);
-        Assert.Equal(("Installers", 365), (plan.Criteria.KindName, plan.Criteria.OlderThanDays));
-        Assert.Null(plan.Criteria.MinSize);
+        Assert.Equal(["exe", "msi"], plan.Criteria.Groups[0].Extensions);
+        Assert.Equal(("Installers", 365), (plan.Criteria.Groups[0].KindName, plan.Criteria.Groups[0].OlderThanDays));
+        Assert.Null(plan.Criteria.Groups[0].MinSize);
         Assert.True(plan.ChangesFiles && plan.IsRisky);
         Assert.Equal(AssistantIntent.Unknown, AiTasks.ReadAssistantPlan("""{ "intent": "teleport" }""").Intent);
         Assert.Throws<AiException>(() => AiTasks.ReadAssistantPlan("no plan"));
@@ -485,6 +485,139 @@ public sealed class AiTests
         Assert.True(wider.Matches(Entry("setup.exe", 5 << 20, now.AddDays(-100)), now));
         Assert.True(new FileCriteria().IsEmpty);
         Assert.Equal("Older than 2 months", new FileCriteria { OlderThanDays = 60 }.Describe(b => "").Single().Text);
+    }
+
+    /// <summary>"The biggest file" and "that file" (5 December 2026): a pick and exact names; the selection is not meant then.</summary>
+    [Fact]
+    public void The_largest_newest_and_named_files_are_picked()
+    {
+        var now = new DateTime(2026, 12, 5);
+        VfsEntry[] entries =
+        [
+            Entry("app.dmg", 346 << 20, now.AddDays(-2)),
+            Entry("windows.iso", 1L << 33, now.AddDays(-20)),
+            Entry("notes.txt", 10, now.AddDays(-1)),
+            Entry("huge folder", 0, now, folder: true),
+        ];
+        Assert.Equal(["windows.iso"], new FileCriteria { Pick = FilePick.Largest }.Apply(entries, now).Select(e => e.Name));
+        Assert.Equal(["windows.iso", "app.dmg"], new FileCriteria { Pick = FilePick.Largest, PickCount = 2 }.Apply(entries, now).Select(e => e.Name));
+        Assert.Equal(["notes.txt"], new FileCriteria { Pick = FilePick.Newest }.Apply(entries, now).Select(e => e.Name));
+        Assert.Equal(["app.dmg"], new FileCriteria { Pick = FilePick.Largest, Extensions = ["dmg"] }.Apply(entries, now).Select(e => e.Name));
+        Assert.Equal(["windows.iso"], new FileCriteria { Names = ["WINDOWS.iso"] }.Apply(entries, now).Select(e => e.Name));
+        Assert.Equal(["huge folder"], new FileCriteria { Names = ["huge folder"] }.Apply(entries, now).Select(e => e.Name));
+        Assert.False(new FileCriteria { Pick = FilePick.Oldest }.IsEmpty);
+        Assert.Equal("The 2 largest", new FileCriteria { Pick = FilePick.Largest, PickCount = 2 }.Describe(b => "").Single().Text);
+        Assert.True(new FileCriteria { Names = ["a"] }.Without("names").IsEmpty);
+
+        var plan = AiTasks.ReadAssistantPlan("""
+            { "intent": "copy", "reply": "ok", "useSelection": true, "names": [], "pick": "largest", "pickCount": 0, "destination": "other" }
+            """);
+        Assert.Equal((FilePick.Largest, 1, false), (plan.Criteria.Groups[0].Pick, plan.Criteria.Groups[0].PickCount, plan.UseSelection));
+        var named = AiTasks.ReadAssistantPlan("""{ "intent": "copy", "names": [" windows.iso ", ""], "pick": "none", "destination": "same" }""");
+        Assert.Equal(["windows.iso"], named.Criteria.Groups[0].Names);
+        Assert.Equal((FilePick.None, "same"), (named.Criteria.Groups[0].Pick, named.Destination));
+
+        var request = AiTasks.Assistant("copy it", new AssistantContext("/d", "/e", "left", 0, entries, now,
+            ["User: which is the biggest?", "Assistant: windows.iso at 8 GB."]), "Turkish");
+        Assert.Contains("Earlier in this conversation:\nUser: which is the biggest?\nAssistant: windows.iso at 8 GB.\n\nRequest: copy it", request.User.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// "The pdf files created in the last 3 days and the dmg files over 15 MB" (5 December 2026): two groups, either of
+    /// which a file meets; the age by the creation time where the request says created.
+    /// </summary>
+    [Fact]
+    public void Groups_of_conditions_take_the_files_of_any_group()
+    {
+        var now = new DateTime(2026, 12, 5);
+        VfsEntry Made(string name, long size, int createdDaysAgo, int changedDaysAgo) =>
+            Entry(name, size, now.AddDays(-changedDaysAgo)) with { CreationTime = now.AddDays(-createdDaysAgo) };
+        VfsEntry[] entries =
+        [
+            Made("new.pdf", 100, createdDaysAgo: 1, changedDaysAgo: 1),
+            Made("copied.pdf", 100, createdDaysAgo: 1, changedDaysAgo: 40), // copied here yesterday, written long ago
+            Made("old.pdf", 100, createdDaysAgo: 30, changedDaysAgo: 2), // made long ago, changed lately
+            Made("big.dmg", 20 << 20, createdDaysAgo: 90, changedDaysAgo: 90),
+            Made("small.dmg", 1 << 20, createdDaysAgo: 1, changedDaysAgo: 1),
+            Made("notes.txt", 100, createdDaysAgo: 1, changedDaysAgo: 1),
+        ];
+        var plan = AiTasks.ReadAssistantPlan("""
+            { "intent": "select", "reply": "ok", "useSelection": false, "source": "", "destination": "",
+              "groups": [
+                { "names": [], "pick": "none", "pickCount": 0, "dateField": "created", "extensions": ["pdf"], "kindName": "", "nameContains": "",
+                  "minSizeBytes": 0, "maxSizeBytes": 0, "olderThanDays": 0, "newerThanDays": 3, "beforeYear": 0, "inYear": 0 },
+                { "names": [], "pick": "none", "pickCount": 0, "dateField": "modified", "extensions": ["dmg"], "kindName": "", "nameContains": "",
+                  "minSizeBytes": 15728640, "maxSizeBytes": 0, "olderThanDays": 0, "newerThanDays": 0, "beforeYear": 0, "inYear": 0 } ],
+              "sortBy": "none", "view": "none", "name": "", "renameKind": "none", "renameFind": "", "renameReplace": "" }
+            """);
+        Assert.Equal(2, plan.Criteria.Groups.Count);
+        Assert.Equal(["new.pdf", "copied.pdf", "big.dmg"], plan.Criteria.Apply(entries, now).Select(e => e.Name));
+        Assert.True(plan.Criteria.UsesCreationTime);
+
+        // the chips: one list per group; a × takes a condition of its own group only
+        var described = plan.Criteria.Describe(b => b == 15 << 20 ? "15 MB" : "?");
+        Assert.Equal(["Type: pdf", "Last 3 days", "By creation date"], described[0].Select(d => d.Text));
+        Assert.Equal(["Type: dmg", "Larger than 15 MB"], described[1].Select(d => d.Text));
+        var byChange = plan.Criteria.Without(described[0].Single(d => d.Text == "By creation date").Key);
+        Assert.Equal(["new.pdf", "old.pdf", "big.dmg"], byChange.Apply(entries, now).Select(e => e.Name));
+        var anySize = plan.Criteria.Without("1:min");
+        Assert.Equal(["new.pdf", "copied.pdf", "big.dmg", "small.dmg"], anySize.Apply(entries, now).Select(e => e.Name));
+        Assert.Single(plan.Criteria.Without("1:ext").Without("1:min").Groups); // a group without conditions goes
+
+        // no creation time (a server): the last change counts
+        var noBirth = Entry("server.pdf", 100, now.AddDays(-1)) with { CreationTime = null };
+        Assert.True(plan.Criteria.Matches(noBirth, now));
+
+        // the earlier form, one group's fields at the top, still reads
+        var flat = AiTasks.ReadAssistantPlan("""{ "intent": "select", "extensions": ["exe"], "olderThanDays": 365 }""");
+        Assert.Equal(["exe"], flat.Criteria.Groups.Single().Extensions);
+        Assert.Equal(365, flat.Criteria.Groups[0].OlderThanDays);
+        Assert.True(AiTasks.ReadAssistantPlan("""{ "intent": "copy", "useSelection": true, "groups": [] }""").Criteria.IsEmpty);
+    }
+
+    /// <summary>The same two requests to the real LM Studio (FM_TEST_LMSTUDIO=1, FM_TEST_LMSTUDIO_MODEL).</summary>
+    [Fact]
+    public async Task A_local_model_picks_the_biggest_file_and_duplicates_the_named_one()
+    {
+        if (Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO") != "1" || Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO_MODEL") is not { } model)
+        {
+            return;
+        }
+        var now = new DateTime(2026, 12, 5);
+        VfsEntry[] entries =
+        [
+            Entry("OpenWhispr-1.12.2-arm64.dmg", 346 << 20, now.AddDays(-2)),
+            Entry("en-us_windows_11_x64_dvd.iso", 9_300_000_000, now.AddDays(-20)),
+            Entry("notes.txt", 10, now.AddDays(-1)),
+        ];
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        var client = new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, model, http);
+        var first = AiTasks.ReadAssistantPlan((await client.AskAsync(AiTasks.Assistant("Downloads dizinindeki en büyük dosyayı diğer panele kopyala",
+            new AssistantContext("/Users/me/Downloads", "/Users/me/Projects", "left", 0, entries, now), "Turkish"), CancellationToken.None)).Text);
+        Assert.Equal(AssistantIntent.Copy, first.Intent);
+        Assert.Equal(["en-us_windows_11_x64_dvd.iso"], first.Criteria.Apply(entries, now).Select(e => e.Name));
+
+        var second = AiTasks.ReadAssistantPlan((await client.AskAsync(AiTasks.Assistant("Dosyanın aynı dizinde kopyasını oluştur",
+            new AssistantContext("/Users/me/Downloads", "/Users/me/Projects", "left", 0, entries, now,
+                ["User: Downloads dizinindeki en büyük dosya hangisi?", "Assistant: The largest file in Downloads is en-us_windows_11_x64_dvd.iso at 8.7 GB."]),
+            "Turkish"), CancellationToken.None)).Text);
+        Assert.Equal((AssistantIntent.Copy, "same"), (second.Intent, second.Destination));
+        Assert.Equal(["en-us_windows_11_x64_dvd.iso"], second.Criteria.Apply(entries, now).Select(e => e.Name));
+
+        // two groups and the creation date
+        VfsEntry Made(string name, long size, int createdDaysAgo, int changedDaysAgo) =>
+            Entry(name, size, now.AddDays(-changedDaysAgo)) with { CreationTime = now.AddDays(-createdDaysAgo) };
+        VfsEntry[] mixed =
+        [
+            Made("new.pdf", 100_000, 1, 1), Made("copied.pdf", 100_000, 1, 40), Made("old.pdf", 100_000, 30, 2),
+            Made("big.dmg", 20 << 20, 90, 90), Made("small.dmg", 1 << 20, 1, 1), Made("notes.txt", 100, 1, 1),
+        ];
+        var third = AiTasks.ReadAssistantPlan((await client.AskAsync(AiTasks.Assistant(
+            "dizinde son 3 gün içerisinde oluşturulan pdf dosyalarını ve 15 mb üzerindeki dmg dosyalarını seç",
+            new AssistantContext("/Users/me/Downloads", "/Users/me/Projects", "left", 0, mixed, now), "Turkish"), CancellationToken.None)).Text);
+        Assert.Equal(AssistantIntent.Select, third.Intent);
+        Assert.Equal(["new.pdf", "copied.pdf", "big.dmg"], third.Criteria.Apply(mixed, now).Select(e => e.Name));
     }
 
     [Fact]
