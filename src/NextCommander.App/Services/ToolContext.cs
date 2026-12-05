@@ -47,6 +47,9 @@ public sealed record FindFilesRequest(
 
     /// <summary>The text of that button ("Copy the results").</summary>
     public string UseResultsText { get; init; } = "Copy the results";
+
+    /// <summary>Puts the results into a selection pool (chosen there); null: no such button.</summary>
+    public Func<IReadOnlyList<VfsEntry>, Task>? AddToPool { get; init; }
 }
 
 /// <summary>Duplicate files window: the folders to start with and how results go back to the main window.</summary>
@@ -54,7 +57,11 @@ public sealed record DuplicatesRequest(
     ToolContext Context,
     IReadOnlyList<string> Folders,
     Func<string, IReadOnlyList<VfsEntry>, Task> FeedToPanel,
-    Func<VfsEntry, Task> GoToFile);
+    Func<VfsEntry, Task> GoToFile)
+{
+    /// <summary>Puts the files into a selection pool (chosen there); null: no such button.</summary>
+    public Func<IReadOnlyList<VfsEntry>, Task>? AddToPool { get; init; }
+}
 
 /// <summary>Folder sizes window: the folder to scan and how a file is shown in the panel.</summary>
 public sealed record DiskUsageRequest(ToolContext Context, VfsPath Start, Func<VfsEntry, Task> GoToFile)

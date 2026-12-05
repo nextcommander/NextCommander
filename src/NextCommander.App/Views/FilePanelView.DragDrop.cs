@@ -157,6 +157,10 @@ public partial class FilePanelView
         {
             item = Thumbs.HitTest(e.GetPosition(Thumbs));
         }
+        if (_vm.InPool)
+        {
+            return current; // dropped anywhere on a pool: added to it (its folder rows are other places' folders)
+        }
         if (item is { IsParent: true })
         {
             return current.Parent ?? current;

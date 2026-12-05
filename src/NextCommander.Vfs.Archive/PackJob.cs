@@ -146,6 +146,9 @@ public sealed class PackJob : FileJob
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         var items = new List<Item>();
+        // items from different folders (a selection pool, search results) may share a name: the later ones get " (2)"
+        // instead of overwriting the first one in the archive
+        var topNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var source in _sources)
         {
             if (_options.LeaveOutBaseFolder && source is { IsDirectory: true, IsLink: false })
@@ -154,7 +157,12 @@ public sealed class PackJob : FileJob
             }
             else
             {
-                await CollectAsync(source, source.Name, items, depth: 0, ct).ConfigureAwait(false);
+                var name = source.Name;
+                for (var n = 2; !topNames.Add(name); n++)
+                {
+                    name = source.IsDirectory ? $"{source.Name} ({n})" : $"{Path.GetFileNameWithoutExtension(source.Name)} ({n}){Path.GetExtension(source.Name)}";
+                }
+                await CollectAsync(source, name, items, depth: 0, ct).ConfigureAwait(false);
             }
         }
         if (!_options.KeepPaths)

@@ -16,6 +16,7 @@
 - [Sağlama toplamları](#checksums)
 - [Böl ve birleştir](#split-and-combine)
 - [Diğer dosya araçları](#more-file-tools)
+- [Seçim havuzları](#selection-pools)
 - [Dahili terminal](#built-in-terminal)
 - [Dosya indeksi](#file-index)
 
@@ -462,6 +463,29 @@ düğme) onu yeniden diğer panelin üstüne koyar; sekmesinin ×, ✕ veya Esc 
   (Ctrl+C) bir sorun raporu için hepsini metin olarak kopyalar.
 - **Dal görünümü** (Ctrl+B): tüm alt klasörlerin tüm dosyaları tek bir listede. Ctrl+Shift+B aynısını yalnızca seçili
   klasörler için yapar.
+
+## Seçim havuzları
+
+Seçim havuzu, her yerden (yerel klasörler, sunucular, arşivler, telefonlar) dosya ve klasörleri birlikte çalışmak
+için tek bir listede toplar. Havuz yalnızca yollarını tutar: hiçbir şey kopyalanmaz.
+
+- **Havuza ekle...** (Alt+Insert, *İşaretle* menüsü ve dosya listesinin sağ tık menüsü) seçili öğeleri ekler. Birden
+  fazla havuz varsa hangisine ekleneceğini sorar ya da yeni bir havuz oluşturur. *Dosya bul* ve *Yinelenen
+  dosyalar* sonuçlar için bir **Havuza ekle** düğmesi sunar; havuz gösteren bir panele sürüklemek de, F5 ve F6 da
+  havuza ekler.
+- *Komutlar > Seçim havuzları* havuzları öğe sayılarıyla listeler. Havuz panelde açılır (`pool:///ad`) ve bir
+  **Konum** sütunu her öğenin geldiği klasörü gösterir. Farklı klasörlerden aynı adlı iki dosyanın ikisi de havuzda
+  olur.
+- Her komut gerçek dosyalar üzerinde çalışır: görüntüle, düzenle, başka yere kopyala ve taşı, paketle, çoklu
+  yeniden adlandırma, sağlama toplamları ... NextCommander içinde yapılan taşıma ya da yeniden adlandırma öğeyi
+  yeni yoluyla havuzda tutar. Aynı adlı iki dosya paketlenirken ikincisi arşivde `a (2).txt` adını alır.
+- Havuzda **Del** / F8 öğeleri yalnızca havuzdan çıkarır (dosyalar kalır; Ctrl+Z geri koyar). **Dosyaları
+  sil...** (sağ tık ya da Shift+Del) sorduktan sonra gerçek dosyaları siler. **Havuzu boşalt...** tüm öğeleri
+  çıkarır.
+- Havuzların listesinde (`pool:///`) F7 yeni havuz oluşturur, Shift+F6 yeniden adlandırır, Del havuzları siler
+  (dosyaları kalır). Başka bir programın sildiği öğe bir sonraki listelemede havuzdan çıkar; yanıt vermeyen bir
+  sunucudaki öğe havuzda kalır ve sonra yeniden görünür.
+- Havuzlar ayarlar klasöründeki `pools.json` dosyasında tutulur.
 
 ## Dahili terminal
 

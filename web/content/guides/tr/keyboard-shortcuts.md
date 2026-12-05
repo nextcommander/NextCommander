@@ -81,6 +81,7 @@ Tümünü seç, Num +, Num - ve Num * varsayılan olarak yalnızca dosyaları al
 | Shift+Enter | Birlikte aç... |
 | Alt+Enter | Özellikler... |
 | Ctrl+L | Kaplanan alanı hesapla... |
+| Alt+Insert | Havuza ekle... (bir seçim havuzu) |
 | Alt+Shift+Enter | Klasör boyutlarını hesapla |
 | Ctrl+Z | Son dosya işlemini geri al (kopyalama, taşıma, yeniden adlandırma, yeni klasör, Geri Dönüşüm Kutusu'na) |
 | Ctrl+Alt+Z | Açıklama düzenle... |

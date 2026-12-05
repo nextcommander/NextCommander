@@ -16,6 +16,7 @@
 - [Checksums](#checksums)
 - [Split and combine](#split-and-combine)
 - [More file tools](#more-file-tools)
+- [Selection pools](#selection-pools)
 - [Built-in terminal](#built-in-terminal)
 - [File index](#file-index)
 
@@ -462,6 +463,28 @@ panel is next to it, *Folder...* scans another folder (chosen in the folder tree
   (Ctrl+C) copies all of it as text for a problem report.
 - **Branch View** (Ctrl+B): all files of all subfolders in one list. Ctrl+Shift+B does the same for the selected
   folders only.
+
+## Selection pools
+
+A selection pool gathers files and folders from any places (local folders, servers, archives, phones) into one
+list, to work on them together. A pool holds only their paths: nothing is copied.
+
+- **Add to pool...** (Alt+Insert, *Mark* menu and the file list's right click menu) adds the selected items. With
+  more than one pool it asks which one, or makes a new one. *Find files* and *Duplicate files* have an **Add to pool**
+  button for their results, and a drag onto a panel showing a pool adds to it too, as do F5 and F6.
+- *Commands > Selection pools* lists the pools with their item counts. A pool opens in the panel (`pool:///name`) with
+  a **Location** column: the folder each item came from. Two files of the same name from different folders are both
+  in it.
+- Every command works on the real files: view, edit, copy and move elsewhere, pack, Multi-Rename, checksums ...
+  A move or rename done in NextCommander keeps the item in its pool under the new path. Packing two files of the same
+  name names the second `a (2).txt` in the archive.
+- **Del** / F8 in a pool only takes the items out of it (the files stay; Ctrl+Z puts them back). **Delete the
+  files...** (right click, or Shift+Del) deletes the real files after asking. **Empty the pool...** takes every item
+  out.
+- In the list of pools (`pool:///`), F7 makes a new pool, Shift+F6 renames one and Del deletes pools (their files
+  stay). An item deleted by another program leaves the pool at the next listing; one on a server that does not
+  answer stays in it and shows again later.
+- The pools are kept in `pools.json` in the settings folder.
 
 ## Built-in terminal
 

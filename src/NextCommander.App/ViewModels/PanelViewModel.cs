@@ -544,7 +544,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     /// <summary>A view mode the application brings for a kind of folder (automatic mode, when no view mode of the user matches): the trash's original location.</summary>
     private static Core.Columns.ColumnSet? BuiltInColumnSet(VfsPath path) =>
-        path.Scheme == NextCommander.Platform.Trash.TrashFileSystemProvider.TrashScheme && path.Path == "/" ? NextCommander.Platform.Trash.TrashColumns.ViewMode : null;
+        path.Scheme == NextCommander.Platform.Trash.TrashFileSystemProvider.TrashScheme && path.Path == "/" ? NextCommander.Platform.Trash.TrashColumns.ViewMode
+        : Core.Pools.PoolFileSystemProvider.PoolOf(path) is not null ? Core.Pools.PoolColumns.ViewMode // the items' location
+        : null;
 
     /// <summary>Applies the chosen or (automatic mode) path-matching column set.</summary>
     /// <param name="rebuild">False when the caller builds the list next anyway (a folder just listed).</param>
@@ -806,7 +808,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var marked = MarkedNames();
         if (marked.Count == 0 && CursorItem is { IsParent: false } cursor)
         {
-            marked.Add(cursor.FullName);
+            marked.Add(MarkKey(cursor));
         }
         _onlySelected = marked;
         OnPropertyChanged(nameof(FilterMaskText));
@@ -1921,9 +1923,17 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         RebuildItems(CursorItem?.FullName, MarkedNames(), CursorItem is null ? 0 : IndexOf(CursorItem));
     }
 
+    /// <summary>The panel shows a selection pool (its items come from many folders: two may share a name).</summary>
+    public bool InPool => Core.Pools.PoolFileSystemProvider.PoolOf(CurrentPath) is not null;
+
+    /// <summary>What tells an entry apart in this list: its shown name, or in a pool its full path (two folders' a.txt).</summary>
+    private string KeyOf(VfsEntry e) => InPool ? e.Path.ToString() : DisplayNameOf(e);
+
+    private string MarkKey(FileItemViewModel item) => item.Entry is { } e ? KeyOf(e) : item.FullName;
+
     private HashSet<string> MarkedNames()
     {
-        var names = Items.Where(i => i.IsMarked).Select(i => i.FullName).ToHashSet(StringComparer.Ordinal);
+        var names = Items.Where(i => i.IsMarked).Select(MarkKey).ToHashSet(StringComparer.Ordinal);
         names.UnionWith(_marksInFoldedGroups); // kept while their group is folded
         return names;
     }
@@ -1991,7 +2001,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var visible = SortedEntries().Where(e => (showHidden || !e.IsHidden) && (showSystem || !e.IsSystem) && (ignored is null || !ignored(e))
             && (filter is null || filter.IsMatch(DisplayNameOf(e))) && (hiddenNames is null || !hiddenNames.Contains(e.Name))
             && (typeFilter is null || e.IsDirectory || typeFilter.MatchesFile(e.Name))
-            && (onlySelected is null || onlySelected.Contains(DisplayNameOf(e)))
+            && (onlySelected is null || onlySelected.Contains(KeyOf(e)))
             && (tagFilter is null || (tags is not null && tags.TagsOf(e.Path).Contains(tagFilter, StringComparer.OrdinalIgnoreCase))));
         var sorted = visible;
 
@@ -2018,7 +2028,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             if (previous is not null && previous.Remove(entry, out var row))
             {
-                row.IsMarked = marked is not null && marked.Contains(row.FullName);
+                row.IsMarked = marked is not null && marked.Contains(MarkKey(row));
                 if (entry.IsDirectory && _directorySizes.TryGetValue(entry.Name, out var rowSize))
                 {
                     row.DirectorySize = rowSize;
@@ -2035,7 +2045,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                 IsDimmed = _settings.DimHiddenFiles && (entry.IsHidden || entry.IsSystem),
                 ShowHiddenMark = _settings.HiddenMark && (entry.IsHidden || entry.IsSystem),
             };
-            if (marked is not null && marked.Contains(vm.FullName))
+            if (marked is not null && marked.Contains(MarkKey(vm)))
             {
                 vm.IsMarked = true;
             }
