@@ -780,7 +780,11 @@ Commands and help:
 - [x] Settings search in plain words ("dark theme", "deleted files not to the Recycle Bin") goes to the setting.
   Done 5 December 2026 (`SettingsView.AiSearch.cs`: Enter or Ask the AI when the words find nothing; up to three
   settings shown with a note, nothing changed).
-- [ ] Help: answer "how do I ..." questions from the user guide (docs/guide).
+- [x] Help: answer "how do I ..." questions from the user guide (docs/guide). Done 5 December 2026: the assistant's
+  `howTo` intent; the guides are built into the program (`Services/Guides`, Turkish sections by index), the sections
+  found by words (`Core/Help/GuideIndex`) go with the question, the answer offers the command and its sources.
+- [ ] To be tried by the user: how-to answers with a real model (the live test
+  `A_local_model_answers_how_to_questions_from_the_guide` has not run yet: LM Studio was off).
 - [x] The assistant after the user's main-window template (29 November 2026): a panel at the right (Ctrl+Shift+I, the
   toolbar's button; its own resizable prompt box at the bottom, Ctrl+K; the conversation history), requests in words become plans (select, go, sort, view, biggest, free
   space, older versions, compare, new folder, delete to the Recycle Bin, move, copy, zip, rename, undo); changes are

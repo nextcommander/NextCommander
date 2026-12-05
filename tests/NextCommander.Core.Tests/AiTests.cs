@@ -1,3 +1,4 @@
+using NextCommander.Core.Help;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -575,6 +576,110 @@ public sealed class AiTests
         Assert.True(AiTasks.ReadAssistantPlan("""{ "intent": "copy", "useSelection": true, "groups": [] }""").Criteria.IsEmpty);
     }
 
+    private const string SampleGuide = """
+        # Tools
+
+        [Back to the README](../../README.md)
+
+        - [Find files (Alt+F7)](#find-files-altf7)
+
+        ## Find files (Alt+F7)
+
+        Searches by name and content. Press Alt+F7.
+
+        ![Find files](../screenshots/find.png)
+
+        ### Saved searches
+
+        Keep a search under a name.
+
+        ```sh
+        ## not a heading
+        ```
+
+        ## Synchronize directories
+
+        *Tools > Synchronize directories...* compares two folders and makes them equal.
+        """;
+
+    /// <summary>The user guides cut into sections and searched by words (5 December 2026).</summary>
+    [Fact]
+    public void Guide_sections_are_found_by_their_words()
+    {
+        var sections = GuideIndex.Parse("tools", SampleGuide);
+        Assert.Equal(["Find files (Alt+F7)", "Saved searches", "Synchronize directories"], sections.Select(s => s.Title));
+        Assert.Equal("find-files-altf7", sections[0].Anchor);
+        Assert.DoesNotContain("screenshots", sections[0].Text, StringComparison.Ordinal);
+        Assert.Contains("## not a heading", sections[1].Text, StringComparison.Ordinal); // inside code
+        Assert.Equal("Tools › Find files (Alt+F7) › Saved searches", sections[1].Place);
+        Assert.Equal([0, 1, 2], sections.Select(s => s.Index));
+
+        var index = new GuideIndex();
+        index.Add("tools", SampleGuide);
+        Assert.Equal("Synchronize directories", index.Search("how do I sync two folders")[0].Title); // "sync" starts "synchronize"
+        Assert.Equal("Find files (Alt+F7)", index.Search("by content")[0].Title);
+        Assert.Empty(index.Search("the and how"));
+        Assert.Single(index.Search("folders", count: 1));
+    }
+
+    /// <summary>The real user guides: the topics the assistant gives find their sections.</summary>
+    [Theory]
+    [InlineData("synchronize directories compare two folders", "tools", "Synchronize directories")]
+    [InlineData("find files search content", "tools", "Find files (Alt+F7)")]
+    [InlineData("rename many files at once multi-rename", "tools", "Multi-Rename Tool (Ctrl+M)")]
+    [InlineData("duplicate files find same", "tools", "Duplicate files")]
+    [InlineData("folder sizes disk usage", "tools", "Folder sizes")]
+    public void The_user_guides_answer_common_topics(string topic, string guide, string title)
+    {
+        var root = AppContext.BaseDirectory;
+        while (!System.IO.File.Exists(Path.Combine(root, "Directory.Packages.props")))
+        {
+            root = Path.GetDirectoryName(root)!;
+        }
+        var index = new GuideIndex();
+        foreach (var file in Directory.GetFiles(Path.Combine(root, "docs", "guide"), "*.md"))
+        {
+            index.Add(Path.GetFileNameWithoutExtension(file), System.IO.File.ReadAllText(file));
+        }
+        var found = index.Search(topic);
+        Assert.Contains(found.Take(3), s => s.Guide == guide && s.Title == title);
+    }
+
+    /// <summary>A how-to question goes with the sections and the commands they mention; the answer is checked.</summary>
+    [Fact]
+    public void How_to_questions_go_with_the_guide_and_its_commands()
+    {
+        var sections = GuideIndex.Parse("tools", SampleGuide);
+        GuideCommand[] commands =
+        [
+            new("nc_SearchFor", "Find files...", "Alt+F7"),
+            new("nc_SyncDirs", "Synchronize directories", null),
+            new("nc_Copy", "Copy", "F5"),
+            new("nc_SearchAlt", "Search", "Alt+F"), // "Alt+F" is not "Alt+F7"
+            new("uc_Mine", "Synchronize directories", null),
+        ];
+        var offered = AiTasks.CommandsIn(sections, commands);
+        Assert.Equal(["nc_SearchFor", "nc_SyncDirs"], offered.Select(c => c.Name));
+
+        var request = AiTasks.HowTo("iki klasörü nasıl karşılaştırırım?", sections, offered, "Turkish");
+        var user = request.User.ReplaceLineEndings("\n");
+        Assert.StartsWith("Question: iki klasörü nasıl karşılaştırırım?\n", user, StringComparison.Ordinal);
+        Assert.Contains("[3] Tools › Synchronize directories\n", user, StringComparison.Ordinal);
+        Assert.Contains("nc_SearchFor: Find files... (Alt+F7)", user, StringComparison.Ordinal);
+        Assert.Contains("Turkish", request.System, StringComparison.Ordinal);
+
+        var answer = AiTasks.ReadHowTo("""{ "answer": " Use Tools > Synchronize directories. ", "sections": [3, 3, 7, 1], "command": "NC_SYNCDIRS" }""", sections.Count, ["nc_SearchFor", "nc_SyncDirs"]);
+        Assert.Equal("Use Tools > Synchronize directories.", answer.Answer);
+        Assert.Equal([2, 0], answer.Sections);
+        Assert.Equal("nc_SyncDirs", answer.Command);
+        Assert.Null(AiTasks.ReadHowTo("""{ "answer": "x", "sections": [], "command": "nc_Format" }""", 3, ["nc_SyncDirs"]).Command); // not offered
+
+        // the assistant's plan carries the topic
+        var plan = AiTasks.ReadAssistantPlan("""{ "intent": "howTo", "topic": "synchronize directories", "reply": "" }""");
+        Assert.Equal(AssistantIntent.HowTo, plan.Intent);
+        Assert.Equal("synchronize directories", plan.Topic);
+    }
+
     /// <summary>The settings search in plain words (5 December 2026): the list numbered, the answer's numbers checked.</summary>
     [Fact]
     public void Settings_are_found_by_what_they_do()
@@ -642,6 +747,41 @@ public sealed class AiTests
             new AssistantContext("/Users/me/Downloads", "/Users/me/Projects", "left", 0, mixed, now), "Turkish"), CancellationToken.None)).Text);
         Assert.Equal(AssistantIntent.Select, third.Intent);
         Assert.Equal(["new.pdf", "copied.pdf", "big.dmg"], third.Criteria.Apply(mixed, now).Select(e => e.Name));
+    }
+
+    /// <summary>A how-to question to the real LM Studio: the intent, the topic, the answer from the guide (FM_TEST_LMSTUDIO=1).</summary>
+    [Fact]
+    public async Task A_local_model_answers_how_to_questions_from_the_guide()
+    {
+        if (Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO") != "1" || Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO_MODEL") is not { } model)
+        {
+            return;
+        }
+        var root = AppContext.BaseDirectory;
+        while (!System.IO.File.Exists(Path.Combine(root, "Directory.Packages.props")))
+        {
+            root = Path.GetDirectoryName(root)!;
+        }
+        var index = new GuideIndex();
+        foreach (var file in Directory.GetFiles(Path.Combine(root, "docs", "guide"), "*.md"))
+        {
+            index.Add(Path.GetFileNameWithoutExtension(file), System.IO.File.ReadAllText(file));
+        }
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        var client = new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, model, http);
+        const string question = "iki klasörün içeriğini nasıl karşılaştırıp eşitlerim?";
+        var plan = AiTasks.ReadAssistantPlan((await client.AskAsync(AiTasks.Assistant(question,
+            new AssistantContext("/Users/me/Downloads", "/Users/me/Projects", "left", 0, [], new DateTime(2026, 12, 5)), "Turkish"), CancellationToken.None)).Text);
+        Assert.Equal(AssistantIntent.HowTo, plan.Intent);
+        var sections = index.Search($"{plan.Topic} {question}");
+        Assert.Contains(sections, s => s.Title == "Synchronize directories");
+        GuideCommand[] commands = [new("nc_SyncDirs", "Synchronize directories", null), new("nc_CompareDirs", "Compare folders (Shift+F2)", "Shift+F2")];
+        var answer = AiTasks.ReadHowTo((await client.AskAsync(AiTasks.HowTo(question, sections, commands, "Turkish"), CancellationToken.None)).Text,
+            sections.Count, [.. commands.Select(c => c.Name)]);
+        Assert.NotEmpty(answer.Answer);
+        Assert.Equal("nc_SyncDirs", answer.Command);
+        Assert.Contains(answer.Sections, i => sections[i].Title == "Synchronize directories");
     }
 
     [Fact]
