@@ -382,7 +382,8 @@ public sealed class ArchiveTests : IAsyncLifetime
         Directory.CreateDirectory(Path.Combine(_dir.Root, "out"));
         await new CopyMoveJob(_registry, [entry], VfsPath.Local(Path.Combine(_dir.Root, "out")), false).RunAsync();
         var extracted = Path.Combine(_dir.Root, "out", "run.cmd");
-        Assert.Contains("example.com", NextCommander.Core.Tools.MarkOfTheWeb.Read(extracted), StringComparison.Ordinal);
+        // Windows: the archive's Zone.Identifier with its address; macOS: its quarantine flags (no address in them)
+        Assert.Contains(OperatingSystem.IsWindows() ? "example.com" : "0081;", NextCommander.Core.Tools.MarkOfTheWeb.Read(extracted), StringComparison.Ordinal);
 
         // A plain local copy of an unmarked file stays unmarked
         await new CopyMoveJob(_registry, [data], VfsPath.Local(Path.Combine(_dir.Root, "out")), false).RunAsync();

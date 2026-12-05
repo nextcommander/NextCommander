@@ -72,7 +72,8 @@ public sealed class AdbBridge(IAdbRunner? runner, Func<IReadOnlyList<AdbDevice>>
             return configured;
         }
         var candidates = new List<string>();
-        foreach (var dir in (env("PATH") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        // the separator of the system asked about (tests ask about Windows on any system)
+        foreach (var dir in (env("PATH") ?? string.Empty).Split(windows ? ';' : ':', StringSplitOptions.RemoveEmptyEntries))
         {
             candidates.Add(Path.Combine(dir.Trim('"'), exe));
         }
