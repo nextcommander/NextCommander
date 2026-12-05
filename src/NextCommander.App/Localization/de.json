@@ -228,6 +228,7 @@
   "Command.nc_DeleteMacro": "Ein aufgezeichnetes Makro löschen (Parameter: sein Befehl, uc_...)",
   "Command.nc_EditTags": "Etiketten und ihre Farben bearbeiten",
   "Command.nc_EditWorkspaces": "Gespeicherte Arbeitsbereiche bearbeiten",
+  "Command.nc_Eject": "Die externe Festplatte oder das Disk-Image unter dem Cursor oder des Bereichs auswerfen",
   "Command.nc_PluginsMenu": "Plugin-Menü: die Orte der Plugins (rclone-Remotes ...)",
   "Command.nc_SwitchWorkspaceTab": "Nächste Seite des Fensters: Dateien, Optionen, maximiertes Terminal",
   "Command.nc_OpenDirInNewTabOther": "Ordner unter dem Cursor in neuem Tab im anderen Panel öffnen",
@@ -649,6 +650,7 @@
   "FilePanelView.CutClipboard": "Ausschneiden (Zwischenablage)",
   "FilePanelView.Date": "Datum",
   "FilePanelView.DeleteTheFiles": "Dateien löschen...",
+  "FilePanelView.EjectName": "„{0}“ auswerfen",
   "FilePanelView.EmptyThePool": "Pool leeren...",
   "FilePanelView.EnterOKEscRemoveFilter": "Enter OK  Esc Filter entfernen",
   "FilePanelView.FavoritesRecentAndFrequentFolders": "Favoriten, zuletzt und häufig verwendete Ordner",
@@ -3156,6 +3158,7 @@
   "Menu.nc_CopyShareLink": "Freigabelink kopieren...",
   "Menu.nc_EditTags": "Etiketten bearbeiten...",
   "Menu.nc_EditWorkspaces": "Arbeitsbereiche bearbeiten...",
+  "Menu.nc_Eject": "Auswerfen",
   "Menu.nc_FocusOtherPane": "Anderes Fenster dieser Seite",
   "Menu.nc_FourPanels": "Vier Fenster",
   "Menu.nc_GroupByNone": "Keine Gruppen",
@@ -4165,6 +4168,7 @@
   "MainWindow.EmptyThePoolShownThe": "Den angezeigten Pool leeren (die Dateien bleiben)",
   "MainWindow.Disagree": "Ablehnen",
   "MainWindow.DiskImagePassword": "Kennwort des Disk-Images",
+  "MainWindow.EjectingFromHereIsFor": "Auswerfen von hier gibt es unter macOS; unter Windows das Menü des Laufwerks verwenden.",
   "MainWindow.Explain": "Erklären",
   "MainWindow.Explanation": "Erklärung",
   "MainWindow.FileNameColon": "Dateiname:",
@@ -4395,6 +4399,7 @@
   "MainWindow.PutOnTheCommandLine": "In die Befehlszeile setzen",
   "MainWindow.RemoveItemsFromThePool": "{0} Elemente aus dem Pool {1} entfernen",
   "MainWindow.PutTheCursorOnAn": "Setzen Sie den Cursor auf eine Anwendung, ein Installationspaket oder ein .dmg-Disk-Image, oder öffnen Sie ein eingebundenes Disk-Image.",
+  "MainWindow.PutTheCursorOnAnExternalDisk": "Setzen Sie den Cursor auf eine externe Festplatte oder ein eingebundenes Disk-Image, oder öffnen Sie eines.",
   "MainWindow.RenameReplaceSpacesWithDashes": "Umbenennen: Leerzeichen durch Bindestriche ersetzen",
   "MainWindow.RenamedItems": "{0} Elemente umbenannt",
   "MainWindow.RulesHaveDoneNothing": "Die Regeln haben noch nichts getan.",
@@ -4937,5 +4942,6 @@
   "InstallAppWindow.MoveTheDiskImageTo": "Das Disk-Image in den Papierkorb legen",
   "InstallAppWindow.OnlyAfterAnAppWas": "Nur nachdem eine Anwendung daraus installiert wurde.",
   "InstallAppWindow.OpenInstaller": "Installationsprogramm öffnen",
-  "InstallAppWindow.ShowInFolder": "Im Ordner zeigen"
+  "InstallAppWindow.ShowInFolder": "Im Ordner zeigen",
+  "MacVolumes.CouldNotBeEjected": "{0} konnte nicht ausgeworfen werden: {1}"
 }

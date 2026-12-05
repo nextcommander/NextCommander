@@ -33,7 +33,11 @@ public sealed class MenuTests : IDisposable
         Assert.Equal(["Change attributes...", "Archive", "Compare by content...", "Associations", "Properties...", "Calculate occupied space...",
             "Edit comment...", "Print", "Split / combine", "Encode / decode", "Checksum", "Permissions...", "Copy share link...", "Exit"], Headers(w, "_Files"));
         Assert.Equal("View", Headers(w, "_Edit")[0]); // the F key commands in their own menu after Files
-        Assert.Equal(["Pack...", "Unpack files...", "Test archives", "Mount disc image", "Unmount disc image"], Headers(w, "Archive"));
+        // macOS: Install... and Eject after them (disk images, apps, external disks; 5 December 2026)
+        Assert.Equal(OperatingSystem.IsMacOS()
+            ? ["Pack...", "Unpack files...", "Test archives", "Mount disc image", "Unmount disc image", "Install...", "Eject"]
+            : ["Pack...", "Unpack files...", "Test archives", "Mount disc image", "Unmount disc image"],
+            w.GetLogicalDescendants().OfType<MenuItem>().First(m => m.Header as string == "Archive").Items.OfType<MenuItem>().Where(m => m.IsVisible).Select(m => (string)m.Header!));
         Assert.Equal(["Create checksums (MD5/SHA)...", "Verify checksums"], Headers(w, "Checksum"));
         var mark = Headers(w, "_Mark");
         Assert.Equal(["Select group...", "Unselect group...", "Select all", "Unselect all", "Invert selection", "Select all with the same extension"], mark.Take(6));

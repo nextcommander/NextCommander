@@ -228,6 +228,7 @@
   "Command.nc_DeleteMacro": "Eliminar una macro grabada (parámetro: su comando, uc_...)",
   "Command.nc_EditTags": "Editar las etiquetas y sus colores",
   "Command.nc_EditWorkspaces": "Editar los espacios de trabajo guardados",
+  "Command.nc_Eject": "Expulsar el disco externo o la imagen de disco bajo el cursor o del panel",
   "Command.nc_PluginsMenu": "Menú de plugins: los lugares de los plugins (remotos de rclone ...)",
   "Command.nc_SwitchWorkspaceTab": "Siguiente página de la ventana: archivos, opciones, terminal maximizado",
   "Command.nc_OpenDirInNewTabOther": "Abrir la carpeta bajo el cursor en una pestaña nueva del otro panel",
@@ -649,6 +650,7 @@
   "FilePanelView.CutClipboard": "Cortar (portapapeles)",
   "FilePanelView.Date": "Fecha",
   "FilePanelView.DeleteTheFiles": "Eliminar los archivos...",
+  "FilePanelView.EjectName": "Expulsar «{0}»",
   "FilePanelView.EmptyThePool": "Vaciar la reserva...",
   "FilePanelView.EnterOKEscRemoveFilter": "Enter Aceptar  Esc quitar filtro",
   "FilePanelView.FavoritesRecentAndFrequentFolders": "Favoritos, carpetas recientes y frecuentes",
@@ -3156,6 +3158,7 @@
   "Menu.nc_CopyShareLink": "Copiar enlace para compartir...",
   "Menu.nc_EditTags": "Editar etiquetas...",
   "Menu.nc_EditWorkspaces": "Editar espacios de trabajo...",
+  "Menu.nc_Eject": "Expulsar",
   "Menu.nc_FocusOtherPane": "El otro panel de este lado",
   "Menu.nc_FourPanels": "Cuatro paneles",
   "Menu.nc_GroupByNone": "Sin grupos",
@@ -4165,6 +4168,7 @@
   "MainWindow.EmptyThePoolShownThe": "Vaciar la reserva mostrada (los archivos se quedan)",
   "MainWindow.Disagree": "No aceptar",
   "MainWindow.DiskImagePassword": "Contraseña de la imagen de disco",
+  "MainWindow.EjectingFromHereIsFor": "Expulsar desde aquí es para macOS; en Windows use el menú de la propia unidad.",
   "MainWindow.Explain": "Explicar",
   "MainWindow.Explanation": "Explicación",
   "MainWindow.FileNameColon": "Nombre de archivo:",
@@ -4395,6 +4399,7 @@
   "MainWindow.PutOnTheCommandLine": "Poner en la línea de comandos",
   "MainWindow.RemoveItemsFromThePool": "Quitar {0} elementos de la reserva {1}",
   "MainWindow.PutTheCursorOnAn": "Coloque el cursor sobre una aplicación, un paquete de instalación o una imagen de disco .dmg, o abra una imagen de disco montada.",
+  "MainWindow.PutTheCursorOnAnExternalDisk": "Ponga el cursor sobre un disco externo o una imagen de disco montada, o abra uno.",
   "MainWindow.RenameReplaceSpacesWithDashes": "Renombrar: cambiar espacios por guiones",
   "MainWindow.RenamedItems": "{0} elementos renombrados",
   "MainWindow.RulesHaveDoneNothing": "Las reglas aún no han hecho nada.",
@@ -4937,5 +4942,6 @@
   "InstallAppWindow.MoveTheDiskImageTo": "Mover la imagen de disco a la papelera",
   "InstallAppWindow.OnlyAfterAnAppWas": "Solo después de instalar una aplicación desde ella.",
   "InstallAppWindow.OpenInstaller": "Abrir el instalador",
-  "InstallAppWindow.ShowInFolder": "Mostrar en la carpeta"
+  "InstallAppWindow.ShowInFolder": "Mostrar en la carpeta",
+  "MacVolumes.CouldNotBeEjected": "No se pudo expulsar {0}: {1}"
 }

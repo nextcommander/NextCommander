@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using NextCommander.Core.Vfs;
 using NextCommander.App.Views.Dialogs;
 using NextCommander.Platform;
@@ -115,6 +116,62 @@ public sealed class DmgInstallTests : IDisposable
             Assert.Null(await DiskImages.MountedAtAsync(image, CancellationToken.None));
             Assert.True(File.Exists(image));
             Assert.Equal(_fx.L(), vm.Left.CurrentPath!.Path); // the panel left the volume
+        }
+        finally
+        {
+            if (await DiskImages.MountedAtAsync(image, CancellationToken.None) is not null)
+            {
+                await DiskImages.UnmountAsync(image, CancellationToken.None);
+            }
+        }
+    }
+
+    /// <summary>The file list's right click ejects the disk image the panel is on (user's request, 5 December 2026).</summary>
+    [AvaloniaFact]
+    public async Task The_file_list_menu_ejects_the_volume_of_the_panel()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+        var volumeName = "NcEject" + Guid.NewGuid().ToString("N")[..6];
+        var image = MakeDmg(volumeName);
+        var (w, vm) = await _fx.OpenAsync();
+        try
+        {
+            var volume = await DiskImages.MountAsync(image, new DiskImages.MountQuestions(), CancellationToken.None);
+            Assert.Equal("/Volumes/" + volumeName, volume);
+            await vm.Left.NavigateAsync(VfsPath.Local(volume), "Demo.app");
+            await SettleAsync(2);
+
+            // the menu: Eject with the volume's name (a folder on it would do too)
+            var list = w.GetVisualDescendants().OfType<Avalonia.Controls.Control>()
+                .First(c => c.ContextMenu?.Items.OfType<Avalonia.Controls.MenuItem>().Any(m => m.Tag as string == "nc_Eject") == true);
+            list.ContextMenu!.Open(list);
+            await SettleAsync(4);
+            var eject = list.ContextMenu.Items.OfType<Avalonia.Controls.MenuItem>().Single(m => m.Tag as string == "nc_Eject");
+            Assert.True(eject.IsVisible);
+            Assert.Equal($"Eject “{volumeName}”", eject.Header);
+            Assert.NotNull(eject.Icon);
+            Shot(w, "eject-menu.png");
+            list.ContextMenu.Close();
+            await SettleAsync();
+
+            // ejected: the panel on the image file's folder, the cursor on the image
+            await vm.ExecuteAsync("nc_Eject");
+            await WaitUntilAsync(() => !Directory.Exists(volume));
+            Assert.Null(await DiskImages.MountedAtAsync(image, CancellationToken.None));
+            Assert.Equal(_fx.L(), vm.Left.CurrentPath!.Path);
+            Assert.Equal("Demo.dmg", vm.Left.CursorItem?.Entry?.Name);
+            Assert.Empty(_fx.Dialogs.Messages);
+
+            // nothing to eject here: hidden in the menu, a message for the command
+            list.ContextMenu.Open(list);
+            await SettleAsync(4);
+            Assert.False(eject.IsVisible);
+            list.ContextMenu.Close();
+            await vm.ExecuteAsync("nc_Eject");
+            Assert.Contains("external disk", _fx.Dialogs.Messages.Last(), StringComparison.Ordinal);
         }
         finally
         {

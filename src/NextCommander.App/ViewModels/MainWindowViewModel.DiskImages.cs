@@ -141,6 +141,68 @@ public sealed partial class MainWindowViewModel
         });
     }
 
+    /// <summary>
+    /// The volume nc_Eject acts on (macOS): the one under the cursor (a volume's folder in /Volumes), else the one the
+    /// active panel is on; null when neither can be ejected.
+    /// </summary>
+    public string? VolumeToEject()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return null;
+        }
+        if (ActivePanel.CursorItem?.Entry is { IsDirectory: true, Path.IsLocal: true } folder && NextCommander.Platform.MacOS.MacVolumes.CanEject(folder.Path.Path))
+        {
+            return folder.Path.Path.TrimEnd('/');
+        }
+        return ActivePanel.CurrentPath is { IsLocal: true } here ? NextCommander.Platform.MacOS.MacVolumes.VolumeOf(here.Path) : null;
+    }
+
+    /// <summary>
+    /// nc_Eject (user's request, 5 December 2026: the file list's and the drives' right-click menus on macOS): the panels
+    /// on the volume leave it first (they would keep it busy): to the disk image's folder, else the home folder.
+    /// </summary>
+    public async Task EjectAsync(string? root = null)
+    {
+        const string title = "Eject";
+        root ??= VolumeToEject();
+        if (root is null)
+        {
+            await _dialogs.ShowMessageAsync(title, OperatingSystem.IsMacOS()
+                ? "Put the cursor on an external disk or a mounted disk image, or open one."
+                : "Ejecting from here is for macOS; on Windows use the drive's own menu.");
+            return;
+        }
+        var image = await DiskImages.ImageOfFolderAsync(root, CancellationToken.None);
+        var away = image is not null && Path.GetDirectoryName(image) is { } imageFolder && Directory.Exists(imageFolder) && !IsInsideFolder(imageFolder, root)
+            ? (Folder: imageFolder, Cursor: Path.GetFileName(image))
+            : (Folder: Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Cursor: (string?)null);
+        foreach (var panel in new[] { ActivePanel, OtherPanel })
+        {
+            if (panel.CurrentPath is { IsLocal: true } here && IsInsideFolder(here.Path, root))
+            {
+                await panel.NavigateAsync(VfsPath.Local(away.Folder), away.Cursor ?? Path.GetFileName(root));
+            }
+        }
+        try
+        {
+            await NextCommander.Platform.MacOS.MacVolumes.EjectAsync(root, CancellationToken.None);
+        }
+        catch (IOException ex)
+        {
+            await _dialogs.ShowMessageAsync(title, ex.Message);
+        }
+        finally
+        {
+            Left.RefreshDrives();
+            Right.RefreshDrives();
+            if (ActivePanel.CurrentPath is { IsLocal: true } shown && !IsInsideFolder(shown.Path, root))
+            {
+                await ActivePanel.RefreshAsync(); // a /Volumes listing loses the volume
+            }
+        }
+    }
+
     /// <summary>The install window's eject: panels on the image's volume go to the image's folder first (they would keep it busy).</summary>
     private async Task EjectImageAsync(string image, bool trash)
     {
