@@ -32,6 +32,10 @@ public sealed class PoolStore
                     if (NameProblem(pool.Name) is null && Find(pool.Name) < 0)
                     {
                         _pools.Add((pool.Name.Trim(), [.. pool.Items.Distinct(s_paths)]));
+                        if (pool.Last == true)
+                        {
+                            _last = pool.Name.Trim();
+                        }
                     }
                 }
             }
@@ -60,6 +64,39 @@ public sealed class PoolStore
         public string Name { get; set; } = string.Empty;
 
         public List<string> Items { get; set; } = [];
+
+        /// <summary>True on the pool used last (left out on the others; an older program ignores it).</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public bool? Last { get; set; }
+    }
+
+    private string? _last;
+
+    /// <summary>
+    /// The pool added to or made last (Add to pool offers it first, also after a restart: user's request, 5 December
+    /// 2026), in its own spelling; null: none, or it was deleted. Setting an unknown name changes nothing.
+    /// </summary>
+    public string? Last
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _last is not null && Find(_last) is >= 0 and var i ? _pools[i].Name : null;
+            }
+        }
+        set
+        {
+            lock (_gate)
+            {
+                if (value is null || Find(value) is not (>= 0 and var i) || string.Equals(_last, _pools[i].Name, StringComparison.Ordinal))
+                {
+                    return;
+                }
+                _last = _pools[i].Name;
+            }
+            Save();
+        }
     }
 
     /// <summary>The pools' names in their order.</summary>
@@ -215,6 +252,10 @@ public sealed class PoolStore
             {
                 return false;
             }
+            if (string.Equals(_last, _pools[i].Name, StringComparison.OrdinalIgnoreCase))
+            {
+                _last = newName.Trim(); // the last used pool stays so under its new name
+            }
             _pools[i] = (newName.Trim(), _pools[i].Items);
         }
         Save();
@@ -229,6 +270,10 @@ public sealed class PoolStore
             if (Find(name) is not (>= 0 and var i))
             {
                 return false;
+            }
+            if (string.Equals(_last, _pools[i].Name, StringComparison.OrdinalIgnoreCase))
+            {
+                _last = null;
             }
             _pools.RemoveAt(i);
             if (_pools.Count == 0)
@@ -283,7 +328,12 @@ public sealed class PoolStore
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                     var temp = file + ".tmp";
-                    System.IO.File.WriteAllText(temp, JsonSerializer.Serialize(_pools.Select(p => new StoredPool { Name = p.Name, Items = p.Items }).ToList(), s_json));
+                    System.IO.File.WriteAllText(temp, JsonSerializer.Serialize(_pools.Select(p => new StoredPool
+                    {
+                        Name = p.Name,
+                        Items = p.Items,
+                        Last = string.Equals(p.Name, _last, StringComparison.OrdinalIgnoreCase) ? true : null,
+                    }).ToList(), s_json));
                     System.IO.File.Move(temp, file, overwrite: true);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

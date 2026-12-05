@@ -32,6 +32,30 @@ public sealed class PoolTests : IDisposable
     private VfsPath P(params string[] parts) => VfsPath.Local(Path.Combine([_root, .. parts]));
 
     [Fact]
+    public void The_last_used_pool_is_kept_follows_a_rename_and_goes_with_its_pool()
+    {
+        // user's request, 5 December 2026: Add to pool offers the last used pool first, also after a restart
+        var file = Path.Combine(_root, "settings", "pools.json");
+        var store = new PoolStore(file);
+        Assert.Null(store.Last);
+        store.Create("Photos");
+        store.Last = "photos"; // any case: the pool's own spelling
+        Assert.Equal("Photos", store.Last);
+        Assert.Equal("Photos", new PoolStore(file).Last);
+
+        store.Rename("Photos", "Pictures");
+        Assert.Equal("Pictures", new PoolStore(file).Last);
+        store.Last = "Unknown"; // no such pool: nothing changes
+        Assert.Equal("Pictures", store.Last);
+
+        store.Delete("Pictures");
+        Assert.Null(store.Last);
+        Assert.Null(new PoolStore(file).Last);
+        Assert.Contains("\"Items\"", File.ReadAllText(file), StringComparison.Ordinal);
+        Assert.DoesNotContain("\"Last\"", File.ReadAllText(file), StringComparison.Ordinal); // written only on the last used pool
+    }
+
+    [Fact]
     public void Pools_keep_their_items_in_order_and_are_read_back()
     {
         var file = Path.Combine(_root, "settings", "pools.json");

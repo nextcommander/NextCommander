@@ -123,6 +123,7 @@ public sealed class PoolUiTests : IDisposable
         await vm.ExecuteAsync("nc_AddToPool");
         Assert.Equal(["Photos", "Pool", "New pool..."], offered);
         Assert.Equal([P(_fx.L("b.log"))], vm.Pools.ItemsOf("Photos"));
+        Assert.Equal("Photos", new PoolStore(vm.Pools.File).Last); // also after a restart
 
         // Show the pools: always the list (F7 makes one there), each pool also in the menu
         await vm.ExecuteAsync("nc_ShowPool");
