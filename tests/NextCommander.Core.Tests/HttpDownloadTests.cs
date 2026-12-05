@@ -80,7 +80,8 @@ public sealed class HttpDownloadTests : IDisposable
         Assert.Equal(2, job.Downloaded.Count);
         if (NextCommander.Core.Tools.MarkOfTheWeb.IsSupported)
         {
-            Assert.Contains("ZoneId=3", NextCommander.Core.Tools.MarkOfTheWeb.Read(Path.Combine(_tmp.Root, "report.pdf")), StringComparison.Ordinal);
+            // Windows: the Zone.Identifier text; macOS: the quarantine flags (0081: downloaded), the address is not in it
+            Assert.Contains(OperatingSystem.IsWindows() ? "ZoneId=3" : "0081;", NextCommander.Core.Tools.MarkOfTheWeb.Read(Path.Combine(_tmp.Root, "report.pdf")), StringComparison.Ordinal);
         }
         Assert.Contains(job.Errors, e => e.Message.Contains("404", StringComparison.Ordinal));
     }
