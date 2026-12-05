@@ -247,16 +247,8 @@ public sealed class AiService(AppSettings settings, IDialogService dialogs)
             {
                 return null;
             }
-            var path = IndexFolder is { } folder ? Path.Combine(folder, "semantic", IndexFileName(client.Description)) : null;
-            if (_semantic is null || _semantic.Model != client.Description)
-            {
-                _semantic = path is null ? new SemanticIndex(client.Description) : SemanticIndex.Load(path, client.Description);
-            }
-            var hits = await _semantic.SearchAsync(files, question, client, readText, progress, cancellationToken).ConfigureAwait(true);
-            if (path is not null)
-            {
-                _semantic.Save(path);
-            }
+            var hits = await IndexOf(client).SearchAsync(files, question, client, readText, progress, cancellationToken).ConfigureAwait(true);
+            SaveIndex();
             return hits;
         }
         catch (AiException ex)
@@ -276,6 +268,170 @@ public sealed class AiService(AppSettings settings, IDialogService dialogs)
     }
 
     /// <summary>One index file per service and model ("ollama-nomic-embed-text.bin").</summary>
+    /// <summary>What the background index is doing ("" while it is off); <see cref="SemanticStatusChanged"/> on every change.</summary>
+    public string SemanticStatus { get; private set; } = string.Empty;
+
+    public event EventHandler? SemanticStatusChanged;
+
+    /// <summary>The pause between two batches of the background index, so it stays light (tests: zero).</summary>
+    public TimeSpan SemanticPace { get; set; } = TimeSpan.FromMilliseconds(300);
+
+    private void SetSemanticStatus(string text)
+    {
+        SemanticStatus = text;
+        SemanticStatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The index of <paramref name="client"/>, loaded from the settings folder when another one is in memory (call under the gate).</summary>
+    private SemanticIndex IndexOf(IEmbeddingClient client)
+    {
+        if (_semantic is null || _semantic.Model != client.Description)
+        {
+            _semantic = IndexFolder is { } folder ? SemanticIndex.Load(Path.Combine(folder, "semantic", IndexFileName(client.Description)), client.Description) : new SemanticIndex(client.Description);
+        }
+        return _semantic;
+    }
+
+    private void SaveIndex()
+    {
+        if (_semantic is { } index && IndexFolder is { } folder)
+        {
+            index.Save(Path.Combine(folder, "semantic", IndexFileName(index.Model)));
+        }
+    }
+
+    /// <summary>
+    /// One round of the background index (user's request, 5 December 2026): the text files and documents of
+    /// <paramref name="roots"/> that are new or changed are read and embedded a few at a time, the newest first, while the
+    /// gate is free; files gone from the roots are forgotten. Only a service on this computer is used: nothing leaves it
+    /// without the user seeing it. Errors go to <see cref="SemanticStatus"/>, never to a dialog. The number of files read.
+    /// </summary>
+    public async Task<int> IndexInBackgroundAsync(IReadOnlyList<string> roots, LocalFileIndex? fileIndex,
+        Func<Core.Vfs.VfsEntry, CancellationToken, Task<string?>> readText, CancellationToken cancellationToken)
+    {
+        IEmbeddingClient client;
+        try
+        {
+            client = await EmbeddingClientAsync().ConfigureAwait(true);
+        }
+        catch (AiException ex)
+        {
+            SetSemanticStatus(ex.Message);
+            return 0;
+        }
+        if (!client.IsLocal)
+        {
+            SetSemanticStatus("Only a service on this computer keeps the index in the background.");
+            return 0;
+        }
+        SetSemanticStatus("Looking for files to index...");
+        var files = await Task.Run(() => SemanticIndexer.ListFiles(roots, fileIndex, cancellationToken), cancellationToken).ConfigureAwait(true);
+        List<Core.Vfs.VfsEntry> missing;
+        await _semanticGate.WaitAsync(cancellationToken).ConfigureAwait(true);
+        try
+        {
+            var index = IndexOf(client);
+            var present = files.Select(f => f.Path.ToString()).ToHashSet(StringComparer.Ordinal);
+            // a file of the roots that is not there any more (deleted, or now in a skipped folder)
+            index.Forget(path => path.IsLocal && SemanticIndexer.IsUnder(path.Path, roots) && !present.Contains(path.ToString()) && !File.Exists(path.Path));
+            missing = [.. files.Where(index.NeedsReading)];
+        }
+        finally
+        {
+            _semanticGate.Release();
+        }
+        var read = 0;
+        var done = 0;
+        try
+        {
+            foreach (var batch in missing.Chunk(8))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await _semanticGate.WaitAsync(cancellationToken).ConfigureAwait(true);
+                try
+                {
+                    var index = IndexOf(client);
+                    if (index.IsFull)
+                    {
+                        break;
+                    }
+                    read += await index.AddAsync(batch, client, readText, null, cancellationToken).ConfigureAwait(true);
+                    done += batch.Length;
+                    if (done % 64 < batch.Length)
+                    {
+                        SaveIndex();
+                    }
+                }
+                finally
+                {
+                    _semanticGate.Release();
+                }
+                SetSemanticStatus(string.Format(System.Globalization.CultureInfo.CurrentCulture, "Indexing by meaning... {0:N0} of {1:N0} files", done, missing.Count));
+                if (SemanticPace > TimeSpan.Zero)
+                {
+                    await Task.Delay(SemanticPace, cancellationToken).ConfigureAwait(true);
+                }
+            }
+        }
+        catch (AiException ex)
+        {
+            SetSemanticStatus(ex.Message);
+            return read;
+        }
+        catch (IOException ex)
+        {
+            SetSemanticStatus(ex.Message);
+            return read;
+        }
+        finally
+        {
+            await _semanticGate.WaitAsync(CancellationToken.None).ConfigureAwait(true);
+            try
+            {
+                SaveIndex();
+            }
+            catch (IOException)
+            {
+            }
+            finally
+            {
+                _semanticGate.Release();
+            }
+        }
+        var size = SemanticIndexSize;
+        SetSemanticStatus(string.Format(System.Globalization.CultureInfo.CurrentCulture,
+            _semantic?.IsFull == true ? "The index is full: {0:N0} files" : "The index is up to date: {0:N0} files", size.Files));
+        return read;
+    }
+
+    /// <summary>
+    /// The files of the background index closest in meaning to <paramref name="question"/>, nothing read: null when the
+    /// index of the service of the settings is empty (or failed: shown), so the caller reads the files itself.
+    /// </summary>
+    public async Task<IReadOnlyList<SemanticHit>?> SearchIndexedAsync(string question, Func<Core.Vfs.VfsPath, bool> include, int limit, CancellationToken cancellationToken)
+    {
+        await _semanticGate.WaitAsync(cancellationToken).ConfigureAwait(true);
+        try
+        {
+            var client = await EmbeddingClientAsync().ConfigureAwait(true);
+            if (!client.IsLocal)
+            {
+                return null;
+            }
+            var index = IndexOf(client);
+            return index.FileCount == 0 ? null : await index.SearchIndexedAsync(question, client, include, limit, cancellationToken).ConfigureAwait(true);
+        }
+        catch (AiException ex)
+        {
+            await dialogs.ShowMessageAsync("AI", ex.Message).ConfigureAwait(true);
+            return null;
+        }
+        finally
+        {
+            _semanticGate.Release();
+        }
+    }
+
     private static string IndexFileName(string description) =>
         string.Concat(description.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-')).Trim('-') + ".bin";
 

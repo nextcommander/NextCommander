@@ -516,6 +516,63 @@ public sealed class AiUiTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task The_background_index_reads_the_folders_once_and_find_files_searches_it()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        var folder = _fx.L("indexed");
+        Directory.CreateDirectory(Path.Combine(folder, "sub"));
+        File.WriteAllText(Path.Combine(folder, "bills.txt"), "The invoice of November. Pay the invoice.");
+        File.WriteAllText(Path.Combine(folder, "sub", "pets.md"), "My cat sleeps. The cat eats.");
+        File.WriteAllText(Path.Combine(folder, "soup.txt"), "A recipe for soup.");
+        vm.Settings.AiEnabled = true;
+        vm.Settings.AiSemanticFolders = folder;
+        var local = new FakeEmbeddings(local: true);
+        vm.Ai.EmbeddingOverride = () => local;
+        vm.Ai.SemanticPace = TimeSpan.Zero;
+        var statuses = new List<string>();
+        vm.Ai.SemanticStatusChanged += (_, _) => statuses.Add(vm.Ai.SemanticStatus);
+
+        // through the loop the settings start
+        vm.SemanticStartDelay = TimeSpan.Zero;
+        vm.Settings.AiSemanticBackground = true;
+        vm.ApplySemanticIndexing();
+        await WaitUntilAsync(() => vm.Ai.SemanticStatus.StartsWith("The index is up to date", StringComparison.Ordinal));
+        vm.StopSemanticIndexing();
+        Assert.Equal(3, local.Texts);
+        Assert.Contains(statuses, t => t.StartsWith("Indexing by meaning", StringComparison.Ordinal));
+        Assert.Equal((3, 3), vm.Ai.SemanticIndexSize);
+
+        // a second round reads nothing new; a deleted file is forgotten
+        File.Delete(Path.Combine(folder, "soup.txt"));
+        Assert.Equal(0, await vm.Ai.IndexInBackgroundAsync(vm.SemanticRoots, null, (e, t) => Task.FromResult<string?>("x"), CancellationToken.None));
+        Assert.Equal((2, 2), vm.Ai.SemanticIndexSize);
+
+        // Find files answers from the index: only the question is sent, the name pattern and the folder count
+        var request = new Services.FindFilesRequest(vm.Tools, folder, null, false, vm.FeedSearchResultsAsync, vm.GoToFileAsync);
+        var window = _fx.Track(new Views.Search.FindFilesWindow(request));
+        window.Show();
+        await SettleAsync(2);
+        window.SetFields("*", folder);
+        window.AiSearchBox!.Text = "cat";
+        await window.SearchByMeaningAsync();
+        Assert.Equal("pets.md", window.ResultEntries[0].Name);
+        Assert.Equal(2, window.ResultEntries.Count);
+        Assert.Equal(4, local.Texts);
+        window.SetFields("*.txt", folder);
+        await window.SearchByMeaningAsync();
+        Assert.Equal(["bills.txt"], window.ResultEntries.Select(e => e.Name));
+        window.SetFields("*", Path.Combine(folder, "sub"));
+        await window.SearchByMeaningAsync();
+        Assert.Equal(["pets.md"], window.ResultEntries.Select(e => e.Name));
+
+        // a service off the computer never indexes in the background
+        vm.Ai.EmbeddingOverride = () => new FakeEmbeddings(local: false);
+        Assert.Equal(0, await vm.Ai.IndexInBackgroundAsync(vm.SemanticRoots, null, (e, t) => Task.FromResult<string?>("x"), CancellationToken.None));
+        Assert.StartsWith("Only a service on this computer", vm.Ai.SemanticStatus, StringComparison.Ordinal);
+        Assert.Equal(0, _fx.Dialogs.Confirmations);
+    }
+
+    [AvaloniaFact]
     public async Task Translations_are_suggested_for_the_empty_boxes_and_shown_to_be_checked()
     {
         var (_, vm) = await _fx.OpenAsync();

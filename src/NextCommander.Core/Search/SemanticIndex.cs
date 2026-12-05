@@ -88,6 +88,13 @@ public sealed class SemanticIndex
         return chunks;
     }
 
+    /// <summary>Whether a file has to be read (not in the index, or changed since).</summary>
+    public bool NeedsReading(VfsEntry file) =>
+        !_files.TryGetValue(file.Path.ToString(), out var known) || known.Ticks != file.LastWriteTime.ToUniversalTime().Ticks || known.Size != file.Size;
+
+    /// <summary>Whether the index holds <see cref="MaxChunks"/> parts (the background indexing stops there).</summary>
+    public bool IsFull => ChunkCount >= MaxChunks;
+
     /// <summary>
     /// The files closest in meaning to <paramref name="question"/>, best first. Files not in the index (or changed) are read
     /// with <paramref name="readText"/> (null: no text, left out) and their parts embedded, <see cref="Batch"/> at a time.
@@ -95,21 +102,51 @@ public sealed class SemanticIndex
     public async Task<IReadOnlyList<SemanticHit>> SearchAsync(IReadOnlyList<VfsEntry> files, string question, IEmbeddingClient client,
         Func<VfsEntry, CancellationToken, Task<string?>> readText, IProgress<(int Done, int Total)>? progress, CancellationToken cancellationToken)
     {
+        await AddAsync(files, client, readText, progress, cancellationToken).ConfigureAwait(false);
+        var wanted = files.ToDictionary(f => f.Path.ToString(), StringComparer.Ordinal);
+        return await RankAsync(question, client, key => wanted.GetValueOrDefault(key), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The files of the index closest in meaning to <paramref name="question"/>, nothing read (the background index):
+    /// <paramref name="include"/> chooses by path, at most <paramref name="limit"/> hits.
+    /// </summary>
+    public Task<IReadOnlyList<SemanticHit>> SearchIndexedAsync(string question, IEmbeddingClient client, Func<VfsPath, bool> include, int limit, CancellationToken cancellationToken) =>
+        RankAsync(question, client, key =>
+        {
+            var path = VfsPath.Parse(key);
+            if (!include(path))
+            {
+                return null;
+            }
+            var file = _files[key];
+            return new VfsEntry { Name = path.Name, Path = path, Size = file.Size, LastWriteTime = new DateTime(file.Ticks, DateTimeKind.Utc).ToLocalTime() };
+        }, cancellationToken, limit);
+
+    /// <summary>
+    /// Reads and embeds the files that are not in the index or changed (<see cref="Batch"/> parts a request); the number of
+    /// files read. A file's vectors are kept once all its parts are in.
+    /// </summary>
+    public async Task<int> AddAsync(IReadOnlyList<VfsEntry> files, IEmbeddingClient client, Func<VfsEntry, CancellationToken, Task<string?>> readText,
+        IProgress<(int Done, int Total)>? progress, CancellationToken cancellationToken)
+    {
         var now = DateTime.UtcNow.Ticks;
         var pending = new List<(VfsEntry Entry, int Line, string Text)>();
         var done = 0;
+        var read = 0;
         foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var key = file.Path.ToString();
-            if (_files.TryGetValue(key, out var known) && known.Ticks == file.LastWriteTime.ToUniversalTime().Ticks && known.Size == file.Size)
+            if (!NeedsReading(file))
             {
-                known.Used = now;
+                _files[key].Used = now;
             }
             else if (await readText(file, cancellationToken).ConfigureAwait(false) is { Length: > 0 } text)
             {
                 _files.Remove(key);
                 pending.AddRange(Split(text).Select(c => (file, c.Line, c.Text)));
+                read++;
             }
             else
             {
@@ -117,7 +154,6 @@ public sealed class SemanticIndex
             }
             progress?.Report((++done, files.Count));
         }
-        // the new parts, a batch at a time (a file's vectors are kept when all its parts are in)
         var collected = new Dictionary<string, (VfsEntry Entry, List<Chunk> Chunks)>(StringComparer.Ordinal);
         for (var i = 0; i < pending.Count; i += Batch)
         {
@@ -141,19 +177,35 @@ public sealed class SemanticIndex
             _files[key] = new FileVectors(entry.LastWriteTime.ToUniversalTime().Ticks, entry.Size, chunks) { Used = now };
         }
         Trim();
+        return read;
+    }
 
+    /// <summary>Forgets the files <paramref name="gone"/> says are gone (deleted, or out of the indexed folders).</summary>
+    public int Forget(Func<VfsPath, bool> gone)
+    {
+        var keys = _files.Keys.Where(k => gone(VfsPath.Parse(k))).ToList();
+        foreach (var key in keys)
+        {
+            _files.Remove(key);
+        }
+        return keys.Count;
+    }
+
+    private async Task<IReadOnlyList<SemanticHit>> RankAsync(string question, IEmbeddingClient client, Func<string, VfsEntry?> entryOf,
+        CancellationToken cancellationToken, int limit = int.MaxValue)
+    {
         var query = Normalized((await client.EmbedAsync([question.Trim()], cancellationToken).ConfigureAwait(false))[0]);
         var hits = new List<SemanticHit>();
-        foreach (var file in files)
+        foreach (var (key, vectors) in _files)
         {
-            if (!_files.TryGetValue(file.Path.ToString(), out var vectors) || vectors.Chunks.Count == 0)
+            if (vectors.Chunks.Count == 0 || entryOf(key) is not { } entry)
             {
                 continue;
             }
             var best = vectors.Chunks.Select(c => (Chunk: c, Score: Dot(c.Vector, query))).MaxBy(c => c.Score);
-            hits.Add(new SemanticHit(file, best.Score, best.Chunk.Line, best.Chunk.Preview));
+            hits.Add(new SemanticHit(entry, best.Score, best.Chunk.Line, best.Chunk.Preview));
         }
-        return [.. hits.OrderByDescending(h => h.Score)];
+        return [.. hits.OrderByDescending(h => h.Score).Take(limit)];
     }
 
     private static string Preview(string text)

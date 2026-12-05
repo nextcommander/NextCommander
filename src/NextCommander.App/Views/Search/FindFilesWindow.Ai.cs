@@ -152,6 +152,21 @@ public sealed partial class FindFilesWindow
         var registry = _request.Context.Registry;
         try
         {
+            if (IndexedFilter(options) is { } include
+                && await ai.SearchIndexedAsync(question, include, MeaningResults, cts.Token) is { } indexed)
+            {
+                foreach (var hit in indexed)
+                {
+                    Results.Add(new SearchResultItem(hit.Entry, string.Format(CultureInfo.CurrentCulture, "{0:P0} · {1}: {2}", hit.Score, hit.Line, hit.Preview)));
+                }
+                _status.Text = string.Format(CultureInfo.CurrentCulture, "By meaning from the background index: {0:N0} files shown, the closest first", Results.Count)
+                    + (ai.SemanticStatus.Length > 0 ? " — " + ai.SemanticStatus : string.Empty);
+                if (Results.Count > 0)
+                {
+                    _results.SelectedIndex = 0;
+                }
+                return;
+            }
             _status.Text = "Collecting the files...";
             var files = new List<VfsEntry>();
             var searcher = new FileSearcher(registry, options);
@@ -230,6 +245,32 @@ public sealed partial class FindFilesWindow
             _progress.IsVisible = false;
             ShowCount();
         }
+    }
+
+    /// <summary>
+    /// The files of the background index the form asks for: null when the index is off, a folder searched is outside its
+    /// folders, or the name pattern is not a plain one (the files are then read as without the index).
+    /// </summary>
+    private Func<VfsPath, bool>? IndexedFilter(SearchOptions options)
+    {
+        var settings = _request.Context.Settings;
+        if (!settings.AiSemanticBackground)
+        {
+            return null;
+        }
+        var roots = SemanticIndexer.Roots(settings.AiSemanticFolders);
+        var folders = options.SearchIn.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (folders.Count == 0 || !folders.All(f => Path.IsPathFullyQualified(f) && SemanticIndexer.IsUnder(Path.TrimEndingDirectorySeparator(Path.GetFullPath(f)), roots)))
+        {
+            return null;
+        }
+        folders = [.. folders.Select(f => Path.TrimEndingDirectorySeparator(Path.GetFullPath(f)))];
+        if (FileIndexes.SimplePatterns(options.NameMask, options.NameIsRegex) is not { } patterns)
+        {
+            return null;
+        }
+        var names = patterns.Select(LocalFileIndex.NameMatcher).ToList();
+        return path => path.IsLocal && SemanticIndexer.IsUnder(path.Path, folders) && (names.Count == 0 || names.Any(m => m(path.Name)));
     }
 
     /// <summary>Criteria of the folded part (sizes, dates, attributes, duplicates): shown open so the user sees them.</summary>
