@@ -1410,6 +1410,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_Properties", "Properties (Alt+Enter)", _ => PropertiesAsync());
         c.Register("nc_GetFileSpace", "Calculate occupied space (Ctrl+L)", _ => FileSpaceAsync());
         c.Register("nc_EditComment", "Edit comment (descript.ion)", _ => EditCommentAsync());
+        c.Register("nc_SuggestComments", "Suggest comments for the selected files with the AI (descript.ion)", _ => SuggestCommentsAsync());
         c.Register("nc_AssociateWith", "Associate this file type with a program", _ => AssociateWithAsync());
         c.Register("nc_InternalAssociate", "Edit internal associations", _ => ShowSettingsAsync("associate"));
         c.Register("nc_PrintFileList", "Print file list", _ => PrintFileListAsync());

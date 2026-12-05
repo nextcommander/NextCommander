@@ -30,8 +30,9 @@ public sealed class MenuTests : IDisposable
     {
         var (w, _) = await _fx.OpenAsync();
         // related commands in submenus (the menu fits on a smaller screen)
+        // Suggest comments (AI) beside Edit comment, shown while the AI features are on (5 December 2026)
         Assert.Equal(["Change attributes...", "Archive", "Compare by content...", "Associations", "Properties...", "Calculate occupied space...",
-            "Edit comment...", "Print", "Split / combine", "Encode / decode", "Checksum", "Permissions...", "Copy share link...", "Exit"], Headers(w, "_Files"));
+            "Edit comment...", "Suggest comments (AI)...", "Print", "Split / combine", "Encode / decode", "Checksum", "Permissions...", "Copy share link...", "Exit"], Headers(w, "_Files"));
         Assert.Equal("View", Headers(w, "_Edit")[0]); // the F key commands in their own menu after Files
         // macOS: Install... and Eject after them (disk images, apps, external disks; 5 December 2026)
         Assert.Equal(OperatingSystem.IsMacOS()

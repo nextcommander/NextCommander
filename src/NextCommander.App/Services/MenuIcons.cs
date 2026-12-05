@@ -428,6 +428,7 @@ public static class MenuIcons
         ["nc_CommandBrowser"] = new("MiKeyboard", Gray),
         ["nc_CommandPalette"] = new("MiKeyboard", Purple, "OvSearch", Blue),
         ["nc_SuggestCommand"] = new("MiStar", Blue),
+        ["nc_SuggestComments"] = new("MiStar", Blue),
         ["nc_ToggleAssistant"] = new("MiStar", Purple),
         ["nc_AskAssistant"] = new("MiStar", Purple),
         ["nc_Undo"] = new("MiHistory", Blue, "OvArrowLeft", Orange),

@@ -742,6 +742,87 @@ public sealed class AiUiTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "My Photo.jpg"), "jpg");
     }
 
+    /// <summary>
+    /// Comments suggested by the AI (5 December 2026): the start of a text goes, the kept suggestions go to descript.ion,
+    /// Ctrl+Z puts the earlier comments back; one picture goes as a picture.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Comments_are_suggested_saved_and_undone()
+    {
+        var vm = await AssistantAsync();
+        File.WriteAllText(_fx.L("notes.txt"), "Shopping list\nmilk\nbread");
+        File.WriteAllText(_fx.L("setup.exe"), "MZ\0\0binary");
+        File.WriteAllText(_fx.L("other.dat"), "x");
+        NextCommander.Core.Tools.Descriptions.Write(_fx.L(), "setup.exe", "old comment");
+        await vm.Left.RefreshAsync();
+        Assert.Same(vm.Left, vm.ActivePanel);
+        vm.Left.MarkNames(["notes.txt", "setup.exe"]);
+        var fake = new FakeAi("""{ "comments": [ { "id": 1, "comment": "Shopping list" }, { "id": 2, "comment": "Installer" } ] }""");
+        vm.Ai.ClientOverride = () => fake;
+        _fx.Dialogs.CommentAnswer = suggestions => [.. suggestions.Select(s => (s.Name, s.Name == "setup.exe" ? "Installer of the tool" : s.Suggested))];
+
+        await vm.ExecuteAsync("nc_SuggestComments");
+        var sent = fake.Asked.Single().User;
+        Assert.Contains("| milk", sent, StringComparison.Ordinal);
+        Assert.Contains("comment now: old comment", sent, StringComparison.Ordinal);
+        Assert.DoesNotContain("binary", sent, StringComparison.Ordinal); // not a text file
+        Assert.DoesNotContain("other.dat", sent, StringComparison.Ordinal);
+        var shown = _fx.Dialogs.CommentSuggestions.Single();
+        Assert.Equal(["notes.txt", "setup.exe"], shown.Select(s => s.Name));
+        Assert.Equal("old comment", shown[1].Existing);
+        var saved = NextCommander.Core.Tools.Descriptions.Read(_fx.L());
+        Assert.Equal("Shopping list", saved["notes.txt"]);
+        Assert.Equal("Installer of the tool", saved["setup.exe"]);
+
+        var step = vm.Undo.Next!;
+        Assert.Equal("Comments of 2 files", step.Title);
+        Assert.Contains("setup.exe: back to “old comment”", step.Plan);
+        await step.RunAsync(CancellationToken.None);
+        saved = NextCommander.Core.Tools.Descriptions.Read(_fx.L());
+        Assert.False(saved.ContainsKey("notes.txt"));
+        Assert.Equal("old comment", saved["setup.exe"]);
+
+        // one picture: it goes with the request
+        using (var bitmap = new Avalonia.Media.Imaging.WriteableBitmap(new Avalonia.PixelSize(2000, 1000), new Avalonia.Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul))
+        {
+            bitmap.Save(_fx.L("beach.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        }
+        await vm.Left.RefreshAsync();
+        vm.Left.MarkNames(["beach.png"]);
+        fake.Asked.Clear();
+        await vm.ExecuteAsync("nc_SuggestComments");
+        var picture = fake.Asked.Single();
+        Assert.NotNull(picture.Image);
+        using var sentPicture = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(picture.Image!));
+        Assert.Equal(1024, sentPicture.PixelSize.Width); // scaled down
+    }
+
+    /// <summary>The suggestions window: a row switched off is not saved, an edited comment is saved as edited.</summary>
+    [AvaloniaFact]
+    public async Task The_comment_window_saves_the_switched_on_rows_as_edited()
+    {
+        var dialog = new Views.Dialogs.CommentSuggestionsDialog(
+            [new("a.txt", null, "First"), new("b.pdf", "an older comment", "Second"), new("c.png", null, "Third")],
+            new AiAnswer("{}", "Fake model", 10, 5, null));
+        dialog.Show();
+        await SettleAsync(2);
+        var switches = dialog.GetLogicalDescendants().OfType<CheckBox>().ToList();
+        var boxes = dialog.GetLogicalDescendants().OfType<TextBox>().ToList();
+        Assert.Equal(3, switches.Count);
+        Assert.Contains(dialog.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "an older comment");
+        switches[1].IsChecked = false;
+        boxes[2].Text = "  Beach at sunset ";
+        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+        {
+            dialog.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "comment-suggestions.png"));
+        }
+        Assert.Equal([("a.txt", "First"), ("c.png", "Beach at sunset")], dialog.Chosen);
+        boxes[0].Text = "";
+        await SettleAsync(1); // TextChanged comes later
+        Assert.False(switches[0].IsChecked); // an emptied comment switches its row off
+        dialog.Close();
+    }
+
     /// <summary>Answers the questions in turn (the last answer again after the end).</summary>
     private sealed class QueuedAi(params string[] replies) : IAiClient
     {
