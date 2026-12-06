@@ -564,6 +564,9 @@ files (the shells keep running) and again to the terminal. Telnet, SSH, rsh and 
 The terminal button at the end of the **command line** opens it at the **bottom of the window**, below the panels
 instead; while it has the focus there, Ctrl+` hides it (the shell keeps running).
 
+*Open in the internal terminal* in the file list's right-click menu opens a new tab of it in the panel's folder (Ctrl+Alt+T
+still opens the system's terminal there).
+
 - **Tabs** of the terminal sit next to its title; when there are more than fit, they scroll sideways (with the mouse
   wheel; the active tab is brought into view) and the buttons on the right stay in place.
 

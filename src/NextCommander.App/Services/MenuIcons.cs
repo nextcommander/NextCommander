@@ -420,6 +420,7 @@ public static class MenuIcons
         ["nc_SysInfo"] = new("MiChip", Teal),
         ["nc_SyncDirs"] = new("MiSwap", Green),
         ["nc_ExecuteTerminal"] = new("MiTerminal", Gray),
+        ["nc_InternalTerminalHere"] = new("MiTerminal", Gray),
         ["nc_ToggleTerminal"] = new("MiTerminal", Blue),
         ["nc_MaximizeTerminal"] = new("MiTerminal", Blue),
         ["nc_SwitchWorkspaceTab"] = new("FmBarTab", Blue),

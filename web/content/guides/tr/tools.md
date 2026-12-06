@@ -561,6 +561,9 @@ Terminali kendi başına bir sayfa olarak açmak için Ctrl+` tuşuna (veya *Kom
 **Komut satırının** sonundaki terminal düğmesi onu bunun yerine panellerin altında, **pencerenin altında** açar;
 orada odaktayken Ctrl+` onu gizler (kabuk çalışmaya devam eder).
 
+Dosya listesinin sağ tık menüsündeki *Dahili terminalde aç*, panelin klasöründe yeni bir terminal sekmesi açar
+(Ctrl+Alt+T orada yine sistemin terminalini açar).
+
 - Terminalin **sekmeleri** başlığının yanında durur; sığandan fazla olduğunda yana kayar (fare
   tekerleğiyle; etkin sekme görünüme getirilir) ve sağdaki düğmeler yerinde kalır.
 

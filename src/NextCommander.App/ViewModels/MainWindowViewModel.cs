@@ -1694,6 +1694,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         // Misc
         c.Register("nc_ExecuteTerminal", "Open terminal here", OpenTerminal);
+        // the file list's own menu (user's request, 6 December 2026): a shell in the panel's folder in the internal terminal
+        c.Register("nc_InternalTerminalHere", "Open in the internal terminal: a shell in the panel's folder", () => TerminalHereRequested?.Invoke(this, EventArgs.Empty));
         c.Register("nc_RevealInExplorer", "Show in system file manager", RevealInSystem);
         c.Register("nc_SwitchPanel", "Switch to other panel", SwitchPanel);
         c.Register("nc_FocusButtonBar", "Focus button bar", () => ButtonBarFocusRequested?.Invoke(this, EventArgs.Empty));
