@@ -30,7 +30,7 @@ public sealed class PoolUiTests : IDisposable
         vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "a.txt");
         await vm.ExecuteAsync("nc_AddToPool");
         await vm.ExecuteAsync("nc_AddToPool"); // again: nothing new, said
-        Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("in the pool Pool already", StringComparison.Ordinal));
+        Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("in the pool Default Pool already", StringComparison.Ordinal));
         Assert.Equal([P(_fx.L("a.txt")), P(_fx.L("other", "a.txt"))], vm.Pools.ItemsOf("Default Pool"));
 
         // shown in the panel: the real files, the Location column chosen by itself
@@ -130,7 +130,7 @@ public sealed class PoolUiTests : IDisposable
         Assert.Equal("pool:///", vm.Left.CurrentPath?.ToString());
         w.FillPoolsMenu();
         var headers = w.PoolsMenu.Items.OfType<Avalonia.Controls.MenuItem>().Select(m => m.Header as string).ToList();
-        Assert.Equal(["Pool (1)", "Photos (1)", "Show the pools", "New pool...", "Add to pool..."], headers);
+        Assert.Equal(["Default Pool (1)", "Photos (1)", "Show the pools", "New pool...", "Add to pool..."], headers);
     }
 
     [AvaloniaFact]
