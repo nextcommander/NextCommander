@@ -274,8 +274,11 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   streams up to the rows shown and only the shared strings those cells use (`ReadSheetCells`, `SharedStrings`; a test
   workbook of 300,000 rows: 382 MB allocated before, now under 200 MB and bounded). Closing the Lister while a document
   is read no longer leaves an unobserved error.
-- [ ] OpenDocument spreadsheets (.ods) still load content.xml whole; Word documents and slides too (less likely to be
-  huge). To be read as streams the same way if a big one shows up.
+- [x] OpenDocument files and Word documents are read as streams too (6 December 2026): `OfficeHtml.OpenDocument` reads
+  content.xml with an `XmlReader` (a text one paragraph at a time, a spreadsheet row by row up to `MaxRows` with the rest
+  of each sheet passed over, a presentation page by page), `Word` the body block by block; reading stops where the
+  preview is full. A 300,000-row .ods: 116 MB allocated before, under 1 MB now; a 200,000-paragraph .docx: 93 → 49 MB
+  (the 4 MB of HTML shown). PowerPoint already read one slide at a time.
 - [x] A refresh took the cursor and the marks before the folder was read and put them back after it: moving or marking
   while a (remote, big) folder was read was undone (3 December 2026; found through `AutomationTests`, which failed now and
   then when a run was slow). They are taken when the new list comes in (`PanelViewModel.RefreshAsync`, `PanelRefreshTests`).

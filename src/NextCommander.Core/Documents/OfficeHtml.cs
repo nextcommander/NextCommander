@@ -196,15 +196,20 @@ public static partial class OfficeHtml
 
     // ---------------------------------------------------------------- Word
 
+    /// <summary>
+    /// The body is read as a stream, one paragraph or table at a time, and only as far as the preview goes (a long
+    /// document is not loaded whole; 6 December 2026).
+    /// </summary>
     private static void Word(Writer w)
     {
-        var document = Load(w.Zip, "word/document.xml") ?? throw new InvalidDataException("Not a Word document.");
+        var entry = w.Zip.GetEntry("word/document.xml") ?? throw new InvalidDataException("Not a Word document.");
         var rels = Relationships(w.Zip, "word/document.xml");
         var headings = WordHeadings(w.Zip);
-        var body = document.Root?.Element(W + "body");
-        if (body is not null)
+        using var stream = entry.Open();
+        using var reader = XmlStream(stream);
+        if (reader.ReadToFollowing("body", W.NamespaceName))
         {
-            WordBlocks(w, body.Elements(), rels, headings);
+            WordBlocks(w, ChildElements(reader), rels, headings);
         }
     }
 
@@ -697,63 +702,180 @@ public static partial class OfficeHtml
 
     // ---------------------------------------------------------------- OpenDocument
 
+    /// <summary>
+    /// content.xml is read as a stream (6 December 2026, after the big Excel workbook): a text one paragraph at a time, a
+    /// spreadsheet row by row up to the rows shown (the rest of a sheet is passed over, not kept), a presentation page
+    /// by page; reading stops where the preview is full.
+    /// </summary>
     private static void OpenDocument(Writer w)
     {
-        var content = Load(w.Zip, "content.xml") ?? throw new InvalidDataException("Not an OpenDocument file.");
-        var body = content.Root?.Element(Office + "body");
-        if (body?.Element(Office + "text") is { } text)
+        var entry = w.Zip.GetEntry("content.xml") ?? throw new InvalidDataException("Not an OpenDocument file.");
+        using var stream = entry.Open();
+        using var reader = XmlStream(stream);
+        if (!reader.ReadToFollowing("body", Office.NamespaceName) || !ToFirstChild(reader) || reader.NamespaceURI != Office.NamespaceName)
         {
-            OdfBlocks(w, text.Elements());
+            return;
         }
-        else if (body?.Element(Office + "spreadsheet") is { } spreadsheet)
+        switch (reader.LocalName)
         {
-            foreach (var table in spreadsheet.Elements(Table + "table"))
-            {
-                if (w.Full)
+            case "text":
+                OdfBlocks(w, ChildElements(reader));
+                break;
+            case "spreadsheet":
+                OdfSpreadsheet(w, reader);
+                break;
+            case "presentation":
+                var number = 0;
+                foreach (var page in ChildElements(reader).Where(e => e.Name == Draw + "page"))
                 {
-                    w.Cut = true;
-                    return;
+                    if (w.Full)
+                    {
+                        w.Cut = true;
+                        return;
+                    }
+                    number++;
+                    w.Raw("<div style=\"border: 1px solid #8888; padding: 8px 14px; margin-bottom: 14px\"><h3>").Escaped($"{number}").Raw("</h3>");
+                    foreach (var frame in page.Elements(Draw + "frame"))
+                    {
+                        if (frame.Element(Draw + "text-box") is { } box)
+                        {
+                            OdfBlocks(w, box.Elements());
+                        }
+                        else if (frame.Element(Draw + "image") is { } image)
+                        {
+                            w.Picture((string?)image.Attribute(XLink + "href"));
+                        }
+                        else if (frame.Element(Table + "table") is { } table)
+                        {
+                            OdfBlocks(w, [table]);
+                        }
+                    }
+                    w.Raw("</div>");
                 }
-                w.Raw("<h3>").Escaped((string?)table.Attribute(Table + "name")).Raw("</h3>");
-                var cells = OdfCells(w, table);
-                if (cells.Count == 0)
+                break;
+        }
+    }
+
+    /// <summary>The sheets of a spreadsheet (the reader on office:spreadsheet), each read row by row.</summary>
+    private static void OdfSpreadsheet(Writer w, System.Xml.XmlReader reader)
+    {
+        if (reader.IsEmptyElement)
+        {
+            return;
+        }
+        var depth = reader.Depth;
+        reader.Read();
+        while (!reader.EOF && reader.Depth > depth)
+        {
+            if (reader.NodeType != System.Xml.XmlNodeType.Element || reader.Depth != depth + 1 || reader.LocalName != "table" || reader.NamespaceURI != Table.NamespaceName)
+            {
+                if (reader.NodeType == System.Xml.XmlNodeType.Element && reader.Depth == depth + 1)
                 {
-                    w.Raw("<p><i>(empty)</i></p>");
+                    reader.Skip(); // named ranges, database ranges ...
+                }
+                else
+                {
+                    reader.Read();
+                }
+                continue;
+            }
+            if (w.Full)
+            {
+                w.Cut = true;
+                return;
+            }
+            var (tableDepth, empty) = (reader.Depth, reader.IsEmptyElement);
+            w.Raw("<h3>").Escaped(reader.GetAttribute("name", Table.NamespaceName)).Raw("</h3>");
+            var cells = OdfCells(w, OdfRows(reader));
+            Leave(reader, tableDepth, empty);
+            if (cells.Count == 0)
+            {
+                w.Raw("<p><i>(empty)</i></p>");
+                continue;
+            }
+            Grid(w, cells.Keys.Max(k => k.Row), cells.Keys.Max(k => k.Column), (r, c) => cells.GetValueOrDefault((r, c)));
+        }
+    }
+
+    /// <summary>The rows of a table (the reader on table:table), one at a time; rows of tables inside it are left out.</summary>
+    private static IEnumerable<XElement> OdfRows(System.Xml.XmlReader reader)
+    {
+        if (reader.IsEmptyElement)
+        {
+            yield break;
+        }
+        var depth = reader.Depth;
+        reader.Read();
+        while (!reader.EOF && reader.Depth > depth)
+        {
+            if (reader.NodeType == System.Xml.XmlNodeType.Element && reader.NamespaceURI == Table.NamespaceName)
+            {
+                if (reader.LocalName == "table-row")
+                {
+                    yield return (XElement)XNode.ReadFrom(reader);
                     continue;
                 }
-                Grid(w, cells.Keys.Max(k => k.Row), cells.Keys.Max(k => k.Column), (r, c) => cells.GetValueOrDefault((r, c)));
+                if (reader.LocalName == "table")
+                {
+                    reader.Skip();
+                    continue;
+                }
             }
+            reader.Read(); // into row groups, header rows ...
         }
-        else if (body?.Element(Office + "presentation") is { } presentation)
+    }
+
+    /// <summary>The child elements of the element the reader is on, read one at a time (it moves past each).</summary>
+    private static IEnumerable<XElement> ChildElements(System.Xml.XmlReader reader)
+    {
+        if (reader.IsEmptyElement)
         {
-            var number = 0;
-            foreach (var page in presentation.Elements(Draw + "page"))
+            yield break;
+        }
+        var depth = reader.Depth;
+        reader.Read();
+        while (!reader.EOF && reader.Depth > depth)
+        {
+            if (reader.NodeType == System.Xml.XmlNodeType.Element)
             {
-                if (w.Full)
-                {
-                    w.Cut = true;
-                    return;
-                }
-                number++;
-                w.Raw("<div style=\"border: 1px solid #8888; padding: 8px 14px; margin-bottom: 14px\"><h3>").Escaped($"{number}").Raw("</h3>");
-                foreach (var frame in page.Elements(Draw + "frame"))
-                {
-                    if (frame.Element(Draw + "text-box") is { } box)
-                    {
-                        OdfBlocks(w, box.Elements());
-                    }
-                    else if (frame.Element(Draw + "image") is { } image)
-                    {
-                        w.Picture((string?)image.Attribute(XLink + "href"));
-                    }
-                    else if (frame.Element(Table + "table") is { } table)
-                    {
-                        OdfBlocks(w, [table]);
-                    }
-                }
-                w.Raw("</div>");
+                yield return (XElement)XNode.ReadFrom(reader);
+            }
+            else
+            {
+                reader.Read();
             }
         }
+    }
+
+    /// <summary>From the element the reader is on to its first child element; false when it has none.</summary>
+    private static bool ToFirstChild(System.Xml.XmlReader reader)
+    {
+        if (reader.IsEmptyElement)
+        {
+            return false;
+        }
+        var depth = reader.Depth;
+        while (reader.Read() && reader.Depth > depth)
+        {
+            if (reader.NodeType == System.Xml.XmlNodeType.Element)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Moves the reader past the end of the element that started at <paramref name="depth"/>, wherever inside it it is.</summary>
+    private static void Leave(System.Xml.XmlReader reader, int depth, bool empty)
+    {
+        if (!empty)
+        {
+            while (!reader.EOF && !(reader.NodeType == System.Xml.XmlNodeType.EndElement && reader.Depth == depth))
+            {
+                reader.Read();
+            }
+        }
+        reader.Read();
     }
 
     private static void OdfBlocks(Writer w, IEnumerable<XElement> blocks)
@@ -791,7 +913,7 @@ public static partial class OfficeHtml
             }
             else if (block.Name == Table + "table")
             {
-                var cells = OdfCells(w, block);
+                var cells = OdfCells(w, block.Descendants(Table + "table-row").Where(e => e.Ancestors(Table + "table").First() == block));
                 if (cells.Count > 0)
                 {
                     var (rows, columns) = (cells.Keys.Max(k => k.Row), cells.Keys.Max(k => k.Column));
@@ -847,11 +969,11 @@ public static partial class OfficeHtml
     }
 
     /// <summary>The non-empty cells of a table (repeated rows and columns spread out, within the limits).</summary>
-    private static Dictionary<(int Row, int Column), string> OdfCells(Writer w, XElement table)
+    private static Dictionary<(int Row, int Column), string> OdfCells(Writer w, IEnumerable<XElement> rows)
     {
         var cells = new Dictionary<(int Row, int Column), string>();
         var r = 0;
-        foreach (var row in table.Descendants(Table + "table-row").Where(e => e.Ancestors(Table + "table").First() == table))
+        foreach (var row in rows)
         {
             var rowRepeat = Math.Max(1, (int?)row.Attribute(Table + "number-rows-repeated") ?? 1);
             var values = new List<(int Column, string Text)>();
