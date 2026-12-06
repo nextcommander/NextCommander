@@ -1338,6 +1338,7 @@
   "RemoteDialogs.RememberTheSignInSign": "Recordar el inicio de sesión (iniciar sesión una vez en el navegador)",
   "RemoteDialogs.ClientSecret": "Secreto de cliente:",
   "RemoteDialogs.AccountName": "Nombre de la cuenta:",
+  "RemoteDialogs.ApplicationCredentialSecret": "Secreto de la credencial de aplicación",
   "RemoteDialogs.IfNotSetPasswordsAre": "Si no se establece, las contraseñas se protegen con una clave vinculada a la cuenta de usuario de este equipo.",
   "RemoteDialogs.IdOfTheRegisteredApplication": "id. de la aplicación registrada",
   "RemoteDialogs.KeyFile": "Archivo de clave:",
@@ -4315,6 +4316,7 @@
   "NetworkToolsWindow.Windows": "Windows",
   "NetworkToolsWindow.ThisNetworkEveryone": "Esta red (todos)",
   "ConnectionManagerView.AFolderNameCanT": "Un nombre de carpeta no puede contener /",
+  "ConnectionManagerView.ApplicationCredentialId": "Id. de la credencial de aplicación",
   "ConnectionManagerView.Domain": "Dominio",
   "ConnectionManagerView.EmptyTheFirstOneThe": "vacío: la primera que indica la nube",
   "ConnectionManagerView.EmptyTheUserSDefault": "vacío: el proyecto predeterminado del usuario",
@@ -4322,6 +4324,7 @@
   "ConnectionManagerView.FolderName": "Nombre de la carpeta",
   "ConnectionManagerView.GroupNumberGid": "Número de grupo (gid)",
   "ConnectionManagerView.IdentityPath": "Ruta de identidad",
+  "ConnectionManagerView.LogInWithAnApplication": "Iniciar sesión con una credencial de aplicación (su id. y su secreto)",
   "ConnectionManagerView.NFSv3ExportsOfAUnix": "Exportaciones NFSv3 de un servidor Unix o Linux o de un NAS, sin montarlas. La raíz muestra las exportaciones del servidor; la ruta de una exportación es una carpeta con | como separador (/srv/nfs es srv|nfs). No se pueden usar servidores que solo ofrecen NFSv4.",
   "ConnectionManagerView.NoPasswordTheServerTrusts": "Sin contraseña: el servidor confía en estos números (los archivos de sus usuarios les pertenecen). Muchos servidores solo permiten puertos por debajo de 1024; para este equipo la exportación puede necesitar la opción \"insecure\".",
   "ConnectionManagerView.OnFirstUseYouSign": "En el primer uso inicia sesión con su cuenta en el navegador. NextCommander no tiene un ID de aplicación propio: Configurar la aplicación... (pestaña Inicio de sesión) muestra paso a paso cómo registrar una en el servicio.",
@@ -5081,6 +5084,9 @@
   "SwiftFileSystemProvider.SwiftContainersCannotBeRenamed": "Swift: los contenedores no se pueden renombrar.",
   "SwiftFileSystemProvider.SwiftFilesAreWrittenInto": "Swift: los archivos se escriben dentro de un contenedor.",
   "SwiftFileSystemProvider.SwiftNoObjectStorageIn": "Swift: no hay almacenamiento de objetos en la región {0}; las regiones: {1}.",
+  "SwiftFileSystemProvider.SwiftOnlyFilesCanGet": "Swift: solo los archivos pueden tener un enlace para compartir: {0}",
+  "SwiftFileSystemProvider.SwiftTheAccountHasNo": "Swift: la cuenta no tiene clave Temp URL, con la que se firman los enlaces para compartir. Su propietario la establece (p. ej. swift post -m \"Temp-URL-Key:<secret>\").",
   "SwiftFileSystemProvider.SwiftTheIdentityServiceGave": "Swift: el servicio de identidad no dio almacenamiento de objetos para este inicio de sesión; revise el proyecto.",
-  "SwiftFileSystemProvider.SwiftTheLoginAnsweredWithout": "Swift: el inicio de sesión respondió sin dirección de almacenamiento o sin token."
+  "SwiftFileSystemProvider.SwiftTheLoginAnsweredWithout": "Swift: el inicio de sesión respondió sin dirección de almacenamiento o sin token.",
+  "SwiftFileSystemProvider.SwiftThisClusterDoesNot": "Swift: este clúster no ofrece URL temporales (sin el middleware tempurl)."
 }

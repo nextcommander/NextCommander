@@ -1338,6 +1338,7 @@
   "RemoteDialogs.RememberTheSignInSign": "记住登录状态（只需在浏览器中登录一次）",
   "RemoteDialogs.ClientSecret": "客户端密钥：",
   "RemoteDialogs.AccountName": "帐户名称：",
+  "RemoteDialogs.ApplicationCredentialSecret": "应用凭据密钥",
   "RemoteDialogs.IfNotSetPasswordsAre": "如果未设置，密码将使用与此计算机上用户帐户绑定的密钥保护。",
   "RemoteDialogs.IdOfTheRegisteredApplication": "已注册应用程序的 ID",
   "RemoteDialogs.KeyFile": "密钥文件：",
@@ -4315,6 +4316,7 @@
   "NetworkToolsWindow.Windows": "Windows",
   "NetworkToolsWindow.ThisNetworkEveryone": "此网络（所有设备）",
   "ConnectionManagerView.AFolderNameCanT": "文件夹名称不能包含 /",
+  "ConnectionManagerView.ApplicationCredentialId": "应用凭据 ID",
   "ConnectionManagerView.Domain": "域",
   "ConnectionManagerView.EmptyTheFirstOneThe": "留空：云列出的第一个",
   "ConnectionManagerView.EmptyTheUserSDefault": "留空：用户的默认项目",
@@ -4322,6 +4324,7 @@
   "ConnectionManagerView.FolderName": "文件夹名称",
   "ConnectionManagerView.GroupNumberGid": "组编号 (gid)",
   "ConnectionManagerView.IdentityPath": "身份服务路径",
+  "ConnectionManagerView.LogInWithAnApplication": "使用应用凭据登录（其 ID 和密钥）",
   "ConnectionManagerView.NFSv3ExportsOfAUnix": "无需挂载即可访问 Unix 或 Linux 服务器或 NAS 的 NFSv3 导出。根目录列出服务器的导出；导出的路径是一个以 | 作为分隔符的文件夹（/srv/nfs 即 srv|nfs）。仅支持 NFSv4 的服务器无法使用。",
   "ConnectionManagerView.NoPasswordTheServerTrusts": "无需密码：服务器信任这些编号（其用户的文件归这些编号所有）。许多服务器只允许 1024 以下的端口；对于本机，导出可能需要 \"insecure\" 选项。",
   "ConnectionManagerView.OnFirstUseYouSign": "首次使用时，您在浏览器中用自己的账户登录。NextCommander 没有自己的应用程序 ID：“设置应用程序...”（登录选项卡）会逐步说明如何在服务中注册一个。",
@@ -5081,6 +5084,9 @@
   "SwiftFileSystemProvider.SwiftContainersCannotBeRenamed": "Swift：容器无法重命名。",
   "SwiftFileSystemProvider.SwiftFilesAreWrittenInto": "Swift：文件需写入某个容器中。",
   "SwiftFileSystemProvider.SwiftNoObjectStorageIn": "Swift：区域 {0} 中没有对象存储；可用区域：{1}。",
+  "SwiftFileSystemProvider.SwiftOnlyFilesCanGet": "Swift：只有文件可以获得共享链接：{0}",
+  "SwiftFileSystemProvider.SwiftTheAccountHasNo": "Swift：该账户没有用于签署共享链接的 Temp URL 密钥。由账户所有者设置（例如 swift post -m \"Temp-URL-Key:<secret>\"）。",
   "SwiftFileSystemProvider.SwiftTheIdentityServiceGave": "Swift：身份服务没有为此登录提供对象存储；请检查项目。",
-  "SwiftFileSystemProvider.SwiftTheLoginAnsweredWithout": "Swift：登录响应中没有存储地址或令牌。"
+  "SwiftFileSystemProvider.SwiftTheLoginAnsweredWithout": "Swift：登录响应中没有存储地址或令牌。",
+  "SwiftFileSystemProvider.SwiftThisClusterDoesNot": "Swift：此集群不提供临时 URL（没有 tempurl 中间件）。"
 }

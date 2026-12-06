@@ -285,6 +285,9 @@ installations. The **Service** list fills these in for OVHcloud, Infomaniak, Rac
 The root lists the containers (F7 there creates one); folders are name prefixes, as in S3. Files of 4 GB and more
 are uploaded in parts of 1 GB (a static large object, its parts in `<container>_segments`); deleting or replacing
 the file removes its parts too. Renames are copies on the server; file times are kept in the object's metadata.
+An application credential of the project can log in instead of the user (`/v3` only: **Log in with an application
+credential**; the user is its id, the password its secret). **Copy share link** makes a temporary URL signed with
+the account's Temp URL key, which the account's owner sets (`swift post -m "Temp-URL-Key:<secret>"`).
 
 ### Google Drive, OneDrive, Dropbox and Box
 - The first time you connect, your browser opens the service's own sign-in page. With

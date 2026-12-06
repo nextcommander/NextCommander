@@ -42,7 +42,7 @@ public sealed class SwiftSession(HttpRemoteClient client, string? password) : ID
 /// large objects (segments in "&lt;container&gt;_segments", as rclone does). Modification times are kept in the object's
 /// metadata (X-Object-Meta-Mtime, Unix seconds, as rclone).
 /// </summary>
-public sealed class SwiftFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<SwiftSession>(hooks)
+public sealed partial class SwiftFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<SwiftSession>(hooks)
 {
     private const string MtimeHeader = "X-Object-Meta-Mtime";
     private const string DirectoryType = "application/directory";
@@ -184,6 +184,21 @@ public sealed class SwiftFileSystemProvider(RemoteHooks hooks) : RemoteProviderB
 
     private static JsonObject V3Body(RemoteConnection c, string? password)
     {
+        if (c.SwiftAppCredential)
+        {
+            // an application credential is bound to its project: no scope may be sent
+            return new JsonObject
+            {
+                ["auth"] = new JsonObject
+                {
+                    ["identity"] = new JsonObject
+                    {
+                        ["methods"] = new JsonArray("application_credential"),
+                        ["application_credential"] = new JsonObject { ["id"] = c.User, ["secret"] = password ?? string.Empty },
+                    },
+                },
+            };
+        }
         var domain = string.IsNullOrWhiteSpace(c.SwiftDomain) ? "Default" : c.SwiftDomain.Trim();
         var auth = new JsonObject
         {
@@ -217,7 +232,7 @@ public sealed class SwiftFileSystemProvider(RemoteHooks hooks) : RemoteProviderB
 
     private static StringContent Json(JsonNode node) => new(node.ToJsonString(), Encoding.UTF8, "application/json");
 
-    private static string? Header(HttpResponseMessage response, string name) =>
+    internal static string? Header(HttpResponseMessage response, string name) =>
         response.Headers.TryGetValues(name, out var values) ? values.FirstOrDefault() : null;
 
     protected override async Task<SwiftSession> ConnectAsync(RemoteConnection connection, string? password, string? trustedFingerprint, CancellationToken cancellationToken)
