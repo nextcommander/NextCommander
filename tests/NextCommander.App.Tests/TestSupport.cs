@@ -433,11 +433,6 @@ internal sealed class FakeDialogs : IDialogService
     /// <summary>The install window's request (macOS disk images); the test opens the window itself.</summary>
     public NextCommander.App.Views.Dialogs.InstallAppRequest? LastInstallRequest { get; set; }
 
-    /// <summary>The map of photos' request (the test opens the window itself).</summary>
-    public NextCommander.App.Views.Tools.PhotoMapRequest? LastPhotoMap { get; private set; }
-
-    public void ShowPhotoMap(NextCommander.App.Views.Tools.PhotoMapRequest request) => LastPhotoMap = request;
-
     /// <summary>The welcome tour's pages, each time it was shown.</summary>
     public List<IReadOnlyList<WelcomeTourStep>> Tours { get; } = [];
 

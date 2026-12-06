@@ -659,6 +659,8 @@ Media and documents
   window. Not done from the template: AVIF (SkiaSharp 3.119 cannot write it) and HEIC → JPEG (no HEIC decoder here).
 - [x] The picture tool in place of the other panel like the folder sizes, Maximize to a page with a tab and back
   (user's request, 6 December 2026); the settings under the picture in a narrow, tall panel.
+- [x] The map of photos the same way (user's request, 6 December 2026): both are `IPanelTool`s in one slot over the
+  other panel (`MainWindow.PanelTool.cs`), one at a time.
 - [x] Map view of photos with GPS data (6 December 2026): Tools > Map of photos (`nc_PhotoMap`; the selected
   photos only, the user's choice) in the program's own map control over OpenStreetMap tiles (kept 30 days in
   `tiles` of the settings folder), close pins grouped, a pin's photos listed with small pictures, Show in the panel.

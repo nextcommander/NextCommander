@@ -296,16 +296,16 @@ public sealed class PictureToolTests : IDisposable
         }
         vm.Settings.PictureTool = new PictureOptions { Resize = PictureResize.LongestSide, Pixels = 20, Output = PictureOutput.OtherPanel };
         await vm.ExecuteAsync("nc_PictureTool");
-        var request = vm.PictureTool;
+        var request = vm.PanelTool as PictureToolRequest;
         Assert.NotNull(request);
         Assert.Equal(2, request.Pictures.Count);
         Assert.Equal(1, request.LeftOut); // a.txt
         Assert.Equal(_fx.R(), request.OtherFolder?.Path.TrimEnd(Path.DirectorySeparatorChar));
-        Assert.Same(vm.RightSide, vm.PictureToolSide); // in place of the other panel
+        Assert.Same(vm.RightSide, vm.PanelToolSide); // in place of the other panel
 
-        var window = w.PanelPictureTool;
+        var window = w.PanelTool as PictureToolView;
         Assert.NotNull(window);
-        Assert.True(w.PictureToolHost.IsVisible);
+        Assert.True(w.PanelToolHost.IsVisible);
         await window.PicturesRead;
         await SettleAsync();
         Assert.All(window.Items, i => Assert.NotNull(i.Info));
@@ -319,21 +319,21 @@ public sealed class PictureToolTests : IDisposable
         }
 
         // Maximize: the same view, its pictures read, on a page of its own; Back into the panel puts it there again
-        w.MaximizePictureTool();
-        Assert.Null(w.PanelPictureTool);
-        Assert.Null(vm.PictureTool);
-        Assert.Same(window, w.PictureToolPage);
-        Assert.Equal(WorkspacePage.PictureTool, w.CurrentPage);
-        Assert.Contains(WorkspacePage.PictureTool, w.OpenPages);
+        w.MaximizeTool();
+        Assert.Null(w.PanelTool);
+        Assert.Null(vm.PanelTool);
+        Assert.Same(window, w.ToolPage);
+        Assert.Equal(WorkspacePage.Tool, w.CurrentPage);
+        Assert.Contains(WorkspacePage.Tool, w.OpenPages);
         await SettleAsync();
         Assert.False(window.IsStacked); // the whole width: side by side
         if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } page)
         {
             w.CaptureRenderedFrame()!.SavePng(Path.Combine(page, "picture-tool-page.png"));
         }
-        w.RestorePictureTool();
-        Assert.Null(w.PictureToolPage);
-        Assert.Same(window, w.PanelPictureTool);
+        w.RestoreTool();
+        Assert.Null(w.ToolPage);
+        Assert.Same(window, w.PanelTool);
         Assert.Equal(WorkspacePage.Files, w.CurrentPage);
         Assert.Equal(2, window.Items.Count(i => i.Info is not null));
 
@@ -364,9 +364,9 @@ public sealed class PictureToolTests : IDisposable
 
         // Close puts the panel back
         window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = window });
-        Assert.Null(vm.PictureTool);
-        Assert.Null(w.PanelPictureTool);
-        Assert.False(w.PictureToolHost.IsVisible);
+        Assert.Null(vm.PanelTool);
+        Assert.Null(w.PanelTool);
+        Assert.False(w.PanelToolHost.IsVisible);
 
         await WaitUntilAsync(() => vm.Undo.Count > 0);
         await vm.ExecuteAsync("nc_Undo");

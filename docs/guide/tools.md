@@ -274,8 +274,10 @@ back, and Ctrl+Z in the main window takes the run back.
 ## Map of photos
 
 Tools > Map of photos shows the selected photos that have a GPS place (JPEG, HEIC, PNG, WebP, TIFF, camera RAW) as
-pins on an OpenStreetMap map; the window says how many have no place. Photos close together are one pin with their
-count until you zoom in.
+pins on an OpenStreetMap map; it says how many have no place. Photos close together are one pin with their count
+until you zoom in. Like the picture tool it opens in place of the other panel: *Maximize* at the top right moves it to
+a page of its own with a tab, *Back into the panel* puts it there again, ✕ or Esc closes it. One such tool is open at
+a time: opening the picture tool closes the map, and the other way round.
 
 - Drag the map with the mouse; the wheel, a double click, + and - zoom; the arrow keys move it. *Show all* fits
   every pin again.

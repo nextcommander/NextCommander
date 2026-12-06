@@ -621,8 +621,8 @@ public partial class MainWindow : Window
     {
         _titleTimer.Stop();
         CloseRemoteDesktops(); // their sessions end with the window
-        _panelPictureTool?.Release(); // a job saving pictures stops
-        PictureToolPage?.Release();
+        _panelTool?.Release(); // a job saving pictures stops
+        ToolPage?.Release();
         base.OnClosed(e);
         _vm?.Dispose();
     }
@@ -678,8 +678,8 @@ public partial class MainWindow : Window
             case nameof(MainWindowViewModel.DiskUsage):
                 UpdateDiskUsageHost();
                 break;
-            case nameof(MainWindowViewModel.PictureTool):
-                UpdatePictureToolHost();
+            case nameof(MainWindowViewModel.PanelTool):
+                UpdatePanelToolHost();
                 break;
             case nameof(MainWindowViewModel.QuickViewSide):
             case nameof(MainWindowViewModel.QuickViewPlacement):
@@ -1045,7 +1045,7 @@ public partial class MainWindow : Window
             Grid.SetColumn(DiskUsageHost, vertical ? 0 : onLeft ? 0 : 2);
             Grid.SetRow(DiskUsageHost, vertical ? (onLeft ? 0 : 2) : 0);
         }
-        PlacePictureToolHost();
+        PlacePanelToolHost();
         Splitter.ResizeDirection = vertical ? GridResizeDirection.Rows : GridResizeDirection.Columns;
         Splitter.ContextMenu = vertical ? null : Splitter.ContextMenu ?? SplitterMenu();
         VerticalBarHost.IsVisible = !vertical && _vm?.Settings.ShowVerticalButtonBar == true;
@@ -1283,7 +1283,7 @@ public partial class MainWindow : Window
         if (focused is Avalonia.Visual inside && (Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Connections.ConnectionManagerView>(inside, includeSelf: true) is not null
             || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Dialogs.SettingsView>(inside, includeSelf: true) is not null
             || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Tools.SyncDirsView>(inside, includeSelf: true) is not null
-            || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Tools.PictureToolView>(inside, includeSelf: true) is not null))
+            || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Tools.IPanelTool>(inside, includeSelf: true) is not null))
         {
             return;
         }

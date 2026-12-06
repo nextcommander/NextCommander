@@ -320,6 +320,7 @@
         <MenuItem Header="Duplicate files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_FindDuplicates" />
         <MenuItem Header="Synchronize directories..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SyncDirs" />
         <MenuItem Header="Folder sizes..." Command="{Binding RunCommandCommand}" CommandParameter="nc_DiskUsage" />
+        <Separator />
         <MenuItem Header="Picture tool..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PictureTool" />
         <MenuItem Header="Map of photos..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PhotoMap" />
         <Separator />
@@ -499,8 +500,8 @@
       <!-- Folder sizes (Tools > Folder sizes): in place of the other panel, like Quick View -->
       <Border x:Name="DiskUsageHost" Grid.Column="2" IsVisible="False" ZIndex="10" BorderThickness="1"
               BorderBrush="{DynamicResource FmActiveAccentBrush}" Background="{DynamicResource SystemControlBackgroundAltHighBrush}" />
-      <!-- The picture tool (Tools > Picture tool): in place of the other panel, like the folder sizes -->
-      <Border x:Name="PictureToolHost" Grid.Column="2" IsVisible="False" ZIndex="10" BorderThickness="1"
+      <!-- A tool in place of the other panel, like the folder sizes: picture tool, map of photos (MainWindow.PanelTool.cs) -->
+      <Border x:Name="PanelToolHost" Grid.Column="2" IsVisible="False" ZIndex="10" BorderThickness="1"
               BorderBrush="{DynamicResource FmActiveAccentBrush}" Background="{DynamicResource SystemControlBackgroundAltHighBrush}" />
       <!-- The configuration (Configuration > Options): in place of both panels, like the maximized internal terminal -->
       <Border x:Name="SettingsHost" Grid.Column="0" Grid.ColumnSpan="3" ZIndex="30" IsVisible="False" />
@@ -513,8 +514,8 @@
       <!-- Folder sizes maximized: a page of its own (MainWindow.Workspace.cs) -->
       <Border x:Name="DiskUsagePageHost" Grid.Column="0" Grid.ColumnSpan="3" Grid.RowSpan="3" ZIndex="25" IsVisible="False"
               Background="{DynamicResource SystemControlBackgroundAltHighBrush}" />
-      <!-- The picture tool maximized: a page of its own (MainWindow.PictureTool.cs) -->
-      <Border x:Name="PictureToolPageHost" Grid.Column="0" Grid.ColumnSpan="3" Grid.RowSpan="3" ZIndex="25" IsVisible="False"
+      <!-- That tool maximized: a page of its own (MainWindow.PanelTool.cs) -->
+      <Border x:Name="ToolPageHost" Grid.Column="0" Grid.ColumnSpan="3" Grid.RowSpan="3" ZIndex="25" IsVisible="False"
               Background="{DynamicResource SystemControlBackgroundAltHighBrush}" />
       <!-- The connection manager as a page of its own (MainWindow.Workspace.cs) -->
       <Border x:Name="ConnectionsHost" Grid.Column="0" Grid.ColumnSpan="3" Grid.RowSpan="3" ZIndex="25" IsVisible="False"

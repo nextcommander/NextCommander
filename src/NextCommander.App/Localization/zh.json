@@ -5187,6 +5187,7 @@
   "PhotoMapWindow.MapOfPhotos": "照片地图",
   "PhotoMapWindow.NoneOfThesePhotos": "这些照片都没有 GPS 位置。",
   "PhotoMapWindow.OnePhotoHere": "此处 1 张照片",
+  "PhotoMapWindow.OnePhotoOnTheMap": "地图上有 1 张照片。",
   "PhotoMapWindow.PhotosHere": "此处 {0} 张照片",
   "PhotoMapWindow.PhotosOnTheMap": "地图上有 {0} 张照片。",
   "PhotoMapWindow.PhotosOnTheMapWithout": "地图上有 {0} 张照片；{1} 张没有 GPS 位置。",

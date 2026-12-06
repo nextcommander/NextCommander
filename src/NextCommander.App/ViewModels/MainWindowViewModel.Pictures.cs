@@ -6,8 +6,8 @@ using NextCommander.Core.Imaging;
 namespace NextCommander.App.ViewModels;
 
 /// <summary>
-/// Tools > Picture tool (user's request, 6 December 2026): the selected pictures resized, converted or turned, into the
-/// other panel, next to the originals or in their place; a job with the progress window, undone with Ctrl+Z.
+/// Tools > Picture tool and Map of photos (user's requests, 6 December 2026), both shown in place of the other panel:
+/// the selected pictures resized, converted or turned (undone with Ctrl+Z); the selected photos on a map.
 /// </summary>
 public partial class MainWindowViewModel
 {
@@ -29,7 +29,7 @@ public partial class MainWindowViewModel
             await _dialogs.ShowMessageAsync("Map of photos", "Select photos first (JPEG, HEIC, PNG, WebP, TIFF or camera RAW files).");
             return;
         }
-        _dialogs.ShowPhotoMap(new Views.Tools.PhotoMapRequest(photos, _registry, GoToFileAsync, Path.Combine(_store.Directory, "tiles")));
+        ShowPanelTool(new Views.Tools.PhotoMapRequest(photos, _registry, GoToFileAsync, Path.Combine(_store.Directory, "tiles")));
     }
 
     private async Task PictureToolAsync()
@@ -43,7 +43,7 @@ public partial class MainWindowViewModel
         }
         var other = OtherPanel.CurrentPath is { } path && path != ActivePanel.CurrentPath ? path : null;
         var panel = ActivePanel;
-        ShowPictureTool(new Views.Tools.PictureToolRequest(pictures, selected.Count - pictures.Count, _settings.PictureTool.Clone(), other, _registry)
+        ShowPanelTool(new Views.Tools.PictureToolRequest(pictures, selected.Count - pictures.Count, _settings.PictureTool.Clone(), other, _registry)
         {
             Trash = _platform.IsAvailable ? _platform : null,
             Interaction = new UiJobInteraction(_dialogs),
@@ -54,36 +54,37 @@ public partial class MainWindowViewModel
         });
     }
 
-    // ---------------------------------------------------------------- the picture tool in the other panel
+    // ---------------------------------------------------------------- a tool in the other panel
 
     /// <summary>
-    /// The picture tool shown in place of the other panel, like the folder sizes (user's request, 6 December 2026);
-    /// null = not shown. The window puts the view there; its Maximize moves it to a page of its own.
+    /// The tool shown in place of the other panel, like the folder sizes (user's requests, 6 December 2026): a
+    /// <see cref="Views.Tools.PictureToolRequest"/> or a <see cref="Views.Tools.PhotoMapRequest"/>; null = none. The
+    /// window puts its view there; its Maximize moves it to a page of its own.
     /// </summary>
-    public Views.Tools.PictureToolRequest? PictureTool
+    public object? PanelTool
     {
-        get => _pictureTool;
-        private set => SetProperty(ref _pictureTool, value);
+        get => _panelTool;
+        private set => SetProperty(ref _panelTool, value);
     }
 
-    private Views.Tools.PictureToolRequest? _pictureTool;
+    private object? _panelTool;
 
-    /// <summary>The side the picture tool covers.</summary>
-    public TabSideViewModel? PictureToolSide { get; private set; }
+    /// <summary>The side the tool covers.</summary>
+    public TabSideViewModel? PanelToolSide { get; private set; }
 
-    /// <summary>The picture tool in place of the other panel (the Quick View and the folder sizes there close).</summary>
-    public void ShowPictureTool(Views.Tools.PictureToolRequest request)
+    /// <summary>A tool in place of the other panel (the Quick View, the folder sizes and another tool there close).</summary>
+    public void ShowPanelTool(object request)
     {
         QuickViewSide = null;
         CloseDiskUsage();
-        PictureToolSide = OtherSide;
-        PictureTool = request;
+        PanelToolSide = OtherSide;
+        PanelTool = request;
     }
 
     /// <summary>Puts the panel back.</summary>
-    public void ClosePictureTool()
+    public void ClosePanelTool()
     {
-        PictureToolSide = null;
-        PictureTool = null;
+        PanelToolSide = null;
+        PanelTool = null;
     }
 }
