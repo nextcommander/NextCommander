@@ -653,8 +653,8 @@ Media and documents
 - [x] Hex editor: the Lister's hex view made editable (6 December 2026): Ctrl+E in the Lister window, overwriting only;
   the changes kept beside the file (`Core/Text/ByteEdits` + `EditedSource`), Ctrl+S writes a local file in place (only
   the changed runs) and a file elsewhere whole through its provider; undo / redo, unsaved changes asked about on leaving.
-- [ ] Hex editor: inserting and deleting bytes (the file's size changes: the file written again from the edits), filling
-  or pasting a selection, going to an offset.
+- [x] Hex editor: inserting and deleting bytes, filling or pasting a selection, going to an offset (6 December 2026):
+  `ByteEdits` became a piece table; a changed size writes the file again whole (a temp file, copied back into it).
 
 Connections and cloud
 - [x] Copy a share link (Files > Copy share link..., also in the file list's own menu; 28 November 2026):

@@ -48,10 +48,17 @@ görünümler arasında geçiş yapar:
 - **Hex düzenleyici:** Ctrl+E (ya da sağ tık menüsündeki *Baytları düzenle*) hex görünümünü bir düzenleyiciye çevirir.
   Hex sütununa onaltılık rakamlar (iki rakam bir bayt) ya da metin sütununa karakterler yazın (Tab ikisi arasında
   geçer); ok tuşları, Page Up / Page Down ve Home / End imleci taşır. Değişen baytlar kırmızıyla işaretlenir ve yalnızca
-  **Ctrl+S** ile yazılır; Ctrl+Z / Ctrl+Y geri alır ve yineler. Baytların üzerine yazılır, dosyanın boyu aynı kalır;
-  yalnızca değişen baytlar tutulup kaydedildiği için her boyutta dosya düzenlenebilir (sunucudaki ya da buluttaki bir
-  dosya bütün olarak geri yazılır). Değişikliklerle dosyadan çıkarken (kapatma, N / P, başka bir görünüm) kaydedilip
-  kaydedilmeyeceği sorulur. Hızlı görünüm panelinde yoktur.
+  **Ctrl+S** ile yazılır; Ctrl+Z / Ctrl+Y geri alır ve yineler. Yazılan baytlar mevcutların üzerine yazılır; **Insert**
+  ekle kipine geçer, bu kipte yazılan baytlar imlecin önüne girer (dosyanın sonunda son baytın arkasına; boş bir dosya
+  bu kipte başlar). **Delete** imleçteki baytı, ekle kipinde **Backspace** ondan öncekini çıkarır. Ok tuşlarıyla Shift
+  (ya da sürükleme) baytları seçer: Delete onları siler, yazmak ya da **Ctrl+V** onların yerine koyar, sağ tık
+  menüsündeki *Seçimi doldur...* bir baytı ya da bir deseni (`00`, `DE AD BE EF`) üzerlerinde yineler. Ctrl+V hex
+  sütununda onaltılık rakamları bayt olarak, başka metni dosyanın kodlamasıyla yapıştırır. **Ctrl+G** bir konuma gider
+  (`0x1F0`, `1F0h`, `496`, imleçten `+16`); düzenleyici kapalıyken hex görünümünde de çalışır. Yalnızca değişiklikler
+  tutulduğu için her boyutta dosya düzenlenebilir: boyu ve sırası aynı kaldıkça yalnızca değişen baytlar yazılır, yoksa
+  dosya baştan bütün olarak yazılır (sunucudaki ya da buluttaki bir dosya her zaman öyle yazılır). Durum satırı kipi ve
+  dosyanın ne kadar uzayıp kısaldığını gösterir. Değişikliklerle dosyadan çıkarken (kapatma, N / P, başka bir görünüm)
+  kaydedilip kaydedilmeyeceği sorulur. Hızlı görünüm panelinde yoktur.
 - **Yapay zekâ** (sağ tık menüsü, yapay zekâ özellikleri açıkken, Yapılandırma > İşlem > Yapay zekâ): *Özetle*, *Çevir*
   (programın diline) ve *Bu dosya hakkında sor...* dosyanın adını ve metnini gönderir (PDF ya da Office belgesinin
   baytlarını değil metnini; en çok 60.000 karakter, çeviri için 20.000); bir resim için *Resmi açıkla* resmi (uzun kenarı en

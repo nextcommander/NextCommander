@@ -166,6 +166,9 @@ Tümünü seç, Num +, Num - ve Num * varsayılan olarak yalnızca dosyaları al
 | F2 | Yeniden yükle |
 | Ctrl+E | Hex düzenleyiciyi aç / kapat: baytların üzerine yaz, Tab hex ve metin sütunu arasında geçer |
 | Ctrl+S / Ctrl+Z / Ctrl+Y | Hex düzenleyicide: kaydet, geri al, yinele |
+| Insert / Delete / Backspace | Hex düzenleyicide: ekle kipini aç / kapat, baytı (ya da seçimi) sil, önceki baytı sil (ekle kipi) |
+| Shift+oklar, Ctrl+V | Hex düzenleyicide: bayt seç, yapıştır (onaltılık rakamlar ya da metin) |
+| Ctrl+G | Hex görünümünde: bir konuma git (onaltılık ya da ondalık) |
 | Ctrl+fare tekerleği | Yazı boyutu |
 | Esc | Bulma çubuğunu kapat, aksi halde Lister'ı |
 

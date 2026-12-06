@@ -167,6 +167,9 @@ Operation > Selection (with Num +)* > *Also select directories* makes them take 
 | F2 | Reload |
 | Ctrl+E | Hex editor on / off: type over bytes, Tab switches between the hex and the text column |
 | Ctrl+S / Ctrl+Z / Ctrl+Y | In the hex editor: save, undo, redo |
+| Insert / Delete / Backspace | In the hex editor: insert mode on / off, delete the byte (or the selection), delete the byte before (insert mode) |
+| Shift+arrows, Ctrl+V | In the hex editor: select bytes, paste (hex digits or text) |
+| Ctrl+G | In the hex view: go to an offset (hex or decimal) |
 | Ctrl+mouse wheel | Font size |
 | Esc | Close the find bar, otherwise Lister |
 
