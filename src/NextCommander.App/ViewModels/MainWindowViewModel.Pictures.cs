@@ -12,8 +12,26 @@ namespace NextCommander.App.ViewModels;
 /// </summary>
 public partial class MainWindowViewModel
 {
-    private void RegisterPictureCommands(CommandRegistry c) =>
+    private void RegisterPictureCommands(CommandRegistry c)
+    {
         c.Register("nc_PictureTool", "Picture tool: resize, convert or turn the selected pictures", _ => PictureToolAsync());
+        c.Register("nc_PhotoMap", "Map of photos: the selected photos with a GPS place on a map", _ => PhotoMapAsync());
+    }
+
+    /// <summary>
+    /// Tools > Map of photos (user's request, 6 December 2026): the selected photos (only the selection) on an
+    /// OpenStreetMap map, its tiles kept in <c>tiles</c> of the settings folder.
+    /// </summary>
+    private async Task PhotoMapAsync()
+    {
+        var photos = ActivePanel.GetSelectedEntries().Where(e => !e.IsDirectory && NextCommander.Columns.PhotoDates.Extensions.Contains(e.Extension)).ToList();
+        if (photos.Count == 0)
+        {
+            await _dialogs.ShowMessageAsync("Map of photos", "Select photos first (JPEG, HEIC, PNG, WebP, TIFF or camera RAW files).");
+            return;
+        }
+        _dialogs.ShowPhotoMap(new Views.Tools.PhotoMapRequest(photos, _registry, GoToFileAsync, Path.Combine(_store.Directory, "tiles")));
+    }
 
     private async Task PictureToolAsync()
     {

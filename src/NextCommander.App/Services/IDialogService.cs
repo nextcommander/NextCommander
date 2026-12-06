@@ -124,6 +124,9 @@ public interface IDialogService
     /// <summary>Verify checksums: a window that checks the files and shows the verdict and every file's state.</summary>
     void ShowVerifyChecksums(Views.Dialogs.VerifyChecksumsRequest request);
 
+    /// <summary>Tools > Map of photos: the photos with a GPS place on a map (a window of its own).</summary>
+    void ShowPhotoMap(Views.Tools.PhotoMapRequest request);
+
     Task<AttributeChange?> ShowAttributesDialogAsync(IReadOnlyList<VfsEntry> entries);
 
     /// <summary>macOS: the install window of a disk image's apps (like Finder's image window).</summary>

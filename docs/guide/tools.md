@@ -10,6 +10,7 @@
 - [Find files (Alt+F7)](#find-files-altf7)
 - [Multi-Rename Tool (Ctrl+M)](#multi-rename-tool-ctrlm)
 - [Picture tool](#picture-tool)
+- [Map of photos](#map-of-photos)
 - [Synchronize directories](#synchronize-directories)
 - [Compare by content](#compare-by-content)
 - [Duplicate files](#duplicate-files)
@@ -258,6 +259,20 @@ left out). The settings are kept for the next time.
   about like a copy.
 
 It runs with the progress window, and Ctrl+Z takes it back.
+
+## Map of photos
+
+Tools > Map of photos shows the selected photos that have a GPS place (JPEG, HEIC, PNG, WebP, TIFF, camera RAW) as
+pins on an OpenStreetMap map; the window says how many have no place. Photos close together are one pin with their
+count until you zoom in.
+
+- Drag the map with the mouse; the wheel, a double click, + and - zoom; the arrow keys move it. *Show all* fits
+  every pin again.
+- A click on a pin lists its photos below the map with small pictures, by the date taken. A double click, or
+  *Show in the panel*, puts the panel's cursor on the photo.
+- The map tiles come from OpenStreetMap's servers (so they learn which part of the map you look at), and are kept
+  for 30 days in `tiles` of the settings folder (at most 300 MB). Without a connection the map shows the tiles kept
+  so far.
 
 ## Synchronize directories
 

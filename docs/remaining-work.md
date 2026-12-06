@@ -651,7 +651,10 @@ Media and documents
   orientation applied, EXIF kept for JPEG → JPEG; into the other panel, next to the original with a suffix, or in
   place with the original to the Recycle Bin; Ctrl+Z) and Multi-Rename's *Date taken (EXIF)* for `[YMD]` / `[hms]`.
   HEIC and RAW are not read (SkiaSharp has no decoder for them here).
-- [ ] Map view of photos with GPS data.
+- [x] Map view of photos with GPS data (6 December 2026): Tools > Map of photos (`nc_PhotoMap`; the selected
+  photos only, the user's choice) in the program's own map control over OpenStreetMap tiles (kept 30 days in
+  `tiles` of the settings folder), close pins grouped, a pin's photos listed with small pictures, Show in the panel.
+  Tested with fake tiles; to be tried with real photos and the real tile server.
 - [x] Picture compare: two pictures side by side, overlaid or as their difference (the compare window, 25 November
   2026).
 - [x] Hex editor: the Lister's hex view made editable (6 December 2026): Ctrl+E in the Lister window, overwriting only;
