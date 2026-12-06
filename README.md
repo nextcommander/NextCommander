@@ -38,7 +38,7 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
   public links.
 
 ### Viewer and editor
-- Lister (F3) shows text with syntax colors, binary and hex views, images (including camera RAW previews),
+- Lister (F3) shows text with syntax colors, binary and hex views (with a hex editor, Ctrl+E), images (including camera RAW previews),
   audio and video (with VLC installed), and Markdown, HTML and RTF previews.
 - Quick View (Ctrl+Q) shows the file under the cursor in place of the other panel, or below / right of the file list.
 - Command palette (Ctrl+Shift+P): any command, folder, Hotlist entry or saved connection found by typing.

@@ -22,7 +22,8 @@
 
 ## Lister (F3)
 
-Lister, bir dosyayı değiştirmeden gösterir. Sayı tuşları görünümler arasında geçiş yapar:
+Lister, bir dosyayı değiştirmeden gösterir (yalnızca hex düzenleyicisi, Ctrl+E, bayt değiştirir). Sayı tuşları
+görünümler arasında geçiş yapar:
 
 | Tuş | Görünüm |
 |---|---|
@@ -44,6 +45,13 @@ Lister, bir dosyayı değiştirmeden gösterir. Sayı tuşları görünümler ar
 - **N / P** panelin sonraki / önceki dosyasına geçer (seçili dosya varsa yalnızca seçili dosyalar arasında).
 - **W** sözcük kaydırmayı açar ve kapatır; Ctrl+fare tekerleği yazı boyutunu değiştirir.
 - **F4** dosyayı düzenler, **F2** yeniden yükler. Lister, dosya değiştiğinde kendiliğinden de yeniden yükler.
+- **Hex düzenleyici:** Ctrl+E (ya da sağ tık menüsündeki *Baytları düzenle*) hex görünümünü bir düzenleyiciye çevirir.
+  Hex sütununa onaltılık rakamlar (iki rakam bir bayt) ya da metin sütununa karakterler yazın (Tab ikisi arasında
+  geçer); ok tuşları, Page Up / Page Down ve Home / End imleci taşır. Değişen baytlar kırmızıyla işaretlenir ve yalnızca
+  **Ctrl+S** ile yazılır; Ctrl+Z / Ctrl+Y geri alır ve yineler. Baytların üzerine yazılır, dosyanın boyu aynı kalır;
+  yalnızca değişen baytlar tutulup kaydedildiği için her boyutta dosya düzenlenebilir (sunucudaki ya da buluttaki bir
+  dosya bütün olarak geri yazılır). Değişikliklerle dosyadan çıkarken (kapatma, N / P, başka bir görünüm) kaydedilip
+  kaydedilmeyeceği sorulur. Hızlı görünüm panelinde yoktur.
 - **Yapay zekâ** (sağ tık menüsü, yapay zekâ özellikleri açıkken, Yapılandırma > İşlem > Yapay zekâ): *Özetle*, *Çevir*
   (programın diline) ve *Bu dosya hakkında sor...* dosyanın adını ve metnini gönderir (PDF ya da Office belgesinin
   baytlarını değil metnini; en çok 60.000 karakter, çeviri için 20.000); bir resim için *Resmi açıkla* resmi (uzun kenarı en

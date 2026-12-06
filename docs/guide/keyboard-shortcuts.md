@@ -165,6 +165,8 @@ Operation > Selection (with Num +)* > *Also select directories* makes them take 
 | F7 | Find; F3 / Shift+F3 find next / previous |
 | F4 | Edit the file |
 | F2 | Reload |
+| Ctrl+E | Hex editor on / off: type over bytes, Tab switches between the hex and the text column |
+| Ctrl+S / Ctrl+Z / Ctrl+Y | In the hex editor: save, undo, redo |
 | Ctrl+mouse wheel | Font size |
 | Esc | Close the find bar, otherwise Lister |
 

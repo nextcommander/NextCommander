@@ -164,6 +164,8 @@ Tümünü seç, Num +, Num - ve Num * varsayılan olarak yalnızca dosyaları al
 | F7 | Bul; F3 / Shift+F3 sonrakini / öncekini bul |
 | F4 | Dosyayı düzenle |
 | F2 | Yeniden yükle |
+| Ctrl+E | Hex düzenleyiciyi aç / kapat: baytların üzerine yaz, Tab hex ve metin sütunu arasında geçer |
+| Ctrl+S / Ctrl+Z / Ctrl+Y | Hex düzenleyicide: kaydet, geri al, yinele |
 | Ctrl+fare tekerleği | Yazı boyutu |
 | Esc | Bulma çubuğunu kapat, aksi halde Lister'ı |
 
