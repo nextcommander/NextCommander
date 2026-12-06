@@ -51,7 +51,7 @@ public partial class FilePanelView : UserControl
         ("Add to Hotlist", null, "nc_AddToHotlist"),
         ("Add to pool...", "Alt+Insert", "nc_AddToPool"),
         ("Show in system file manager", "Ctrl+Shift+E", "nc_RevealInExplorer"),
-        ("Open terminal here", "Ctrl+Alt+T", "nc_ExecuteTerminal"),
+        ("Open in the internal terminal", null, "nc_InternalTerminalHere"),
         // shown only while the panel shows the trash
         ("-", null, TrashOnly),
         ("Restore from the trash", null, "nc_RestoreFromTrash"),
