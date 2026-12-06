@@ -651,6 +651,9 @@ Media and documents
   orientation applied, EXIF kept for JPEG → JPEG; into the other panel, next to the original with a suffix, or in
   place with the original to the Recycle Bin; Ctrl+Z) and Multi-Rename's *Date taken (EXIF)* for `[YMD]` / `[hms]`.
   HEIC and RAW are not read (SkiaSharp has no decoder for them here).
+- [x] The picture tool after the user's template (6 December 2026): preview before / after, the strip, size presets and
+  modes, quality slider, removing the location, EXIF in WebP too, taken names as chosen, the estimate, the run in the
+  window. Not done from the template: AVIF (SkiaSharp 3.119 cannot write it) and HEIC → JPEG (no HEIC decoder here).
 - [x] Map view of photos with GPS data (6 December 2026): Tools > Map of photos (`nc_PhotoMap`; the selected
   photos only, the user's choice) in the program's own map control over OpenStreetMap tiles (kept 30 days in
   `tiles` of the settings folder), close pins grouped, a pin's photos listed with small pictures, Show in the panel.

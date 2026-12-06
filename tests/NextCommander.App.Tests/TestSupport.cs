@@ -438,15 +438,13 @@ internal sealed class FakeDialogs : IDialogService
 
     public void ShowPhotoMap(NextCommander.App.Views.Tools.PhotoMapRequest request) => LastPhotoMap = request;
 
-    /// <summary>The picture tool's window: what it was asked with, and the settings it answers (null: cancelled).</summary>
-    public NextCommander.App.Views.Dialogs.PictureToolRequest? LastPictureRequest { get; private set; }
+    /// <summary>The picture tool's request (the test opens the window itself).</summary>
+    public NextCommander.App.Views.Tools.PictureToolRequest? LastPictureRequest { get; private set; }
 
-    public Func<NextCommander.App.Views.Dialogs.PictureToolRequest, NextCommander.Core.Imaging.PictureOptions?>? PictureToolHandler { get; set; }
-
-    public Task<NextCommander.Core.Imaging.PictureOptions?> ShowPictureToolAsync(NextCommander.App.Views.Dialogs.PictureToolRequest request)
+    public Task ShowPictureToolAsync(NextCommander.App.Views.Tools.PictureToolRequest request)
     {
         LastPictureRequest = request;
-        return Task.FromResult(PictureToolHandler?.Invoke(request));
+        return Task.CompletedTask;
     }
 
     /// <summary>The welcome tour's pages, each time it was shown.</summary>

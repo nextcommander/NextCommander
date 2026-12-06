@@ -10,7 +10,8 @@ namespace NextCommander.App.Services.Pictures;
 /// <see cref="PictureProcessor"/> on a worker and written into the other panel's folder, next to the original or in
 /// its place. A name taken there is asked about like a copy (overwrite, skip, a new name). In place: written under a
 /// temporary name first, then the original goes to the Recycle Bin (local) or is deleted (elsewhere), then the new
-/// file takes its name. What it made and sent to the Recycle Bin is kept for Ctrl+Z.
+/// file takes its name. A name taken in the target folder is handled as the window chose (a new name, overwrite, skip).
+/// What it made and sent to the Recycle Bin is kept for Ctrl+Z; each picture's start and end are told for the window.
 /// </summary>
 public sealed class PictureJob : FileJob
 {
@@ -19,7 +20,6 @@ public sealed class PictureJob : FileJob
     private readonly PictureOptions _options;
     private readonly VfsPath? _targetDirectory;
     private readonly ITrashService? _trash;
-    private ConflictResponse? _conflictForAll;
 
     public PictureJob(ProviderRegistry registry, IReadOnlyList<VfsEntry> sources, PictureOptions options, VfsPath? targetDirectory, ITrashService? trash)
         : base("Picture tool")
@@ -47,6 +47,15 @@ public sealed class PictureJob : FileJob
     /// <summary>Originals replaced in place that were deleted for good (not local, or no Recycle Bin).</summary>
     public List<VfsPath> Deleted { get; } = [];
 
+    /// <summary>The bytes of the pictures written.</summary>
+    public long WrittenBytes { get; private set; }
+
+    /// <summary>A picture is being made (on the job's thread).</summary>
+    public event EventHandler<VfsEntry>? ItemStarted;
+
+    /// <summary>A picture is done: true when it was written (on the job's thread).</summary>
+    public event EventHandler<(VfsEntry Entry, bool Written)>? ItemFinished;
+
     /// <summary>When the originals started going to the Recycle Bin (their entries there are not older).</summary>
     public DateTime? TrashedSince { get; private set; }
 
@@ -65,13 +74,17 @@ public sealed class PictureJob : FileJob
                 break;
             }
             Progress.BeginItem(source.Name, source.Size);
-            await WithErrorHandlingAsync(source.Path.ToDisplayString(), () => MakeAsync(source, ct), ct).ConfigureAwait(false);
+            ItemStarted?.Invoke(this, source);
+            var written = false;
+            await WithErrorHandlingAsync(source.Path.ToDisplayString(), async () => written = await MakeAsync(source, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+            ItemFinished?.Invoke(this, (source, written));
             Progress.AddBytes(Math.Max(0, source.Size));
             Progress.CompleteFile();
         }
     }
 
-    private async Task MakeAsync(VfsEntry source, CancellationToken ct)
+    /// <summary>Makes one picture; false when it was skipped (its name taken).</summary>
+    private async Task<bool> MakeAsync(VfsEntry source, CancellationToken ct)
     {
         var provider = _registry.Resolve(source.Path);
         byte[] data;
@@ -95,25 +108,23 @@ public sealed class PictureJob : FileJob
         if (_options.Output == PictureOutput.Replace)
         {
             await ReplaceAsync(source, target, result.Data, ct).ConfigureAwait(false);
-            return;
+            WrittenBytes += result.Data.Length;
+            return true;
         }
         var overwrite = false;
-        if (await targetProvider.GetEntryAsync(target, ct).ConfigureAwait(false) is { } existing)
+        if (await targetProvider.GetEntryAsync(target, ct).ConfigureAwait(false) is not null)
         {
             if (target == source.Path)
             {
                 throw new IOException("The result would replace the original: choose a suffix or another folder.");
             }
-            switch (await AskAsync(source, existing, ct).ConfigureAwait(false))
+            switch (_options.Conflict)
             {
-                case (ConflictAction.Skip, _):
+                case PictureConflict.Skip:
                     AddSkipped(source.Path.ToDisplayString());
-                    return;
-                case (ConflictAction.Overwrite, _):
+                    return false;
+                case PictureConflict.Overwrite:
                     overwrite = true;
-                    break;
-                case (ConflictAction.RenameTo, { } name):
-                    target = directory.Combine(name);
                     break;
                 default:
                     target = directory.Combine(await ConflictNaming.NextFreeNameAsync(target.Name, false,
@@ -126,6 +137,8 @@ public sealed class PictureJob : FileJob
         {
             (overwrite ? Overwritten : Created).Add(target);
         }
+        WrittenBytes += result.Data.Length;
+        return true;
     }
 
     /// <summary>In place: the new picture under a temporary name, the original away, then the new one under its name.</summary>
@@ -176,26 +189,5 @@ public sealed class PictureJob : FileJob
     {
         await using var output = await _registry.Resolve(target).OpenWriteAsync(target, overwrite, ct).ConfigureAwait(false);
         await output.WriteAsync(data, ct).ConfigureAwait(false);
-    }
-
-    /// <summary>What to do with a name taken in the target folder (the answer for all kept).</summary>
-    private async Task<(ConflictAction Action, string? Name)> AskAsync(VfsEntry source, VfsEntry existing, CancellationToken ct)
-    {
-        if (_conflictForAll is { } all)
-        {
-            return (all.Action, null);
-        }
-        var answer = await Interaction.ResolveConflictAsync(new ConflictRequest(source, existing), ct).ConfigureAwait(false);
-        if (answer.Action == ConflictAction.Cancel)
-        {
-            throw new OperationCanceledException();
-        }
-        if (answer.ApplyToAll && answer.Action != ConflictAction.RenameTo)
-        {
-            _conflictForAll = answer;
-        }
-        // "overwrite older" has no meaning for a picture made now: it is overwritten
-        var action = answer.Action == ConflictAction.OverwriteOlder ? ConflictAction.Overwrite : answer.Action;
-        return (action, answer.NewName);
     }
 }

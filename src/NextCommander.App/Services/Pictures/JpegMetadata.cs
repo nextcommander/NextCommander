@@ -54,21 +54,16 @@ public static class JpegMetadata
 
     /// <summary>
     /// <paramref name="target"/> (a JPEG without EXIF) with the APP1 segments of <paramref name="source"/> after its
-    /// start (and after its JFIF segment, which comes first); the EXIF orientation set to 1 when <paramref name="resetOrientation"/>.
+    /// start (and after its JFIF segment, which comes first); the EXIF orientation set to 1 when
+    /// <paramref name="resetOrientation"/>, the GPS place taken out (and XMP that holds one left out) when
+    /// <paramref name="removeLocation"/>.
     /// </summary>
-    public static byte[] CopySegments(byte[] source, byte[] target, bool resetOrientation)
+    public static byte[] CopySegments(byte[] source, byte[] target, bool resetOrientation, bool removeLocation = false)
     {
-        var segments = App1Segments(source);
+        var segments = Prepared(source, resetOrientation, removeLocation);
         if (segments.Count == 0 || !IsJpeg(target))
         {
             return target;
-        }
-        if (resetOrientation)
-        {
-            foreach (var segment in segments)
-            {
-                SetOrientation(segment, 1);
-            }
         }
         var insertAt = 2;
         if (target.Length > 6 && target[2] == Marker && target[3] == App0)
@@ -84,6 +79,119 @@ public static class JpegMetadata
         }
         result.Write(target, insertAt, target.Length - insertAt);
         return result.ToArray();
+    }
+
+    /// <summary>The EXIF data of <paramref name="jpeg"/> as a TIFF block (what a WebP's EXIF chunk holds), prepared the same way; null: none.</summary>
+    public static byte[]? ExifOf(byte[] jpeg, bool resetOrientation, bool removeLocation) =>
+        Prepared(jpeg, resetOrientation, removeLocation).FirstOrDefault(IsExif) is { } segment ? segment[10..] : null;
+
+    /// <summary>The APP1 segments to carry, changed as asked.</summary>
+    private static List<byte[]> Prepared(byte[] source, bool resetOrientation, bool removeLocation)
+    {
+        var segments = new List<byte[]>();
+        foreach (var segment in App1Segments(source))
+        {
+            if (removeLocation && IsXmp(segment) && System.Text.Encoding.UTF8.GetString(segment, 4, segment.Length - 4).Contains("GPS", StringComparison.Ordinal))
+            {
+                continue; // an XMP packet with a place: left out whole
+            }
+            if (resetOrientation)
+            {
+                SetOrientation(segment, 1);
+            }
+            if (removeLocation)
+            {
+                RemoveGps(segment);
+            }
+            segments.Add(segment);
+        }
+        return segments;
+    }
+
+    private static bool IsExif(byte[] segment) =>
+        segment.Length > 18 && segment[4] == 'E' && segment[5] == 'x' && segment[6] == 'i' && segment[7] == 'f' && segment[8] == 0;
+
+    private static bool IsXmp(byte[] segment) =>
+        segment.Length > 33 && segment.AsSpan(4).StartsWith("http://ns.adobe.com/xap/1.0/"u8);
+
+    /// <summary>Whether an EXIF segment still has a GPS place (its GPS directory has entries).</summary>
+    public static bool HasGps(byte[] segment) => GpsDirectory(segment) is { Entries: > 0 };
+
+    /// <summary>
+    /// Takes the GPS place out of an EXIF segment in place: every value of its GPS directory is zeroed and the directory
+    /// says it has no entries (the offsets of the rest stay valid, nothing moves).
+    /// </summary>
+    private static void RemoveGps(byte[] segment)
+    {
+        if (GpsDirectory(segment) is not { } gps)
+        {
+            return;
+        }
+        var (at, entries, bigEndian) = gps;
+        const int tiff = 10;
+        uint U32(int i) => bigEndian ? BinaryPrimitives.ReadUInt32BigEndian(segment.AsSpan(i)) : BinaryPrimitives.ReadUInt32LittleEndian(segment.AsSpan(i));
+        ushort U16(int i) => bigEndian ? BinaryPrimitives.ReadUInt16BigEndian(segment.AsSpan(i)) : BinaryPrimitives.ReadUInt16LittleEndian(segment.AsSpan(i));
+        for (var i = 0; i < entries; i++)
+        {
+            var entry = at + 2 + (i * 12);
+            if (entry + 12 > segment.Length)
+            {
+                break;
+            }
+            var size = TypeSize(U16(entry + 2)) * (long)U32(entry + 4);
+            if (size > 4 && tiff + U32(entry + 8) is var offset && offset + size <= segment.Length)
+            {
+                segment.AsSpan((int)offset, (int)size).Clear();
+            }
+            segment.AsSpan(entry, 12).Clear();
+        }
+        segment.AsSpan(at, 2).Clear(); // no entries
+    }
+
+    private static int TypeSize(ushort type) => type switch
+    {
+        1 or 2 or 6 or 7 => 1,
+        3 or 8 => 2,
+        4 or 9 or 11 => 4,
+        5 or 10 or 12 => 8,
+        _ => 1,
+    };
+
+    /// <summary>Where the GPS directory of an EXIF segment is (tag 0x8825 of IFD0) and how many entries it has; null: none.</summary>
+    private static (int At, int Entries, bool BigEndian)? GpsDirectory(byte[] segment)
+    {
+        const int tiff = 10;
+        if (!IsExif(segment))
+        {
+            return null;
+        }
+        var bigEndian = segment[tiff] == 'M' && segment[tiff + 1] == 'M';
+        if (!bigEndian && !(segment[tiff] == 'I' && segment[tiff + 1] == 'I'))
+        {
+            return null;
+        }
+        uint U32(int i) => bigEndian ? BinaryPrimitives.ReadUInt32BigEndian(segment.AsSpan(i)) : BinaryPrimitives.ReadUInt32LittleEndian(segment.AsSpan(i));
+        ushort U16(int i) => bigEndian ? BinaryPrimitives.ReadUInt16BigEndian(segment.AsSpan(i)) : BinaryPrimitives.ReadUInt16LittleEndian(segment.AsSpan(i));
+        var ifd = tiff + (long)U32(tiff + 4);
+        if (ifd + 2 > segment.Length)
+        {
+            return null;
+        }
+        var count = U16((int)ifd);
+        for (var i = 0; i < count; i++)
+        {
+            var entry = (int)ifd + 2 + (i * 12);
+            if (entry + 12 > segment.Length)
+            {
+                break;
+            }
+            if (U16(entry) == 0x8825)
+            {
+                var at = tiff + (long)U32(entry + 8);
+                return at + 2 <= segment.Length ? ((int)at, U16((int)at), bigEndian) : null;
+            }
+        }
+        return null;
     }
 
     /// <summary>The EXIF orientation of an APP1 segment (marker included); 0 when it has none.</summary>

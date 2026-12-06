@@ -1,6 +1,5 @@
 using NextCommander.App.Services;
 using NextCommander.App.Services.Pictures;
-using NextCommander.App.Views.Dialogs;
 using NextCommander.Core.Commands;
 using NextCommander.Core.Imaging;
 
@@ -43,23 +42,15 @@ public partial class MainWindowViewModel
             return;
         }
         var other = OtherPanel.CurrentPath is { } path && path != ActivePanel.CurrentPath ? path : null;
-        var options = await _dialogs.ShowPictureToolAsync(new PictureToolRequest(pictures, selected.Count - pictures.Count, _settings.PictureTool.Clone(), other?.ToDisplayString()));
-        if (options is null)
+        var panel = ActivePanel;
+        await _dialogs.ShowPictureToolAsync(new Views.Tools.PictureToolRequest(pictures, selected.Count - pictures.Count, _settings.PictureTool.Clone(), other, _registry)
         {
-            return;
-        }
-        _settings.PictureTool = options.Clone();
-        if (options.Output == PictureOutput.Replace
-            && !await _dialogs.ConfirmAsync("Picture tool", pictures.Count == 1
-                ? $"Replace “{pictures[0].Name}” with the new picture? The original goes to the Recycle Bin when it is on this computer; Ctrl+Z brings it back."
-                : $"Replace the {pictures.Count} originals with the new pictures? Originals on this computer go to the Recycle Bin; Ctrl+Z brings them back.", "Replace"))
-        {
-            return;
-        }
-        var job = new PictureJob(_registry, pictures, options, options.Output == PictureOutput.OtherPanel ? other : null, _platform.IsAvailable ? _platform : null)
-        {
+            Trash = _platform.IsAvailable ? _platform : null,
             Interaction = new UiJobInteraction(_dialogs),
-        };
-        await RunJobAsync(job, false, ActivePanel, pictures);
+            Save = options => _settings.PictureTool = options,
+            JobDone = job => _ = AfterJobAsync(job, panel, pictures),
+            Undo = () => ExecuteAsync("nc_Undo"),
+            OpenFolder = folder => ActivePanel.NavigateAsync(folder),
+        });
     }
 }

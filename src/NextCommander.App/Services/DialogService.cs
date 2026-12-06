@@ -318,12 +318,8 @@ public sealed class DialogService : IDialogService
 
     public void ShowPhotoMap(Views.Tools.PhotoMapRequest request) => ShowTool(new Views.Tools.PhotoMapWindow(request));
 
-    public async Task<NextCommander.Core.Imaging.PictureOptions?> ShowPictureToolAsync(PictureToolRequest request)
-    {
-        var dialog = new PictureToolDialog(request);
-        await dialog.ShowDialog(DialogOwner());
-        return dialog.Result;
-    }
+    public async Task ShowPictureToolAsync(Views.Tools.PictureToolRequest request) =>
+        await new Views.Tools.PictureToolWindow(request).ShowDialog(DialogOwner());
 
     public async Task ShowWelcomeTourAsync(IReadOnlyList<WelcomeTourStep> steps) =>
         await new WelcomeTourWindow(steps).ShowDialog(DialogOwner());

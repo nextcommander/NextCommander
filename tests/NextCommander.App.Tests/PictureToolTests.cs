@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using NextCommander.App.Services.Pictures;
-using NextCommander.App.Views.Dialogs;
 using NextCommander.App.Views.Tools;
 using NextCommander.Core.Imaging;
 using NextCommander.Core.Operations;
@@ -96,22 +96,28 @@ public sealed class PictureToolTests : IDisposable
         var asStored = PictureProcessor.Process(photo, "jpg", new PictureOptions { Resize = PictureResize.None, AutoOrient = false, Format = PictureFormat.Png });
         Assert.Equal((40, 20), (asStored.Width, asStored.Height));
 
-        // turned and mirrored as asked
+        // turned as asked
         var plain = Photo();
         using (var left = Decode(PictureProcessor.Process(plain, "jpg", new PictureOptions { Resize = PictureResize.None, Rotation = PictureRotation.Left, Format = PictureFormat.Png }).Data))
         {
             Assert.Equal((20, 40), (left.Width, left.Height));
             Assert.True(IsRed(left.GetPixel(5, 35))); // 90° counterclockwise: the top left goes to the bottom left
         }
-        using (var mirrored = Decode(PictureProcessor.Process(plain, "jpg", new PictureOptions { Resize = PictureResize.None, Rotation = PictureRotation.FlipHorizontal, Format = PictureFormat.Png }).Data))
+        using (var half = Decode(PictureProcessor.Process(plain, "jpg", new PictureOptions { Resize = PictureResize.None, Rotation = PictureRotation.Half, Format = PictureFormat.Png }).Data))
         {
-            Assert.True(IsRed(mirrored.GetPixel(35, 5)));
-            Assert.True(IsBlue(mirrored.GetPixel(5, 5)));
+            Assert.True(IsRed(half.GetPixel(35, 15)));
+            Assert.True(IsBlue(half.GetPixel(5, 5)));
         }
-        using (var flipped = Decode(PictureProcessor.Process(plain, "jpg", new PictureOptions { Resize = PictureResize.None, Rotation = PictureRotation.FlipVertical, Format = PictureFormat.Png }).Data))
+
+        // the window's small pictures: as stored, or turned
+        using (var stored = PictureProcessor.Preview(photo, 20, new PictureOptions(), applied: false))
         {
-            Assert.True(IsRed(flipped.GetPixel(5, 15)));
+            Assert.Equal(20, Math.Max(stored.Width, stored.Height));
+            Assert.True(stored.Width > stored.Height);
+            using var turned = PictureProcessor.Turned(stored, SKEncodedOrigin.RightTop, new PictureOptions());
+            Assert.True(turned.Height > turned.Width);
         }
+        Assert.Equal(new PictureInfo(40, 20, SKEncodedOrigin.RightTop), PictureProcessor.Info(photo));
 
         // resized and written as WebP
         var small = PictureProcessor.Process(plain, "jpg", new PictureOptions { Resize = PictureResize.Percent, Percent = 50, Format = PictureFormat.Webp });
@@ -136,7 +142,7 @@ public sealed class PictureToolTests : IDisposable
     {
         var taken = new DateTime(2021, 8, 15, 10, 20, 30);
         var photo = Photo(orientation: 6, taken: taken);
-        var result = PictureProcessor.Process(photo, "jpg", new PictureOptions { Resize = PictureResize.LongestSide, LongestSide = 20 });
+        var result = PictureProcessor.Process(photo, "jpg", new PictureOptions { Resize = PictureResize.LongestSide, Pixels = 20 });
         var segment = Assert.Single(JpegMetadata.App1Segments(result.Data));
         Assert.Equal(1, JpegMetadata.OrientationOf(segment)); // the pixels were turned: upright now
         using (var stream = new MemoryStream(result.Data))
@@ -156,6 +162,41 @@ public sealed class PictureToolTests : IDisposable
         // without keeping it: none
         var none = PictureProcessor.Process(photo, "jpg", new PictureOptions { KeepMetadata = false });
         Assert.Empty(JpegMetadata.App1Segments(none.Data));
+
+        // as WebP: the EXIF goes along in its EXIF chunk
+        var webp = PictureProcessor.Process(photo, "jpg", new PictureOptions { Resize = PictureResize.None, Format = PictureFormat.Webp });
+        Assert.NotNull(WebpMetadata.ExifOf(webp.Data));
+        using (var stream = new MemoryStream(webp.Data))
+        {
+            Assert.Equal(taken, NextCommander.Columns.PhotoDates.Read(stream));
+        }
+        using (var codec = SKCodec.Create(new SKMemoryStream(webp.Data)))
+        {
+            Assert.Equal((20, 40), (codec.Info.Width, codec.Info.Height)); // still a WebP SkiaSharp reads, upright
+        }
+    }
+
+    [AvaloniaFact]
+    public void The_location_is_taken_out_when_asked()
+    {
+        var photo = PhotoMapTests.PhotoAt(41.0256, 28.9741);
+        using (var stream = new MemoryStream(photo))
+        {
+            Assert.NotNull(NextCommander.Columns.PhotoLocations.Read(stream)?.Location);
+        }
+        foreach (var format in new[] { PictureFormat.Jpeg, PictureFormat.Webp })
+        {
+            var removed = PictureProcessor.Process(photo, "jpg", new PictureOptions { Resize = PictureResize.None, Format = format, RemoveLocation = true });
+            using var stream = new MemoryStream(removed.Data);
+            Assert.Null(NextCommander.Columns.PhotoLocations.Read(stream)?.Location);
+        }
+        var kept = PictureProcessor.Process(photo, "jpg", new PictureOptions { Resize = PictureResize.None, RemoveLocation = false });
+        using (var stream = new MemoryStream(kept.Data))
+        {
+            Assert.Equal(41.0256, NextCommander.Columns.PhotoLocations.Read(stream)!.Location!.Value.Latitude, 3);
+        }
+        Assert.True(JpegMetadata.HasGps(Assert.Single(JpegMetadata.App1Segments(kept.Data))));
+        Assert.False(JpegMetadata.HasGps(Assert.Single(JpegMetadata.App1Segments(PictureProcessor.Process(photo, "jpg", new PictureOptions { RemoveLocation = true }).Data))));
     }
 
     private sealed class FolderTrash(string folder) : ITrashService
@@ -194,13 +235,22 @@ public sealed class PictureToolTests : IDisposable
         Assert.Equal(2, job.Created.Count);
         Assert.Contains(job.Errors, e => e.Item.EndsWith("broken.jpg", StringComparison.Ordinal));
 
-        // again: the names are taken; a new name is chosen
-        var again = new PictureJob(registry, await Entries("a.jpg"), options, null, null) { Interaction = new AutoInteraction(ConflictAction.AutoRename) };
+        // again: the names are taken; as chosen in the window, a new name, skipped or written over
+        var again = new PictureJob(registry, await Entries("a.jpg"), options, null, null);
+        var finished = new List<(string, bool)>();
+        again.ItemFinished += (_, done) => finished.Add((done.Entry.Name, done.Written));
         await again.RunAsync();
         Assert.True(File.Exists(Path.Combine(folder, "a_small (2).webp")));
-        var skip = new PictureJob(registry, await Entries("a.jpg"), options, null, null) { Interaction = new AutoInteraction(ConflictAction.Skip) };
+        Assert.Equal([("a.jpg", true)], finished);
+        Assert.True(again.WrittenBytes > 0);
+        options.Conflict = PictureConflict.Skip;
+        var skip = new PictureJob(registry, await Entries("a.jpg"), options, null, null);
         await skip.RunAsync();
         Assert.Empty(skip.Created);
+        options.Conflict = PictureConflict.Overwrite;
+        var over = new PictureJob(registry, await Entries("a.jpg"), options, null, null);
+        await over.RunAsync();
+        Assert.Equal([VfsPath.Local(Path.Combine(folder, "a_small.webp"))], over.Overwritten);
 
         // in place, as JPEG: the PNG original goes to the trash, the new file has the JPEG name
         var trash = Path.Combine(_fx.Root, "trash");
@@ -221,80 +271,120 @@ public sealed class PictureToolTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task The_command_writes_into_the_other_panel_and_ctrl_z_takes_it_back()
+    public async Task The_window_saves_into_the_other_panel_and_ctrl_z_takes_it_back()
     {
         var (_, vm) = await _fx.OpenAsync();
-        File.WriteAllBytes(_fx.L("photo.jpg"), Photo());
+        File.WriteAllBytes(_fx.L("photo.jpg"), Photo(orientation: 6));
+        File.WriteAllBytes(_fx.L("second.jpg"), Photo());
         await vm.Left.RefreshAsync();
-        vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "photo.jpg");
-
-        _fx.Dialogs.PictureToolHandler = request =>
+        foreach (var item in vm.Left.Items.Where(i => i.FullName is "photo.jpg" or "second.jpg" or "a.txt"))
         {
-            Assert.Single(request.Pictures);
-            Assert.Equal(_fx.R(), request.OtherFolder?.TrimEnd(Path.DirectorySeparatorChar));
-            var o = request.Options.Clone();
-            o.Resize = PictureResize.LongestSide;
-            o.LongestSide = 20;
-            o.Output = PictureOutput.OtherPanel;
-            return o;
-        };
+            item.IsMarked = true;
+        }
         await vm.ExecuteAsync("nc_PictureTool");
+        var request = _fx.Dialogs.LastPictureRequest;
+        Assert.NotNull(request);
+        Assert.Equal(2, request.Pictures.Count);
+        Assert.Equal(1, request.LeftOut); // a.txt
+        Assert.Equal(_fx.R(), request.OtherFolder?.Path.TrimEnd(Path.DirectorySeparatorChar));
+
+        var window = _fx.Track(new PictureToolWindow(request with { Options = new PictureOptions { Resize = PictureResize.LongestSide, Pixels = 20, Output = PictureOutput.OtherPanel } }));
+        window.Show();
+        await window.PicturesRead;
+        await SettleAsync();
+        Assert.All(window.Items, i => Assert.NotNull(i.Info));
+        Assert.StartsWith("2 pictures · ", window.SummaryText, StringComparison.Ordinal);
+        Assert.Contains(window.TagTexts, t => t.StartsWith("Taken sideways", StringComparison.Ordinal));
+        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+        {
+            Directory.CreateDirectory(shots);
+            window.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "picture-tool.png"));
+        }
+
+        await window.StartAsync();
+        await SettleAsync();
         Assert.True(File.Exists(_fx.R("photo.jpg")));
+        Assert.True(File.Exists(_fx.R("second.jpg")));
         using (var codec = SKCodec.Create(_fx.R("photo.jpg")))
         {
-            Assert.Equal((20, 10), (codec.Info.Width, codec.Info.Height));
+            Assert.Equal((10, 20), (codec.Info.Width, codec.Info.Height)); // straightened, then 20 on the longest side
         }
-        Assert.Equal(20, vm.Settings.PictureTool.LongestSide); // kept for the next time
-        Assert.Contains(vm.Right.Items, i => i.FullName == "photo.jpg");
+        Assert.Equal(20, vm.Settings.PictureTool.Pixels); // kept for the next time
+        Assert.All(window.Items, i => Assert.Equal("ok", i.Status));
+        Assert.StartsWith("✓ 2 pictures saved", window.SummaryText, StringComparison.Ordinal);
+        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } done)
+        {
+            window.CaptureRenderedFrame()!.SavePng(Path.Combine(done, "picture-tool-done.png"));
+        }
+        window.Close();
 
+        await WaitUntilAsync(() => vm.Undo.Count > 0);
         await vm.ExecuteAsync("nc_Undo");
-        Assert.Contains("The picture made is", _fx.Dialogs.ConfirmMessages[^1], StringComparison.Ordinal);
+        Assert.Contains("The 2 pictures made are", _fx.Dialogs.ConfirmMessages[^1], StringComparison.Ordinal);
         Assert.False(File.Exists(_fx.R("photo.jpg")));
         Assert.True(File.Exists(_fx.L("photo.jpg")));
 
         // nothing but other files: said, no window
+        foreach (var item in vm.Left.Items)
+        {
+            item.IsMarked = false;
+        }
         vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "a.txt");
-        _fx.Dialogs.PictureToolHandler = _ => throw new InvalidOperationException("not to be asked");
         await vm.ExecuteAsync("nc_PictureTool");
         Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("Select pictures first", StringComparison.Ordinal));
     }
 
     [AvaloniaFact]
-    public async Task The_window_shows_the_settings_and_refuses_a_name_that_would_replace_the_original()
+    public async Task The_window_follows_the_settings_and_refuses_what_cannot_be_used()
     {
-        var (_, vm) = await _fx.OpenAsync();
-        File.WriteAllBytes(_fx.L("photo.jpg"), Photo());
-        await vm.Left.RefreshAsync();
-        var entry = vm.Left.Items.First(i => i.FullName == "photo.jpg").Entry!;
-        var dialog = _fx.Track(new PictureToolDialog(new PictureToolRequest([entry], 2, new PictureOptions { Format = PictureFormat.Webp, Output = PictureOutput.SameFolder }, _fx.R())));
-        dialog.Show();
+        var folder = Path.Combine(_fx.Root, "pics");
+        Directory.CreateDirectory(folder);
+        File.WriteAllBytes(Path.Combine(folder, "big.jpg"), Photo(width: 400, height: 300));
+        File.WriteAllBytes(Path.Combine(folder, "small.jpg"), Photo());
+        File.WriteAllBytes(Path.Combine(folder, "gps.jpg"), PhotoMapTests.PhotoAt(41, 29));
+        var registry = new ProviderRegistry([new LocalFileSystemProvider()]);
+        var entries = await registry.Resolve(VfsPath.Local(folder)).ListAsync(VfsPath.Local(folder), CancellationToken.None);
+        var window = _fx.Track(new PictureToolWindow(new PictureToolRequest(entries, 0, new PictureOptions { Resize = PictureResize.LongestSide, Pixels = 200, Output = PictureOutput.SameFolder }, null, registry)));
+        window.Show();
+        await window.PicturesRead;
         await SettleAsync();
-        string[] Texts() => [.. dialog.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? string.Empty)];
-        Button Start() => dialog.GetLogicalDescendants().OfType<Button>().Single(b => b.Content as string == "Start");
-        Assert.Contains("1 picture", Texts());
-        Assert.Contains(Texts(), t => t.StartsWith("2 other files are left out", StringComparison.Ordinal));
-        Assert.Contains("photo.jpg → photo_edited.webp", Texts());
-        Assert.True(Start().IsEnabled);
-        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
-        {
-            Directory.CreateDirectory(shots);
-            dialog.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "picture-tool.png"));
-        }
+        string[] Texts() => [.. window.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? string.Empty)];
+        Assert.Contains(Texts(), t => t.StartsWith("2 pictures are already smaller", StringComparison.Ordinal));
+        Assert.Contains(Texts(), t => t.StartsWith("1 photo holds the coordinates", StringComparison.Ordinal));
+        Assert.True(window.StartButton.IsEnabled);
 
-        // the same format without a suffix would write over the original: Start waits
-        var formats = dialog.GetLogicalDescendants().OfType<ComboBox>().ToList();
-        formats[1].SelectedIndex = 0; // Keep the format
-        dialog.GetLogicalDescendants().OfType<TextBox>().Single().Text = string.Empty;
+        // a chip: Original
+        var original = window.GetLogicalDescendants().OfType<ToggleButton>().First(b => b.Content is StackPanel p && p.Children.OfType<TextBlock>().Any(t => t.Text == "Original"));
+        original.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         await SettleAsync();
-        Assert.False(Start().IsEnabled);
-        Assert.Contains(Texts(), t => t.StartsWith("Without a suffix", StringComparison.Ordinal));
+        Assert.Equal(PictureResize.None, window.Options.Resize);
 
-        dialog.GetLogicalDescendants().OfType<TextBox>().Single().Text = "-1k";
+        // an empty suffix next to the original: Start waits, the note says why
+        var suffix = window.GetLogicalDescendants().OfType<TextBox>().Single(t => t.Text == "_edited");
+        suffix.Text = string.Empty;
         await SettleAsync();
-        Assert.True(Start().IsEnabled);
-        Start().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("-1k", dialog.Result?.Suffix);
-        Assert.Equal(PictureFormat.Keep, dialog.Result?.Format);
+        Assert.False(window.StartButton.IsEnabled);
+        Assert.Contains("Write a suffix, or the originals are written over.", Texts());
+        suffix.Text = "_web";
+        await SettleAsync();
+        Assert.True(window.StartButton.IsEnabled);
+
+        // × takes a picture out of the list
+        Assert.Equal(3, window.Items.Count);
+        var remove = window.GetLogicalDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) as string == "Take out of the list");
+        remove.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await SettleAsync();
+        Assert.Equal(2, window.Items.Count);
+
+        // the arrow keys go through the pictures, Space shows the picture before
+        var first = window.Current;
+        window.Focus();
+        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.ArrowRight, Avalonia.Input.RawInputModifiers.None);
+        await SettleAsync();
+        Assert.NotSame(first, window.Current);
+        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Space, Avalonia.Input.RawInputModifiers.None);
+        await SettleAsync();
+        Assert.DoesNotContain("→", window.DimsText, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]
