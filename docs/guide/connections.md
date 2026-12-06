@@ -275,6 +275,17 @@ guide for an organization that allows no outside application.
 The user is the storage account; the password is the account key or a SAS token. The root lists the file shares
 (F7 there creates a share). Moves inside a share are renames on the server; file times are kept.
 
+### OpenStack Swift
+The object storage of OpenStack clouds (OVHcloud, Infomaniak, a company's own cloud) and Rackspace Cloud Files.
+The server is the cloud's identity service, not the storage itself: the login there gives a token and the storage
+address of the connection's **Region** (empty: the first one the cloud lists). **Identity path** tells the kind of
+login: `/v3` for Keystone v3 (most clouds; the user, the project and the domain, `Default` when empty), `/v2.0` for
+Keystone v2 (Rackspace: turn on **The password is an API key**), `/auth/v1.0` for the v1 login of small
+installations. The **Service** list fills these in for OVHcloud, Infomaniak, Rackspace and a local test server.
+The root lists the containers (F7 there creates one); folders are name prefixes, as in S3. Files of 4 GB and more
+are uploaded in parts of 1 GB (a static large object, its parts in `<container>_segments`); deleting or replacing
+the file removes its parts too. Renames are copies on the server; file times are kept in the object's metadata.
+
 ### Google Drive, OneDrive, Dropbox and Box
 - The first time you connect, your browser opens the service's own sign-in page. With
   **Remember the sign-in** on, you only sign in once.

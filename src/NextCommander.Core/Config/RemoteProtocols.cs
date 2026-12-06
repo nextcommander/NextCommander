@@ -49,6 +49,7 @@ public static class RemoteProtocols
         new(RemoteProtocol.S3, "s3", 443, ProtocolKind.ObjectStorage, Http: true),
         new(RemoteProtocol.AzureBlob, "azblob", 443, ProtocolKind.ObjectStorage, Http: true),
         new(RemoteProtocol.AzureFiles, "azfile", 443, ProtocolKind.ObjectStorage, Http: true),
+        new(RemoteProtocol.Swift, "swift", 443, ProtocolKind.ObjectStorage, Http: true),
         new(RemoteProtocol.Smb, "smb", 445, ProtocolKind.Server, Aliases: ["cifs"]),
         // the port of the NFS service comes from the server's portmapper (111); 2049 is only what it usually is
         new(RemoteProtocol.Nfs, "nfs", 2049, ProtocolKind.Server),

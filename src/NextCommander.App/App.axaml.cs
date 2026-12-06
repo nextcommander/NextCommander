@@ -139,6 +139,7 @@ public partial class App : Application
                 Services.GetRequiredService<NextCommander.Vfs.Remote.Cloud.BoxFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
                 Services.GetRequiredService<NextCommander.Vfs.Remote.SmbFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
                 Services.GetRequiredService<NextCommander.Vfs.Remote.NfsFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
+                Services.GetRequiredService<NextCommander.Vfs.Remote.SwiftFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
                 Services.GetRequiredService<NextCommander.Vfs.Remote.ScpFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
                 foreach (var disposable in vm.Plugins.SelectMany(p => p.FileSystems).OfType<IDisposable>())
                 {
@@ -441,6 +442,8 @@ public partial class App : Application
         services.AddSingleton<IFileSystemProvider>(sp => sp.GetRequiredService<NextCommander.Vfs.Remote.SmbFileSystemProvider>());
         services.AddSingleton(sp => new NextCommander.Vfs.Remote.NfsFileSystemProvider(sp.GetRequiredService<RemoteSession>().Hooks));
         services.AddSingleton<IFileSystemProvider>(sp => sp.GetRequiredService<NextCommander.Vfs.Remote.NfsFileSystemProvider>());
+        services.AddSingleton(sp => new NextCommander.Vfs.Remote.SwiftFileSystemProvider(sp.GetRequiredService<RemoteSession>().Hooks));
+        services.AddSingleton<IFileSystemProvider>(sp => sp.GetRequiredService<NextCommander.Vfs.Remote.SwiftFileSystemProvider>());
         services.AddSingleton(sp => new NextCommander.Vfs.Remote.Cloud.GoogleDriveFileSystemProvider(sp.GetRequiredService<RemoteSession>().Hooks));
         services.AddSingleton<IFileSystemProvider>(sp => sp.GetRequiredService<NextCommander.Vfs.Remote.Cloud.GoogleDriveFileSystemProvider>());
         services.AddSingleton(sp => new NextCommander.Vfs.Remote.Cloud.OneDriveFileSystemProvider(sp.GetRequiredService<RemoteSession>().Hooks));
