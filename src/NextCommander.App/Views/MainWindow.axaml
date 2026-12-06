@@ -108,10 +108,11 @@
         <MenuItem Header="Compare folders" InputGesture="Shift+F2" Command="{Binding RunCommandCommand}" CommandParameter="nc_CompareDirs" />
         <MenuItem Header="Mark newer, hide identical" Command="{Binding RunCommandCommand}" CommandParameter="nc_CompareDirsHideSame" />
         <Separator />
+        <MenuItem Header="Add to pool..." InputGesture="Alt+Insert" Command="{Binding RunCommandCommand}" CommandParameter="nc_AddToPool" />
+        <Separator />
         <MenuItem x:Name="TagsMenu" Header="Tags" Tag="nc_Tags">
           <MenuItem Header="Tags..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Tags" />
         </MenuItem>
-        <MenuItem Header="Add to pool..." InputGesture="Alt+Insert" Command="{Binding RunCommandCommand}" CommandParameter="nc_AddToPool" />
       </MenuItem>
       <MenuItem Header="_Commands">
         <MenuItem Header="Command palette..." InputGesture="Ctrl+Shift+P" Command="{Binding RunCommandCommand}" CommandParameter="nc_CommandPalette" />

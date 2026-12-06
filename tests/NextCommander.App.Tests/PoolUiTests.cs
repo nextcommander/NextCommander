@@ -31,11 +31,11 @@ public sealed class PoolUiTests : IDisposable
         await vm.ExecuteAsync("nc_AddToPool");
         await vm.ExecuteAsync("nc_AddToPool"); // again: nothing new, said
         Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("in the pool Pool already", StringComparison.Ordinal));
-        Assert.Equal([P(_fx.L("a.txt")), P(_fx.L("other", "a.txt"))], vm.Pools.ItemsOf("Pool"));
+        Assert.Equal([P(_fx.L("a.txt")), P(_fx.L("other", "a.txt"))], vm.Pools.ItemsOf("Default Pool"));
 
         // shown in the panel: the real files, the Location column chosen by itself
-        await vm.ExecuteAsync("nc_ShowPool Pool");
-        Assert.Equal("pool:///Pool", vm.Left.CurrentPath?.ToString());
+        await vm.ExecuteAsync("nc_ShowPool Default Pool");
+        Assert.Equal(PoolFileSystemProvider.PathOf(PoolStore.DefaultName).ToString(), vm.Left.CurrentPath?.ToString());
         var items = vm.Left.Items.Where(i => i.Entry is not null).ToList();
         Assert.Equal(2, items.Count);
         Assert.All(items, i => Assert.Equal("a.txt", i.Entry!.Name));
@@ -61,18 +61,18 @@ public sealed class PoolUiTests : IDisposable
         vm.Left.CursorItem = vm.Left.Items.First(i => i.Entry?.Path.Path == _fx.L("other", "a.txt"));
         vm.Left.MarkAll(false);
         Press(w, Key.Delete);
-        await WaitUntilAsync(() => vm.Pools.CountOf("Pool") == 1);
+        await WaitUntilAsync(() => vm.Pools.CountOf("Default Pool") == 1);
         Assert.True(File.Exists(_fx.L("other", "a.txt")));
         Assert.Single(vm.Left.Items, i => i.Entry is not null);
         await vm.ExecuteAsync("nc_Undo");
-        Assert.Equal(2, vm.Pools.CountOf("Pool"));
+        Assert.Equal(2, vm.Pools.CountOf("Default Pool"));
 
         // F5 from the other panel into the pool: added, nothing copied
         vm.ActivateSide(vm.RightSide);
         vm.Right.CursorItem = vm.Right.Items.First(i => i.FullName == "a.txt");
         var before = Directory.GetFiles(_fx.L()).Length;
         await vm.ExecuteAsync("nc_Copy");
-        Assert.Contains(P(_fx.R("a.txt")), vm.Pools.ItemsOf("Pool"));
+        Assert.Contains(P(_fx.R("a.txt")), vm.Pools.ItemsOf("Default Pool"));
         Assert.Equal(before, Directory.GetFiles(_fx.L()).Length);
         await WaitUntilAsync(() => vm.Left.Items.Count(i => i.Entry is not null) == 3);
 
@@ -80,17 +80,17 @@ public sealed class PoolUiTests : IDisposable
         vm.ActivateSide(vm.LeftSide);
         var right = vm.Left.Items.First(i => i.Entry?.Path.Path == _fx.R("a.txt"));
         Assert.True(await vm.RenameEntryAsync(vm.Left, right.Entry!, "renamed.txt"));
-        Assert.Equal("pool:///Pool", vm.Left.CurrentPath?.ToString());
-        Assert.Contains(P(_fx.R("renamed.txt")), vm.Pools.ItemsOf("Pool"));
+        Assert.Equal(PoolFileSystemProvider.PathOf(PoolStore.DefaultName).ToString(), vm.Left.CurrentPath?.ToString());
+        Assert.Contains(P(_fx.R("renamed.txt")), vm.Pools.ItemsOf("Default Pool"));
 
         // "Delete the files...": asked, the file deleted and out of the pool
         vm.Left.CursorItem = vm.Left.Items.First(i => i.Entry?.Name == "renamed.txt");
         await vm.ExecuteAsync("nc_DeletePoolFiles");
         await WaitUntilAsync(() => !File.Exists(_fx.R("renamed.txt")));
-        Assert.DoesNotContain(P(_fx.R("renamed.txt")), vm.Pools.ItemsOf("Pool"));
+        Assert.DoesNotContain(P(_fx.R("renamed.txt")), vm.Pools.ItemsOf("Default Pool"));
 
         // kept for the next start
-        Assert.Equal(vm.Pools.ItemsOf("Pool"), new PoolStore(vm.Pools.File).ItemsOf("Pool"));
+        Assert.Equal(vm.Pools.ItemsOf("Default Pool"), new PoolStore(vm.Pools.File).ItemsOf("Default Pool"));
     }
 
     [AvaloniaFact]
@@ -106,13 +106,13 @@ public sealed class PoolUiTests : IDisposable
         };
         vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "a.txt");
         await vm.ExecuteAsync("nc_AddToPool");
-        Assert.Equal(["Pool", "New pool..."], offered); // asked also with one pool
-        Assert.Single(vm.Pools.ItemsOf("Pool"));
+        Assert.Equal(["Default Pool", "New pool..."], offered); // asked also with one pool
+        Assert.Single(vm.Pools.ItemsOf("Default Pool"));
 
         // New pool...: asked, made and shown
         _fx.Dialogs.NextPrompt = "Photos";
         await vm.ExecuteAsync("nc_NewPool");
-        Assert.Equal(["Pool", "Photos"], vm.Pools.Names);
+        Assert.Equal(["Default Pool", "Photos"], vm.Pools.Names);
         Assert.Equal("pool:///Photos", vm.Left.CurrentPath?.ToString());
         await vm.ExecuteAsync("nc_NewPool Photos"); // taken: said, nothing made
         Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("A pool named Photos exists", StringComparison.Ordinal));
@@ -121,7 +121,7 @@ public sealed class PoolUiTests : IDisposable
         await vm.Left.NavigateAsync(P(_fx.L()));
         vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "b.log");
         await vm.ExecuteAsync("nc_AddToPool");
-        Assert.Equal(["Photos", "Pool", "New pool..."], offered);
+        Assert.Equal(["Photos", "Default Pool", "New pool..."], offered);
         Assert.Equal([P(_fx.L("b.log"))], vm.Pools.ItemsOf("Photos"));
         Assert.Equal("Photos", new PoolStore(vm.Pools.File).Last); // also after a restart
 
@@ -142,7 +142,7 @@ public sealed class PoolUiTests : IDisposable
         vm.Pools.Create("Reports");
         _fx.Dialogs.NextPrompt = "Backup";
         await vm.ExecuteAsync("nc_AddToPool");
-        Assert.Equal(["Pool", "Reports", "Backup"], vm.Pools.Names);
+        Assert.Equal(["Default Pool", "Reports", "Backup"], vm.Pools.Names);
         Assert.Equal([P(_fx.L("b.log"))], vm.Pools.ItemsOf("Backup"));
         await vm.ExecuteAsync("nc_AddToPool Reports");
         Assert.Single(vm.Pools.ItemsOf("Reports"));
@@ -150,11 +150,11 @@ public sealed class PoolUiTests : IDisposable
         // the list of pools: F8 deletes a pool after asking, its files stay
         await vm.ExecuteAsync("nc_ShowPool");
         Assert.Equal("pool:///", vm.Left.CurrentPath?.ToString());
-        Assert.Equal(["Backup", "Pool", "Reports"], vm.Left.Items.Where(i => i.Entry is not null).Select(i => i.Entry!.Name)); // sorted like folders
+        Assert.Equal(["Backup", "Default Pool", "Reports"], vm.Left.Items.Where(i => i.Entry is not null).Select(i => i.Entry!.Name)); // sorted like folders
         vm.Left.CursorItem = vm.Left.Items.First(i => i.Entry?.Name == "Backup");
         await vm.ExecuteAsync("nc_Delete");
         Assert.Contains(_fx.Dialogs.ConfirmMessages, m => m.Contains("stay where they are", StringComparison.Ordinal));
-        Assert.Equal(["Pool", "Reports"], vm.Pools.Names);
+        Assert.Equal(["Default Pool", "Reports"], vm.Pools.Names);
         Assert.True(File.Exists(_fx.L("b.log")));
 
         // Enter opens a pool; ".." goes back to the list
