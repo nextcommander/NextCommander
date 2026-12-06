@@ -48,10 +48,17 @@ its views:
 - **Hex editor:** Ctrl+E (or *Edit bytes* in the right-click menu) turns the hex view into an editor. Type hex digits
   in the hex column (two make a byte) or characters in the text column (Tab switches between them); the arrow keys,
   Page Up / Page Down and Home / End move the cursor. Changed bytes are marked in red and written only with
-  **Ctrl+S**; Ctrl+Z / Ctrl+Y undo and redo. Bytes are overwritten, the size of the file stays the same; a file of any
-  size can be edited, since only the changed bytes are kept and saved (a file on a server or in the cloud is written
-  back whole). Leaving the file with changes (closing, N / P, another view) asks whether to save them. Not in the
-  Quick View panel.
+  **Ctrl+S**; Ctrl+Z / Ctrl+Y undo and redo. Typing overwrites bytes; **Insert** switches to insert mode, where typed
+  bytes go in before the cursor (and after the last byte at the end of the file; an empty file starts in it).
+  **Delete** takes out the byte at the cursor, **Backspace** in insert mode the one before it. Shift with the cursor
+  keys (or dragging) selects bytes: Delete removes them, typing or **Ctrl+V** replaces them, and *Fill the
+  selection...* in the right-click menu repeats a byte or a pattern (`00`, `DE AD BE EF`) over them. Ctrl+V pastes
+  hex digits as bytes in the hex column, other text in the file's encoding. **Ctrl+G** goes to an offset (`0x1F0`,
+  `1F0h`, `496`, `+16` from the cursor), also in the hex view without the editor. A file of any size can be edited,
+  since only the changes are kept: while its size and order stay, only the changed bytes are written; otherwise the
+  file is written again whole (a file on a server or in the cloud always is). The status line shows the mode and how
+  much longer or shorter the file is. Leaving the file with changes (closing, N / P, another view) asks whether to
+  save them. Not in the Quick View panel.
 - **AI** (right-click menu, while the AI features are on, Configuration > Operation > AI): *Summarize*, *Translate*
   (into the program's language) and *Ask about this file...* send the file's name and its text (of a PDF or an Office
   document its text, not its bytes; at most 60,000 characters, 20,000 for a translation); for a picture *Describe the

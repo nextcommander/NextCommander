@@ -236,6 +236,8 @@ public static class MenuIcons
         ["lister.plugin"] = new("MiPlug", Purple),
         ["lister.media"] = new("FmVideoIcon", Red),
         ["lister.encoding"] = new("T:Aä", Purple),
+        ["lister.insert"] = new("T:Ins", Teal),
+        ["lister.fill"] = new("T:FF|FF", Purple),
         ["lister.findprevious"] = new("MiSearch", Blue, "OvArrowLeft", Green),
         ["lister.websearch"] = new("MiGlobe", Blue, "OvSearch", Blue),
         ["nc_MoveTabLeft"] = new("MiTabs", Teal, "OvArrowLeft", Blue),

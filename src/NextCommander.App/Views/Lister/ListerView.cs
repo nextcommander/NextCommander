@@ -1160,6 +1160,12 @@ public sealed partial class ListerView : UserControl
         ["Save changes"] = "editor.save",
         ["Undo"] = "editor.undo",
         ["Redo"] = "editor.redo",
+        ["Insert mode"] = "lister.insert",
+        ["Overwrite mode"] = "lister.insert",
+        ["Paste"] = "editor.paste",
+        ["Delete"] = "editor.deleteline",
+        ["Fill the selection..."] = "lister.fill",
+        ["Go to offset..."] = "editor.gotoline",
         ["Open with system application"] = "nc_OpenWith",
         ["Search the web"] = "lister.websearch",
         ["Summarize (AI)"] = "lister.ai.summarize",
@@ -1285,7 +1291,14 @@ public sealed partial class ListerView : UserControl
                 case ListerMode.Hex when IsEditingBytes:
                     parts.Add("Editing");
                     parts.Add(string.Format(CultureInfo.InvariantCulture, "0x{0:X8}", _bytes.Caret));
+                    parts.Add(_bytes.InsertMode ? "Insert" : "Overwrite");
                     parts.Add(string.Format(CultureInfo.CurrentCulture, "{0} bytes changed", _edits?.Count ?? 0));
+                    if (_edits is { SizeChange: not 0 } sized)
+                    {
+                        parts.Add(sized.SizeChange > 0
+                            ? string.Format(CultureInfo.CurrentCulture, "{0} bytes longer", sized.SizeChange)
+                            : string.Format(CultureInfo.CurrentCulture, "{0} bytes shorter", -sized.SizeChange));
+                    }
                     break;
                 case ListerMode.Hex:
                     parts.Add(string.Format(CultureInfo.InvariantCulture, "0x{0:X8}", _bytes.Position));

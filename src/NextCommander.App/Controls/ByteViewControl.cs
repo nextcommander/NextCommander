@@ -84,17 +84,19 @@ public sealed class ByteViewControl : Control
 
     /// <summary>
     /// Turns the hex editor on (hex view of an <see cref="EditedSource"/> only): the cursor starts at the selection or
-    /// the top row. Returns false when the view cannot be edited.
+    /// the top row; an empty file starts in insert mode. Returns false when the view cannot be edited.
     /// </summary>
     public bool StartEditing()
     {
-        if (_mode != ByteViewMode.Hex || _source is not EditedSource edited || Length == 0)
+        if (_mode != ByteViewMode.Hex || _source is not EditedSource edited)
         {
             return false;
         }
         _edits = edited.Edits;
         _secondNibble = false;
+        _insertMode = Length == 0;
         MoveCaret(Selection?.Start ?? _position);
+        Refresh();
         Focus();
         return true;
     }
@@ -103,17 +105,56 @@ public sealed class ByteViewControl : Control
     {
         _edits = null;
         _secondNibble = false;
-        InvalidateVisual();
+        _insertMode = false;
+        Refresh();
     }
 
-    /// <summary>Moves the editor's cursor (kept inside the file) and scrolls to it.</summary>
-    public void MoveCaret(long offset, bool? inText = null)
+    private bool _insertMode;
+
+    /// <summary>Typing puts bytes in before the cursor instead of over it (Insert switches); the cursor may then stand after the last byte.</summary>
+    public bool InsertMode
     {
-        _caret = Math.Clamp(offset, 0, Math.Max(0, Length - 1));
+        get => _insertMode;
+        set
+        {
+            if (_edits is null || _insertMode == value)
+            {
+                return;
+            }
+            _insertMode = value;
+            Refresh();
+            MoveCaret(_caret, keepSelection: true); // overwriting: not past the last byte
+        }
+    }
+
+    /// <summary>The last place of the cursor: after the last byte while inserting, else on it.</summary>
+    private long LastCaret => _insertMode ? Length : Math.Max(0, Length - 1);
+
+    /// <summary>
+    /// Moves the editor's cursor (kept inside the file) and scrolls to it. <paramref name="select"/>: the selection
+    /// runs from where it started (or the old cursor) to the new place (Shift with the cursor keys).
+    /// </summary>
+    public void MoveCaret(long offset, bool? inText = null, bool select = false, bool keepSelection = false)
+    {
+        var from = _caret;
+        _caret = Math.Clamp(offset, 0, LastCaret);
         _caretInText = inText ?? _caretInText;
         _secondNibble = false;
         _highlight = null;
-        _selectionStart = _selectionEnd = _selectionAnchor = -1;
+        if (select && Length > 0)
+        {
+            if (_selectionAnchor < 0)
+            {
+                _selectionAnchor = Math.Min(from, Length - 1);
+            }
+            var to = Math.Min(_caret, Length - 1);
+            _selectionStart = Math.Min(_selectionAnchor, to);
+            _selectionEnd = Math.Max(_selectionAnchor, to) + 1;
+        }
+        else if (!keepSelection)
+        {
+            _selectionStart = _selectionEnd = _selectionAnchor = -1;
+        }
         var rows = Math.Max(1, VisibleRows);
         if (_caret < _position)
         {
@@ -145,19 +186,32 @@ public sealed class ByteViewControl : Control
         var typed = false;
         foreach (var c in text)
         {
-            var original = edited.Inner.ReadBytes(_caret, 1);
-            if (original.Length == 0)
+            if (Selection is { } selection && (_caretInText ? c <= 0xFF : HexDigit(c) >= 0))
             {
-                break;
+                // typing over a selection: it goes, the typed byte comes in its place
+                _edits.Delete(selection.Start, selection.End - selection.Start);
+                MoveCaret(selection.Start);
+                if (!_insertMode)
+                {
+                    _edits.Insert(_caret, [0]);
+                }
             }
-            var current = _edits.TryGet(_caret, out var changed) ? changed : original[0];
+            var inserting = _insertMode || _caret >= Length;
+            var current = _caret < Length ? edited.ReadBytes(_caret, 1)[0] : (byte)0;
             if (_caretInText)
             {
                 if (c > 0xFF)
                 {
                     continue;
                 }
-                _edits.Set(_caret, (byte)c, original[0]);
+                if (inserting)
+                {
+                    _edits.Insert(_caret, [(byte)c]);
+                }
+                else
+                {
+                    _edits.Set(_caret, (byte)c);
+                }
                 Advance();
             }
             else
@@ -169,12 +223,20 @@ public sealed class ByteViewControl : Control
                 }
                 if (!_secondNibble)
                 {
-                    _edits.Set(_caret, (byte)((digit << 4) | (current & 0x0F)), original[0]);
+                    // the first digit of a byte: a new byte while inserting (its low digit 0 until typed)
+                    if (inserting)
+                    {
+                        _edits.Insert(_caret, [(byte)(digit << 4)]);
+                    }
+                    else
+                    {
+                        _edits.Set(_caret, (byte)((digit << 4) | (current & 0x0F)));
+                    }
                     _secondNibble = true;
                 }
                 else
                 {
-                    _edits.Set(_caret, (byte)((current & 0xF0) | digit), original[0]);
+                    _edits.Set(_caret, (byte)((current & 0xF0) | digit));
                     Advance();
                 }
             }
@@ -188,7 +250,7 @@ public sealed class ByteViewControl : Control
 
         void Advance()
         {
-            if (_caret < Length - 1)
+            if (_caret < LastCaret)
             {
                 MoveCaret(_caret + 1);
             }
@@ -197,6 +259,90 @@ public sealed class ByteViewControl : Control
                 _secondNibble = false; // the last byte: the cursor stays on it
             }
         }
+    }
+
+    /// <summary>Deletes the selection, else the byte at the cursor (Delete) or before it (Backspace while inserting).</summary>
+    public bool DeleteBytes(bool before)
+    {
+        if (_edits is null)
+        {
+            return false;
+        }
+        if (Selection is { } selection)
+        {
+            _edits.Delete(selection.Start, selection.End - selection.Start);
+            MoveCaret(selection.Start);
+        }
+        else if (before)
+        {
+            if (_caret == 0)
+            {
+                return false;
+            }
+            _edits.Delete(_caret - 1, 1);
+            MoveCaret(_caret - 1);
+        }
+        else
+        {
+            if (_caret >= Length)
+            {
+                return false;
+            }
+            _edits.Delete(_caret, 1);
+            MoveCaret(_caret);
+        }
+        Refresh();
+        return true;
+    }
+
+    /// <summary>
+    /// Puts bytes at the cursor: over the selection (which they replace), else in before the cursor while inserting,
+    /// else over the bytes from the cursor (the file grows when they go past its end).
+    /// </summary>
+    public bool Paste(byte[] bytes)
+    {
+        if (_edits is null || bytes.Length == 0)
+        {
+            return false;
+        }
+        long at;
+        if (Selection is { } selection)
+        {
+            at = selection.Start;
+            _edits.Replace(at, selection.End - selection.Start, bytes);
+        }
+        else
+        {
+            at = _caret;
+            _edits.Replace(at, _insertMode ? 0 : Math.Min(bytes.Length, Length - at), bytes);
+        }
+        MoveCaret(at + bytes.Length);
+        Refresh();
+        return true;
+    }
+
+    /// <summary>Fills the selection with a pattern repeated (its length stays); false without a selection.</summary>
+    public bool Fill(byte[] pattern)
+    {
+        if (_edits is null || pattern.Length == 0 || Selection is not { } selection)
+        {
+            return false;
+        }
+        var length = selection.End - selection.Start;
+        if (length > 256L * 1024 * 1024)
+        {
+            throw new IOException("The selection is too large to fill (256 MB at most).");
+        }
+        var bytes = new byte[length];
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            bytes[i] = pattern[i % pattern.Length];
+        }
+        _edits.Replace(selection.Start, length, bytes);
+        _selectionStart = selection.Start;
+        _selectionEnd = selection.End;
+        Refresh();
+        return true;
     }
 
     private static int HexDigit(char c) => c switch
@@ -403,6 +549,10 @@ public sealed class ByteViewControl : Control
             var start = position + (long)i * row;
             rows.Add(new TextLine(start, start + slice.Length, _mode == ByteViewMode.Hex ? HexRow(start, slice) : BinaryRow(slice)));
         }
+        if (_insertMode && _edits is not null && data.Length % row == 0 && rows.Count < count && position + data.Length == Length)
+        {
+            rows.Add(new TextLine(Length, Length, HexRow(Length, []))); // where the cursor stands after the last byte
+        }
         return rows;
     }
 
@@ -473,7 +623,7 @@ public sealed class ByteViewControl : Control
             {
                 for (var at = row.Start; at < row.End; at++)
                 {
-                    if (_edits.TryGet(at, out _))
+                    if (_edits.IsChanged(at))
                     {
                         DrawRange(context, row, y, x0, s_changedBrush, at, at + 1);
                     }
@@ -488,7 +638,7 @@ public sealed class ByteViewControl : Control
             {
                 _texts.Get(row.Text, _typeface, _fontSize, foreground).Draw(context, new Point(x0, y));
             }
-            if (_edits is not null && _caret >= row.Start && _caret < row.End)
+            if (_edits is not null && _caret >= row.Start && (_caret < row.End || _caret == Length && row.End == Length && row.End - row.Start < RowBytes))
             {
                 DrawCaret(context, row, y, x0, foreground);
             }
@@ -585,10 +735,17 @@ public sealed class ByteViewControl : Control
             return;
         }
         _highlight = null;
-        if (_edits is not null && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        if (_edits is not null)
         {
+            // the cursor goes where clicked; Shift selects up to there, dragging selects from there
             var column = (int)((e.GetPosition(this).X - 4) / _charWidth) + _horizontalOffset;
-            MoveCaret(offset, column >= HexAsciiColumn(0) - 1);
+            var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            MoveCaret(offset, column >= HexAsciiColumn(0) - 1, select: shift);
+            if (!shift)
+            {
+                _selectionAnchor = offset;
+            }
+            e.Pointer.Capture(this);
             return;
         }
         if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && _selectionAnchor >= 0)
@@ -683,36 +840,47 @@ public sealed class ByteViewControl : Control
     private bool EditKey(KeyEventArgs e)
     {
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var row = (long)RowBytes;
         var page = row * Math.Max(1, VisibleRows - 1);
         switch (e.Key)
         {
+            case Key.Back when _insertMode || Selection is not null:
+                DeleteBytes(before: true);
+                return true;
+            case Key.Delete when !shift && !ctrl:
+                DeleteBytes(before: false);
+                return true;
+            case Key.Insert when !shift && !ctrl:
+                InsertMode = !InsertMode;
+                CaretChanged?.Invoke(this, EventArgs.Empty);
+                return true;
             case Key.Left or Key.Back:
-                MoveCaret(_caret - 1);
+                MoveCaret(_caret - 1, select: shift && e.Key == Key.Left);
                 return true;
             case Key.Right:
-                MoveCaret(_caret + 1);
+                MoveCaret(_caret + 1, select: shift);
                 return true;
             case Key.Up:
-                MoveCaret(_caret - row);
+                MoveCaret(_caret - row, select: shift);
                 return true;
             case Key.Down:
-                MoveCaret(_caret + row);
+                MoveCaret(_caret + row, select: shift);
                 return true;
             case Key.PageUp:
-                MoveCaret(_caret - page);
+                MoveCaret(_caret - page, select: shift);
                 return true;
             case Key.PageDown:
-                MoveCaret(_caret + page);
+                MoveCaret(_caret + page, select: shift);
                 return true;
             case Key.Home:
-                MoveCaret(ctrl ? 0 : _caret / row * row);
+                MoveCaret(ctrl ? 0 : _caret / row * row, select: shift);
                 return true;
             case Key.End:
-                MoveCaret(ctrl ? Length - 1 : _caret / row * row + row - 1);
+                MoveCaret(ctrl ? LastCaret : _caret / row * row + row - 1, select: shift);
                 return true;
             case Key.Tab:
-                MoveCaret(_caret, !_caretInText);
+                MoveCaret(_caret, !_caretInText, keepSelection: true);
                 return true;
             default:
                 return false;
