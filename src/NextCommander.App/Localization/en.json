@@ -1338,6 +1338,7 @@
   "RemoteDialogs.RememberTheSignInSign": "Remember the sign-in (sign in once in the browser)",
   "RemoteDialogs.ClientSecret": "Client secret:",
   "RemoteDialogs.AccountName": "Account name:",
+  "RemoteDialogs.ApplicationCredentialSecret": "Application credential secret",
   "RemoteDialogs.IfNotSetPasswordsAre": "If not set, passwords are protected with a key tied to the user account on this computer.",
   "RemoteDialogs.IdOfTheRegisteredApplication": "id of the registered application",
   "RemoteDialogs.KeyFile": "Key file:",
@@ -4315,6 +4316,7 @@
   "NetworkToolsWindow.Windows": "Windows",
   "NetworkToolsWindow.ThisNetworkEveryone": "This network (everyone)",
   "ConnectionManagerView.AFolderNameCanT": "A folder name can't contain /",
+  "ConnectionManagerView.ApplicationCredentialId": "Application credential id",
   "ConnectionManagerView.Domain": "Domain",
   "ConnectionManagerView.EmptyTheFirstOneThe": "empty: the first one the cloud lists",
   "ConnectionManagerView.EmptyTheUserSDefault": "empty: the user's default project",
@@ -4322,6 +4324,7 @@
   "ConnectionManagerView.FolderName": "Folder name",
   "ConnectionManagerView.GroupNumberGid": "Group number (gid)",
   "ConnectionManagerView.IdentityPath": "Identity path",
+  "ConnectionManagerView.LogInWithAnApplication": "Log in with an application credential (its id and secret)",
   "ConnectionManagerView.NFSv3ExportsOfAUnix": "NFSv3 exports of a Unix or Linux server or a NAS, without mounting. The root lists the server's exports; an export's path is one folder with its separators as | (/srv/nfs is srv|nfs). NFSv4-only servers cannot be used.",
   "ConnectionManagerView.NoPasswordTheServerTrusts": "No password: the server trusts these numbers (as its own users' files are owned by them). Many servers allow only ports below 1024; for this computer the export may need the \"insecure\" option.",
   "ConnectionManagerView.OnFirstUseYouSign": "On first use you sign in with your account in the browser. NextCommander has no application id of its own: Set up the application... (Login tab) shows how to register one with the service, step by step.",
@@ -5081,6 +5084,9 @@
   "SwiftFileSystemProvider.SwiftContainersCannotBeRenamed": "Swift: containers cannot be renamed.",
   "SwiftFileSystemProvider.SwiftFilesAreWrittenInto": "Swift: files are written into a container.",
   "SwiftFileSystemProvider.SwiftNoObjectStorageIn": "Swift: no object storage in the region {0}; the regions: {1}.",
+  "SwiftFileSystemProvider.SwiftOnlyFilesCanGet": "Swift: only files can get a share link: {0}",
+  "SwiftFileSystemProvider.SwiftTheAccountHasNo": "Swift: the account has no Temp URL key, which share links are signed with. Its owner sets one (e.g. swift post -m \"Temp-URL-Key:<secret>\").",
   "SwiftFileSystemProvider.SwiftTheIdentityServiceGave": "Swift: the identity service gave no object storage for this login; check the project.",
-  "SwiftFileSystemProvider.SwiftTheLoginAnsweredWithout": "Swift: the login answered without a storage address or a token."
+  "SwiftFileSystemProvider.SwiftTheLoginAnsweredWithout": "Swift: the login answered without a storage address or a token.",
+  "SwiftFileSystemProvider.SwiftThisClusterDoesNot": "Swift: this cluster does not offer temporary URLs (no tempurl middleware)."
 }

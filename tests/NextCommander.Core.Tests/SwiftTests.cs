@@ -212,6 +212,53 @@ public sealed class SwiftTests : IDisposable
     }
 
     [Fact]
+    public async Task An_application_credential_logs_in_without_a_project()
+    {
+        _server.AppCredential = ("cred-id", "cred-secret");
+        _server.Containers["c"] = new();
+        await using var swift = new SwiftFileSystemProvider(new RemoteHooks
+        {
+            ResolveConnection = (_, _) => new RemoteConnection
+            {
+                Protocol = RemoteProtocol.Swift, Host = "auth.test", User = "cred-id", PlainHttp = true, SwiftProject = "ignored", SwiftAppCredential = true,
+            },
+            GetPassword = (_, retry) => Task.FromResult<string?>(retry ? null : "cred-secret"),
+        })
+        { HandlerFactory = () => _server };
+        Assert.Single(await swift.ListAsync(P("/"), CancellationToken.None));
+    }
+
+    [Fact]
+    public void A_temporary_url_is_signed_over_the_unescaped_path()
+    {
+        var url = SwiftFileSystemProvider.TempUrl("https://gra.example/v1/AUTH_demo/", "my c", "a/b ü.txt", "key", "sha256", 1_700_000_000);
+        var expected = Convert.ToHexStringLower(System.Security.Cryptography.HMACSHA256.HashData("key"u8.ToArray(),
+            Encoding.UTF8.GetBytes("GET\n1700000000\n/v1/AUTH_demo/my c/a/b ü.txt")));
+        Assert.Equal($"https://gra.example/v1/AUTH_demo/my%20c/a/b%20%C3%BC.txt?temp_url_sig={expected}&temp_url_expires=1700000000", url);
+    }
+
+    [Fact]
+    public async Task Share_links_need_the_temp_url_key_and_use_the_cluster_s_digest()
+    {
+        _server.Containers["c"] = new() { ["f.txt"] = new FakeSwift.Obj { Data = [1] } };
+        await using var swift = Provider();
+        Assert.Equal(ShareLinkKind.Expiring, swift.ShareLinkKindOf(P("/c/f.txt")));
+        Assert.Equal(ShareLinkKind.None, swift.ShareLinkKindOf(P("/c")));
+        var missing = await Assert.ThrowsAnyAsync<IOException>(() => swift.CreateShareLinkAsync(P("/c/f.txt"), TimeSpan.FromHours(1), CancellationToken.None));
+        Assert.Contains("Temp URL key", missing.Message, StringComparison.Ordinal);
+
+        _server.AccountMeta["X-Account-Meta-Temp-URL-Key"] = "k1";
+        _server.Info = "{\"tempurl\": {\"allowed_digests\": [\"sha1\", \"sha512\"]}}";
+        var link = await swift.CreateShareLinkAsync(P("/c/f.txt"), TimeSpan.FromHours(1), CancellationToken.None);
+        var expires = link.Expires!.Value.ToUnixTimeSeconds();
+        Assert.Equal(SwiftFileSystemProvider.TempUrl("http://gra/v1/AUTH_demo", "c", "f.txt", "k1", "sha512", expires), link.Url);
+        Assert.InRange(link.Expires.Value - DateTimeOffset.UtcNow, TimeSpan.FromMinutes(59), TimeSpan.FromMinutes(61));
+
+        _server.Info = "{\"swift\": {}}";
+        await Assert.ThrowsAnyAsync<IOException>(() => swift.CreateShareLinkAsync(P("/c/f.txt"), TimeSpan.FromHours(1), CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Listings_go_page_by_page()
     {
         var container = new SortedDictionary<string, FakeSwift.Obj>(StringComparer.Ordinal);
@@ -260,6 +307,15 @@ internal sealed class FakeSwift : HttpMessageHandler
 
     public string? LastRegion { get; private set; }
 
+    /// <summary>The account's metadata (X-Account-Meta-...), sent with a HEAD of the account.</summary>
+    public Dictionary<string, string> AccountMeta { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The cluster's /info (null: 404).</summary>
+    public string? Info { get; set; }
+
+    /// <summary>An application credential that logs in (id, secret).</summary>
+    public (string Id, string Secret)? AppCredential { get; set; }
+
     private string _token = "t0";
 
     public void ExpireTokens() => _token = "t" + (Logins + 100);
@@ -273,6 +329,10 @@ internal sealed class FakeSwift : HttpMessageHandler
         {
             return Login(request, path, body);
         }
+        if (path == "/info")
+        {
+            return Info is null ? new HttpResponseMessage(HttpStatusCode.NotFound) : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Info) };
+        }
         if (!request.Headers.TryGetValues("X-Auth-Token", out var tokens) || tokens.First() != _token)
         {
             return new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("<html><h1>Unauthorized</h1></html>") };
@@ -281,6 +341,15 @@ internal sealed class FakeSwift : HttpMessageHandler
         LastRegion = request.RequestUri.Host;
         var container = parts.Length > 3 ? Uri.UnescapeDataString(parts[3]) : string.Empty;
         var name = parts.Length > 4 ? Uri.UnescapeDataString(parts[4]) : string.Empty;
+        if (container.Length == 0 && request.Method == HttpMethod.Head)
+        {
+            var head = new HttpResponseMessage(HttpStatusCode.NoContent) { Content = new ByteArrayContent([]) };
+            foreach (var (key, value) in AccountMeta)
+            {
+                head.Headers.TryAddWithoutValidation(key, value);
+            }
+            return head;
+        }
         if (container.Length == 0)
         {
             Listings++;
@@ -441,7 +510,10 @@ internal sealed class FakeSwift : HttpMessageHandler
         else
         {
             var auth = JsonNode.Parse(body)!["auth"]!;
-            ok = path.StartsWith("/v3/", StringComparison.Ordinal)
+            ok = auth["identity"]?["application_credential"] is { } credential
+                ? AppCredential is { } expected && credential["id"]!.GetValue<string>() == expected.Id && credential["secret"]!.GetValue<string>() == expected.Secret
+                    && auth["scope"] is null
+                : path.StartsWith("/v3/", StringComparison.Ordinal)
                 ? auth["identity"]!["password"]!["user"]!["name"]!.GetValue<string>() == User
                     && auth["identity"]!["password"]!["user"]!["password"]!.GetValue<string>() == Password
                     && auth["scope"]!["project"]!["name"]!.GetValue<string>() == "demo"

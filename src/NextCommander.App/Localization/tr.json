@@ -1338,6 +1338,7 @@
   "RemoteDialogs.RememberTheSignInSign": "Girişi hatırla (tarayıcıda bir kez giriş yapılır)",
   "RemoteDialogs.ClientSecret": "Gizli anahtar:",
   "RemoteDialogs.AccountName": "Hesap adı:",
+  "RemoteDialogs.ApplicationCredentialSecret": "Uygulama kimlik bilgisinin gizli anahtarı",
   "RemoteDialogs.IfNotSetPasswordsAre": "Ayarlanmazsa parolalar bu bilgisayardaki kullanıcı hesabına bağlı bir anahtarla korunur.",
   "RemoteDialogs.IdOfTheRegisteredApplication": "kayıtlı uygulamanın kimliği",
   "RemoteDialogs.KeyFile": "Anahtar dosyası:",
@@ -4315,6 +4316,7 @@
   "NetworkToolsWindow.Windows": "Windows",
   "NetworkToolsWindow.ThisNetworkEveryone": "Bu ağ (herkes)",
   "ConnectionManagerView.AFolderNameCanT": "Klasör adında / olamaz",
+  "ConnectionManagerView.ApplicationCredentialId": "Uygulama kimlik bilgisi kimliği",
   "ConnectionManagerView.Domain": "Etki alanı",
   "ConnectionManagerView.EmptyTheFirstOneThe": "boş: bulutun listelediği ilki",
   "ConnectionManagerView.EmptyTheUserSDefault": "boş: kullanıcının varsayılan projesi",
@@ -4322,6 +4324,7 @@
   "ConnectionManagerView.FolderName": "Klasör adı",
   "ConnectionManagerView.GroupNumberGid": "Grup numarası (gid)",
   "ConnectionManagerView.IdentityPath": "Kimlik yolu",
+  "ConnectionManagerView.LogInWithAnApplication": "Bir uygulama kimlik bilgisiyle giriş yap (kimliği ve gizli anahtarı)",
   "ConnectionManagerView.NFSv3ExportsOfAUnix": "Bir Unix veya Linux sunucusunun ya da bir NAS'ın NFSv3 paylaşımları, bağlamadan. Kök, sunucunun paylaşımlarını listeler; bir paylaşımın yolu, ayraçları | olan tek bir klasördür (/srv/nfs, srv|nfs olur). Yalnızca NFSv4 kullanan sunucular kullanılamaz.",
   "ConnectionManagerView.NoPasswordTheServerTrusts": "Şifre yok: sunucu bu numaralara güvenir (kendi kullanıcılarının dosyaları bu numaralara aittir). Birçok sunucu yalnızca 1024'ün altındaki portlara izin verir; bu bilgisayar için paylaşıma \"insecure\" seçeneği gerekebilir.",
   "ConnectionManagerView.OnFirstUseYouSign": "İlk kullanımda tarayıcıda hesabınızla oturum açarsınız. NextCommander'ın kendi uygulama kimliği yoktur: Uygulamayı kur... (Login sekmesi) servise nasıl uygulama kaydedeceğinizi adım adım gösterir.",
@@ -5081,6 +5084,9 @@
   "SwiftFileSystemProvider.SwiftContainersCannotBeRenamed": "Swift: kapsayıcılar yeniden adlandırılamaz.",
   "SwiftFileSystemProvider.SwiftFilesAreWrittenInto": "Swift: dosyalar bir kapsayıcının içine yazılır.",
   "SwiftFileSystemProvider.SwiftNoObjectStorageIn": "Swift: {0} bölgesinde nesne depolama yok; bölgeler: {1}.",
+  "SwiftFileSystemProvider.SwiftOnlyFilesCanGet": "Swift: yalnızca dosyalar paylaşım bağlantısı alabilir: {0}",
+  "SwiftFileSystemProvider.SwiftTheAccountHasNo": "Swift: hesabın, paylaşım bağlantılarını imzalayan bir Temp URL anahtarı yok. Hesabın sahibi bir tane ayarlar (ör. swift post -m \"Temp-URL-Key:<secret>\").",
   "SwiftFileSystemProvider.SwiftTheIdentityServiceGave": "Swift: kimlik hizmeti bu giriş için nesne depolama vermedi; projeyi denetleyin.",
-  "SwiftFileSystemProvider.SwiftTheLoginAnsweredWithout": "Swift: giriş, depolama adresi ya da belirteç olmadan yanıt verdi."
+  "SwiftFileSystemProvider.SwiftTheLoginAnsweredWithout": "Swift: giriş, depolama adresi ya da belirteç olmadan yanıt verdi.",
+  "SwiftFileSystemProvider.SwiftThisClusterDoesNot": "Swift: bu küme geçici URL sunmuyor (tempurl ara yazılımı yok)."
 }

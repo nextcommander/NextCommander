@@ -431,6 +431,9 @@ public sealed class RemoteConnection
     /// <summary>Swift (Keystone v2): the password is an API key (Rackspace Cloud Files).</summary>
     public bool SwiftApiKey { get; set; }
 
+    /// <summary>Swift (Keystone v3): an application credential logs in; the user is its id, the password its secret.</summary>
+    public bool SwiftAppCredential { get; set; }
+
     /// <summary>Google Drive, OneDrive, Box: deleted items are removed at once instead of going to the service's trash.</summary>
     public bool DeletePermanently { get; set; }
 

@@ -1338,6 +1338,7 @@
   "RemoteDialogs.RememberTheSignInSign": "Anmeldung merken (einmal im Browser anmelden)",
   "RemoteDialogs.ClientSecret": "Client-Secret:",
   "RemoteDialogs.AccountName": "Kontoname:",
+  "RemoteDialogs.ApplicationCredentialSecret": "Geheimnis der Anwendungsanmeldedaten",
   "RemoteDialogs.IfNotSetPasswordsAre": "Ist keines festgelegt, werden Passwörter mit einem an das Benutzerkonto auf diesem Computer gebundenen Schlüssel geschützt.",
   "RemoteDialogs.IdOfTheRegisteredApplication": "ID der registrierten Anwendung",
   "RemoteDialogs.KeyFile": "Schlüsseldatei:",
@@ -4315,6 +4316,7 @@
   "NetworkToolsWindow.Windows": "Windows",
   "NetworkToolsWindow.ThisNetworkEveryone": "Dieses Netzwerk (alle)",
   "ConnectionManagerView.AFolderNameCanT": "Ein Ordnername darf kein / enthalten",
+  "ConnectionManagerView.ApplicationCredentialId": "ID der Anwendungsanmeldedaten",
   "ConnectionManagerView.Domain": "Domäne",
   "ConnectionManagerView.EmptyTheFirstOneThe": "leer: die erste, die die Cloud nennt",
   "ConnectionManagerView.EmptyTheUserSDefault": "leer: das Standardprojekt des Benutzers",
@@ -4322,6 +4324,7 @@
   "ConnectionManagerView.FolderName": "Ordnername",
   "ConnectionManagerView.GroupNumberGid": "Gruppennummer (gid)",
   "ConnectionManagerView.IdentityPath": "Identitätspfad",
+  "ConnectionManagerView.LogInWithAnApplication": "Mit Anwendungsanmeldedaten anmelden (ihre ID und ihr Geheimnis)",
   "ConnectionManagerView.NFSv3ExportsOfAUnix": "NFSv3-Freigaben eines Unix- oder Linux-Servers oder eines NAS, ohne Einhängen. Die Wurzel listet die Freigaben des Servers; der Pfad einer Freigabe ist ein Ordner mit | als Trennzeichen (/srv/nfs wird srv|nfs). Server, die nur NFSv4 bieten, können nicht verwendet werden.",
   "ConnectionManagerView.NoPasswordTheServerTrusts": "Kein Passwort: Der Server vertraut diesen Nummern (die Dateien seiner Benutzer gehören ihnen). Viele Server erlauben nur Ports unter 1024; für diesen Computer braucht die Freigabe eventuell die Option \"insecure\".",
   "ConnectionManagerView.OnFirstUseYouSign": "Bei der ersten Nutzung melden Sie sich im Browser mit Ihrem Konto an. NextCommander hat keine eigene Anwendungs-ID: Anwendung einrichten... (Reiter Anmeldung) zeigt Schritt für Schritt, wie Sie eine beim Dienst registrieren.",
@@ -5081,6 +5084,9 @@
   "SwiftFileSystemProvider.SwiftContainersCannotBeRenamed": "Swift: Container können nicht umbenannt werden.",
   "SwiftFileSystemProvider.SwiftFilesAreWrittenInto": "Swift: Dateien werden in einen Container geschrieben.",
   "SwiftFileSystemProvider.SwiftNoObjectStorageIn": "Swift: kein Objektspeicher in der Region {0}; die Regionen: {1}.",
+  "SwiftFileSystemProvider.SwiftOnlyFilesCanGet": "Swift: Nur Dateien können einen Freigabelink erhalten: {0}",
+  "SwiftFileSystemProvider.SwiftTheAccountHasNo": "Swift: Das Konto hat keinen Temp-URL-Schlüssel, mit dem Freigabelinks signiert werden. Sein Besitzer legt einen fest (z. B. swift post -m \"Temp-URL-Key:<secret>\").",
   "SwiftFileSystemProvider.SwiftTheIdentityServiceGave": "Swift: Der Identitätsdienst hat für diese Anmeldung keinen Objektspeicher geliefert; prüfen Sie das Projekt.",
-  "SwiftFileSystemProvider.SwiftTheLoginAnsweredWithout": "Swift: Die Anmeldung antwortete ohne Speicheradresse oder Token."
+  "SwiftFileSystemProvider.SwiftTheLoginAnsweredWithout": "Swift: Die Anmeldung antwortete ohne Speicheradresse oder Token.",
+  "SwiftFileSystemProvider.SwiftThisClusterDoesNot": "Swift: Dieser Cluster bietet keine temporären URLs (keine tempurl-Middleware)."
 }

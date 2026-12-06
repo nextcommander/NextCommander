@@ -1421,14 +1421,26 @@ public sealed partial class ConnectionManagerView
         }
         if (c.Protocol == RemoteProtocol.Swift)
         {
-            User("User");
             var version = NextCommander.Vfs.Remote.SwiftFileSystemProvider.AuthOf(c.SwiftAuthPath).Version;
-            if (version != NextCommander.Vfs.Remote.SwiftFileSystemProvider.AuthVersion.V1)
+            var credential = c.SwiftAppCredential && version == NextCommander.Vfs.Remote.SwiftFileSystemProvider.AuthVersion.V3;
+            User(credential ? "Application credential id" : "User");
+            if (version == NextCommander.Vfs.Remote.SwiftFileSystemProvider.AuthVersion.V3)
+            {
+                fields.Add(null);
+                fields.Add(Check("Log in with an application credential (its id and secret)", c.SwiftAppCredential, v =>
+                {
+                    c.SwiftAppCredential = v;
+                    Changed(c);
+                    _tab = 1;
+                    ShowDetail(); // its project comes with it: no project or domain
+                }));
+            }
+            if (!credential && version != NextCommander.Vfs.Remote.SwiftFileSystemProvider.AuthVersion.V1) // a credential is bound to its project
             {
                 fields.Add(Field("Project", Text(c.SwiftProject, v => c.SwiftProject = string.IsNullOrWhiteSpace(v) ? null : v.Trim(),
                     Core.Localization.Localizer.T("empty: the user's default project")), Core.Localization.Localizer.T("The project (tenant) whose containers are opened.")));
             }
-            if (version == NextCommander.Vfs.Remote.SwiftFileSystemProvider.AuthVersion.V3)
+            if (version == NextCommander.Vfs.Remote.SwiftFileSystemProvider.AuthVersion.V3 && !credential)
             {
                 fields.Add(Field("Domain", Text(c.SwiftDomain, v => c.SwiftDomain = string.IsNullOrWhiteSpace(v) ? null : v.Trim(), "Default")));
             }

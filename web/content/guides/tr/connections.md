@@ -285,6 +285,10 @@ OVHcloud, Infomaniak, Rackspace ve yerel bir test sunucusu için doldurur. Kök,
 kapsayıcı oluşturur); klasörler, S3'teki gibi ad önekleridir. 4 GB ve daha büyük dosyalar 1 GB'lık parçalar hâlinde
 yüklenir (statik büyük nesne; parçaları `<kapsayıcı>_segments` içindedir); dosyayı silmek ya da üzerine yazmak
 parçalarını da kaldırır. Yeniden adlandırma sunucuda kopyalamadır; dosya zamanları nesnenin üst verisinde korunur.
+Kullanıcının yerine projenin bir uygulama kimlik bilgisi de giriş yapabilir (yalnızca `/v3`: **Bir uygulama kimlik
+bilgisiyle giriş yap**; kullanıcı onun kimliği, şifre gizli anahtarıdır). **Paylaşım bağlantısını kopyala**, hesabın
+Temp URL anahtarıyla imzalanmış geçici bir URL üretir; bu anahtarı hesabın sahibi ayarlar
+(`swift post -m "Temp-URL-Key:<secret>"`).
 
 ### Google Drive, OneDrive, Dropbox ve Box
 - İlk bağlanışınızda tarayıcınız hizmetin kendi oturum açma sayfasını açar. **Girişi hatırla** açıkken yalnızca bir

@@ -33,7 +33,8 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - Permissions: Unix mode, owner and group (also over SFTP, SCP and in Docker containers) and Windows access lists
   (also on SMB shares) in one dialog.
 - Copy share link (Files menu): a link others can open without your login. On S3 it is a presigned address and on
-  Azure a SAS (both signed with the account key, valid for 1 hour, 1 day or 7 days). On Google Drive, OneDrive,
+  Azure a SAS (both signed with the account key, valid for 1 hour, 1 day or 7 days), on OpenStack Swift a temporary
+  URL (signed with the account's Temp URL key). On Google Drive, OneDrive,
   Dropbox and Box it is the service's own view link, made for the organization only when the account allows no
   public links.
 
