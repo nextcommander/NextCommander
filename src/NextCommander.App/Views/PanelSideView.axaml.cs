@@ -84,11 +84,6 @@ public partial class PanelSideView : UserControl
             Side?.FocusPane(Side.FirstPane);
             Activated?.Invoke(this, EventArgs.Empty);
         };
-        FilePanel2.Activated += (_, _) =>
-        {
-            Side?.FocusPane(Side.SecondPane);
-            Activated?.Invoke(this, EventArgs.Empty);
-        };
         // The tabs go between the drive line and the path line: move the strip into the panel.
         Root.Children.Remove(TabStripHost);
         TabStripHost[!DataContextProperty] = this[!DataContextProperty];
@@ -96,12 +91,37 @@ public partial class PanelSideView : UserControl
     }
 
     private TabSideViewModel? _side;
+    private FilePanelView? _filePanel2;
+
+    /// <summary>Raised when the second file panel is made (the side was split for the first time): the window wires it like the first.</summary>
+    public event EventHandler<FilePanelView>? PanelCreated;
+
+    /// <summary>
+    /// The second file panel of a split side, made the first time it is needed (6 December 2026: made with every side, though
+    /// hidden while the side is not split, it cost ~9 ms per side at the start).
+    /// </summary>
+    private FilePanelView FilePanel2 => _filePanel2 ??= CreateSecondPanel();
+
+    private FilePanelView CreateSecondPanel()
+    {
+        var panel = new FilePanelView { IsVisible = false };
+        panel[!DataContextProperty] = new Avalonia.Data.Binding(nameof(TabSideViewModel.SecondPane));
+        panel.Activated += (_, _) =>
+        {
+            Side?.FocusPane(Side.SecondPane);
+            Activated?.Invoke(this, EventArgs.Empty);
+        };
+        PaneGrid.Children.Add(panel);
+        _filePanel2 = panel;
+        PanelCreated?.Invoke(this, panel);
+        return panel;
+    }
 
     /// <summary>The file panel of the side's active tab (of a split side: the one that has the focus).</summary>
     public FilePanelView Panel => _side is { SecondPane: { } second } && ReferenceEquals(_side.ActiveTab, second) ? FilePanel2 : FilePanel;
 
     /// <summary>Both file panels of the side (the second shows something only while the side is split).</summary>
-    public IReadOnlyList<FilePanelView> Panels => [FilePanel, FilePanel2];
+    public IReadOnlyList<FilePanelView> Panels => _filePanel2 is { } second ? [FilePanel, second] : [FilePanel];
 
     /// <summary>The file panel showing <paramref name="tab"/>, or null when it is not shown.</summary>
     public FilePanelView? PanelOf(PanelViewModel tab) =>
@@ -114,7 +134,10 @@ public partial class PanelSideView : UserControl
         var two = split != SideSplit.None;
         var sideBySide = split == SideSplit.SideBySide;
         PaneSplitter.IsVisible = two;
-        FilePanel2.IsVisible = two;
+        if (two || _filePanel2 is not null)
+        {
+            FilePanel2.IsVisible = two;
+        }
         // the grid keeps its three rows and three columns, only their sizes change (removing and adding definitions
         // crashed a later layout pass: see ShowPreview)
         GridLength[] alone = [new(1, GridUnitType.Star), new(0), new(0)];
@@ -126,7 +149,7 @@ public partial class PanelSideView : UserControl
         }
         PaneSplitter.ResizeDirection = sideBySide ? GridResizeDirection.Columns : GridResizeDirection.Rows;
         var index = 0;
-        foreach (var child in new Control[] { FilePanel, PaneSplitter, FilePanel2 })
+        foreach (var child in _filePanel2 is { } second ? new Control[] { FilePanel, PaneSplitter, second } : [FilePanel, PaneSplitter])
         {
             var used = two ? index : 0;
             Grid.SetColumn(child, sideBySide ? used : 0);

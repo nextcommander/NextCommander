@@ -252,6 +252,11 @@ public partial class App : Application
         vm.StartRules();
         vm.ApplySemanticIndexing(); // the search by meaning's background index, when it is on
         StartupTiming.Finish("rules");
+        if (StartupTiming.CloseWhenMeasured)
+        {
+            // measuring the start again and again: the window closes as the user would close it
+            Avalonia.Threading.DispatcherTimer.RunOnce(window.Close, TimeSpan.FromSeconds(1));
+        }
         if (store.RestoredBackup is { } backup)
         {
             // the settings file was damaged: say which backup the settings came from

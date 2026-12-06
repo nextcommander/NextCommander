@@ -480,7 +480,14 @@ Measured with 20,000 local files (`FM_PERF_FILES=20000`, `Phase1Tests.Local_fold
 - [ ] The grid's first rows, the rest: about 30 controls a row, most of them the DataGrid's own templates; a full view
   drawn by the program itself (like the brief view) would save most of it, but is a big change (columns, headers,
   sorting by a click, resizing, selection, rename in place, drag and drop).
-- [ ] The main window's XAML: 115-145 ms at the start.
+- [x] The main window's XAML (6 December 2026, measured on an M-series Mac, published, median of 8 starts): 85 → 72 ms.
+  Each side made a second file panel for a split that is mostly never used; it is made when the side is first split
+  (`PanelSideView.FilePanel2`, `PanelCreated`, `MainWindow.WirePanel`). What is left, measured: the main menu's 243
+  items ~12 ms (making them when a menu first opens would touch everything that walks the menu: the hotkeys' gestures,
+  page availability, macros, scripts, translations, the tests), the function keys / command line / drive bar ~20 ms,
+  each side ~10 ms. The run-time compiler is not the cause (a few methods, ~1 ms: the timing file now shows it). Before
+  the XAML, `Window`'s own constructor (the native window) takes ~55 ms; after it the first layout and drawing ~110 ms.
+- [ ] The main menu's items made when a menu first opens (~12 ms at the start; see above for what it touches).
 - [x] The menu icons (55-75 ms at the start) are set when each top menu first opens (`MainWindow.EnsureMenuIcons`;
   a settings change clears them and they are set again at the next opening). 1 December 2026.
 - [x] The drive list: read once for both sides (it was read per side); on Windows the letters come first
