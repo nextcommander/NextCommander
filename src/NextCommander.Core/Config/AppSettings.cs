@@ -1556,6 +1556,9 @@ public sealed class AppSettings
 
     public Compare.SyncOptions SyncOptions { get; set; } = new();
 
+    /// <summary>The picture tool's last settings (Tools > Picture tool).</summary>
+    public Imaging.PictureOptions PictureTool { get; set; } = new();
+
     /// <summary>Folder compares kept under a name (two folders and their options).</summary>
     public List<Compare.SyncPreset> SyncPresets { get; set; } = [];
 

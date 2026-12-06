@@ -9,6 +9,7 @@
 - [Editor (F4)](#editor-f4)
 - [Find files (Alt+F7)](#find-files-altf7)
 - [Multi-Rename Tool (Ctrl+M)](#multi-rename-tool-ctrlm)
+- [Picture tool](#picture-tool)
 - [Synchronize directories](#synchronize-directories)
 - [Compare by content](#compare-by-content)
 - [Duplicate files](#duplicate-files)
@@ -135,6 +136,8 @@ that cannot be brought back) and asks:
   copy overwrote cannot be brought back; its copy is kept and you are told.
 - **Move**: everything goes back where it was (renamed back where it can be, else copied back).
 - **Rename** and the **Multi-Rename Tool**: the old names come back.
+- **Picture tool**: the pictures it made are removed (into the recycle bin for local files); originals it replaced
+  come back from the recycle bin.
 - **New folder**: the folders are removed while they are still empty.
 - **Delete into the recycle bin**: the files come back from it (Windows and Linux; on macOS use the Trash).
 
@@ -223,6 +226,9 @@ Renames many files at once. The list shows the old and new names live as you typ
 - **Name mask** and **Extension:** build the new name from placeholders. `[N]` is the old name (also parts:
   `[N2-5]` characters 2 to 5), `[E]` the extension, `[P]` the parent folder, `[C]` a counter, `[YMD]` and `[hms]`
   the date and time, `[S]` the size. The `[...]` buttons insert them.
+- **Dates:** *Last change* or *Date taken (EXIF)*: with the date taken, `[YMD]` and `[hms]` show when a photo was
+  taken (`[YMD]_[hms]` gives `20190701_090807.jpg`); files without one keep their last change, and the card says how
+  many have it.
 - **Find / Replace with:** replace text in the names, with several terms separated by `|`, regular expressions,
   *First only* and *Include extension*.
 - **Case:** lower case, UPPER CASE, First letter upper, Every Word Upper.
@@ -234,6 +240,24 @@ Renames many files at once. The list shows the old and new names live as you typ
   ("date first, spaces to underscores, add a counter") and press *Fill in*. The text that would be sent (your rule and
   the first 20 names with their dates) is shown first, to send or to cancel; the answer fills in the options above,
   and the preview shows what they do before anything is renamed.
+
+## Picture tool
+
+Tools > Picture tool resizes, converts and turns the selected pictures (JPEG, PNG, WebP, GIF, BMP; other files are
+left out). The settings are kept for the next time.
+
+- **Size:** keep it, the longest side in pixels, fit inside a width × height, or a percent; proportions are always
+  kept. Smaller pictures keep their size unless *Make smaller pictures bigger too* is on.
+- **Format:** keep it, JPEG, PNG or WebP, with the quality for JPEG and WebP. GIF and BMP are written as PNG (an
+  animated GIF: its first frame).
+- **Turn:** 90° either way, 180°, or mirrored. *Turn by the camera's orientation (EXIF)* makes a photo the camera
+  marked as turned look right everywhere.
+- **Keep the EXIF data:** a JPEG written from a JPEG keeps the camera, the date taken and the place.
+- **Save to:** the other panel's folder, next to the original with a suffix (`photo_edited.webp`), or in place of
+  the original (asked first; originals on this computer go to the recycle bin). A name that is taken is asked
+  about like a copy.
+
+It runs with the progress window, and Ctrl+Z takes it back.
 
 ## Synchronize directories
 

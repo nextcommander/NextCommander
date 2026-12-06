@@ -326,37 +326,111 @@ public static class FileUndo
         }
         return new UndoStep($"Delete of {Items(trashed.Count, trashed[0].Name)} to the recycle bin", ct => Task.Run(() =>
         {
+            var problems = new List<string>();
+            var count = RestoreFromTrash(store, trashed, since, DateTime.MaxValue, problems, ct);
+            return new UndoResult(count, problems);
+        }, ct))
+        {
+            Plan = [N(trashed.Count, "1 item comes back from the Recycle Bin to where it was:", "{0} items come back from the Recycle Bin to where they were:"),
+                .. Names(trashed.Select(t => t.ToDisplayString()))],
+        };
+    }
+
+    /// <summary>
+    /// Brings <paramref name="paths"/> back from the Recycle Bin: for each, its latest entry deleted after
+    /// <paramref name="since"/> and before <paramref name="before"/>; returns how many came back.
+    /// </summary>
+    private static int RestoreFromTrash(ITrashStore store, IReadOnlyList<VfsPath> paths, DateTime since, DateTime before, List<string> problems, CancellationToken ct)
+    {
+        var count = 0;
+        var items = store.List();
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        foreach (var path in paths)
+        {
+            ct.ThrowIfCancellationRequested();
+            var item = items.Where(i => i.OriginalPath is { } original
+                    && string.Equals(Path.TrimEndingDirectorySeparator(original), Path.TrimEndingDirectorySeparator(path.Path), comparison)
+                    && (i.Deleted is null || (i.Deleted >= since.AddSeconds(-2) && i.Deleted < before)))
+                .OrderByDescending(i => i.Deleted ?? DateTime.MinValue).FirstOrDefault();
+            if (item is null)
+            {
+                problems.Add($"{path.ToDisplayString()}: not in the recycle bin any more.");
+                continue;
+            }
+            try
+            {
+                store.Restore(item);
+                count++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                problems.Add($"{path.ToDisplayString()}: {ex.Message}");
+            }
+        }
+        return count;
+    }
+
+    /// <summary>
+    /// The picture tool: the pictures it made are removed (to the Recycle Bin when local), then the originals it put in
+    /// the Recycle Bin come back; files it wrote over and originals it deleted for good stay as they are.
+    /// </summary>
+    public static UndoStep? ForPictures(ProviderRegistry registry, Pictures.PictureJob job, ITrashStore? store, ITrashService? trash)
+    {
+        var created = job.Created.ToList();
+        var trashed = job.Trashed.ToList();
+        if (created.Count == 0 && trashed.Count == 0)
+        {
+            return null;
+        }
+        var plan = new List<string>();
+        if (created.Count > 0)
+        {
+            plan.Add(trash is { IsAvailable: true } && created.All(c => c.IsLocal)
+                ? N(created.Count, "The picture made is moved to the Recycle Bin:", "The {0} pictures made are moved to the Recycle Bin:")
+                : N(created.Count, "The picture made is deleted:", "The {0} pictures made are deleted:"));
+            plan.AddRange(Names(created.Select(c => c.Name)));
+        }
+        var restorable = store is { CanRestore: true } && job.TrashedSince is not null ? trashed : [];
+        if (restorable.Count > 0)
+        {
+            plan.Add(N(restorable.Count, "1 original comes back from the Recycle Bin:", "{0} originals come back from the Recycle Bin:"));
+            plan.AddRange(Names(restorable.Select(t => t.Name)));
+        }
+        if (job.Overwritten.Count + job.Deleted.Count is var lost and > 0)
+        {
+            plan.Add(N(lost, "1 file the tool wrote over or deleted cannot be brought back.", "{0} files the tool wrote over or deleted cannot be brought back."));
+        }
+        var title = $"Picture tool on {Items(Math.Max(created.Count, trashed.Count), created.Count > 0 ? created[0].Name : trashed[0].Name)}";
+        return new UndoStep(title, async ct =>
+        {
+            var started = DateTime.Now;
             var count = 0;
             var problems = new List<string>();
-            var items = store.List();
-            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-            foreach (var path in trashed)
+            foreach (var path in created.AsEnumerable().Reverse())
             {
                 ct.ThrowIfCancellationRequested();
-                var item = items.Where(i => i.OriginalPath is { } original
-                        && string.Equals(Path.TrimEndingDirectorySeparator(original), Path.TrimEndingDirectorySeparator(path.Path), comparison)
-                        && (i.Deleted is null || i.Deleted >= since.AddSeconds(-2)))
-                    .OrderByDescending(i => i.Deleted ?? DateTime.MinValue).FirstOrDefault();
-                if (item is null)
-                {
-                    problems.Add($"{path.ToDisplayString()}: not in the recycle bin any more.");
-                    continue;
-                }
                 try
                 {
-                    store.Restore(item);
-                    count++;
+                    if (await registry.Resolve(path).GetEntryAsync(path, ct) is not null)
+                    {
+                        await RemoveAsync(registry, path, recursive: false, trash, ct);
+                        count++;
+                    }
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
                 {
                     problems.Add($"{path.ToDisplayString()}: {ex.Message}");
                 }
             }
+            if (restorable.Count > 0)
+            {
+                // not the pictures just put there in the same place (an original replaced under its own name)
+                count += await Task.Run(() => RestoreFromTrash(store!, restorable, job.TrashedSince!.Value, started, problems, ct), ct);
+            }
             return new UndoResult(count, problems);
-        }, ct))
+        })
         {
-            Plan = [N(trashed.Count, "1 item comes back from the Recycle Bin to where it was:", "{0} items come back from the Recycle Bin to where they were:"),
-                .. Names(trashed.Select(t => t.ToDisplayString()))],
+            Plan = plan,
         };
     }
 

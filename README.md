@@ -54,8 +54,9 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - Macros (the commands you run, recorded as a command of your own) and JavaScript scripts as commands, columns and
   file systems (a web service's files in a panel).
 - An optional file index makes searches and folder sizes nearly instant.
-- Multi-Rename Tool, Synchronize directories, Compare by content, Duplicate files, Folder sizes with a treemap,
-  checksums, split and combine, and a built-in terminal.
+- Multi-Rename Tool (also by the date a photo was taken), a picture tool (resize, convert, turn), Synchronize
+  directories, Compare by content, Duplicate files, Folder sizes with a treemap, checksums, split and combine, and a
+  built-in terminal.
 - Optional AI help (off by default; Claude, OpenAI, Gemini, DeepSeek, Mistral, Groq, xAI, OpenRouter, a local Ollama
   model or any OpenAI-compatible server): a Multi-Rename rule or a search
   described in words, *Explain* on a connection error and on the differences of two files, translations suggested in

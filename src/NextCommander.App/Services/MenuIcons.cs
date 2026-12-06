@@ -356,6 +356,7 @@ public static class MenuIcons
         ["nc_SetColorScheme"] = new("MiTheme", Orange),
         ["nc_Keyboard"] = new("MiKeyboard", Gray),
         ["nc_WelcomeTour"] = new("MiKeyboard", Blue, "OvPlay", Green),
+        ["nc_PictureTool"] = new("FmImageIcon", Teal, "OvArrowRight", Blue),
         ["nc_About"] = new("MiInfo", Blue),
         ["nc_SwitchHidSys"] = new("FmBarHidden", Gray),
         ["nc_SwitchHidden"] = new("FmBarHidden", Gray),

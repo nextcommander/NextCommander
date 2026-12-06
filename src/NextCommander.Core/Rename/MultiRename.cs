@@ -16,6 +16,15 @@ public enum CaseMode
     Title,
 }
 
+/// <summary>The time the date placeholders ([YMD], [hms] ...) are made from.</summary>
+public enum RenameDateSource
+{
+    /// <summary>The file's last change.</summary>
+    Modified,
+    /// <summary>When the photo was taken (EXIF); files without it: their last change.</summary>
+    Taken,
+}
+
 /// <summary>Multi-rename settings (Ctrl+M). Serializable: saved as presets.</summary>
 public sealed class MultiRenameOptions
 {
@@ -46,6 +55,20 @@ public sealed class MultiRenameOptions
     public long CounterStep { get; set; } = 1;
 
     public int CounterDigits { get; set; } = 1;
+
+    /// <summary>What the date placeholders show (user's request, 6 December 2026: renaming photos by the date taken).</summary>
+    public RenameDateSource DateSource { get; set; }
+
+    /// <summary>
+    /// The date taken of an entry (null: none or not read yet), for <see cref="RenameDateSource.Taken"/>; filled by the
+    /// window, which reads the pictures (not saved with a preset).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Func<VfsEntry, DateTime?>? TakenDate { get; set; }
+
+    /// <summary>The time the date placeholders of <paramref name="entry"/> show.</summary>
+    public DateTime TimeOf(VfsEntry entry) =>
+        DateSource == RenameDateSource.Taken && TakenDate?.Invoke(entry) is { } taken ? taken : entry.LastWriteTime;
 
     public MultiRenameOptions Clone() => (MultiRenameOptions)MemberwiseClone();
 }
@@ -284,7 +307,7 @@ public static partial class MultiRename
         }
         var head = token[0];
         var rest = token[1..];
-        var time = entry.LastWriteTime;
+        var time = options.TimeOf(entry);
         switch (head)
         {
             case 'N':

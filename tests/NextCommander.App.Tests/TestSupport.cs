@@ -433,6 +433,17 @@ internal sealed class FakeDialogs : IDialogService
     /// <summary>The install window's request (macOS disk images); the test opens the window itself.</summary>
     public NextCommander.App.Views.Dialogs.InstallAppRequest? LastInstallRequest { get; set; }
 
+    /// <summary>The picture tool's window: what it was asked with, and the settings it answers (null: cancelled).</summary>
+    public NextCommander.App.Views.Dialogs.PictureToolRequest? LastPictureRequest { get; private set; }
+
+    public Func<NextCommander.App.Views.Dialogs.PictureToolRequest, NextCommander.Core.Imaging.PictureOptions?>? PictureToolHandler { get; set; }
+
+    public Task<NextCommander.Core.Imaging.PictureOptions?> ShowPictureToolAsync(NextCommander.App.Views.Dialogs.PictureToolRequest request)
+    {
+        LastPictureRequest = request;
+        return Task.FromResult(PictureToolHandler?.Invoke(request));
+    }
+
     /// <summary>The welcome tour's pages, each time it was shown.</summary>
     public List<IReadOnlyList<WelcomeTourStep>> Tours { get; } = [];
 
