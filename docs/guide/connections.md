@@ -240,6 +240,17 @@ Without a user name the connection is anonymous. File times are kept when copyin
 The user is `DOMAIN\user` or just `user`; leave it empty for a guest login. The root lists the machine's
 shares.
 
+### NFS
+NFSv3 exports of a Unix or Linux server or a NAS, opened without mounting them. Give the server's address;
+the port is asked from the server's portmapper (111). The root lists the exports; an export's path is one
+folder with its separators as `|` (`/srv/nfs` is `srv|nfs`), so `nfs://server/srv|nfs/docs` is the folder
+docs of that export. There is no password: the server trusts the user and group numbers sent with every
+request, by default this computer's own (`id -u` / `id -g`; on Windows 65534, "nobody"). Set other numbers
+in the connection when the files on the server belong to another user. Many servers accept only requests
+from ports below 1024, which a program without administrator rights cannot use: add the `insecure` option
+to the export on the server (`/srv/nfs 192.168.1.0/24(rw,insecure)` in /etc/exports). Moving between two
+exports is done by copying. Servers that offer only NFSv4 cannot be used.
+
 ### Amazon S3 and compatible
 - **Server:** the S3 endpoint, for example `s3.eu-central-1.amazonaws.com` or your MinIO server.
 - **User:** the access key id. The secret key is asked as the password and can be saved.

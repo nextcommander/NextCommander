@@ -242,6 +242,18 @@ Kullanıcı adı olmadan bağlantı anonimdir. Sunucu izin veriyorsa kopyalarken
 Kullanıcı `DOMAIN\user` ya da yalnızca `user`'dır; konuk girişi için boş bırakın. Kök, makinenin
 paylaşımlarını listeler.
 
+### NFS
+Bir Unix veya Linux sunucusunun ya da bir NAS'ın NFSv3 paylaşımları, bağlamadan açılır. Sunucunun
+adresini girin; port, sunucunun portmapper'ından (111) sorulur. Kök, paylaşımları listeler; bir paylaşımın
+yolu, ayraçları `|` olan tek bir klasördür (`/srv/nfs`, `srv|nfs` olur), yani `nfs://sunucu/srv|nfs/docs`
+o paylaşımın docs klasörüdür. Şifre yoktur: sunucu her istekle gönderilen kullanıcı ve grup numaralarına
+güvenir; bunlar varsayılan olarak bu bilgisayarınkilerdir (`id -u` / `id -g`; Windows'ta 65534, "nobody").
+Sunucudaki dosyalar başka bir kullanıcıya aitse bağlantıda başka numaralar girin. Birçok sunucu yalnızca
+1024'ün altındaki portlardan gelen istekleri kabul eder; yönetici hakları olmayan bir program bunları
+kullanamaz: sunucuda paylaşıma `insecure` seçeneğini ekleyin (/etc/exports içinde
+`/srv/nfs 192.168.1.0/24(rw,insecure)`). İki paylaşım arasında taşıma kopyalayarak yapılır. Yalnızca
+NFSv4 sunan sunucular kullanılamaz.
+
 ### Amazon S3 ve uyumlu hizmetler
 - **Sunucu:** S3 uç noktası, örneğin `s3.eu-central-1.amazonaws.com` ya da kendi MinIO sunucunuz.
 - **Kullanıcı:** erişim anahtarı kimliği. Gizli anahtar parola olarak sorulur ve kaydedilebilir.

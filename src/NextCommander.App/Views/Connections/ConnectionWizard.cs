@@ -638,6 +638,7 @@ public sealed partial class ConnectionWizard : UserControl
     {
         _ when c.IsCloudDrive => null,
         RemoteProtocol.Serial or RemoteProtocol.Link => null,
+        RemoteProtocol.Nfs => "No password: the server trusts the user and group numbers. Many servers allow only ports below 1024; for this computer the export may need the \"insecure\" option.",
         RemoteProtocol.S3 => "The secret access key is asked when connecting (and can be saved in the password store).",
         RemoteProtocol.AzureBlob or RemoteProtocol.AzureFiles when c.AzureEntraId => "You sign in with your work account in the browser when you connect (or test) for the first time.",
         RemoteProtocol.AzureBlob or RemoteProtocol.AzureFiles => "The account key or a SAS token is asked when connecting (and can be saved in the password store).",
@@ -736,14 +737,36 @@ public sealed partial class ConnectionWizard : UserControl
             Avalonia.Automation.AutomationProperties.SetName(port, "Port");
             var hostField = Field(c.Protocol == RemoteProtocol.S3 ? "Endpoint" : "Server", host, ConnectionField.Host, "Host", required: true);
             var portField = Field("Port", port, ConnectionField.Port, "Port", required: false);
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,14,130") };
-            Grid.SetColumn(portField, 2);
-            row.Children.AddRange([hostField, portField]);
-            server.Add(row);
+            if (c.Protocol == RemoteProtocol.Nfs)
+            {
+                server.Add(hostField); // the port comes from the server's portmapper
+            }
+            else
+            {
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,14,130") };
+                Grid.SetColumn(portField, 2);
+                row.Children.AddRange([hostField, portField]);
+                server.Add(row);
+            }
             if (c.Protocol == RemoteProtocol.S3)
             {
                 server.Add(Field("Region", Text(c.Region, v => c.Region = v.Trim(), "e.g. eu-central-1"), null, "Region", required: false));
                 login.Add(Field("Access key id", Text(c.User, v => c.User = v.Trim(), "AKIA..."), ConnectionField.User, "User", required: true));
+            }
+            else if (c.Protocol == RemoteProtocol.Nfs)
+            {
+                var (uid, gid) = NextCommander.Vfs.Remote.NfsFileSystemProvider.IdsOf(new RemoteConnection { Protocol = RemoteProtocol.Nfs });
+                static int? Number(string text) => int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n >= 0 ? n : null;
+                var user = Text(c.NfsUid?.ToString(CultureInfo.InvariantCulture), v => c.NfsUid = Number(v), "empty: {0} (this computer's)");
+                user.PlaceholderText = user.PlaceholderText?.Replace("{0}", uid.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+                var group = Text(c.NfsGid?.ToString(CultureInfo.InvariantCulture), v => c.NfsGid = Number(v), "empty: {0} (this computer's)");
+                group.PlaceholderText = group.PlaceholderText?.Replace("{0}", gid.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+                var ids = new Grid { ColumnDefinitions = new ColumnDefinitions("*,14,*") };
+                var userField = Field("User number (uid)", user, null, "NfsUid", required: false);
+                var groupField = Field("Group number (gid)", group, null, "NfsGid", required: false);
+                Grid.SetColumn(groupField, 2);
+                ids.Children.AddRange([userField, groupField]);
+                login.Add(ids);
             }
             else if (SharedLogin(c, login))
             {
