@@ -40,12 +40,10 @@ public sealed class NetworkToolsTests
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var open = ((IPEndPoint)listener.LocalEndpoint).Port;
-        int closed;
-        using (var probe = new TcpListener(IPAddress.Loopback, 0))
-        {
-            probe.Start();
-            closed = ((IPEndPoint)probe.LocalEndpoint).Port;
-        }
+        // a port bound but not listening refuses connections; a freed port could be taken by a test running beside this one
+        using var closedSocket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        closedSocket.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        var closed = ((IPEndPoint)closedSocket.LocalEndPoint!).Port;
         var tried = 0;
         var result = await NetworkTools.ScanAsync("127.0.0.1", [closed, open], TimeSpan.FromSeconds(2), progress: new SyncProgress(n => tried = n));
         Assert.Equal([open], result.Select(p => p.Port));
