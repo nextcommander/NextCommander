@@ -65,7 +65,7 @@ public sealed class PictureItem(VfsEntry entry)
 /// modes, format and quality, turn and the camera's orientation, the photo data, where to save and what to do with a
 /// name that is taken), the estimated sizes in the footer; the job runs in the window (Stop), then Undo / Open folder.
 /// </summary>
-public sealed class PictureToolView : UserControl
+public sealed class PictureToolView : UserControl, IPanelTool
 {
     private const string IconSize = "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7";
     private const string IconFormat = "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6";
@@ -263,6 +263,12 @@ public sealed class PictureToolView : UserControl
 
     /// <summary>What the tool was opened with.</summary>
     public PictureToolRequest Request => _request;
+
+    object IPanelTool.Request => _request;
+
+    public string ToolName => "Picture tool";
+
+    public string ToolCommand => "nc_PictureTool";
 
     /// <summary>The tool is busy saving (closing it stops the job).</summary>
     public bool IsRunning => _state == RunState.Running;

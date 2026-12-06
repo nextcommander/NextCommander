@@ -5187,6 +5187,7 @@
   "PhotoMapWindow.MapOfPhotos": "Map of photos",
   "PhotoMapWindow.NoneOfThesePhotos": "None of these photos has a GPS place.",
   "PhotoMapWindow.OnePhotoHere": "1 photo here",
+  "PhotoMapWindow.OnePhotoOnTheMap": "1 photo on the map.",
   "PhotoMapWindow.PhotosHere": "{0} photos here",
   "PhotoMapWindow.PhotosOnTheMap": "{0} photos on the map.",
   "PhotoMapWindow.PhotosOnTheMapWithout": "{0} photos on the map; {1} without a GPS place.",

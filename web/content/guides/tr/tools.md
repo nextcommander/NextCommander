@@ -273,8 +273,10 @@ asılları geri getirir ve ana penceredeki Ctrl+Z bu işi geri alır.
 ## Fotoğraf haritası
 
 Araçlar > Fotoğraf haritası, GPS konumu olan seçili fotoğrafları (JPEG, HEIC, PNG, WebP, TIFF, fotoğraf makinesi
-RAW) OpenStreetMap haritasında işaret olarak gösterir; pencere kaçının konumu olmadığını söyler. Birbirine yakın
-fotoğraflar, yakınlaştırana kadar sayılarıyla tek bir işarettir.
+RAW) OpenStreetMap haritasında işaret olarak gösterir; kaçının konumu olmadığını söyler. Birbirine yakın
+fotoğraflar, yakınlaştırana kadar sayılarıyla tek bir işarettir. Resim aracı gibi diğer panelin yerinde açılır: sağ
+üstteki *Büyüt* onu sekmesi olan kendi sayfasına taşır, *Panele geri koy* yeniden panelin yerine getirir, ✕ ya da Esc
+kapatır. Bu araçlardan aynı anda biri açık olur: resim aracını açmak haritayı kapatır, haritayı açmak da resim aracını.
 
 - Haritayı fareyle sürükleyin; tekerlek, çift tıklama, + ve - yakınlaştırır; ok tuşları kaydırır. *Tümünü göster*
   bütün işaretleri yeniden sığdırır.

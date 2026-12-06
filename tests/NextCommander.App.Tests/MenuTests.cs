@@ -42,7 +42,8 @@ public sealed class MenuTests : IDisposable
         Assert.Equal(["Create checksums (MD5/SHA)...", "Verify checksums"], Headers(w, "Checksum"));
         var mark = Headers(w, "_Mark");
         Assert.Equal(["Select group...", "Unselect group...", "Select all", "Unselect all", "Invert selection", "Select all with the same extension"], mark.Take(6));
-        Assert.Equal(["Compare folders", "Mark newer, hide identical", "Tags", "Add to pool..."], mark.TakeLast(4));
+        // Add to pool between separators above Tags (user's request, 6 December 2026)
+        Assert.Equal(["Compare folders", "Mark newer, hide identical", "Add to pool...", "Tags"], mark.TakeLast(4));
         Assert.DoesNotContain(w.GetLogicalDescendants().OfType<MenuItem>(), m => m.Header as string == "_Araçlar");
     }
 
@@ -154,8 +155,11 @@ public sealed class MenuTests : IDisposable
             "Hotlist", "Back", "Open command prompt window", "Internal terminal", "Suggest a command (AI)..." /* hidden while the AI is off */, "Assistant (AI)", "Branch View (with subfolders)", "Open Desktop folder",
             "Background transfer manager...", "Source <-> Target", "Target = Source", "Calculate folder sizes", "Show in system file manager", "Selection pools"], Headers(w, "_Commands"));
         // the tools in a menu of their own before Start (user's request, 24 November 2026)
-        Assert.Equal(["Multi-Rename Tool...", "Duplicate files...", "Synchronize directories...", "Folder sizes...", "Apply patch...", "Merge files...", "Rules", "Macros", "Scripts"],
+        // the picture tools after a separator (user's request, 6 December 2026)
+        Assert.Equal(["Multi-Rename Tool...", "Duplicate files...", "Synchronize directories...", "Folder sizes...", "Picture tool...", "Map of photos...", "Apply patch...", "Merge files...", "Rules", "Macros", "Scripts"],
             Headers(w, "_Tools"));
+        var tools = w.GetLogicalDescendants().OfType<MenuItem>().First(m => m.Header as string == "_Tools").Items.Cast<object>().ToList();
+        Assert.IsType<Separator>(tools[tools.FindIndex(i => i is MenuItem { Header: "Picture tool..." }) - 1]);
 
         SetCursor(vm.Left, "b.log");
         await vm.ExecuteAsync("nc_MatchSrc");

@@ -38,7 +38,7 @@ public sealed class MapPhoto(VfsEntry entry, PhotoPlace place)
 /// OpenStreetMap map; a click on a pin lists its photos below with small pictures, a double click (or Show in the
 /// panel) puts the panel's cursor on one.
 /// </summary>
-public sealed class PhotoMapWindow : Window
+public sealed class PhotoMapView : UserControl, IPanelTool
 {
     private readonly PhotoMapRequest _request;
     private readonly MapTiles _tiles;
@@ -50,14 +50,12 @@ public sealed class PhotoMapWindow : Window
     private readonly CancellationTokenSource _cts = new();
     private readonly List<Bitmap> _thumbnails = [];
 
-    public PhotoMapWindow(PhotoMapRequest request)
+    public PhotoMapView(PhotoMapRequest request)
     {
         _request = request;
-        Title = "Map of photos";
-        Width = 1100;
-        Height = 760;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Nc.Apply(this);
+        Focusable = true;
+        this[!BackgroundProperty] = new DynamicResourceExtension("NcSurfaceBrush");
+        this[!ForegroundProperty] = new DynamicResourceExtension("NcTextBrush");
 
         _tiles = new MapTiles(request.TileFolder);
         _map = new MapControl(_tiles);
@@ -103,17 +101,46 @@ public sealed class PhotoMapWindow : Window
         root.Children.AddRange([top, bottom, _map]);
         Content = root;
 
-        Opened += async (_, _) => await LoadAsync();
-        Closed += (_, _) =>
+        AttachedToVisualTree += async (_, _) =>
         {
-            _cts.Cancel();
-            _tiles.Dispose();
-            _map.Release();
-            foreach (var thumbnail in _thumbnails)
+            if (!_started)
             {
-                thumbnail.Dispose();
+                _started = true; // once: moving between the panel and its page attaches it again
+                await LoadAsync();
             }
         };
+    }
+
+    private bool _started;
+    private bool _released;
+
+    public string ToolName => "Map of photos";
+
+    public string ToolCommand => "nc_PhotoMap";
+
+    /// <summary>The tip of its page's tab: the folder of the photos.</summary>
+    public string PageText => _request.Photos.Count > 0 && _request.Photos[0].Path.Parent is { } parent ? parent.ToDisplayString() : string.Empty;
+
+    public object Request => _request;
+
+    public event EventHandler? CloseRequested;
+
+    /// <summary>Done with the map: reading stops, the tiles and small pictures go.</summary>
+    public void Release()
+    {
+        if (_released)
+        {
+            return;
+        }
+        _released = true;
+        _cts.Cancel();
+        _tiles.Dispose();
+        _map.Release();
+        foreach (var thumbnail in _thumbnails)
+        {
+            thumbnail.Dispose();
+        }
+        _thumbnails.Clear();
     }
 
     /// <summary>The photos of the pin clicked last.</summary>
@@ -170,7 +197,7 @@ public sealed class PhotoMapWindow : Window
                 ? "None of these photos has a GPS place."
                 : without > 0
                     ? $"{Located.Count} photos on the map; {without} without a GPS place."
-                    : $"{Located.Count} photos on the map.";
+                    : Located.Count == 1 ? "1 photo on the map." : $"{Located.Count} photos on the map.";
             _map.Pins = [.. Located.Select(p => new MapPin(p.Place.Location!.Value, p))];
             _map.FitAll();
         }
@@ -273,7 +300,7 @@ public sealed class PhotoMapWindow : Window
     {
         if (e.Key == Key.Escape)
         {
-            Close();
+            CloseRequested?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
             return;
         }

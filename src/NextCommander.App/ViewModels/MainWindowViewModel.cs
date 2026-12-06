@@ -4588,7 +4588,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (QuickViewSide is null)
         {
             CloseDiskUsage();
-            ClosePictureTool();
+            ClosePanelTool();
         }
         _shownPlacement = _settings.QuickViewPlacement;
         QuickViewSide = QuickViewSide is null ? (IsQuickViewInPanel ? ActiveSide : OtherSide) : null;
@@ -4635,7 +4635,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public void ShowDiskUsage(VfsPath start)
     {
         QuickViewSide = null;
-        ClosePictureTool();
+        ClosePanelTool();
         DiskUsageSide = OtherSide;
         DiskUsage = new DiskUsageRequest(Tools, start, GoToFileAsync) { PickFolder = PickScanFolderAsync };
     }

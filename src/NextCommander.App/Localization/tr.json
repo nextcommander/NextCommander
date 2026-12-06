@@ -5187,6 +5187,7 @@
   "PhotoMapWindow.MapOfPhotos": "Fotoğraf haritası",
   "PhotoMapWindow.NoneOfThesePhotos": "Bu fotoğrafların hiçbirinde GPS konumu yok.",
   "PhotoMapWindow.OnePhotoHere": "Burada 1 fotoğraf",
+  "PhotoMapWindow.OnePhotoOnTheMap": "Haritada 1 fotoğraf.",
   "PhotoMapWindow.PhotosHere": "Burada {0} fotoğraf",
   "PhotoMapWindow.PhotosOnTheMap": "Haritada {0} fotoğraf.",
   "PhotoMapWindow.PhotosOnTheMapWithout": "Haritada {0} fotoğraf; {1} fotoğrafta GPS konumu yok.",

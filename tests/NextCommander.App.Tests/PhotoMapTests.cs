@@ -1,8 +1,10 @@
 using System.Buffers.Binary;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using NextCommander.App.Controls;
 using NextCommander.App.Services.Maps;
+using NextCommander.App.Views;
 using NextCommander.App.Views.Tools;
 using NextCommander.Columns;
 using NextCommander.Core.Imaging;
@@ -156,12 +158,14 @@ public sealed class PhotoMapTests : IDisposable
         var registry = new ProviderRegistry([new LocalFileSystemProvider()]);
         var entries = await registry.Resolve(VfsPath.Local(folder)).ListAsync(VfsPath.Local(folder), CancellationToken.None);
         VfsEntry? shown = null;
-        var window = _fx.Track(new PhotoMapWindow(new PhotoMapRequest(entries, registry, entry =>
+        var window = new PhotoMapView(new PhotoMapRequest(entries, registry, entry =>
         {
             shown = entry;
             return Task.CompletedTask;
-        }, Path.Combine(_fx.Root, "tiles"))));
-        window.Show();
+        }, Path.Combine(_fx.Root, "tiles")));
+        var host = _fx.Track(new Avalonia.Controls.Window { Content = window, Width = 1100, Height = 760 });
+        host.Closed += (_, _) => window.Release();
+        host.Show();
         await window.PlacesRead;
         await SettleAsync();
 
@@ -182,7 +186,7 @@ public sealed class PhotoMapTests : IDisposable
         if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
         {
             Directory.CreateDirectory(shots);
-            window.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "photo-map.png"));
+            host.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "photo-map.png"));
         }
 
         // closer: the two come apart
@@ -200,18 +204,48 @@ public sealed class PhotoMapTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task The_command_maps_only_the_selected_photos()
+    public async Task The_command_maps_only_the_selected_photos_in_the_other_panel()
     {
-        var (_, vm) = await _fx.OpenAsync();
+        var (w, vm) = await _fx.OpenAsync();
         File.WriteAllBytes(_fx.L("galata.jpg"), PhotoAt(41.0256, 28.9741));
         File.WriteAllBytes(_fx.L("other.jpg"), PhotoAt(39.9250, 32.8369));
         await vm.Left.RefreshAsync();
         vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "galata.jpg");
         await vm.ExecuteAsync("nc_PhotoMap");
-        var request = _fx.Dialogs.LastPhotoMap;
+        var request = vm.PanelTool as PhotoMapRequest;
         Assert.NotNull(request);
         Assert.Equal(["galata.jpg"], request.Photos.Select(p => p.Name));
         Assert.EndsWith("tiles", request.TileFolder, StringComparison.Ordinal);
+        Assert.Same(vm.RightSide, vm.PanelToolSide); // in place of the other panel, like the picture tool
+        var map = Assert.IsType<PhotoMapView>(w.PanelTool);
+        Assert.True(w.PanelToolHost.IsVisible);
+        await map.PlacesRead;
+        Assert.Single(map.Located);
+        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+        {
+            await SettleAsync();
+            Directory.CreateDirectory(shots);
+            w.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "photo-map-panel.png"));
+        }
+
+        // Maximize: the same map on a page with a tab; Back into the panel; Esc closes it
+        w.MaximizeTool();
+        Assert.Null(w.PanelTool);
+        Assert.Same(map, w.ToolPage);
+        Assert.Equal(WorkspacePage.Tool, w.CurrentPage);
+        w.RestoreTool();
+        Assert.Null(w.ToolPage);
+        Assert.Same(map, w.PanelTool);
+        Assert.Single(map.Located); // not read again
+
+        // the picture tool takes its place: one tool over the panel at a time
+        await vm.ExecuteAsync("nc_PictureTool");
+        Assert.IsType<PictureToolView>(w.PanelTool);
+        await vm.ExecuteAsync("nc_PhotoMap");
+        map = Assert.IsType<PhotoMapView>(w.PanelTool);
+        map.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = map });
+        Assert.Null(vm.PanelTool);
+        Assert.False(w.PanelToolHost.IsVisible);
 
         vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "a.txt");
         await vm.ExecuteAsync("nc_PhotoMap");
