@@ -51,7 +51,10 @@ public sealed class CertificateViewer : IViewerPlugin
             {
                 try
                 {
-                    return ([.. X509CertificateLoader.LoadPkcs12Collection(bytes, null, X509KeyStorageFlags.EphemeralKeySet)], null);
+                    // keys only in memory; macOS does not support that (PlatformNotSupportedException: the viewer showed nothing),
+                    // its default puts them into a temporary keychain
+                    var flags = OperatingSystem.IsMacOS() ? X509KeyStorageFlags.DefaultKeySet : X509KeyStorageFlags.EphemeralKeySet;
+                    return ([.. X509CertificateLoader.LoadPkcs12Collection(bytes, null, flags)], null);
                 }
                 catch (CryptographicException)
                 {

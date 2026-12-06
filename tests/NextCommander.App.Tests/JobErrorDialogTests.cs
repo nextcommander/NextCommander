@@ -65,7 +65,8 @@ public sealed class JobErrorDialogTests : IDisposable
         // no permission: Retry as administrator first
         var denied = await ShowAsync(Request(ErrorKind.AccessDenied, _fx.L("a.txt"), 5));
         Assert.Equal(ErrorAction.Elevate, denied.Primary);
-        Assert.Contains("0x05 · ERROR_ACCESS_DENIED", denied.Text, StringComparison.Ordinal);
+        // the Win32 name of the code only on Windows
+        Assert.Contains(OperatingSystem.IsWindows() ? "0x05 · ERROR_ACCESS_DENIED" : "0x05", denied.Text, StringComparison.Ordinal);
         denied.Close();
 
         // a lost connection: it retries by itself after the countdown

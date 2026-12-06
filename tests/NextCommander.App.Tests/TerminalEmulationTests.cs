@@ -195,6 +195,12 @@ public sealed class TerminalEmulationTests : IDisposable
         await SettleAsync();
         Assert.Null(_fx.Dialogs.LastCopyTarget); // no copy dialog
         Assert.True(tab.ScreenControl.IsFocused);
+        if (!OperatingSystem.IsWindows())
+        {
+            // F5 reached the shell (ESC [15~): zsh, with nothing bound to it, leaves "5~" on the line; Enter runs it away
+            w.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            await SettleAsync();
+        }
         w.KeyTextInput("echo merhaba-pty");
         w.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         await WaitForAsync(() => tab.OutputText.Split('\n').Any(l => l.Trim() == "merhaba-pty"));

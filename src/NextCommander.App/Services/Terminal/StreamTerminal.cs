@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using NextCommander.Core.Config;
 using NextCommander.Core.Net;
@@ -279,13 +280,19 @@ public sealed class RshTerminal(RemoteConnection connection, int columns, int ro
         {
             try
             {
-                if (!socket.Poll(200_000, SelectMode.SelectError))
+                if (!UrgentData.Waiting(socket, 200_000))
                 {
                     continue;
                 }
-                if (socket.Receive(control, SocketFlags.OutOfBand) == 0)
+                var taken = UrgentData.Take(socket, control);
+                if (taken == 0)
                 {
                     return;
+                }
+                if (taken < 0)
+                {
+                    Thread.Sleep(50); // reported but not there (yet)
+                    continue;
                 }
             }
             catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
@@ -401,4 +408,62 @@ public sealed class RshTerminal(RemoteConnection connection, int columns, int ro
             throw;
         }
     }
+}
+
+/// <summary>
+/// A socket's urgent (out-of-band) data. On macOS both steps go to the system directly (rlogin's window size requests went
+/// unanswered, 6 December 2026): its poll(), which <see cref="Socket.Poll(int, SelectMode)"/> uses, never reports urgent
+/// data (select()'s exception set does), and .NET queues <see cref="Socket.Receive(byte[], SocketFlags)"/> behind the
+/// session's pending read, so the urgent byte was never taken.
+/// </summary>
+internal static unsafe partial class UrgentData
+{
+    private const int FdSetSize = 1024;
+    private const int MsgOob = 1;
+
+    private static bool Direct(Socket socket, out int fd)
+    {
+        fd = (int)socket.Handle;
+        return OperatingSystem.IsMacOS() && fd < FdSetSize;
+    }
+
+    /// <summary>Whether urgent data is waiting, waiting up to <paramref name="microseconds"/> for it.</summary>
+    public static bool Waiting(Socket socket, int microseconds)
+    {
+        if (!Direct(socket, out var fd))
+        {
+            return socket.Poll(microseconds, SelectMode.SelectError);
+        }
+        var set = stackalloc int[FdSetSize / 32];
+        new Span<int>(set, FdSetSize / 32).Clear();
+        set[fd / 32] |= 1 << (fd % 32);
+        var timeout = new TimeVal { Seconds = microseconds / 1_000_000, Microseconds = microseconds % 1_000_000 };
+        return Select(fd + 1, null, null, set, &timeout) > 0; // < 0: interrupted or closed, asked again by the caller
+    }
+
+    /// <summary>Takes the urgent byte: 1, 0 at the end of the connection, -1 when there is none to take.</summary>
+    public static int Take(Socket socket, byte[] buffer)
+    {
+        if (!Direct(socket, out var fd))
+        {
+            return socket.Receive(buffer, 0, 1, SocketFlags.OutOfBand);
+        }
+        fixed (byte* bytes = buffer)
+        {
+            return (int)Math.Max(-1, Receive(fd, bytes, 1, MsgOob));
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TimeVal
+    {
+        public long Seconds;
+        public int Microseconds;
+    }
+
+    [LibraryImport("libc", EntryPoint = "select")]
+    private static partial int Select(int count, int* read, int* write, int* error, TimeVal* timeout);
+
+    [LibraryImport("libc", EntryPoint = "recv")]
+    private static partial nint Receive(int fd, byte* buffer, nint length, int flags);
 }

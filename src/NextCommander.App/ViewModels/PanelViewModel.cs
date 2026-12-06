@@ -1957,7 +1957,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             {
                 continue;
             }
-            if (line.IndexOfAny(['/', '\\']) > 0 && Path.IsPathRooted(line))
+            // a full path: "C:\\..." on Windows, "/..." elsewhere (a separator at 0 was taken for a mask: paths were never
+            // hidden on macOS / Linux; 6 December 2026)
+            if (line.IndexOfAny(['/', '\\']) >= 0 && Path.IsPathRooted(line))
             {
                 paths.Add(line.TrimEnd('/', '\\'));
             }
