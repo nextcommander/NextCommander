@@ -654,6 +654,8 @@ Media and documents
 - [x] The picture tool after the user's template (6 December 2026): preview before / after, the strip, size presets and
   modes, quality slider, removing the location, EXIF in WebP too, taken names as chosen, the estimate, the run in the
   window. Not done from the template: AVIF (SkiaSharp 3.119 cannot write it) and HEIC → JPEG (no HEIC decoder here).
+- [x] The picture tool in place of the other panel like the folder sizes, Maximize to a page with a tab and back
+  (user's request, 6 December 2026); the settings under the picture in a narrow, tall panel.
 - [x] Map view of photos with GPS data (6 December 2026): Tools > Map of photos (`nc_PhotoMap`; the selected
   photos only, the user's choice) in the program's own map control over OpenStreetMap tiles (kept 30 days in
   `tiles` of the settings folder), close pins grouped, a pin's photos listed with small pictures, Show in the panel.

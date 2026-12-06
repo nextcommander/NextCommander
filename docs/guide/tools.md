@@ -245,7 +245,10 @@ Renames many files at once. The list shows the old and new names live as you typ
 ## Picture tool
 
 Tools > Picture tool resizes, converts and turns the selected pictures (JPEG, PNG, WebP, GIF, BMP; other files are
-left out). The settings are kept for the next time.
+left out). The settings are kept for the next time. It opens in place of the other panel, like the folder sizes;
+the button at the top right (*Maximize*) moves it to a page of its own with a tab, with the pictures and a run going
+on, and *Back into the panel* puts it there again. In a narrow, tall panel the settings go under the picture. ✕ or
+Esc closes it.
 
 - **The picture** on the left shows the result (*Before* / *After*, or Space) with notes: taken sideways, already
   small, holds a location; below it its size before and after and the estimated file size. ← / → and the strip go
@@ -265,7 +268,7 @@ left out). The settings are kept for the next time.
   offers a new name (`… (2)`), overwriting or skipping.
 
 The footer shows the total before and after (an estimate). Ctrl+Enter starts; the strip marks each picture as it is
-saved, Stop (or Esc) ends it. Afterwards *Open folder* shows the folder in the panel, *Undo* puts replaced originals
+saved, Stop (or Esc) ends it; closing the tool stops it too. Afterwards *Open folder* shows the folder in the panel, *Undo* puts replaced originals
 back, and Ctrl+Z in the main window takes the run back.
 
 ## Map of photos

@@ -246,7 +246,9 @@ Birçok dosyayı bir seferde yeniden adlandırır. Liste, siz yazarken eski ve y
 ## Resim aracı
 
 Araçlar > Resim aracı seçili resimleri boyutlandırır, dönüştürür ve döndürür (JPEG, PNG, WebP, GIF, BMP; diğer
-dosyalar dışarıda kalır). Ayarlar bir sonraki kullanım için saklanır.
+dosyalar dışarıda kalır). Ayarlar bir sonraki kullanım için saklanır. Klasör boyutları gibi diğer panelin yerinde
+açılır; sağ üstteki düğme (*Büyüt*) onu resimleri ve süren işiyle birlikte sekmesi olan kendi sayfasına taşır, *Panele
+geri koy* onu yeniden diğer panelin yerine getirir. Dar ve uzun bir panelde ayarlar resmin altına geçer. ✕ ya da Esc kapatır.
 
 - **Soldaki resim** sonucu gösterir (*Önce* / *Sonra* ya da Boşluk) ve notlar düşer: yan çekilmiş, zaten küçük,
   konum bilgisi var; altında önceki ve sonraki boyutu ile tahmini dosya boyutu yazar. ← / → ve şerit resimler arasında
@@ -265,7 +267,7 @@ dosyalar dışarıda kalır). Ayarlar bir sonraki kullanım için saklanır.
   ad verme (`… (2)`), üzerine yazma ya da atlama seçeneği sunar.
 
 Alt bilgi toplam boyutu önce ve sonra olarak (tahmini) gösterir. Ctrl+Enter başlatır; şerit her resmi kaydedildikçe
-işaretler, Durdur (ya da Esc) işi bitirir. Sonra *Klasörü aç* klasörü panelde gösterir, *Geri al* değiştirilen
+işaretler, Durdur (ya da Esc) işi bitirir; aracı kapatmak da durdurur. Sonra *Klasörü aç* klasörü panelde gösterir, *Geri al* değiştirilen
 asılları geri getirir ve ana penceredeki Ctrl+Z bu işi geri alır.
 
 ## Fotoğraf haritası
