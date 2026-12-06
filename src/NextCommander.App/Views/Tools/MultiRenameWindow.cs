@@ -85,6 +85,11 @@ public sealed partial class MultiRenameWindow : Window
     private readonly ToggleButton _includeExt = Nc.Chip("Include extension");
     private readonly RadioButton[] _cases;
     private readonly Border _caseBox;
+    private readonly RadioButton[] _dates;
+    private readonly Border _dateBox;
+    private readonly TextBlock _dateSample = new() { Classes = { "nc-hint" }, TextWrapping = TextWrapping.Wrap };
+    private Dictionary<VfsPath, DateTime?>? _taken;
+    private Task? _readingDates;
     private readonly NcNumber _start = new(1, -1_000_000, 1_000_000_000);
     private readonly NcNumber _step = new(1, -1000, 1000);
     private readonly NcNumber _digits = new(1, 1, 12);
@@ -115,6 +120,15 @@ public sealed partial class MultiRenameWindow : Window
         Nc.Apply(this);
 
         (_caseBox, _cases) = Nc.Segmented([.. s_cases.Select(c => c.Text)], 0);
+        (_dateBox, _dates) = Nc.Segmented(["Last change", "Date taken (EXIF)"], 0);
+        _dates[1].IsCheckedChanged += (_, _) =>
+        {
+            if (_dates[1].IsChecked == true)
+            {
+                _readingDates ??= ReadTakenDatesAsync();
+            }
+            Recompute();
+        };
         _run.IsDefault = true;
         _undo.IsEnabled = false;
         _list.ItemsSource = Rows;
@@ -240,11 +254,12 @@ public sealed partial class MultiRenameWindow : Window
             Columns("*,*", Nc.Field("Find", Nc.Combo(_search, null)), Nc.Field("Replace with", Nc.Combo(_replace, null))),
             Chips(_regex, _caseSensitive, _firstOnly, _includeExt));
         var letterCase = Nc.Card("Letter case", _caseBox);
+        var dates = Nc.Card(_dateSample, "Dates [YMD] [hms]", _dateBox);
         var counter = Nc.Card(_counterSample, "Counter",
             Columns("*,*,*", Nc.Field("Start", _start), Nc.Field("Step", _step), Nc.Field("Digits", _digits)));
         var row1 = Columns("*,*", mask, find);
         row1.ColumnSpacing = 16;
-        var row2 = Columns("2*,*", letterCase, counter);
+        var row2 = Columns("2*,*,*", letterCase, dates, counter);
         row2.ColumnSpacing = 16;
 
         // saved settings
@@ -421,7 +436,43 @@ public sealed partial class MultiRenameWindow : Window
         CounterStart = (long)(_start.Value ?? 1),
         CounterStep = (long)(_step.Value ?? 1),
         CounterDigits = (int)(_digits.Value ?? 1),
+        DateSource = _dates[1].IsChecked == true ? RenameDateSource.Taken : RenameDateSource.Modified,
+        TakenDate = entry => _taken is { } taken && taken.TryGetValue(entry.Path, out var time) ? time : null,
     };
+
+    /// <summary>
+    /// The dates taken of the files, read once when Date taken is first chosen (EXIF through MetadataExtractor; user's
+    /// request, 6 December 2026); files without one keep their last change.
+    /// </summary>
+    private async Task ReadTakenDatesAsync()
+    {
+        _dateSample.Text = "Reading the dates taken...";
+        var taken = new Dictionary<VfsPath, DateTime?>();
+        using var gate = new SemaphoreSlim(4);
+        var reads = _entries.Select(async entry =>
+        {
+            await gate.WaitAsync();
+            try
+            {
+                return (entry.Path, await NextCommander.Columns.PhotoDates.ReadAsync(entry, _context.Registry, CancellationToken.None));
+            }
+            finally
+            {
+                gate.Release();
+            }
+        });
+        foreach (var (path, time) in await Task.WhenAll(reads))
+        {
+            taken[path] = time;
+        }
+        _taken = taken;
+        var found = taken.Count(t => t.Value is not null);
+        _dateSample.Text = $"{found} of {_entries.Count} files have a date taken; the others use their last change.";
+        Recompute();
+    }
+
+    /// <summary>Waits for the dates taken being read (tests).</summary>
+    internal Task DatesRead => _readingDates ?? Task.CompletedTask;
 
     public void Apply(MultiRenameOptions o)
     {
@@ -438,6 +489,7 @@ public sealed partial class MultiRenameWindow : Window
         _start.Value = o.CounterStart;
         _step.Value = o.CounterStep;
         _digits.Value = o.CounterDigits;
+        _dates[o.DateSource == RenameDateSource.Taken ? 1 : 0].IsChecked = true;
         _loading = false;
         Recompute();
     }

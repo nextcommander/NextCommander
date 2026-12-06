@@ -9,6 +9,7 @@
 - [Düzenleyici (F4)](#editor-f4)
 - [Dosya bul (Alt+F7)](#find-files-altf7)
 - [Çoklu yeniden adlandırma (Ctrl+M)](#multi-rename-tool-ctrlm)
+- [Resim aracı](#picture-tool)
 - [Klasörleri eşitle](#synchronize-directories)
 - [İçeriğe göre karşılaştır](#compare-by-content)
 - [Yinelenen dosyalar](#duplicate-files)
@@ -136,6 +137,8 @@ getirilemeyen dosyalar) ve sorar:
   üzerine yazdığı bir dosya geri getirilemez; kopyası saklanır ve size bildirilir.
 - **Taşıma**: her şey eski yerine döner (mümkün olan yerde adı geri değiştirilir, değilse geri kopyalanır).
 - **Yeniden adlandırma** ve **Çoklu yeniden adlandırma**: eski adlar geri gelir.
+- **Resim aracı**: oluşturduğu resimler silinir (yerel dosyalarda geri dönüşüm kutusuna); yerine geçtiği asıl
+  dosyalar geri dönüşüm kutusundan geri gelir.
 - **Yeni klasör**: klasörler, hâlâ boş oldukları sürece silinir.
 - **Geri dönüşüm kutusuna silme**: dosyalar oradan geri gelir (Windows ve Linux'ta; macOS'ta Çöp Sepeti'ni kullanın).
 
@@ -224,6 +227,9 @@ Birçok dosyayı bir seferde yeniden adlandırır. Liste, siz yazarken eski ve y
 - **Ad maskesi** ve **Uzantı:** yeni adı yer tutuculardan oluşturun. `[N]` eski addır (parçaları da:
   `[N2-5]` 2'den 5'e kadar karakterler), `[E]` uzantı, `[P]` üst klasör, `[C]` sayaç, `[YMD]` ve `[hms]`
   tarih ve saat, `[S]` boyut. `[...]` düğmeleri bunları ekler.
+- **Tarihler:** *Son değişiklik* ya da *Çekim tarihi (EXIF)*: çekim tarihiyle `[YMD]` ve `[hms]` fotoğrafın ne zaman
+  çekildiğini gösterir (`[YMD]_[hms]` → `20190701_090807.jpg`); çekim tarihi olmayan dosyalar son değişiklik
+  tarihini kullanır, kart kaç dosyada bulunduğunu söyler.
 - **Bul / Şununla değiştir:** adlardaki metni değiştirir; `|` ile ayrılmış birkaç terim, düzenli ifadeler,
   *Yalnızca ilki* ve *Uzantı dahil* seçenekleriyle.
 - **Büyük/küçük harf:** küçük harf, BÜYÜK HARF, İlk harf büyük, Her Sözcük Büyük.
@@ -235,6 +241,24 @@ Birçok dosyayı bir seferde yeniden adlandırır. Liste, siz yazarken eski ve y
   yazın ("önce tarih, boşluklar alt çizgi olsun, sayaç ekle") ve *Doldur*'a basın. Gönderilecek metin (kuralınız ve
   tarihleriyle ilk 20 ad) önce gösterilir; gönderebilir veya iptal edebilirsiniz. Yanıt yukarıdaki seçenekleri doldurur,
   önizleme de bir şey yeniden adlandırılmadan önce ne yapacaklarını gösterir.
+
+## Resim aracı
+
+Araçlar > Resim aracı seçili resimleri boyutlandırır, dönüştürür ve döndürür (JPEG, PNG, WebP, GIF, BMP; diğer
+dosyalar dışarıda kalır). Ayarlar bir sonraki kullanım için saklanır.
+
+- **Boyut:** olduğu gibi, piksel olarak uzun kenar, bir genişlik × yüksekliğe sığdırma ya da yüzde; oranlar hep
+  korunur. *Daha küçük resimleri de büyüt* açık değilse küçük resimler boyutunu korur.
+- **Biçim:** olduğu gibi, JPEG, PNG ya da WebP; JPEG ve WebP için kalite. GIF ve BMP, PNG olarak yazılır
+  (hareketli GIF'in ilk karesi).
+- **Döndür:** iki yöne 90°, 180° ya da aynalama. *Fotoğraf makinesinin yönüne göre döndür (EXIF)*, makinenin
+  döndürülmüş olarak işaretlediği fotoğrafı her yerde doğru gösterir.
+- **EXIF verilerini koru:** JPEG'den yazılan JPEG; fotoğraf makinesini, çekim tarihini ve yeri korur.
+- **Kaydedilecek yer:** diğer panelin klasörü, asıl dosyanın yanına bir ekle (`photo_edited.webp`) ya da asıl
+  dosyanın yerine (önce sorulur; bu bilgisayardaki asıllar geri dönüşüm kutusuna gider). Dolu bir ad, kopyalamadaki
+  gibi sorulur.
+
+İlerleme penceresiyle çalışır ve Ctrl+Z geri alır.
 
 ## Klasörleri eşitle
 

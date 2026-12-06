@@ -646,7 +646,11 @@ File management
 - [ ] To be tried by the user: permissions on Linux (owner by name) and against a real SFTP server.
 
 Media and documents
-- [ ] Batch picture operations: resize, convert, rotate, rename by the EXIF date.
+- [x] Batch picture operations: resize, convert, rotate, rename by the EXIF date (6 December 2026): Tools > Picture
+  tool (`nc_PictureTool`; JPEG / PNG / WebP / GIF / BMP in, JPEG / PNG / WebP out through SkiaSharp; the camera's
+  orientation applied, EXIF kept for JPEG → JPEG; into the other panel, next to the original with a suffix, or in
+  place with the original to the Recycle Bin; Ctrl+Z) and Multi-Rename's *Date taken (EXIF)* for `[YMD]` / `[hms]`.
+  HEIC and RAW are not read (SkiaSharp has no decoder for them here).
 - [ ] Map view of photos with GPS data.
 - [x] Picture compare: two pictures side by side, overlaid or as their difference (the compare window, 25 November
   2026).

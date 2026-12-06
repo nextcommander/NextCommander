@@ -492,7 +492,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         "nc_AssociateWith", "nc_MultiRenameFiles", "nc_EditComment", "nc_PrintFile", "nc_SplitFile", "nc_CombineFiles", "nc_UUEncode", "nc_UUDecode",
         "nc_CRCcreate", "nc_CRCcheck", "nc_CopyNamesToClip", "nc_CopyFullNamesToClip", "nc_CopyDetailsToClip", "nc_CopyFullDetailsToClip",
         "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink",
-        "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles",
+        "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool",
     };
 
     /// <summary>Whether the active panel has files or folders selected (marked ones, or the one under the cursor that is not [..]).</summary>
@@ -1486,6 +1486,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterSplitCommands(c);
         RegisterMacroCommands(c);
         RegisterPoolCommands(c);
+        RegisterPictureCommands(c);
         RegisterScriptCommands(c);
         RegisterPatchCommands(c);
         RegisterMergeCommands(c);
@@ -5422,6 +5423,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             CopyMoveJob copy => Services.FileUndo.ForCopyMove(_registry, copy, _platform),
             DeleteJob { UsesTrash: true } delete => Services.FileUndo.ForTrash(_platform.TrashStore, delete),
             Core.Rename.MultiRenameJob rename => Services.FileUndo.ForMultiRename(rename),
+            Services.Pictures.PictureJob pictures => Services.FileUndo.ForPictures(_registry, pictures, _platform.TrashStore, _platform.IsAvailable ? _platform : null),
             _ => null,
         });
     }

@@ -316,6 +316,13 @@ public sealed class DialogService : IDialogService
 
     public void ShowVerifyChecksums(VerifyChecksumsRequest request) => ShowTool(new VerifyChecksumsWindow(request));
 
+    public async Task<NextCommander.Core.Imaging.PictureOptions?> ShowPictureToolAsync(PictureToolRequest request)
+    {
+        var dialog = new PictureToolDialog(request);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result;
+    }
+
     public async Task ShowWelcomeTourAsync(IReadOnlyList<WelcomeTourStep> steps) =>
         await new WelcomeTourWindow(steps).ShowDialog(DialogOwner());
 
