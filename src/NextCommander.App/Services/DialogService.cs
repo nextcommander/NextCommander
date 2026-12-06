@@ -316,6 +316,8 @@ public sealed class DialogService : IDialogService
 
     public void ShowVerifyChecksums(VerifyChecksumsRequest request) => ShowTool(new VerifyChecksumsWindow(request));
 
+    public void ShowPhotoMap(Views.Tools.PhotoMapRequest request) => ShowTool(new Views.Tools.PhotoMapWindow(request));
+
     public async Task<NextCommander.Core.Imaging.PictureOptions?> ShowPictureToolAsync(PictureToolRequest request)
     {
         var dialog = new PictureToolDialog(request);

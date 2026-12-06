@@ -49,26 +49,32 @@ public static class PhotoDates
     }
 
     /// <summary>The date taken of an entry through its provider (null: no picture, no date, or it could not be read).</summary>
-    public static async Task<DateTime?> ReadAsync(VfsEntry entry, ProviderRegistry registry, CancellationToken cancellationToken)
+    public static Task<DateTime?> ReadAsync(VfsEntry entry, ProviderRegistry registry, CancellationToken cancellationToken) =>
+        ReadWithAsync(entry, registry, Read, cancellationToken);
+
+    /// <summary>
+    /// <paramref name="read"/> on the picture of an entry through its provider (null: not a kind of picture read here, or
+    /// it could not be read); a stream that cannot seek (a server, an archive) is copied first.
+    /// </summary>
+    internal static async Task<T?> ReadWithAsync<T>(VfsEntry entry, ProviderRegistry registry, Func<Stream, T?> read, CancellationToken cancellationToken)
     {
         if (entry.IsDirectory || !Extensions.Contains(entry.Extension))
         {
-            return null;
+            return default;
         }
         try
         {
             await using var stream = await registry.Resolve(entry.Path).OpenReadAsync(entry.Path, cancellationToken).ConfigureAwait(false);
             if (stream.CanSeek)
             {
-                return await Task.Run(() => Read(stream), cancellationToken).ConfigureAwait(false);
+                return await Task.Run(() => read(stream), cancellationToken).ConfigureAwait(false);
             }
-            // a stream that cannot seek (a server, an archive): the metadata sits at the start of the file
             await using var copy = await Core.Text.SpooledCopy.CopyAsync(stream, cancellationToken).ConfigureAwait(false);
-            return await Task.Run(() => Read(copy), cancellationToken).ConfigureAwait(false);
+            return await Task.Run(() => read(copy), cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            return null;
+            return default;
         }
     }
 }

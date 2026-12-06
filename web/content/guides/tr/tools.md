@@ -10,6 +10,7 @@
 - [Dosya bul (Alt+F7)](#find-files-altf7)
 - [Çoklu yeniden adlandırma (Ctrl+M)](#multi-rename-tool-ctrlm)
 - [Resim aracı](#picture-tool)
+- [Fotoğraf haritası](#map-of-photos)
 - [Klasörleri eşitle](#synchronize-directories)
 - [İçeriğe göre karşılaştır](#compare-by-content)
 - [Yinelenen dosyalar](#duplicate-files)
@@ -259,6 +260,20 @@ dosyalar dışarıda kalır). Ayarlar bir sonraki kullanım için saklanır.
   gibi sorulur.
 
 İlerleme penceresiyle çalışır ve Ctrl+Z geri alır.
+
+## Fotoğraf haritası
+
+Araçlar > Fotoğraf haritası, GPS konumu olan seçili fotoğrafları (JPEG, HEIC, PNG, WebP, TIFF, fotoğraf makinesi
+RAW) OpenStreetMap haritasında işaret olarak gösterir; pencere kaçının konumu olmadığını söyler. Birbirine yakın
+fotoğraflar, yakınlaştırana kadar sayılarıyla tek bir işarettir.
+
+- Haritayı fareyle sürükleyin; tekerlek, çift tıklama, + ve - yakınlaştırır; ok tuşları kaydırır. *Tümünü göster*
+  bütün işaretleri yeniden sığdırır.
+- Bir işarete tıklamak fotoğraflarını haritanın altında küçük resimleriyle, çekim tarihine göre listeler. Çift
+  tıklama ya da *Panelde göster*, panelin imlecini o fotoğrafa götürür.
+- Harita karoları OpenStreetMap sunucularından gelir (haritanın hangi bölümüne baktığınızı bu yüzden öğrenirler) ve
+  ayarlar klasörünün `tiles` klasöründe 30 gün saklanır (en fazla 300 MB). Bağlantı yokken harita o ana kadar
+  saklanan karoları gösterir.
 
 ## Klasörleri eşitle
 
