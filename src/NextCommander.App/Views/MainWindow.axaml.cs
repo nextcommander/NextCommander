@@ -64,10 +64,6 @@ public partial class MainWindow : Window
         };
         // the shared drive bar marks the active panel's drive
         DriveBarMarks.Watch(SharedDriveBar);
-        foreach (var pane in LeftSideView.Panels.Concat(RightSideView.Panels))
-        {
-            pane.CurrentDriveChanged += (_, _) => MarkSharedDrive();
-        }
         foreach (var bar in new Control[] { SharedDriveBar, SharedShortcutBar })
         {
             bar.AddHandler(Button.ClickEvent, (_, e) =>
@@ -192,12 +188,11 @@ public partial class MainWindow : Window
                     ActiveSideView.Panel.FocusList();
                 }
             };
-            foreach (var panel in sideView.Panels) // both file panels of a split side
+            foreach (var panel in sideView.Panels)
             {
-                panel.CommandRequested += (_, c) => _ = _vm?.ExecuteAsync(c);
-                panel.DropRequested += (_, r) => _ = _vm?.DropAsync(r);
-                panel.TreeCommandRequested += (_, t) => _ = _vm?.TreeCommandAsync(t.Command, t.Path);
+                WirePanel(panel);
             }
+            sideView.PanelCreated += (_, panel) => WirePanel(panel); // the second file panel, when the side is first split
         }
         ActualThemeVariantChanged += (_, _) => _vm?.OnThemeChanged();
         // Progress of long jobs in the title (visible in the task bar / dock too).
@@ -207,6 +202,19 @@ public partial class MainWindow : Window
     }
 
     public FilePanelView LeftPanel => LeftSideView.Panel;
+
+    /// <summary>A file panel's requests go to the view model (the first ones at the start, a split side's second when it is made).</summary>
+    private void WirePanel(FilePanelView panel)
+    {
+        panel.CurrentDriveChanged += (_, _) => MarkSharedDrive();
+        panel.CommandRequested += (_, c) => _ = _vm?.ExecuteAsync(c);
+        panel.DropRequested += (_, r) => _ = _vm?.DropAsync(r);
+        panel.TreeCommandRequested += (_, t) => _ = _vm?.TreeCommandAsync(t.Command, t.Path);
+        if (_vm is not null)
+        {
+            panel.IsTreeVisible = _vm.ShowTreePane;
+        }
+    }
 
     /// <summary>The tree beside every file panel (the second ones of split sides too), or none.</summary>
     private void SetTreeVisible(bool visible)
