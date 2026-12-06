@@ -275,6 +275,17 @@ boş kalabilir (kuruluşunuz; Azure CLI'nin uygulaması). Aynısı Azure Files i
 Kullanıcı depolama hesabıdır; parola hesap anahtarı ya da bir SAS belirtecidir. Kök, dosya paylaşımlarını listeler
 (orada F7 bir paylaşım oluşturur). Bir paylaşım içindeki taşımalar sunucuda yeniden adlandırmadır; dosya zamanları korunur.
 
+### OpenStack Swift
+OpenStack bulutlarının (OVHcloud, Infomaniak, bir şirketin kendi bulutu) ve Rackspace Cloud Files'ın nesne
+depolaması. Sunucu, depolamanın kendisi değil, bulutun kimlik hizmetidir: oradaki giriş bir belirteç ve bağlantının
+**Bölge**'sinin depolama adresini verir (boş: bulutun listelediği ilki). **Kimlik yolu** giriş türünü söyler: Keystone
+v3 için `/v3` (çoğu bulut; kullanıcı, proje ve etki alanı, boşsa `Default`), Keystone v2 için `/v2.0` (Rackspace:
+**Şifre bir API anahtarıdır**'ı açın), küçük kurulumların v1 girişi için `/auth/v1.0`. **Hizmet** listesi bunları
+OVHcloud, Infomaniak, Rackspace ve yerel bir test sunucusu için doldurur. Kök, kapsayıcıları listeler (orada F7 bir
+kapsayıcı oluşturur); klasörler, S3'teki gibi ad önekleridir. 4 GB ve daha büyük dosyalar 1 GB'lık parçalar hâlinde
+yüklenir (statik büyük nesne; parçaları `<kapsayıcı>_segments` içindedir); dosyayı silmek ya da üzerine yazmak
+parçalarını da kaldırır. Yeniden adlandırma sunucuda kopyalamadır; dosya zamanları nesnenin üst verisinde korunur.
+
 ### Google Drive, OneDrive, Dropbox ve Box
 - İlk bağlanışınızda tarayıcınız hizmetin kendi oturum açma sayfasını açar. **Girişi hatırla** açıkken yalnızca bir
   kez oturum açarsınız.

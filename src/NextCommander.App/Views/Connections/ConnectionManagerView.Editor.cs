@@ -31,6 +31,7 @@ public sealed partial class ConnectionManagerView
         (RemoteProtocol.S3, "Amazon S3", "S3 and compatible stores (MinIO, R2, Wasabi, B2 ...)", "Cloud storage"),
         (RemoteProtocol.AzureBlob, "Azure Blob", "Azure Blob Storage", "Cloud storage"),
         (RemoteProtocol.AzureFiles, "Azure Files", "The file shares of an Azure storage account", "Cloud storage"),
+        (RemoteProtocol.Swift, "OpenStack Swift", "OpenStack clouds (OVHcloud, Infomaniak ...), Rackspace Cloud Files", "Cloud storage"),
         (RemoteProtocol.GoogleDrive, "Google Drive", "My Drive, shared with me, shared drives", "Cloud drives"),
         (RemoteProtocol.OneDrive, "OneDrive", "Personal, work or school; SharePoint sites", "Cloud drives"),
         (RemoteProtocol.Dropbox, "Dropbox", "Your Dropbox", "Cloud drives"),
@@ -1135,6 +1136,11 @@ public sealed partial class ConnectionManagerView
                     c.Region = preset.Region;
                     c.S3VirtualHost = preset.VirtualHost;
                     c.PlainHttp = preset.PlainHttp;
+                    if (c.Protocol == RemoteProtocol.Swift)
+                    {
+                        c.SwiftAuthPath = preset.SwiftAuthPath;
+                        c.SwiftApiKey = preset.SwiftApiKey;
+                    }
                     c.InitialPath = ConnectionPresets.StartFolder(preset, c.User);
                     if (automatic) // a name of its own stays
                     {
@@ -1183,6 +1189,7 @@ public sealed partial class ConnectionManagerView
                 RemoteProtocol.S3 => "s3.eu-central-1.amazonaws.com",
                 RemoteProtocol.AzureBlob => "account.blob.core.windows.net",
                 RemoteProtocol.AzureFiles => "account.file.core.windows.net",
+                RemoteProtocol.Swift => "auth.cloud.example.com",
                 RemoteProtocol.WebDav or RemoteProtocol.WebDavs => "cloud.example.com",
                 _ => "server.example.com",
             });
@@ -1200,6 +1207,15 @@ public sealed partial class ConnectionManagerView
         {
             fields.Add(Field("Region", Text(c.Region, v => c.Region = v.Trim(), Core.Localization.Localizer.T("empty: from the server name or us-east-1"))));
         }
+        if (c.Protocol == RemoteProtocol.Swift)
+        {
+            fields.Add(Field("Identity path", Text(c.SwiftAuthPath, v =>
+            {
+                c.SwiftAuthPath = string.IsNullOrWhiteSpace(v) ? "/v3" : v.Trim();
+                Changed(c);
+            }, "/v3"), Core.Localization.Localizer.T("/v3: Keystone v3 (most clouds); /v2.0: Keystone v2 (Rackspace); /auth/v1.0: the v1 login of small installations.")));
+            fields.Add(Field("Region", Text(c.Region, v => c.Region = v.Trim(), Core.Localization.Localizer.T("empty: the first one the cloud lists"))));
+        }
         if (c.IsSession)
         {
             return Fields([.. fields]);
@@ -1208,7 +1224,7 @@ public sealed partial class ConnectionManagerView
         {
             c.InitialPath = string.IsNullOrWhiteSpace(v) ? "/" : "/" + v.Trim().Trim('/');
             Changed(c);
-        }, c.Protocol switch { RemoteProtocol.S3 => "/bucket/folder", RemoteProtocol.Smb => "/share", RemoteProtocol.Nfs => "/srv|nfs", _ => "/" })));
+        }, c.Protocol switch { RemoteProtocol.S3 or RemoteProtocol.Swift => "/bucket/folder", RemoteProtocol.Smb => "/share", RemoteProtocol.Nfs => "/srv|nfs", _ => "/" })));
         return Fields([.. fields]);
     }
 
@@ -1402,6 +1418,28 @@ public sealed partial class ConnectionManagerView
         if (SharedCredential.CanUse(c) && SharedLoginChoice(c, fields))
         {
             return fields; // the shared login gives the user, the key and the password
+        }
+        if (c.Protocol == RemoteProtocol.Swift)
+        {
+            User("User");
+            var version = NextCommander.Vfs.Remote.SwiftFileSystemProvider.AuthOf(c.SwiftAuthPath).Version;
+            if (version != NextCommander.Vfs.Remote.SwiftFileSystemProvider.AuthVersion.V1)
+            {
+                fields.Add(Field("Project", Text(c.SwiftProject, v => c.SwiftProject = string.IsNullOrWhiteSpace(v) ? null : v.Trim(),
+                    Core.Localization.Localizer.T("empty: the user's default project")), Core.Localization.Localizer.T("The project (tenant) whose containers are opened.")));
+            }
+            if (version == NextCommander.Vfs.Remote.SwiftFileSystemProvider.AuthVersion.V3)
+            {
+                fields.Add(Field("Domain", Text(c.SwiftDomain, v => c.SwiftDomain = string.IsNullOrWhiteSpace(v) ? null : v.Trim(), "Default")));
+            }
+            if (version == NextCommander.Vfs.Remote.SwiftFileSystemProvider.AuthVersion.V2)
+            {
+                fields.Add(null);
+                fields.Add(Check("The password is an API key (Rackspace)", c.SwiftApiKey, v => c.SwiftApiKey = v));
+            }
+            fields.Add(null);
+            fields.Add(Remember("Save password (asked on first connect)"));
+            return fields;
         }
         if (c.Protocol == RemoteProtocol.Rdp)
         {
@@ -1701,7 +1739,7 @@ public sealed partial class ConnectionManagerView
                 Math.Max(0, Array.IndexOf(tiers, c.AzureAccessTier ?? string.Empty)), i => c.AzureAccessTier = tiers[i].Length == 0 ? null : tiers[i]),
                 Core.Localization.Localizer.T("Of new uploads; an archived blob is read only after it is rehydrated.")));
         }
-        if (c.Protocol == RemoteProtocol.S3 || IsAzure(c.Protocol))
+        if (c.Protocol == RemoteProtocol.S3 || IsAzure(c.Protocol) || c.Protocol == RemoteProtocol.Swift)
         {
             fields.Add(null);
             fields.Add(Check("No TLS: plain HTTP (a local MinIO or Azurite)", c.PlainHttp, v =>
@@ -1796,7 +1834,7 @@ public sealed partial class ConnectionManagerView
     /// <summary>FTPS and the HTTPS types (TLS versions can be chosen).</summary>
     private static bool HasTls(RemoteConnection c) =>
         c.Protocol is RemoteProtocol.FtpsExplicit or RemoteProtocol.FtpsImplicit or RemoteProtocol.WebDavs
-        || (c.Protocol == RemoteProtocol.S3 || IsAzure(c.Protocol)) && !c.PlainHttp;
+        || (c.Protocol == RemoteProtocol.S3 || IsAzure(c.Protocol) || c.Protocol == RemoteProtocol.Swift) && !c.PlainHttp;
 
     /// <summary>The types whose server key or certificate is checked by fingerprint.</summary>
     private static bool HasFingerprint(RemoteConnection c) => IsSsh(c.Protocol) || HasTls(c);
@@ -2171,6 +2209,7 @@ public sealed partial class ConnectionManagerView
             RemoteProtocol.Serial => "Opens the port in a tab of the internal terminal. The speed and the frame (usually 9600 or 115200, 8N1) must be those of the device. On Linux the user must be in the dialout group (uucp on some systems) to use the port; a USB serial adapter may need its driver on Windows and macOS.",
             RemoteProtocol.AzureFiles => "Server: account.file.core.windows.net. The account key or a SAS token is asked as the password. The root lists the file shares; the start folder can be a share (e.g. /documents).",
             RemoteProtocol.AzureBlob => "Server: account.blob.core.windows.net (at another address, such as Azurite, requests go as server/account/container). The account key or a SAS token is asked as the password. The root lists the containers.",
+            RemoteProtocol.Swift => "Server: the cloud's identity service (Keystone), which gives the storage address of the region. The user and password are those of an OpenStack user of the project (Rackspace: the user name and the API key). The root lists the containers; the start folder can be a container (e.g. /backups).",
             RemoteProtocol.S3 => "Server: the S3 endpoint (AWS, MinIO, R2 ...). User: the access key id; the secret key is asked as the password. With an AWS profile the keys (and the session token of temporary keys) are read from ~/.aws/credentials. The root lists the buckets; the start folder can be a bucket (e.g. /backups).",
             RemoteProtocol.WebDav or RemoteProtocol.WebDavs => "The start folder is the WebDAV path of the server, e.g. Nextcloud: /remote.php/dav/files/<user>. Without a user the connection is anonymous.",
             _ => string.Empty,

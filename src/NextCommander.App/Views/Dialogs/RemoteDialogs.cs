@@ -17,6 +17,7 @@ public sealed class LoginDialog : DialogWindow
         var what = connection.Protocol switch
         {
             RemoteProtocol.S3 => "Secret access key",
+            RemoteProtocol.Swift when connection.SwiftApiKey => "API key",
             RemoteProtocol.AzureBlob or RemoteProtocol.AzureFiles => "Account key or SAS token (sv=...&sig=...)",
             _ => string.IsNullOrEmpty(connection.KeyFile) ? "Password" : "Key file passphrase",
         };
