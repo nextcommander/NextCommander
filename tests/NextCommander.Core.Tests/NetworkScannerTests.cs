@@ -99,8 +99,10 @@ public sealed class NetworkScannerTests
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         Assert.True(await NetworkScanner.IsOpenAsync(IPAddress.Loopback, port, TimeSpan.FromSeconds(2), CancellationToken.None));
-        listener.Stop();
-        Assert.False(await NetworkScanner.IsOpenAsync(IPAddress.Loopback, port, TimeSpan.FromSeconds(2), CancellationToken.None));
+        // a port bound but not listening refuses connections; a freed port could be taken by a test running beside this one
+        using var closed = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        closed.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        Assert.False(await NetworkScanner.IsOpenAsync(IPAddress.Loopback, ((IPEndPoint)closed.LocalEndPoint!).Port, TimeSpan.FromSeconds(2), CancellationToken.None));
     }
 
     /// <summary>A real scan of the local network; runs only with FM_TEST_NETSCAN=1 (prints what it finds).</summary>
