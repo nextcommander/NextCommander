@@ -722,7 +722,10 @@ Automation and extending
 
 Usability
 - [ ] Accessibility: screen reader support, a high-contrast theme, a check that everything can be reached by keyboard.
-- [ ] A short tour at the first start showing the main shortcuts.
+- [x] A short tour at the first start showing the main shortcuts (6 December 2026): six pages (panels, marking, the
+  function keys, tabs and places, finding, more) with the keys the commands have now; Help > Welcome tour shows it again
+  (`nc_WelcomeTour`, `Services/WelcomeTour`, `Views/Dialogs/WelcomeTourWindow`). Settings of an older version do not
+  show it (version 13).
 
 ## AI support (ideas, to be evaluated)
 

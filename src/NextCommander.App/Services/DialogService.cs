@@ -316,6 +316,9 @@ public sealed class DialogService : IDialogService
 
     public void ShowVerifyChecksums(VerifyChecksumsRequest request) => ShowTool(new VerifyChecksumsWindow(request));
 
+    public async Task ShowWelcomeTourAsync(IReadOnlyList<WelcomeTourStep> steps) =>
+        await new WelcomeTourWindow(steps).ShowDialog(DialogOwner());
+
     public async Task ShowInstallAppAsync(Views.Dialogs.InstallAppRequest request)
     {
         var window = new Views.Dialogs.InstallAppWindow(request);
