@@ -22,7 +22,8 @@
 
 ## Lister (F3)
 
-Lister shows a file without changing it. The number keys switch between its views:
+Lister shows a file without changing it (only its hex editor, Ctrl+E, changes bytes). The number keys switch between
+its views:
 
 | Key | View |
 |---|---|
@@ -44,6 +45,13 @@ Lister shows a file without changing it. The number keys switch between its view
 - **N / P** go to the next / previous file of the panel (only the selected files, if there are any).
 - **W** turns word wrap on and off; Ctrl+mouse wheel changes the font size.
 - **F4** edits the file, **F2** reloads it. Lister also reloads by itself when the file changes.
+- **Hex editor:** Ctrl+E (or *Edit bytes* in the right-click menu) turns the hex view into an editor. Type hex digits
+  in the hex column (two make a byte) or characters in the text column (Tab switches between them); the arrow keys,
+  Page Up / Page Down and Home / End move the cursor. Changed bytes are marked in red and written only with
+  **Ctrl+S**; Ctrl+Z / Ctrl+Y undo and redo. Bytes are overwritten, the size of the file stays the same; a file of any
+  size can be edited, since only the changed bytes are kept and saved (a file on a server or in the cloud is written
+  back whole). Leaving the file with changes (closing, N / P, another view) asks whether to save them. Not in the
+  Quick View panel.
 - **AI** (right-click menu, while the AI features are on, Configuration > Operation > AI): *Summarize*, *Translate*
   (into the program's language) and *Ask about this file...* send the file's name and its text (of a PDF or an Office
   document its text, not its bytes; at most 60,000 characters, 20,000 for a translation); for a picture *Describe the

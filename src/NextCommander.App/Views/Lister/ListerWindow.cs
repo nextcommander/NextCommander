@@ -7,12 +7,13 @@ using NextCommander.Core.Vfs;
 
 namespace NextCommander.App.Views.Lister;
 
-/// <summary>F3 Lister window. N / P: next / previous file of the panel, F4: edit, Esc: close.</summary>
+/// <summary>F3 Lister window. N / P: next / previous file of the panel, F4: edit, Ctrl+E: hex editor, Esc: close.</summary>
 public sealed class ListerWindow : Window
 {
     private readonly ListerRequest _request;
     private readonly TextBlock _status;
     private int _index;
+    private bool _closeConfirmed;
 
     public ListerWindow(ListerRequest request)
     {
@@ -22,7 +23,7 @@ public sealed class ListerWindow : Window
         Height = 720;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        View = new ListerView(request.Context);
+        View = new ListerView(request.Context) { AllowsEditing = true };
         _status = new TextBlock { Margin = new Thickness(8, 3), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
         var statusBar = new Border { Child = _status };
         statusBar[!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("FmStatusBrush");
@@ -39,6 +40,20 @@ public sealed class ListerWindow : Window
             View.FocusContent();
         };
         Closed += (_, _) => View.Unload();
+        // unsaved changes of the hex editor: saved, thrown away, or the window stays
+        Closing += async (_, e) =>
+        {
+            if (_closeConfirmed || !View.HasUnsavedBytes)
+            {
+                return;
+            }
+            e.Cancel = true;
+            if (await View.ConfirmLeaveAsync())
+            {
+                _closeConfirmed = true;
+                Close();
+            }
+        };
         // Esc closes the window wherever the focus is (the text view would keep it otherwise); an open find bar first
         AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -81,6 +96,10 @@ public sealed class ListerWindow : Window
     /// <summary>Moves to the next/previous file of the panel (directories are skipped).</summary>
     public async Task<bool> MoveAsync(int direction)
     {
+        if (!await View.ConfirmLeaveAsync())
+        {
+            return false;
+        }
         for (var i = _index + direction; i >= 0 && i < _request.Files.Count; i += direction)
         {
             if (!_request.Files[i].IsDirectory)
@@ -104,7 +123,7 @@ public sealed class ListerWindow : Window
         {
             return;
         }
-        var plain = e.KeyModifiers == KeyModifiers.None;
+        var plain = e.KeyModifiers == KeyModifiers.None && !View.IsEditingBytes; // the hex editor types letters
         switch (e.Key)
         {
             case Key.Escape:

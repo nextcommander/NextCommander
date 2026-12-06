@@ -648,7 +648,11 @@ Media and documents
 - [ ] Map view of photos with GPS data.
 - [x] Picture compare: two pictures side by side, overlaid or as their difference (the compare window, 25 November
   2026).
-- [ ] Hex editor: the Lister's hex view made editable.
+- [x] Hex editor: the Lister's hex view made editable (6 December 2026): Ctrl+E in the Lister window, overwriting only;
+  the changes kept beside the file (`Core/Text/ByteEdits` + `EditedSource`), Ctrl+S writes a local file in place (only
+  the changed runs) and a file elsewhere whole through its provider; undo / redo, unsaved changes asked about on leaving.
+- [ ] Hex editor: inserting and deleting bytes (the file's size changes: the file written again from the edits), filling
+  or pasting a selection, going to an offset.
 
 Connections and cloud
 - [x] Copy a share link (Files > Copy share link..., also in the file list's own menu; 28 November 2026):
