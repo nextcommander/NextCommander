@@ -127,6 +127,7 @@ Since 7 November 2026 colors come only from theme files (default: system colors,
 - [x] S3: virtual-hosted addresses (bucket.host), session token and AWS profiles (~/.aws/credentials, ~/.aws/config).
 - [x] Azure Blob Storage (azblob://; account key or SAS).
 - [x] SMB/CIFS on every platform with the built-in client (smb://; SMBLibrary, LGPL).
+- [x] NFS (user's request, 6 December 2026): NFSv3 exports without mounting (nfs://; LTRData.DiscUtils.Nfs), uid / gid per connection. Tested in code only (paths, numbers, a refused connection); to be tried against a real server (`FM_TEST_NFS`). Not supported: NFSv4-only servers, Kerberos (sec=krb5), AFP and OpenStack Swift / Rackspace Cloud Files.
 - [x] Google Drive, OneDrive, Dropbox (gdrive://, onedrive://, dropbox://): OAuth sign-in in the browser (PKCE, localhost:53682). The user registers the application ID with each service (steps in the connection dialog and the README). Tested against a fake API; should be tried with real accounts.
 - [x] Google Drive: shared drives and "Shared with me"; OneDrive: SharePoint sites and document libraries (optional). Tested with the fake API.
 - [x] Proxy for web requests (Configuration > Operation > Proxy: system / none / manual with user, password and bypass list): WebDAV, S3, Azure, cloud drives and their sign-in, URL downloads, update check.

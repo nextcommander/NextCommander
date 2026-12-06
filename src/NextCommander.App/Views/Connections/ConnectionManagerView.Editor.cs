@@ -26,6 +26,7 @@ public sealed partial class ConnectionManagerView
         (RemoteProtocol.WebDavs, "WebDAV", "Nextcloud, ownCloud, SharePoint, NAS (HTTPS)", "Servers"),
         (RemoteProtocol.WebDav, "WebDAV (HTTP)", "WebDAV without encryption", "Servers"),
         (RemoteProtocol.Smb, "SMB", "Windows shares, Samba, NAS", "Local network"),
+        (RemoteProtocol.Nfs, "NFS", "Unix and Linux servers, NAS (NFSv3)", "Local network"),
         (RemoteProtocol.Link, "PC link", "Another computer running NextCommander, over a cable (USB, Ethernet) or the network", "Local network"),
         (RemoteProtocol.S3, "Amazon S3", "S3 and compatible stores (MinIO, R2, Wasabi, B2 ...)", "Cloud storage"),
         (RemoteProtocol.AzureBlob, "Azure Blob", "Azure Blob Storage", "Cloud storage"),
@@ -1186,11 +1187,14 @@ public sealed partial class ConnectionManagerView
                 _ => "server.example.com",
             });
             fields.Add(Checked("Server", host, ConnectionField.Host));
-            fields.Add(Checked("Port", Number(c.Port, v =>
+            if (c.Protocol != RemoteProtocol.Nfs) // NFS: the port comes from the server's portmapper
             {
-                c.Port = v;
-                Changed(c);
-            }, "default " + RemoteConnection.DefaultPort(c.Protocol)), ConnectionField.Port, required: false));
+                fields.Add(Checked("Port", Number(c.Port, v =>
+                {
+                    c.Port = v;
+                    Changed(c);
+                }, "default " + RemoteConnection.DefaultPort(c.Protocol)), ConnectionField.Port, required: false));
+            }
         }
         if (c.Protocol == RemoteProtocol.S3)
         {
@@ -1204,7 +1208,7 @@ public sealed partial class ConnectionManagerView
         {
             c.InitialPath = string.IsNullOrWhiteSpace(v) ? "/" : "/" + v.Trim().Trim('/');
             Changed(c);
-        }, c.Protocol switch { RemoteProtocol.S3 => "/bucket/folder", RemoteProtocol.Smb => "/share", _ => "/" })));
+        }, c.Protocol switch { RemoteProtocol.S3 => "/bucket/folder", RemoteProtocol.Smb => "/share", RemoteProtocol.Nfs => "/srv|nfs", _ => "/" })));
         return Fields([.. fields]);
     }
 
@@ -1348,6 +1352,11 @@ public sealed partial class ConnectionManagerView
                 TextWrapping = Avalonia.Media.TextWrapping.Wrap,
                 Opacity = 0.8,
             });
+            return fields;
+        }
+        if (c.Protocol == RemoteProtocol.Nfs)
+        {
+            NfsLoginFields(c, fields.Add);
             return fields;
         }
         if (c.Protocol == RemoteProtocol.Serial)
@@ -1759,7 +1768,7 @@ public sealed partial class ConnectionManagerView
                 c.PinnedFingerprint = string.IsNullOrWhiteSpace(v) ? null : v.Trim(), "SHA256:..."),
                 Core.Localization.Localizer.T("Only this fingerprint is trusted; another key is refused without asking. Empty: the one accepted on first connect.")));
         }
-        if (!c.IsCloudDrive && !c.IsSession && c.Protocol is not (RemoteProtocol.Sftp or RemoteProtocol.Scp or RemoteProtocol.Ftp or RemoteProtocol.WebDav or RemoteProtocol.Smb or RemoteProtocol.Link))
+        if (!c.IsCloudDrive && !c.IsSession && c.Protocol is not (RemoteProtocol.Sftp or RemoteProtocol.Scp or RemoteProtocol.Ftp or RemoteProtocol.WebDav or RemoteProtocol.Smb or RemoteProtocol.Nfs or RemoteProtocol.Link))
         {
             fields.Add(null);
             fields.Add(Check("Accept any certificate (not recommended)", c.AcceptAnyCertificate, v => c.AcceptAnyCertificate = v));
@@ -1793,7 +1802,36 @@ public sealed partial class ConnectionManagerView
     private static bool HasFingerprint(RemoteConnection c) => IsSsh(c.Protocol) || HasTls(c);
 
     /// <summary>The types that can go through a proxy (RDP has its own client; PC link stays on the local network).</summary>
-    private static bool HasProxy(RemoteProtocol p) => p is not (RemoteProtocol.Rdp or RemoteProtocol.Vnc or RemoteProtocol.Link or RemoteProtocol.Serial);
+    private static bool HasProxy(RemoteProtocol p) => p is not (RemoteProtocol.Rdp or RemoteProtocol.Vnc or RemoteProtocol.Link or RemoteProtocol.Serial or RemoteProtocol.Nfs);
+
+    /// <summary>
+    /// NFS's login: no password, the user and group numbers the server trusts (empty: this computer's own). Shared by the
+    /// editor and the new connection's page.
+    /// </summary>
+    internal static void NfsLoginFields(RemoteConnection c, Action<Control> add)
+    {
+        var (uid, gid) = NextCommander.Vfs.Remote.NfsFileSystemProvider.IdsOf(new RemoteConnection { Protocol = RemoteProtocol.Nfs });
+        TextBox Id(int? value, Action<int?> set, int own)
+        {
+            var box = new TextBox
+            {
+                Text = value?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                PlaceholderText = Core.Localization.Localizer.T("empty: {0} (this computer's)").Replace("{0}", own.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal),
+                Classes = { "noloc" },
+            };
+            box.TextChanged += (_, _) => set(int.TryParse(box.Text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) && n >= 0 ? n : null);
+            return box;
+        }
+        add(Field("User number (uid)", Id(c.NfsUid, v => c.NfsUid = v, uid)));
+        add(Field("Group number (gid)", Id(c.NfsGid, v => c.NfsGid = v, gid)));
+        add(new TextBlock
+        {
+            Text = "No password: the server trusts these numbers (as its own users' files are owned by them). Many servers allow only ports below 1024; for this computer the export may need the \"insecure\" option.",
+            TextWrapping = TextWrapping.Wrap,
+            Opacity = 0.8,
+            Margin = new Thickness(0, 4, 0, 0),
+        });
+    }
 
     /// <summary>A remote desktop's Advanced tab: the gateway, the console session, reconnecting, the Windows keys.</summary>
     private static void RdpFields(RemoteConnection c, List<Control?> fields)
@@ -2122,6 +2160,7 @@ public sealed partial class ConnectionManagerView
         {
             RemoteProtocol.GoogleDrive or RemoteProtocol.OneDrive or RemoteProtocol.Dropbox or RemoteProtocol.Box =>
                 "On first use you sign in with your account in the browser. NextCommander has no application id of its own: Set up the application... (Login tab) shows how to register one with the service, step by step.",
+            RemoteProtocol.Nfs => "NFSv3 exports of a Unix or Linux server or a NAS, without mounting. The root lists the server's exports; an export's path is one folder with its separators as | (/srv/nfs is srv|nfs). NFSv4-only servers cannot be used.",
             RemoteProtocol.Smb => "SMB2/3 shares (Windows, Samba, NAS); they open without mounting on Linux and macOS too. User: DOMAIN\\user or user; empty for a guest login. The root lists the machine's shares; the start folder can be a share (e.g. /documents).",
             RemoteProtocol.Link => "Another computer running NextCommander that shares folders (Net > Share with PC link there). Server: its computer name (as Net > PC link lists it) or its address, e.g. 169.254.12.34 on a direct cable. A USB-C / Thunderbolt cable or a USB link cable works when the system shows it as a network connection.",
             RemoteProtocol.Rdp => "Opens in the system's remote desktop client: Remote Desktop Connection on Windows, Microsoft's Windows App on macOS, FreeRDP or Remmina on Linux. The remote computer must allow remote desktop connections (port 3389).",

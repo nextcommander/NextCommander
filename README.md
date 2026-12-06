@@ -77,7 +77,7 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
   state and last commit.
 
 ### Remote and cloud
-- FTP, FTPS, SFTP, SCP, WebDAV, SMB, Amazon S3 (and compatible stores), Azure Blob Storage, Azure Files,
+- FTP, FTPS, SFTP, SCP, WebDAV, SMB, NFS (v3), Amazon S3 (and compatible stores), Azure Blob Storage, Azure Files,
   Google Drive, OneDrive, Dropbox and Box, all in the same panels as local files; ready-made settings for
   well-known S3 and WebDAV services.
 - A guide for the application id that Google Drive, OneDrive, Dropbox and Box ask for (and an optional one for
@@ -140,7 +140,7 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - [Tools](docs/guide/tools.md): Lister, editor, find files, multi-rename, synchronize, compare, duplicates,
   folder sizes, checksums, terminal and more.
 - [Archives](docs/guide/archives.md): opening, packing and unpacking archives.
-- [Connections](docs/guide/connections.md): FTP, SFTP, SCP, WebDAV, SMB, S3, Azure, cloud drives, ADB, rclone, RDP, VNC, SSH, Telnet, rsh and serial ports.
+- [Connections](docs/guide/connections.md): FTP, SFTP, SCP, WebDAV, SMB, NFS, S3, Azure, cloud drives, ADB, rclone, RDP, VNC, SSH, Telnet, rsh and serial ports.
 - [Configuration](docs/guide/configuration.md): a tour of the Configuration window.
 - [Color themes](docs/guide/themes.md): choosing a theme and making your own.
 - [Icon packs](docs/guide/icon-packs.md): choosing an icon pack and making your own.

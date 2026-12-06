@@ -44,6 +44,8 @@ public enum RemoteProtocol
     Rsh,
     /// <summary>A serial port (serial://COM3, serial://ttyUSB0): the console of a device in the built-in terminal; the host is the port's name.</summary>
     Serial,
+    /// <summary>NFS (nfs://host/export/...): the exports of a Unix server or NAS over NFSv3, logged in by user and group numbers.</summary>
+    Nfs,
 }
 
 /// <summary>The parity of a serial port.</summary>
@@ -406,6 +408,12 @@ public sealed class RemoteConnection
 
     /// <summary>SMB: the hidden administrative shares (C$, ADMIN$, IPC$ ...) are listed too.</summary>
     public bool SmbShowHiddenShares { get; set; }
+
+    /// <summary>NFS: the user number (uid) the server sees; null: this computer's own user (nobody on Windows).</summary>
+    public int? NfsUid { get; set; }
+
+    /// <summary>NFS: the group number (gid) the server sees; null: this computer's own group (nobody on Windows).</summary>
+    public int? NfsGid { get; set; }
 
     /// <summary>Google Drive, OneDrive, Box: deleted items are removed at once instead of going to the service's trash.</summary>
     public bool DeletePermanently { get; set; }
