@@ -46,21 +46,21 @@ public sealed class PictureToolLookTests : IDisposable
             App.ApplyColorTheme(theme);
             Localizer.Current = language == "tr" ? turkish : null;
             UiLocalization.Untranslated = language == "tr" ? t => missing.Add(t) : null;
-            var window = _fx.Track(new PictureToolWindow(new PictureToolRequest(entries, 1, new PictureOptions { Output = output, Format = PictureFormat.Keep }, VfsPath.Local(Path.Combine(_fx.Root, "other")), registry)
+            var window = new PictureToolView(new PictureToolRequest(entries, 1, new PictureOptions { Output = output, Format = PictureFormat.Keep }, VfsPath.Local(Path.Combine(_fx.Root, "other")), registry)
             {
                 Undo = () => Task.CompletedTask,
                 OpenFolder = _ => Task.CompletedTask,
-            }));
-            window.Show();
+            });
+            var host = PictureToolTests.Host(window, _fx);
             await window.PicturesRead;
             await SettleAsync();
             if (shots is { Length: > 0 })
             {
                 Directory.CreateDirectory(shots);
-                window.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, $"picture-tool-{theme ?? "light"}-{language}-{output}.png"));
+                host.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, $"picture-tool-{theme ?? "light"}-{language}-{output}.png"));
             }
             UiLocalization.Untranslated = null;
-            window.Close();
+            host.Close();
         }
         Localizer.Current = null;
 

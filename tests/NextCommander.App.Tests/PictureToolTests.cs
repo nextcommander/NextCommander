@@ -3,8 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
 using NextCommander.App.Services.Pictures;
+using NextCommander.App.Views;
 using NextCommander.App.Views.Tools;
 using NextCommander.Core.Imaging;
 using NextCommander.Core.Operations;
@@ -270,10 +272,21 @@ public sealed class PictureToolTests : IDisposable
         Assert.False(File.Exists(Path.Combine(folder, "b.jpg")));
     }
 
-    [AvaloniaFact]
-    public async Task The_window_saves_into_the_other_panel_and_ctrl_z_takes_it_back()
+    /// <summary>The view in a window of its own, at the size of a maximized page (the tests that do not need the main window).</summary>
+    internal static Window Host(PictureToolView view, UiFixture fx)
     {
-        var (_, vm) = await _fx.OpenAsync();
+        var host = fx.Track(new Window { Content = view, Width = 1120, Height = 760 });
+        host.Closed += (_, _) => view.Release();
+        host.Show();
+        return host;
+    }
+
+    private Window Host(PictureToolView view) => Host(view, _fx);
+
+    [AvaloniaFact]
+    public async Task The_tool_opens_in_the_other_panel_saves_there_and_ctrl_z_takes_it_back()
+    {
+        var (w, vm) = await _fx.OpenAsync();
         File.WriteAllBytes(_fx.L("photo.jpg"), Photo(orientation: 6));
         File.WriteAllBytes(_fx.L("second.jpg"), Photo());
         await vm.Left.RefreshAsync();
@@ -281,24 +294,56 @@ public sealed class PictureToolTests : IDisposable
         {
             item.IsMarked = true;
         }
+        vm.Settings.PictureTool = new PictureOptions { Resize = PictureResize.LongestSide, Pixels = 20, Output = PictureOutput.OtherPanel };
         await vm.ExecuteAsync("nc_PictureTool");
-        var request = _fx.Dialogs.LastPictureRequest;
+        var request = vm.PictureTool;
         Assert.NotNull(request);
         Assert.Equal(2, request.Pictures.Count);
         Assert.Equal(1, request.LeftOut); // a.txt
         Assert.Equal(_fx.R(), request.OtherFolder?.Path.TrimEnd(Path.DirectorySeparatorChar));
+        Assert.Same(vm.RightSide, vm.PictureToolSide); // in place of the other panel
 
-        var window = _fx.Track(new PictureToolWindow(request with { Options = new PictureOptions { Resize = PictureResize.LongestSide, Pixels = 20, Output = PictureOutput.OtherPanel } }));
-        window.Show();
+        var window = w.PanelPictureTool;
+        Assert.NotNull(window);
+        Assert.True(w.PictureToolHost.IsVisible);
         await window.PicturesRead;
         await SettleAsync();
         Assert.All(window.Items, i => Assert.NotNull(i.Info));
         Assert.StartsWith("2 pictures · ", window.SummaryText, StringComparison.Ordinal);
         Assert.Contains(window.TagTexts, t => t.StartsWith("Taken sideways", StringComparison.Ordinal));
+        Assert.Equal(window.Bounds.Width < 760 && window.Bounds.Height >= 640, window.IsStacked); // narrow and tall: the settings under the picture
         if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
         {
             Directory.CreateDirectory(shots);
-            window.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "picture-tool.png"));
+            w.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "picture-tool-panel.png"));
+        }
+
+        // Maximize: the same view, its pictures read, on a page of its own; Back into the panel puts it there again
+        w.MaximizePictureTool();
+        Assert.Null(w.PanelPictureTool);
+        Assert.Null(vm.PictureTool);
+        Assert.Same(window, w.PictureToolPage);
+        Assert.Equal(WorkspacePage.PictureTool, w.CurrentPage);
+        Assert.Contains(WorkspacePage.PictureTool, w.OpenPages);
+        await SettleAsync();
+        Assert.False(window.IsStacked); // the whole width: side by side
+        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } page)
+        {
+            w.CaptureRenderedFrame()!.SavePng(Path.Combine(page, "picture-tool-page.png"));
+        }
+        w.RestorePictureTool();
+        Assert.Null(w.PictureToolPage);
+        Assert.Same(window, w.PanelPictureTool);
+        Assert.Equal(WorkspacePage.Files, w.CurrentPage);
+        Assert.Equal(2, window.Items.Count(i => i.Info is not null));
+
+        // a tall window: over the narrow panel the settings go under the picture
+        w.Height = 1000;
+        await SettleAsync();
+        Assert.True(window.IsStacked);
+        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } tall)
+        {
+            w.CaptureRenderedFrame()!.SavePng(Path.Combine(tall, "picture-tool-panel-tall.png"));
         }
 
         await window.StartAsync();
@@ -314,9 +359,14 @@ public sealed class PictureToolTests : IDisposable
         Assert.StartsWith("✓ 2 pictures saved", window.SummaryText, StringComparison.Ordinal);
         if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } done)
         {
-            window.CaptureRenderedFrame()!.SavePng(Path.Combine(done, "picture-tool-done.png"));
+            w.CaptureRenderedFrame()!.SavePng(Path.Combine(done, "picture-tool-done.png"));
         }
-        window.Close();
+
+        // Close puts the panel back
+        window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = window });
+        Assert.Null(vm.PictureTool);
+        Assert.Null(w.PanelPictureTool);
+        Assert.False(w.PictureToolHost.IsVisible);
 
         await WaitUntilAsync(() => vm.Undo.Count > 0);
         await vm.ExecuteAsync("nc_Undo");
@@ -344,8 +394,8 @@ public sealed class PictureToolTests : IDisposable
         File.WriteAllBytes(Path.Combine(folder, "gps.jpg"), PhotoMapTests.PhotoAt(41, 29));
         var registry = new ProviderRegistry([new LocalFileSystemProvider()]);
         var entries = await registry.Resolve(VfsPath.Local(folder)).ListAsync(VfsPath.Local(folder), CancellationToken.None);
-        var window = _fx.Track(new PictureToolWindow(new PictureToolRequest(entries, 0, new PictureOptions { Resize = PictureResize.LongestSide, Pixels = 200, Output = PictureOutput.SameFolder }, null, registry)));
-        window.Show();
+        var window = new PictureToolView(new PictureToolRequest(entries, 0, new PictureOptions { Resize = PictureResize.LongestSide, Pixels = 200, Output = PictureOutput.SameFolder }, null, registry));
+        var host = Host(window);
         await window.PicturesRead;
         await SettleAsync();
         string[] Texts() => [.. window.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text ?? string.Empty)];
@@ -379,10 +429,10 @@ public sealed class PictureToolTests : IDisposable
         // the arrow keys go through the pictures, Space shows the picture before
         var first = window.Current;
         window.Focus();
-        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.ArrowRight, Avalonia.Input.RawInputModifiers.None);
+        host.KeyPressQwerty(Avalonia.Input.PhysicalKey.ArrowRight, Avalonia.Input.RawInputModifiers.None);
         await SettleAsync();
         Assert.NotSame(first, window.Current);
-        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Space, Avalonia.Input.RawInputModifiers.None);
+        host.KeyPressQwerty(Avalonia.Input.PhysicalKey.Space, Avalonia.Input.RawInputModifiers.None);
         await SettleAsync();
         Assert.DoesNotContain("→", window.DimsText, StringComparison.Ordinal);
     }

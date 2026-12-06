@@ -65,7 +65,7 @@ public sealed class PictureItem(VfsEntry entry)
 /// modes, format and quality, turn and the camera's orientation, the photo data, where to save and what to do with a
 /// name that is taken), the estimated sizes in the footer; the job runs in the window (Stop), then Undo / Open folder.
 /// </summary>
-public sealed class PictureToolWindow : Window
+public sealed class PictureToolView : UserControl
 {
     private const string IconSize = "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7";
     private const string IconFormat = "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6";
@@ -193,7 +193,7 @@ public sealed class PictureToolWindow : Window
     private readonly TextBlock _toastText = new() { FontSize = 13 };
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(2.4) };
 
-    public PictureToolWindow(PictureToolRequest request)
+    public PictureToolView(PictureToolRequest request)
     {
         _request = request;
         _o = request.Options.Clone();
@@ -202,13 +202,9 @@ public sealed class PictureToolWindow : Window
             _o.Output = PictureOutput.SameFolder;
         }
         _items = [.. request.Pictures.Select(p => new PictureItem(p))];
-        Title = "Picture tool";
-        Width = 1120;
-        Height = 760;
-        MinWidth = 860;
-        MinHeight = 560;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Nc.Apply(this);
+        Focusable = true;
+        this[!BackgroundProperty] = new DynamicResourceExtension("NcSurfaceBrush");
+        this[!ForegroundProperty] = new DynamicResourceExtension("NcTextBrush");
 
         (_viewBox, _views) = Nc.Segmented(["Before", "After"], 1);
         _prev = StageButton(IconLeft, "Previous", HorizontalAlignment.Left);
@@ -245,21 +241,87 @@ public sealed class PictureToolWindow : Window
         Wire();
         ShowOptions();
         Update();
-        Opened += async (_, _) => await LoadAsync();
-        Closed += (_, _) =>
+        AttachedToVisualTree += async (_, _) =>
         {
-            _cts.Cancel();
-            _job?.Cancel();
-            foreach (var item in _items)
+            if (!_loading)
             {
-                item.Stored?.Dispose();
-            }
-            foreach (var preview in _previews.Values)
-            {
-                preview.Dispose();
+                _loading = true; // once: moving between the panel and its page attaches it again
+                await LoadAsync();
             }
         };
+        SizeChanged += (_, e) => FitColumns(e.NewSize.Width, e.NewSize.Height);
     }
+
+    private bool _loading;
+    private bool _released;
+    private Grid? _main;
+    private Border? _settingsSide;
+    private bool? _stacked;
+
+    /// <summary>Raised by Close, Cancel, Esc and Open folder: the main window takes the view away and calls <see cref="Release"/>.</summary>
+    public event EventHandler? CloseRequested;
+
+    /// <summary>What the tool was opened with.</summary>
+    public PictureToolRequest Request => _request;
+
+    /// <summary>The tool is busy saving (closing it stops the job).</summary>
+    public bool IsRunning => _state == RunState.Running;
+
+    /// <summary>The tip of its page's tab: the folder of the pictures.</summary>
+    public string PageText => FolderOfPictures();
+
+    private void RequestClose() => CloseRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Done with the tool: reading and a running job stop, the pictures in memory go.</summary>
+    public void Release()
+    {
+        if (_released)
+        {
+            return;
+        }
+        _released = true;
+        _cts.Cancel();
+        _job?.Cancel();
+        foreach (var item in _items)
+        {
+            item.Stored?.Dispose();
+            item.Stored = null;
+        }
+        foreach (var preview in _previews.Values)
+        {
+            preview.Dispose();
+        }
+        _previews.Clear();
+    }
+
+    /// <summary>
+    /// Over a panel the room is smaller: the settings column gets narrower, and below 760 pixels the settings go under
+    /// the picture so it keeps the whole width (when there is the height for both).
+    /// </summary>
+    private void FitColumns(double width, double height)
+    {
+        if (_main is not { } main || _settingsSide is not { } right || width <= 0)
+        {
+            return;
+        }
+        var stacked = width < 760 && height >= 640;
+        if (stacked != _stacked)
+        {
+            _stacked = stacked;
+            main.ColumnDefinitions = stacked ? new ColumnDefinitions("*") : new ColumnDefinitions("*,410");
+            main.RowDefinitions = stacked ? new RowDefinitions("5*,6*") : new RowDefinitions("*");
+            Grid.SetColumn(right, stacked ? 0 : 1);
+            Grid.SetRow(right, stacked ? 1 : 0);
+            right.BorderThickness = stacked ? new Thickness(0, 1, 0, 0) : new Thickness(1, 0, 0, 0);
+        }
+        if (!stacked)
+        {
+            main.ColumnDefinitions[1].Width = new GridLength(width < 760 ? 330 : width < 980 ? 360 : 410);
+        }
+    }
+
+    /// <summary>Whether the settings are under the picture (a narrow panel).</summary>
+    internal bool IsStacked => _stacked == true;
 
     /// <summary>The settings as the window shows them.</summary>
     public PictureOptions Options => _o.Clone();
@@ -313,6 +375,8 @@ public sealed class PictureToolWindow : Window
         right[!Border.BorderBrushProperty] = new DynamicResourceExtension("NcLineBrush");
 
         var main = new Grid { ColumnDefinitions = new ColumnDefinitions("*,410") };
+        _main = main;
+        _settingsSide = right;
         Grid.SetColumn(right, 1);
         main.Children.AddRange([left, right]);
 
@@ -320,7 +384,7 @@ public sealed class PictureToolWindow : Window
         var sum = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { _summary, _saving } }, _summaryDetail, _progress },
+            Children = { new WrapPanel { Children = { _summary, _saving } }, _summaryDetail, _progress },
         };
         var footer = new DockPanel();
         DockPanel.SetDock(_footerButtons, Dock.Right);
@@ -717,7 +781,7 @@ public sealed class PictureToolWindow : Window
         };
         _prev.Click += (_, _) => Go(-1);
         _next.Click += (_, _) => Go(1);
-        _cancel.Click += (_, _) => Close();
+        _cancel.Click += (_, _) => RequestClose();
         _start.Click += async (_, _) => await StartAsync();
         _stop.Click += (_, _) => _job?.Cancel();
         _undo.Click += async (_, _) => await UndoAsync();
@@ -727,9 +791,9 @@ public sealed class PictureToolWindow : Window
             {
                 await open(folder);
             }
-            Close();
+            RequestClose();
         };
-        _close.Click += (_, _) => Close();
+        _close.Click += (_, _) => RequestClose();
     }
 
     private bool _customChosen;
@@ -1482,7 +1546,7 @@ public sealed class PictureToolWindow : Window
             }
             else
             {
-                Close();
+                RequestClose();
             }
             e.Handled = true;
             return;

@@ -621,6 +621,8 @@ public partial class MainWindow : Window
     {
         _titleTimer.Stop();
         CloseRemoteDesktops(); // their sessions end with the window
+        _panelPictureTool?.Release(); // a job saving pictures stops
+        PictureToolPage?.Release();
         base.OnClosed(e);
         _vm?.Dispose();
     }
@@ -675,6 +677,9 @@ public partial class MainWindow : Window
                 break;
             case nameof(MainWindowViewModel.DiskUsage):
                 UpdateDiskUsageHost();
+                break;
+            case nameof(MainWindowViewModel.PictureTool):
+                UpdatePictureToolHost();
                 break;
             case nameof(MainWindowViewModel.QuickViewSide):
             case nameof(MainWindowViewModel.QuickViewPlacement):
@@ -809,11 +814,30 @@ public partial class MainWindow : Window
     /// <summary>The title line above the folder sizes: Maximize (over a panel) or Back into the panel (on its page), and Close.</summary>
     private DockPanel DiskUsageChrome(Tools.DiskUsageView view, bool page)
     {
+        view.OffersFolderChoice = page; // over a panel it follows the panel's folder
+        return ToolChrome(view, "Folder sizes", page, page ? RestoreDiskUsage : MaximizeDiskUsage, () =>
+        {
+            if (page)
+            {
+                CloseDiskUsagePage();
+            }
+            else
+            {
+                _vm?.CloseDiskUsage();
+            }
+        });
+    }
+
+    /// <summary>
+    /// The title line of a tool shown over a panel or on a page of its own (folder sizes, picture tool): its name,
+    /// Maximize (over a panel) or Back into the panel (on its page), and Close.
+    /// </summary>
+    private static DockPanel ToolChrome(Control view, string name, bool page, Action resize, Action close)
+    {
         if (view.Parent is Panel parent)
         {
             parent.Children.Remove(view);
         }
-        view.OffersFolderChoice = page; // over a panel it follows the panel's folder
         Button Small(string glyph, string tip, Action click)
         {
             var button = new Button
@@ -832,32 +856,22 @@ public partial class MainWindow : Window
         }
         var title = new TextBlock
         {
-            Text = "Folder sizes", // the view shows the path with its own crumbs
+            Text = name, // the view shows its place itself
             Margin = new Avalonia.Thickness(6, 3),
             FontSize = 12,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis,
         };
         var size = page
-            ? Small("MiSplitView", "Back into the panel", RestoreDiskUsage)
-            : Small("MiFullView", "Maximize: a page of its own with a tab", MaximizeDiskUsage);
-        var close = new Button { Content = "✕", Padding = new Avalonia.Thickness(8, 0), MinHeight = 0, Background = Avalonia.Media.Brushes.Transparent, Focusable = false };
-        ToolTip.SetTip(close, "Close (Esc)");
-        close.Click += (_, _) =>
-        {
-            if (page)
-            {
-                CloseDiskUsagePage();
-            }
-            else
-            {
-                _vm?.CloseDiskUsage();
-            }
-        };
+            ? Small("MiSplitView", "Back into the panel", resize)
+            : Small("MiFullView", "Maximize: a page of its own with a tab", resize);
+        var closeButton = new Button { Content = "✕", Padding = new Avalonia.Thickness(8, 0), MinHeight = 0, Background = Avalonia.Media.Brushes.Transparent, Focusable = false };
+        ToolTip.SetTip(closeButton, "Close (Esc)");
+        closeButton.Click += (_, _) => close();
         var bar = new DockPanel();
-        DockPanel.SetDock(close, Dock.Right);
+        DockPanel.SetDock(closeButton, Dock.Right);
         DockPanel.SetDock(size, Dock.Right);
-        bar.Children.AddRange([close, size, title]);
+        bar.Children.AddRange([closeButton, size, title]);
         var header = new Border { Child = bar };
         header[!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("FmPanelHeaderBrush");
         var dock = new DockPanel();
@@ -1031,6 +1045,7 @@ public partial class MainWindow : Window
             Grid.SetColumn(DiskUsageHost, vertical ? 0 : onLeft ? 0 : 2);
             Grid.SetRow(DiskUsageHost, vertical ? (onLeft ? 0 : 2) : 0);
         }
+        PlacePictureToolHost();
         Splitter.ResizeDirection = vertical ? GridResizeDirection.Rows : GridResizeDirection.Columns;
         Splitter.ContextMenu = vertical ? null : Splitter.ContextMenu ?? SplitterMenu();
         VerticalBarHost.IsVisible = !vertical && _vm?.Settings.ShowVerticalButtonBar == true;
@@ -1267,7 +1282,8 @@ public partial class MainWindow : Window
         // the connection manager in a panel and the configuration take their keys (Ctrl+F, Ctrl+N, Delete, Esc ...)
         if (focused is Avalonia.Visual inside && (Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Connections.ConnectionManagerView>(inside, includeSelf: true) is not null
             || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Dialogs.SettingsView>(inside, includeSelf: true) is not null
-            || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Tools.SyncDirsView>(inside, includeSelf: true) is not null))
+            || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Tools.SyncDirsView>(inside, includeSelf: true) is not null
+            || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Tools.PictureToolView>(inside, includeSelf: true) is not null))
         {
             return;
         }

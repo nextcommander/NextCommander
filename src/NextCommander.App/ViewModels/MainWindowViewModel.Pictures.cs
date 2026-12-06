@@ -43,14 +43,47 @@ public partial class MainWindowViewModel
         }
         var other = OtherPanel.CurrentPath is { } path && path != ActivePanel.CurrentPath ? path : null;
         var panel = ActivePanel;
-        await _dialogs.ShowPictureToolAsync(new Views.Tools.PictureToolRequest(pictures, selected.Count - pictures.Count, _settings.PictureTool.Clone(), other, _registry)
+        ShowPictureTool(new Views.Tools.PictureToolRequest(pictures, selected.Count - pictures.Count, _settings.PictureTool.Clone(), other, _registry)
         {
             Trash = _platform.IsAvailable ? _platform : null,
             Interaction = new UiJobInteraction(_dialogs),
             Save = options => _settings.PictureTool = options,
             JobDone = job => _ = AfterJobAsync(job, panel, pictures),
             Undo = () => ExecuteAsync("nc_Undo"),
-            OpenFolder = folder => ActivePanel.NavigateAsync(folder),
+            OpenFolder = folder => panel.NavigateAsync(folder),
         });
+    }
+
+    // ---------------------------------------------------------------- the picture tool in the other panel
+
+    /// <summary>
+    /// The picture tool shown in place of the other panel, like the folder sizes (user's request, 6 December 2026);
+    /// null = not shown. The window puts the view there; its Maximize moves it to a page of its own.
+    /// </summary>
+    public Views.Tools.PictureToolRequest? PictureTool
+    {
+        get => _pictureTool;
+        private set => SetProperty(ref _pictureTool, value);
+    }
+
+    private Views.Tools.PictureToolRequest? _pictureTool;
+
+    /// <summary>The side the picture tool covers.</summary>
+    public TabSideViewModel? PictureToolSide { get; private set; }
+
+    /// <summary>The picture tool in place of the other panel (the Quick View and the folder sizes there close).</summary>
+    public void ShowPictureTool(Views.Tools.PictureToolRequest request)
+    {
+        QuickViewSide = null;
+        CloseDiskUsage();
+        PictureToolSide = OtherSide;
+        PictureTool = request;
+    }
+
+    /// <summary>Puts the panel back.</summary>
+    public void ClosePictureTool()
+    {
+        PictureToolSide = null;
+        PictureTool = null;
     }
 }

@@ -132,9 +132,6 @@ public interface IDialogService
     /// <summary>macOS: the install window of a disk image's apps (like Finder's image window).</summary>
     Task ShowInstallAppAsync(Views.Dialogs.InstallAppRequest request);
 
-    /// <summary>Tools > Picture tool: the window, which runs the job itself.</summary>
-    Task ShowPictureToolAsync(Views.Tools.PictureToolRequest request);
-
     /// <summary>Help > Welcome tour (and the first start): the main keys, page by page.</summary>
     Task ShowWelcomeTourAsync(IReadOnlyList<WelcomeTourStep> steps);
 
