@@ -4,25 +4,49 @@ using NextCommander.Core.Vfs;
 
 namespace NextCommander.Core.Tests;
 
-/// <summary>The picture tool's sizes and names, and renaming by the date taken (user's request, 6 December 2026).</summary>
+/// <summary>The picture tool's sizes, names, presets and checks, and renaming by the date taken (user's request, 6 December 2026).</summary>
 public sealed class PictureOptionsTests
 {
     [Fact]
     public void Sizes_keep_the_proportions_and_do_not_enlarge_unless_asked()
     {
-        var longest = new PictureOptions { Resize = PictureResize.LongestSide, LongestSide = 1000 };
-        Assert.Equal((1000, 750), longest.TargetSize(4000, 3000));
-        Assert.Equal((750, 1000), longest.TargetSize(3000, 4000));
-        Assert.Equal((800, 600), longest.TargetSize(800, 600)); // smaller: kept
+        var longest = new PictureOptions { Resize = PictureResize.LongestSide, Pixels = 1000 };
+        Assert.Equal((1000, 750, false), longest.TargetSize(4000, 3000));
+        Assert.Equal((750, 1000, false), longest.TargetSize(3000, 4000));
+        Assert.Equal((800, 600, true), longest.TargetSize(800, 600)); // smaller: kept, and said so
         longest.Enlarge = true;
-        Assert.Equal((1000, 750), longest.TargetSize(800, 600));
+        Assert.Equal((1000, 750, false), longest.TargetSize(800, 600));
 
-        var fit = new PictureOptions { Resize = PictureResize.Fit, Width = 1920, Height = 1080 };
-        Assert.Equal((1440, 1080), fit.TargetSize(4000, 3000));
-        Assert.Equal((1920, 480), fit.TargetSize(8000, 2000));
-        Assert.Equal((2000, 1500), new PictureOptions { Resize = PictureResize.Percent, Percent = 50 }.TargetSize(4000, 3000));
-        Assert.Equal((4000, 3000), new PictureOptions { Resize = PictureResize.None }.TargetSize(4000, 3000));
-        Assert.Equal((1, 1), new PictureOptions { Resize = PictureResize.Percent, Percent = 1 }.TargetSize(10, 10));
+        Assert.Equal((1333, 1000, false), new PictureOptions { Resize = PictureResize.ShortestSide, Pixels = 1000 }.TargetSize(4000, 3000));
+        Assert.Equal((1000, 750, false), new PictureOptions { Resize = PictureResize.Width, Pixels = 1000 }.TargetSize(4000, 3000));
+        Assert.Equal((1333, 1000, false), new PictureOptions { Resize = PictureResize.Height, Pixels = 1000 }.TargetSize(4000, 3000));
+        Assert.Equal((1440, 1080, false), new PictureOptions { Resize = PictureResize.Fit, BoxWidth = 1920, BoxHeight = 1080 }.TargetSize(4000, 3000));
+        Assert.Equal((2000, 1500, false), new PictureOptions { Resize = PictureResize.Percent, Percent = 50 }.TargetSize(4000, 3000));
+        Assert.Equal((4000, 3000, false), new PictureOptions { Resize = PictureResize.None }.TargetSize(4000, 3000));
+
+        // the camera's orientation and the turn swap the sides
+        var o = new PictureOptions { AutoOrient = true, Rotation = PictureRotation.None };
+        Assert.Equal((3024, 4032), o.Upright(4032, 3024, sideways: true));
+        o.Rotation = PictureRotation.Left;
+        Assert.Equal((4032, 3024), o.Upright(4032, 3024, sideways: true));
+        o.AutoOrient = false;
+        Assert.Equal((3024, 4032), o.Upright(4032, 3024, sideways: true));
+    }
+
+    [Fact]
+    public void Presets_set_the_longest_side_and_others_are_custom()
+    {
+        var o = new PictureOptions();
+        Assert.Equal("fhd", o.PresetKey);
+        o.UsePreset("4k");
+        Assert.Equal((PictureResize.LongestSide, 3840, "4k"), (o.Resize, o.Pixels, o.PresetKey));
+        o.UsePreset("orig");
+        Assert.Equal((PictureResize.None, "orig"), (o.Resize, o.PresetKey));
+        o.Resize = PictureResize.Width;
+        Assert.Equal("custom", o.PresetKey);
+        o.Resize = PictureResize.LongestSide;
+        o.Pixels = 1500;
+        Assert.Equal("custom", o.PresetKey);
     }
 
     [Fact]
@@ -37,9 +61,36 @@ public sealed class PictureOptionsTests
         Assert.Equal("IMG_1_small.webp", webp.TargetName("IMG_1.JPG"));
         Assert.Equal("photo.jpeg", new PictureOptions { Format = PictureFormat.Jpeg, Output = PictureOutput.Replace }.TargetName("photo.jpeg"));
         Assert.Equal("photo.jpg", new PictureOptions { Format = PictureFormat.Jpeg, Output = PictureOutput.Replace }.TargetName("photo.png"));
+        Assert.True(keep.IsLossy("jpg"));
+        Assert.False(keep.IsLossy("png"));
+    }
 
-        Assert.True(new PictureOptions { Resize = PictureResize.None, AutoOrient = true }.ChangesSomething);
-        Assert.False(new PictureOptions { Resize = PictureResize.None, AutoOrient = false }.ChangesSomething);
+    [Fact]
+    public void Problems_stop_the_start()
+    {
+        Assert.Null(new PictureOptions().Problem);
+        Assert.NotNull(new PictureOptions { Resize = PictureResize.LongestSide, Pixels = 8 }.Problem);
+        Assert.NotNull(new PictureOptions { Resize = PictureResize.Percent, Percent = 500 }.Problem);
+        Assert.NotNull(new PictureOptions { Resize = PictureResize.Fit, BoxWidth = 1920, BoxHeight = 0 }.Problem);
+        Assert.Null(new PictureOptions { Resize = PictureResize.None, Pixels = 0 }.Problem); // Original: no size to check
+        Assert.NotNull(new PictureOptions { Output = PictureOutput.SameFolder, Suffix = string.Empty }.Problem);
+        Assert.NotNull(new PictureOptions { Output = PictureOutput.SameFolder, Suffix = "a/b" }.Problem);
+        Assert.Null(new PictureOptions { Output = PictureOutput.OtherPanel, Suffix = string.Empty }.Problem);
+    }
+
+    [Fact]
+    public void The_estimate_follows_the_size_the_format_and_the_quality()
+    {
+        var o = new PictureOptions { Format = PictureFormat.Jpeg, Quality = 85 };
+        var full = o.EstimateBytes("jpg", 5_000_000, 4032, 3024, 4032, 3024);
+        var half = o.EstimateBytes("jpg", 5_000_000, 4032, 3024, 2016, 1512);
+        Assert.InRange(half, full / 5, full / 3); // a quarter of the pixels
+        o.Quality = 60;
+        Assert.True(o.EstimateBytes("jpg", 5_000_000, 4032, 3024, 2016, 1512) < half);
+        Assert.True(o.EstimateBytes("jpg", 100_000, 4032, 3024, 4032, 3024) <= 100_000); // the same format: never more than the original
+        o.Format = PictureFormat.Webp;
+        o.Quality = 85;
+        Assert.True(o.EstimateBytes("jpg", 5_000_000, 4032, 3024, 2016, 1512) < half);
     }
 
     [Fact]

@@ -248,18 +248,25 @@ Birçok dosyayı bir seferde yeniden adlandırır. Liste, siz yazarken eski ve y
 Araçlar > Resim aracı seçili resimleri boyutlandırır, dönüştürür ve döndürür (JPEG, PNG, WebP, GIF, BMP; diğer
 dosyalar dışarıda kalır). Ayarlar bir sonraki kullanım için saklanır.
 
-- **Boyut:** olduğu gibi, piksel olarak uzun kenar, bir genişlik × yüksekliğe sığdırma ya da yüzde; oranlar hep
-  korunur. *Daha küçük resimleri de büyüt* açık değilse küçük resimler boyutunu korur.
+- **Soldaki resim** sonucu gösterir (*Önce* / *Sonra* ya da Boşluk) ve notlar düşer: yan çekilmiş, zaten küçük,
+  konum bilgisi var; altında önceki ve sonraki boyutu ile tahmini dosya boyutu yazar. ← / → ve şerit resimler arasında
+  gezer; bir resmin üzerindeki × onu listeden çıkarır. Rozetler hangilerinin düzeltileceğini, hangilerinin boyutunun
+  değişmeyeceğini söyler.
+- **Boyut:** Asıl, 4K, Full HD, HD, Web (uzun kenar) ya da Özel: uzun veya kısa kenar, genişlik, yükseklik, yüzde ya
+  da kutuya sığdırma. Oranlar hep korunur; *Küçük resimleri büyüt* açık değilse küçük resimler boyutunu korur.
 - **Biçim:** olduğu gibi, JPEG, PNG ya da WebP; JPEG ve WebP için kalite. GIF ve BMP, PNG olarak yazılır
   (hareketli GIF'in ilk karesi).
-- **Döndür:** iki yöne 90°, 180° ya da aynalama. *Fotoğraf makinesinin yönüne göre döndür (EXIF)*, makinenin
-  döndürülmüş olarak işaretlediği fotoğrafı her yerde doğru gösterir.
-- **EXIF verilerini koru:** JPEG'den yazılan JPEG; fotoğraf makinesini, çekim tarihini ve yeri korur.
-- **Kaydedilecek yer:** diğer panelin klasörü, asıl dosyanın yanına bir ekle (`photo_edited.webp`) ya da asıl
-  dosyanın yerine (önce sorulur; bu bilgisayardaki asıllar geri dönüşüm kutusuna gider). Dolu bir ad, kopyalamadaki
-  gibi sorulur.
+- **Döndür:** iki yöne 90° ya da 180°. *Yan çekilmiş fotoğrafları düzelt*, makinenin döndürülmüş olarak işaretlediği
+  fotoğrafı (EXIF yönü) her yerde doğru görünecek şekilde döndürür.
+- **Fotoğraf bilgileri (EXIF):** JPEG'den yazılan JPEG ya da WebP çekim tarihini, fotoğraf makinesini ve ayarlarını
+  korur; *Konum bilgisini sil* (varsayılan olarak açık) önce GPS konumunu çıkarır.
+- **Kaydedilecek yer:** diğer panelin klasörü, asıl dosyanın yanına bir ekle (`photo_edited.webp`) ya da asılların
+  yerine (asıllar geri dönüşüm kutusuna gider). Diğer panelde adlar doluysa pencere kaç tane olduğunu söyler ve yeni
+  ad verme (`… (2)`), üzerine yazma ya da atlama seçeneği sunar.
 
-İlerleme penceresiyle çalışır ve Ctrl+Z geri alır.
+Alt bilgi toplam boyutu önce ve sonra olarak (tahmini) gösterir. Ctrl+Enter başlatır; şerit her resmi kaydedildikçe
+işaretler, Durdur (ya da Esc) işi bitirir. Sonra *Klasörü aç* klasörü panelde gösterir, *Geri al* değiştirilen
+asılları geri getirir ve ana penceredeki Ctrl+Z bu işi geri alır.
 
 ## Fotoğraf haritası
 

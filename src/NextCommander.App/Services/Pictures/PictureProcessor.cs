@@ -3,13 +3,24 @@ using SkiaSharp;
 
 namespace NextCommander.App.Services.Pictures;
 
-/// <summary>A picture the tool made: its bytes, extension and size.</summary>
+/// <summary>A picture the tool made: its bytes, format and size.</summary>
 public sealed record PictureResult(byte[] Data, PictureFormat Format, int Width, int Height);
+
+/// <summary>What the window shows of a picture before it is made: its stored size and the camera's orientation.</summary>
+public sealed record PictureInfo(int Width, int Height, SKEncodedOrigin Origin)
+{
+    /// <summary>The camera stored it turned by 90° (EXIF 5-8).</summary>
+    public bool Sideways => Origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+
+    /// <summary>The camera stored it turned or mirrored at all.</summary>
+    public bool Turned => Origin != SKEncodedOrigin.TopLeft;
+}
 
 /// <summary>
 /// The picture tool's work on one picture (user's request, 6 December 2026), through SkiaSharp: decoded (an animated
-/// GIF: its first frame), turned the way the camera's orientation says, turned / mirrored as asked, resized with a
-/// Mitchell filter, written as JPEG / PNG / WebP. A JPEG written from a JPEG keeps its EXIF (and XMP) segments.
+/// GIF: its first frame), turned the way the camera's orientation says, turned as asked, resized with a Mitchell
+/// filter, written as JPEG / PNG / WebP. A JPEG or WebP written from a JPEG keeps its EXIF (and for a JPEG its XMP),
+/// without the GPS place when asked.
 /// </summary>
 public static class PictureProcessor
 {
@@ -27,43 +38,23 @@ public static class PictureProcessor
 
     public static bool CanRead(string extension) => Extensions.Contains(extension);
 
+    /// <summary>The stored size and the camera's orientation (null: not a picture SkiaSharp reads).</summary>
+    public static PictureInfo? Info(byte[] data)
+    {
+        using var skData = SKData.CreateCopy(data);
+        using var codec = SKCodec.Create(skData);
+        return codec is null ? null : new PictureInfo(codec.Info.Width, codec.Info.Height, codec.EncodedOrigin);
+    }
+
     /// <summary>Makes the picture <paramref name="data"/> (a file of <paramref name="extension"/>) as <paramref name="options"/> say.</summary>
     /// <exception cref="InvalidDataException">Not a picture SkiaSharp can read, or too large.</exception>
     public static PictureResult Process(byte[] data, string extension, PictureOptions options)
     {
-        using var skData = SKData.CreateCopy(data);
-        using var codec = SKCodec.Create(skData) ?? throw new InvalidDataException("This is not a picture the tool can read.");
-        if ((long)codec.Info.Width * codec.Info.Height > MaxPixels)
-        {
-            throw new InvalidDataException($"The picture is too large ({codec.Info.Width} × {codec.Info.Height}).");
-        }
-        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888,
-            codec.Info.AlphaType == SKAlphaType.Opaque ? SKAlphaType.Opaque : SKAlphaType.Premul);
-        var bitmap = new SKBitmap(info);
+        var bitmap = Decode(data, maxSide: 0, out var origin);
         try
         {
-            var decoded = codec.GetPixels(info, bitmap.GetPixels());
-            if (decoded is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
-            {
-                throw new InvalidDataException($"The picture could not be read ({decoded}).");
-            }
-
-            // the camera's orientation first, then the turn asked for
-            var origin = codec.EncodedOrigin;
-            var turned = false;
-            if (options.AutoOrient && origin != SKEncodedOrigin.TopLeft)
-            {
-                var (degrees, flip) = TurnOf(origin);
-                Replace(ref bitmap, Transform(bitmap, degrees, flip));
-                turned = true;
-            }
-            if (options.Rotation != PictureRotation.None)
-            {
-                var (degrees, flip) = TurnOf(options.Rotation);
-                Replace(ref bitmap, Transform(bitmap, degrees, flip));
-            }
-
-            var (width, height) = options.TargetSize(bitmap.Width, bitmap.Height);
+            var turned = Turn(ref bitmap, origin, options, applied: true);
+            var (width, height, _) = options.TargetSize(bitmap.Width, bitmap.Height);
             if (width != bitmap.Width || height != bitmap.Height)
             {
                 var resized = bitmap.Resize(new SKImageInfo(width, height, bitmap.ColorType, bitmap.AlphaType), new SKSamplingOptions(SKCubicResampler.Mitchell))
@@ -73,10 +64,16 @@ public static class PictureProcessor
 
             var format = options.FormatFor(extension);
             var output = Encode(bitmap, format, options.Quality);
-            if (format == PictureFormat.Jpeg && options.KeepMetadata && JpegMetadata.IsJpeg(data))
+            if (options.KeepMetadata && JpegMetadata.IsJpeg(data))
             {
                 // the EXIF says "upright" once the pixels were turned by it
-                output = JpegMetadata.CopySegments(data, output, resetOrientation: turned);
+                output = format switch
+                {
+                    PictureFormat.Jpeg => JpegMetadata.CopySegments(data, output, resetOrientation: turned, removeLocation: options.RemoveLocation),
+                    PictureFormat.Webp when JpegMetadata.ExifOf(data, resetOrientation: turned, removeLocation: options.RemoveLocation) is { } exif
+                        => WebpMetadata.AddExif(output, exif),
+                    _ => output,
+                };
             }
             return new PictureResult(output, format, bitmap.Width, bitmap.Height);
         }
@@ -84,6 +81,97 @@ public static class PictureProcessor
         {
             bitmap.Dispose();
         }
+    }
+
+    /// <summary>
+    /// A small picture for the window, at most <paramref name="maxSide"/> pixels: as the camera stored it, or with
+    /// <paramref name="applied"/> turned as the settings say.
+    /// </summary>
+    public static SKBitmap Preview(byte[] data, int maxSide, PictureOptions options, bool applied)
+    {
+        var bitmap = Decode(data, maxSide, out var origin);
+        Turn(ref bitmap, origin, options, applied);
+        return bitmap;
+    }
+
+    /// <summary>A small picture already decoded, turned again as the settings say (the strip follows the settings without reading the files again).</summary>
+    public static SKBitmap Turned(SKBitmap stored, SKEncodedOrigin origin, PictureOptions options)
+    {
+        var bitmap = stored.Copy();
+        Turn(ref bitmap, origin, options, applied: true);
+        return bitmap;
+    }
+
+    /// <summary>The picture decoded (scaled down while decoding when <paramref name="maxSide"/> &gt; 0 and the codec can).</summary>
+    private static SKBitmap Decode(byte[] data, int maxSide, out SKEncodedOrigin origin)
+    {
+        using var skData = SKData.CreateCopy(data);
+        using var codec = SKCodec.Create(skData) ?? throw new InvalidDataException("This is not a picture the tool can read.");
+        if ((long)codec.Info.Width * codec.Info.Height > MaxPixels)
+        {
+            throw new InvalidDataException($"The picture is too large ({codec.Info.Width} × {codec.Info.Height}).");
+        }
+        origin = codec.EncodedOrigin;
+        var size = codec.Info.Size;
+        if (maxSide > 0 && Math.Max(size.Width, size.Height) > maxSide)
+        {
+            size = codec.GetScaledDimensions((float)maxSide / Math.Max(size.Width, size.Height)); // JPEG: 1/2, 1/4, 1/8 while decoding
+        }
+        var info = new SKImageInfo(size.Width, size.Height, SKColorType.Rgba8888,
+            codec.Info.AlphaType == SKAlphaType.Opaque ? SKAlphaType.Opaque : SKAlphaType.Premul);
+        var bitmap = new SKBitmap(info);
+        var decoded = codec.GetPixels(info, bitmap.GetPixels());
+        if (decoded == SKCodecResult.InvalidScale)
+        {
+            bitmap.Dispose();
+            info = info.WithSize(codec.Info.Width, codec.Info.Height);
+            bitmap = new SKBitmap(info);
+            decoded = codec.GetPixels(info, bitmap.GetPixels());
+        }
+        if (decoded is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
+        {
+            bitmap.Dispose();
+            throw new InvalidDataException($"The picture could not be read ({decoded}).");
+        }
+        if (maxSide > 0 && Math.Max(bitmap.Width, bitmap.Height) > maxSide)
+        {
+            var scale = (double)maxSide / Math.Max(bitmap.Width, bitmap.Height);
+            var smaller = bitmap.Resize(new SKImageInfo(Math.Max(1, (int)(bitmap.Width * scale)), Math.Max(1, (int)(bitmap.Height * scale)), bitmap.ColorType, bitmap.AlphaType),
+                new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+            if (smaller is not null)
+            {
+                Replace(ref bitmap, smaller);
+            }
+        }
+        return bitmap;
+    }
+
+    /// <summary>The camera's orientation (when straightening is on) and the turn asked for; true when the camera's was applied.</summary>
+    private static bool Turn(ref SKBitmap bitmap, SKEncodedOrigin origin, PictureOptions options, bool applied)
+    {
+        if (!applied)
+        {
+            return false;
+        }
+        var turned = false;
+        if (options.AutoOrient && origin != SKEncodedOrigin.TopLeft)
+        {
+            var (degrees, flip) = TurnOf(origin);
+            Replace(ref bitmap, Transform(bitmap, degrees, flip));
+            turned = true;
+        }
+        var extra = options.Rotation switch
+        {
+            PictureRotation.Right => 90,
+            PictureRotation.Half => 180,
+            PictureRotation.Left => 270,
+            _ => 0,
+        };
+        if (extra != 0)
+        {
+            Replace(ref bitmap, Transform(bitmap, extra, false));
+        }
+        return turned;
     }
 
     private static void Replace(ref SKBitmap bitmap, SKBitmap next)
@@ -129,16 +217,6 @@ public static class PictureProcessor
         SKEncodedOrigin.RightTop => (90, false),
         SKEncodedOrigin.RightBottom => (270, true),
         SKEncodedOrigin.LeftBottom => (270, false),
-        _ => (0, false),
-    };
-
-    private static (int Degrees, bool Flip) TurnOf(PictureRotation rotation) => rotation switch
-    {
-        PictureRotation.Right => (90, false),
-        PictureRotation.Half => (180, false),
-        PictureRotation.Left => (270, false),
-        PictureRotation.FlipHorizontal => (0, true),
-        PictureRotation.FlipVertical => (180, true),
         _ => (0, false),
     };
 

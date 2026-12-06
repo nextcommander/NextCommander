@@ -3,14 +3,20 @@ namespace NextCommander.Core.Imaging;
 /// <summary>How the picture tool sizes the pictures.</summary>
 public enum PictureResize
 {
-    /// <summary>The size stays.</summary>
+    /// <summary>The size stays ("Original").</summary>
     None,
-    /// <summary>The longer side becomes <see cref="PictureOptions.LongestSide"/> pixels.</summary>
+    /// <summary>The longer side becomes <see cref="PictureOptions.Pixels"/>.</summary>
     LongestSide,
-    /// <summary>The picture fits inside <see cref="PictureOptions.Width"/> × <see cref="PictureOptions.Height"/>, its proportions kept.</summary>
-    Fit,
+    /// <summary>The shorter side becomes <see cref="PictureOptions.Pixels"/>.</summary>
+    ShortestSide,
+    /// <summary>The width becomes <see cref="PictureOptions.Pixels"/>.</summary>
+    Width,
+    /// <summary>The height becomes <see cref="PictureOptions.Pixels"/>.</summary>
+    Height,
     /// <summary><see cref="PictureOptions.Percent"/> of the size.</summary>
     Percent,
+    /// <summary>The picture fits inside <see cref="PictureOptions.BoxWidth"/> × <see cref="PictureOptions.BoxHeight"/>.</summary>
+    Fit,
 }
 
 /// <summary>The format the picture tool writes.</summary>
@@ -23,7 +29,7 @@ public enum PictureFormat
     Webp,
 }
 
-/// <summary>A turn or mirror the picture tool applies.</summary>
+/// <summary>A turn the picture tool applies (clockwise).</summary>
 public enum PictureRotation
 {
     None,
@@ -32,8 +38,6 @@ public enum PictureRotation
     Half,
     /// <summary>90° counterclockwise.</summary>
     Left,
-    FlipHorizontal,
-    FlipVertical,
 }
 
 /// <summary>Where the picture tool writes.</summary>
@@ -47,28 +51,55 @@ public enum PictureOutput
     Replace,
 }
 
+/// <summary>What happens when the name a picture is written under is taken.</summary>
+public enum PictureConflict
+{
+    /// <summary>"name (2).ext".</summary>
+    Rename,
+    Overwrite,
+    Skip,
+}
+
+/// <summary>A size choice of the window: its name and the longest side it sets (0: the size stays).</summary>
+public sealed record PicturePreset(string Key, string Name, int Pixels);
+
 /// <summary>
-/// The settings of the picture tool (Tools > Picture tool; user's request, 6 December 2026): resize, convert, rotate,
-/// and where the results go. Kept in the settings between uses.
+/// The settings of the picture tool (Tools > Picture tool; user's request, 6 December 2026, the window after the user's
+/// template): resize, convert, turn, the photo data, where the results go. Kept in the settings between uses.
 /// </summary>
 public sealed class PictureOptions
 {
+    public const int MinPixels = 16;
+    public const int MaxPixelsValue = 20000;
+    public const int MaxPercent = 400;
+
+    /// <summary>The size chips: Original, 4K, Full HD, HD, Web (the longest side); others are "Custom".</summary>
+    public static readonly IReadOnlyList<PicturePreset> Presets =
+    [
+        new("orig", "Original", 0),
+        new("4k", "4K", 3840),
+        new("fhd", "Full HD", 1920),
+        new("hd", "HD", 1280),
+        new("web", "Web", 1024),
+    ];
+
     public PictureResize Resize { get; set; } = PictureResize.LongestSide;
 
-    public int LongestSide { get; set; } = 1920;
-
-    public int Width { get; set; } = 1920;
-
-    public int Height { get; set; } = 1080;
+    /// <summary>The pixels of the longest / shortest side, the width or the height.</summary>
+    public int Pixels { get; set; } = 1920;
 
     public int Percent { get; set; } = 50;
+
+    public int BoxWidth { get; set; } = 1920;
+
+    public int BoxHeight { get; set; } = 1080;
 
     /// <summary>Smaller pictures are made bigger too (off: they keep their size).</summary>
     public bool Enlarge { get; set; }
 
     public PictureFormat Format { get; set; }
 
-    /// <summary>JPEG / WebP quality, 1-100.</summary>
+    /// <summary>JPEG / WebP quality, 40-100.</summary>
     public int Quality { get; set; } = 85;
 
     public PictureRotation Rotation { get; set; }
@@ -76,24 +107,48 @@ public sealed class PictureOptions
     /// <summary>Turns the picture the way the camera's orientation (EXIF) says, so it looks right everywhere.</summary>
     public bool AutoOrient { get; set; } = true;
 
-    /// <summary>A JPEG written from a JPEG keeps its EXIF data (camera, date taken, place).</summary>
+    /// <summary>A JPEG / WebP written from a JPEG keeps its EXIF data (date taken, camera, settings).</summary>
     public bool KeepMetadata { get; set; } = true;
+
+    /// <summary>The GPS place is taken out of the kept EXIF data (on by default: before sharing).</summary>
+    public bool RemoveLocation { get; set; } = true;
 
     public PictureOutput Output { get; set; }
 
     /// <summary>What <see cref="PictureOutput.SameFolder"/> puts after the name.</summary>
     public string Suffix { get; set; } = "_edited";
 
+    public PictureConflict Conflict { get; set; }
+
     public PictureOptions Clone() => (PictureOptions)MemberwiseClone();
+
+    /// <summary>The chip the settings show: a preset's key, or "custom".</summary>
+    public string PresetKey => Resize == PictureResize.None ? "orig"
+        : Resize == PictureResize.LongestSide && Presets.FirstOrDefault(p => p.Pixels == Pixels && p.Pixels > 0) is { } preset ? preset.Key
+        : "custom";
+
+    /// <summary>Chooses a preset (Original: the size stays; the others: the longest side).</summary>
+    public void UsePreset(string key)
+    {
+        if (Presets.FirstOrDefault(p => p.Key == key) is not { } preset)
+        {
+            return;
+        }
+        if (preset.Pixels == 0)
+        {
+            Resize = PictureResize.None;
+            return;
+        }
+        Resize = PictureResize.LongestSide;
+        Pixels = preset.Pixels;
+    }
 
     /// <summary>The format a picture of <paramref name="extension"/> is written in.</summary>
     public PictureFormat FormatFor(string extension) => Format != PictureFormat.Keep ? Format
-        : extension.ToLowerInvariant() switch
-        {
-            "jpg" or "jpeg" or "jpe" or "jfif" => PictureFormat.Jpeg,
-            "webp" => PictureFormat.Webp,
-            _ => PictureFormat.Png,
-        };
+        : FormatOf(extension) ?? PictureFormat.Png;
+
+    /// <summary>Whether the pictures are written with a quality (JPEG / WebP; PNG is lossless).</summary>
+    public bool IsLossy(string extension) => FormatFor(extension) != PictureFormat.Png;
 
     /// <summary>The name a picture is written under: its new extension (the old spelling when the format stays), the suffix next to the original.</summary>
     public string TargetName(string sourceName)
@@ -102,12 +157,7 @@ public sealed class PictureOptions
         var baseName = dot > 0 ? sourceName[..dot] : sourceName;
         var extension = dot > 0 ? sourceName[(dot + 1)..] : string.Empty;
         var format = FormatFor(extension);
-        var newExtension = FormatOf(extension) == format ? extension : format switch
-        {
-            PictureFormat.Jpeg => "jpg",
-            PictureFormat.Webp => "webp",
-            _ => "png",
-        };
+        var newExtension = FormatOf(extension) == format ? extension : ExtensionOf(format);
         if (Output == PictureOutput.SameFolder)
         {
             baseName += Suffix;
@@ -115,8 +165,15 @@ public sealed class PictureOptions
         return baseName + "." + newExtension;
     }
 
+    public static string ExtensionOf(PictureFormat format) => format switch
+    {
+        PictureFormat.Jpeg => "jpg",
+        PictureFormat.Webp => "webp",
+        _ => "png",
+    };
+
     /// <summary>The format of a file by its extension (null: one the tool writes in another format).</summary>
-    private static PictureFormat? FormatOf(string extension) => extension.ToLowerInvariant() switch
+    public static PictureFormat? FormatOf(string extension) => extension.ToLowerInvariant() switch
     {
         "jpg" or "jpeg" or "jpe" or "jfif" => PictureFormat.Jpeg,
         "png" => PictureFormat.Png,
@@ -124,27 +181,93 @@ public sealed class PictureOptions
         _ => null,
     };
 
-    /// <summary>The size a picture of <paramref name="width"/> × <paramref name="height"/> (already turned) gets.</summary>
-    public (int Width, int Height) TargetSize(int width, int height)
+    /// <summary>
+    /// The size a picture of <paramref name="width"/> × <paramref name="height"/> (already turned) gets; <c>Kept</c>
+    /// when it would have to grow and <see cref="Enlarge"/> is off.
+    /// </summary>
+    public (int Width, int Height, bool Kept) TargetSize(int width, int height)
     {
         if (width <= 0 || height <= 0)
         {
-            return (width, height);
+            return (width, height, false);
         }
         var scale = Resize switch
         {
-            PictureResize.LongestSide => (double)Math.Max(1, LongestSide) / Math.Max(width, height),
-            PictureResize.Fit => Math.Min((double)Math.Max(1, Width) / width, (double)Math.Max(1, Height) / height),
+            PictureResize.LongestSide => (double)Math.Max(1, Pixels) / Math.Max(width, height),
+            PictureResize.ShortestSide => (double)Math.Max(1, Pixels) / Math.Min(width, height),
+            PictureResize.Width => (double)Math.Max(1, Pixels) / width,
+            PictureResize.Height => (double)Math.Max(1, Pixels) / height,
             PictureResize.Percent => Math.Max(1, Percent) / 100.0,
+            PictureResize.Fit => Math.Min((double)Math.Max(1, BoxWidth) / width, (double)Math.Max(1, BoxHeight) / height),
             _ => 1.0,
         };
-        if (scale > 1 && !Enlarge)
+        var kept = scale > 1 && !Enlarge;
+        if (kept)
         {
             scale = 1;
         }
-        return (Math.Max(1, (int)Math.Round(width * scale)), Math.Max(1, (int)Math.Round(height * scale)));
+        return (Math.Max(1, (int)Math.Round(width * scale)), Math.Max(1, (int)Math.Round(height * scale)), kept);
     }
 
-    /// <summary>Whether the settings change anything (else there is nothing to do).</summary>
-    public bool ChangesSomething => Resize != PictureResize.None || Format != PictureFormat.Keep || Rotation != PictureRotation.None || AutoOrient;
+    /// <summary>The size of a picture after the camera's orientation and the turn (<paramref name="sideways"/>: the camera stored it turned by 90°).</summary>
+    public (int Width, int Height) Upright(int width, int height, bool sideways)
+    {
+        if (AutoOrient && sideways)
+        {
+            (width, height) = (height, width);
+        }
+        if (Rotation is PictureRotation.Left or PictureRotation.Right)
+        {
+            (width, height) = (height, width);
+        }
+        return (width, height);
+    }
+
+    /// <summary>
+    /// About how many bytes a picture becomes (shown as an estimate): bytes per pixel by the format and quality, never
+    /// more than the original when the format stays.
+    /// </summary>
+    public long EstimateBytes(string extension, long sourceBytes, int sourceWidth, int sourceHeight, int width, int height)
+    {
+        var format = FormatFor(extension);
+        var pixels = (double)width * height;
+        var quality = Math.Pow(Math.Clamp(Quality, 1, 100) / 85.0, 2.4);
+        var sourcePixels = Math.Max(1.0, (double)sourceWidth * sourceHeight);
+        var perPixel = format switch
+        {
+            PictureFormat.Jpeg => 0.42 * quality,
+            PictureFormat.Webp => 0.30 * quality,
+            _ => FormatOf(extension) == PictureFormat.Png && sourceBytes / sourcePixels < 1.2 ? sourceBytes / sourcePixels : 2.6,
+        };
+        var estimate = pixels * perPixel;
+        if (FormatOf(extension) == format)
+        {
+            estimate = Math.Min(estimate, sourceBytes * pixels / sourcePixels);
+        }
+        return (long)Math.Round(estimate);
+    }
+
+    /// <summary>What keeps the settings from being used (null: nothing): a size out of range, a suffix that cannot be in a name.</summary>
+    public string? Problem
+    {
+        get
+        {
+            var sizeProblem = Resize switch
+            {
+                PictureResize.None => null,
+                PictureResize.Percent when Percent is < 1 or > MaxPercent => "Enter a value from 1% to 400%.",
+                PictureResize.Fit when BoxWidth is < MinPixels or > MaxPixelsValue || BoxHeight is < MinPixels or > MaxPixelsValue => "Enter a value from 16 to 20,000 pixels.",
+                PictureResize.LongestSide or PictureResize.ShortestSide or PictureResize.Width or PictureResize.Height
+                    when Pixels is < MinPixels or > MaxPixelsValue => "Enter a value from 16 to 20,000 pixels.",
+                _ => null,
+            };
+            return sizeProblem ?? SuffixProblem;
+        }
+    }
+
+    /// <summary>What is wrong with the suffix next to the original (null: nothing, or not written next to it).</summary>
+    public string? SuffixProblem => Output != PictureOutput.SameFolder ? null
+        : Suffix.Length == 0 ? "Write a suffix, or the originals are written over."
+        : Suffix.IndexOfAny(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) >= 0 ? "A suffix cannot contain \\ / : * ? \" < > |."
+        : null;
 }

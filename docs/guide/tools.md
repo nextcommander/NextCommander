@@ -247,18 +247,26 @@ Renames many files at once. The list shows the old and new names live as you typ
 Tools > Picture tool resizes, converts and turns the selected pictures (JPEG, PNG, WebP, GIF, BMP; other files are
 left out). The settings are kept for the next time.
 
-- **Size:** keep it, the longest side in pixels, fit inside a width × height, or a percent; proportions are always
-  kept. Smaller pictures keep their size unless *Make smaller pictures bigger too* is on.
+- **The picture** on the left shows the result (*Before* / *After*, or Space) with notes: taken sideways, already
+  small, holds a location; below it its size before and after and the estimated file size. ← / → and the strip go
+  through the pictures; × on a picture takes it out of the list. The badges say which will be straightened and which
+  keep their size.
+- **Size:** Original, 4K, Full HD, HD, Web (the longest side) or Custom: longest or shortest side, width, height,
+  percent, or fit in a box. Proportions are always kept; smaller pictures keep their size unless *Enlarge small
+  pictures* is on.
 - **Format:** keep it, JPEG, PNG or WebP, with the quality for JPEG and WebP. GIF and BMP are written as PNG (an
   animated GIF: its first frame).
-- **Turn:** 90° either way, 180°, or mirrored. *Turn by the camera's orientation (EXIF)* makes a photo the camera
-  marked as turned look right everywhere.
-- **Keep the EXIF data:** a JPEG written from a JPEG keeps the camera, the date taken and the place.
+- **Turn:** 90° either way or 180°. *Straighten photos taken sideways* turns a photo the camera marked as turned
+  (EXIF orientation), so it looks right everywhere.
+- **Photo data (EXIF):** a JPEG or WebP written from a JPEG keeps the date taken, the camera and its settings;
+  *Remove the location* (on by default) takes the GPS place out first.
 - **Save to:** the other panel's folder, next to the original with a suffix (`photo_edited.webp`), or in place of
-  the original (asked first; originals on this computer go to the recycle bin). A name that is taken is asked
-  about like a copy.
+  the originals (they go to the recycle bin). When names are taken in the other panel the window says how many and
+  offers a new name (`… (2)`), overwriting or skipping.
 
-It runs with the progress window, and Ctrl+Z takes it back.
+The footer shows the total before and after (an estimate). Ctrl+Enter starts; the strip marks each picture as it is
+saved, Stop (or Esc) ends it. Afterwards *Open folder* shows the folder in the panel, *Undo* puts replaced originals
+back, and Ctrl+Z in the main window takes the run back.
 
 ## Map of photos
 
