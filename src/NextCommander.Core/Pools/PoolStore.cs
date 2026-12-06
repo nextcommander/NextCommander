@@ -12,7 +12,10 @@ namespace NextCommander.Core.Pools;
 public sealed class PoolStore
 {
     /// <summary>The pool there always is (the user may rename it; a new one comes when every pool was deleted).</summary>
-    public const string DefaultName = "Pool";
+    public const string DefaultName = "Default Pool";
+
+    /// <summary>The default pool's name before 6 December 2026: a stored pool of this name is read as <see cref="DefaultName"/>.</summary>
+    internal const string OldDefaultName = "Pool";
 
     private static readonly JsonSerializerOptions s_json = new() { WriteIndented = true };
     private static readonly StringComparer s_paths = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
@@ -42,6 +45,15 @@ public sealed class PoolStore
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
                 // a damaged file: empty pools rather than no program
+            }
+            if (Find(DefaultName) < 0 && Find(OldDefaultName) is >= 0 and var old)
+            {
+                // the old default's name (user's request, 6 December 2026); written with the next change
+                if (string.Equals(_last, _pools[old].Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    _last = DefaultName;
+                }
+                _pools[old] = (DefaultName, _pools[old].Items);
             }
         }
         if (_pools.Count == 0)
