@@ -263,6 +263,7 @@ public partial class App : Application
             await vm.HandleArgumentsAsync(args);
         }
         ready.TrySetResult();
+        await vm.ShowWelcomeTourAtFirstStartAsync(); // the first start only (user's request, 6 December 2026)
     }
 
     /// <summary>Plugins from &lt;settings&gt;/plugins and &lt;program&gt;/plugins: file systems join the registry, columns the column list.</summary>

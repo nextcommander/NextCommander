@@ -433,6 +433,15 @@ internal sealed class FakeDialogs : IDialogService
     /// <summary>The install window's request (macOS disk images); the test opens the window itself.</summary>
     public NextCommander.App.Views.Dialogs.InstallAppRequest? LastInstallRequest { get; set; }
 
+    /// <summary>The welcome tour's pages, each time it was shown.</summary>
+    public List<IReadOnlyList<WelcomeTourStep>> Tours { get; } = [];
+
+    public Task ShowWelcomeTourAsync(IReadOnlyList<WelcomeTourStep> steps)
+    {
+        Tours.Add(steps);
+        return Task.CompletedTask;
+    }
+
     public Task ShowInstallAppAsync(NextCommander.App.Views.Dialogs.InstallAppRequest request)
     {
         LastInstallRequest = request;

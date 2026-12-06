@@ -346,6 +346,7 @@
       </MenuItem>
       <MenuItem Header="_Help" DockPanel.Dock="Right">
         <MenuItem Header="Keyboard shortcuts" Command="{Binding RunCommandCommand}" CommandParameter="nc_Keyboard" />
+        <MenuItem Header="Welcome tour" Command="{Binding RunCommandCommand}" CommandParameter="nc_WelcomeTour" />
         <MenuItem Header="Check for updates..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CheckForUpdates" />
         <Separator />
         <MenuItem Header="About..." Command="{Binding RunCommandCommand}" CommandParameter="nc_About" />

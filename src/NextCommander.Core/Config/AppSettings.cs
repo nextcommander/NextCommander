@@ -500,8 +500,9 @@ public sealed class AppSettings
     /// the settings. 6: the saved connections menu next to the connection manager. 7: the connection manager's button
     /// has the saved connections itself; the plugins' button in place of the connections menu. 8: icons on the folder
     /// tabs (a plain folder's too) are on. 9: no system terminal button. 10: "show hidden files on FTP" belongs to each
-    /// FTP connection. 11: the update check of the project's GitHub releases, once a day at start.</summary>
-    public const int CurrentSettingsVersion = 12;
+    /// FTP connection. 11: the update check of the project's GitHub releases, once a day at start. 12: the assistant's
+    /// button. 13: the welcome tour only at a first start (not for those who used an older version).</summary>
+    public const int CurrentSettingsVersion = 13;
 
     /// <summary>Default changes for files written by older versions.</summary>
     public void Upgrade()
@@ -548,6 +549,10 @@ public sealed class AppSettings
         if (SettingsVersion < 12)
         {
             AddAssistantButton(); // the assistant's button (user's request, 29 November 2026)
+        }
+        if (SettingsVersion < 13)
+        {
+            WelcomeTourShown = true; // the tour is for a first start (user's request, 6 December 2026); Help > Welcome tour shows it
         }
         FtpShowHidden = null;
         SettingsVersion = CurrentSettingsVersion;
@@ -1437,6 +1442,9 @@ public sealed class AppSettings
 
     /// <summary>Check <see cref="UpdateCheckUrl"/> once a day at startup.</summary>
     public bool CheckUpdatesOnStart { get; set; } = true;
+
+    /// <summary>The welcome tour was shown (at the first start; Help > Welcome tour shows it again). Files of older versions: shown.</summary>
+    public bool WelcomeTourShown { get; set; }
 
     /// <summary>Last automatic update check (UTC).</summary>
     public DateTime? LastUpdateCheck { get; set; }

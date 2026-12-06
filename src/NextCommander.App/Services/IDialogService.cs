@@ -129,6 +129,9 @@ public interface IDialogService
     /// <summary>macOS: the install window of a disk image's apps (like Finder's image window).</summary>
     Task ShowInstallAppAsync(Views.Dialogs.InstallAppRequest request);
 
+    /// <summary>Help > Welcome tour (and the first start): the main keys, page by page.</summary>
+    Task ShowWelcomeTourAsync(IReadOnlyList<WelcomeTourStep> steps);
+
     /// <summary>Files > Permissions: the change of permissions chosen for the entries (null: cancelled).</summary>
     Task<PermissionChange?> ShowPermissionsDialogAsync(IReadOnlyList<VfsEntry> entries, IReadOnlyList<FilePermissions> current);
 
