@@ -3928,6 +3928,7 @@
   "Settings.Operation.TheModelThatWritesDown": "The model that writes down what is said into the assistant's microphone; empty: the one shown.",
   "Settings.Operation.TheServiceListedNoModels": "The service listed no models.",
   "Settings.Rules.Rules.Description": "Carried out while the program runs: files arriving in a folder are moved or copied (once nothing writes to them any more), folders are synchronized every day at a time (a missed night at the next start). Tools > Rules > Rules log... shows what was done.",
+  "Settings.SyncSettings.SyncedWithTheOtherComputers": "Synced with the other computers",
   "Settings.Tabs.SavedWorkspaces": "Saved workspaces",
   "Settings.Tabs.SavedWorkspaces.Description": "Show > Workspaces > Save workspace... saves the tabs of both panels and the terminal under a name; here they are renamed, given a key or deleted.",
   "SettingsWindow.AddWords": "Add words",

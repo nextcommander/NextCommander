@@ -3928,6 +3928,7 @@
   "Settings.Operation.TheModelThatWritesDown": "Asistanın mikrofonuna söyleneni yazıya döken model; boş: gösterilen model.",
   "Settings.Operation.TheServiceListedNoModels": "Servis hiçbir model listelemedi.",
   "Settings.Rules.Rules.Description": "Program çalışırken uygulanır: bir klasöre gelen dosyalar (yazılmaları bittiğinde) taşınır ya da kopyalanır, klasörler her gün belli bir saatte eşitlenir (kaçırılan gece bir sonraki açılışta yapılır). Araçlar > Kurallar > Kural günlüğü... yapılanları gösterir.",
+  "Settings.SyncSettings.SyncedWithTheOtherComputers": "Diğer bilgisayarlarla eşitlenenler",
   "Settings.Tabs.SavedWorkspaces": "Kayıtlı çalışma alanları",
   "Settings.Tabs.SavedWorkspaces.Description": "Göster > Çalışma alanları > Çalışma alanını kaydet... iki panelin sekmelerini ve terminali bir adla kaydeder; burada yeniden adlandırılır, kısayol verilir ya da silinir.",
   "SettingsWindow.AddWords": "Kelime ekle",

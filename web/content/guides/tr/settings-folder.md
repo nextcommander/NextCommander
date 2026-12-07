@@ -109,6 +109,11 @@ hemen bakar, *Ayar eşitlemeyi durdur...* onu durdurur (klasördeki dosyalar kal
 - Her bilgisayarda ne kalır: pencere, paneller ve sekmeleri, geçmişler, disk temizliğinin görevi ve geçmişi ve kayıtlı
   parolalar (her bilgisayarda bir kez girin veya *Ayarları dışa aktar* ile taşıyın).
 - Parola isteyen bir bağlantı, klasör ilk okunduğunda, panelin onu açtığındaki gibi parolayı sorar.
+- Her bilgisayar neyi eşitleyeceğini kendisi seçer (Yapılandırma > İşlem > Ayar eşitleme): ayarlar, bağlantılar, sık
+  kullanılanlar, kısayollar, düğme çubukları, renk teması. Kapatılan bir bölüm bu bilgisayardaki hâliyle kalır:
+  klasörden alınmaz, burada yapılan değişiklikleri gönderilmez ve bu bilgisayarın gönderdiği ayarlar o bölümü klasördeki
+  değerleriyle taşır; böylece diğer bilgisayarlar kendi hâllerini korur (örneğin yalnızca bir bilgisayarda koyu tema).
+  Kendi temalarınız renk temasıyla, kendi simge paketleriniz ve dilleriniz ayarlarla birlikte gelir.
 
 ## Eski ad
 

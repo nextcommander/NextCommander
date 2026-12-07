@@ -780,7 +780,8 @@ Connections and cloud
   - [x] Tried against the local FTP / SFTP / WebDAV / S3 / SMB test servers (7 December 2026,
     `Settings_travel_through_a_remote_folder`): FTP hung on closing the note, a remote stream closed synchronously
     on the UI thread (`StreamWriter`); `LeaseStream.Dispose` now closes on the pool.
-  - [ ] Not done: the parts chosen per computer (everything shared now but what belongs to the computer).
+  - [x] The parts chosen per computer (7 December 2026): Configuration > Operation > Sync settings
+    (`SettingsSyncOptions.KeptHere`; fingerprints per part in the note, `SettingsSync.Fingerprint` / `Outgoing`).
 
 Automation and extending
 - [x] Macro recording (Commands > Record macro; 24 November 2026): the commands run from menus, keys, buttons and the

@@ -16,6 +16,7 @@ public sealed partial class MainWindowViewModel
 {
     private CancellationTokenSource? _syncCts;
     private string? _syncFolder;
+    private string? _syncKept;
     private readonly SemaphoreSlim _syncGate = new(1, 1);
 
     /// <summary>The first look after the start (tests: zero).</summary>
@@ -46,10 +47,21 @@ public sealed partial class MainWindowViewModel
     public void ApplySettingsSync()
     {
         var folder = _settings.SettingsSync.Folder;
+        var kept = string.Join(",", _settings.SettingsSync.KeptHere.Distinct().Order());
         if (folder == _syncFolder)
         {
+            if (folder is not null && _syncKept is not null && kept != _syncKept)
+            {
+                // other parts compared from now on: the fingerprint of the last sync no longer says what changed
+                // (the same parts on both sides: nothing to do; else the user chooses whose)
+                _settings.SettingsSync.LastHash = null;
+                SaveSettings();
+                SyncSettingsSoon();
+            }
+            _syncKept = kept;
             return;
         }
+        _syncKept = kept;
         _syncFolder = folder;
         _syncCts?.Cancel();
         _syncCts = null;
@@ -169,15 +181,16 @@ public sealed partial class MainWindowViewModel
         try
         {
             SaveSettings(complete: true); // the file as the settings are now
-            var hash = SettingsSync.Hash(_settings);
+            var kept = _settings.SettingsSync.KeptHere;
+            var hash = SettingsSync.Fingerprint(_settings, kept);
             var provider = _registry.Resolve(folder);
             var note = await ReadSyncNoteAsync(provider, folder);
-            var step = force ? SettingsSyncStep.Send : SettingsSync.Decide(hash, _settings.SettingsSync.LastHash, note);
+            var step = force ? SettingsSyncStep.Send : SettingsSync.Decide(hash, _settings.SettingsSync.LastHash, note, kept);
             LastSyncStep = step;
             switch (step)
             {
                 case SettingsSyncStep.Send:
-                    await SendSettingsAsync(provider, folder, hash);
+                    await SendSettingsAsync(provider, folder, hash, note);
                     if (Notice?.Command == "nc_TakeSyncedSettings")
                     {
                         Notice = null;
@@ -237,13 +250,20 @@ public sealed partial class MainWindowViewModel
         return SettingsSync.ReadNote(await reader.ReadToEndAsync());
     }
 
-    /// <summary>The export (no passwords) and its note into the folder; the fingerprint kept as synced.</summary>
-    private async Task SendSettingsAsync(IFileSystemProvider provider, VfsPath folder, string hash)
+    /// <summary>
+    /// The export (no passwords) and its note into the folder; the fingerprint kept as synced. The parts kept on this
+    /// computer go with the folder's values (<paramref name="note"/>: there are settings there).
+    /// </summary>
+    private async Task SendSettingsAsync(IFileSystemProvider provider, VfsPath folder, string hash, SettingsSyncNote? note)
     {
         var temp = Path.Combine(Path.GetTempPath(), $"nc-settings-sync-{Environment.ProcessId}.zip");
         try
         {
-            await Task.Run(() => SettingsTransfer.Export(_store.Directory, temp, includePasswords: false));
+            var kept = _settings.SettingsSync.KeptHere;
+            var inFolder = kept.Count > 0 && note is not null ? await ReadFolderSettingsAsync(provider, folder) : null;
+            var outgoing = SettingsSync.Outgoing(_settings, inFolder, kept);
+            var json = ReferenceEquals(outgoing, _settings) ? null : System.Text.Json.JsonSerializer.Serialize(outgoing, SettingsStore.JsonOptions);
+            await Task.Run(() => SettingsTransfer.Export(_store.Directory, temp, includePasswords: false, settingsJson: json));
             if (await provider.GetEntryAsync(folder, CancellationToken.None) is null)
             {
                 await provider.CreateDirectoryAsync(folder, CancellationToken.None);
@@ -254,8 +274,9 @@ public sealed partial class MainWindowViewModel
                 await source.CopyToAsync(target);
             }
             // the note last: a computer reading the note finds the package it describes
-            var note = new SettingsSyncNote(SyncMachineName, DateTime.UtcNow, hash, NextCommander.Core.Tools.UpdateChecker.DisplayVersion(typeof(MainWindowViewModel).Assembly));
-            var bytes = new System.Text.UTF8Encoding(false).GetBytes(SettingsSync.WriteNote(note));
+            var written = new SettingsSyncNote(SyncMachineName, DateTime.UtcNow, SettingsSync.Hash(outgoing),
+                NextCommander.Core.Tools.UpdateChecker.DisplayVersion(typeof(MainWindowViewModel).Assembly), SettingsSync.PartHashes(outgoing));
+            var bytes = new System.Text.UTF8Encoding(false).GetBytes(SettingsSync.WriteNote(written));
             await using (var target = await provider.OpenWriteAsync(folder.Combine(SettingsSync.NoteName), overwrite: true, CancellationToken.None))
             {
                 await target.WriteAsync(bytes);
@@ -270,6 +291,44 @@ public sealed partial class MainWindowViewModel
         SaveSettings();
     }
 
+    /// <summary>The settings in the sync folder's package (null when they do not load).</summary>
+    private static async Task<AppSettings?> ReadFolderSettingsAsync(IFileSystemProvider provider, VfsPath folder)
+    {
+        var unpacked = Path.Combine(Path.GetTempPath(), $"nc-settings-sync-in-{Environment.ProcessId}");
+        try
+        {
+            await UnpackFolderSettingsAsync(provider, folder, unpacked);
+            return new SettingsStore(unpacked).TryRead();
+        }
+        finally
+        {
+            if (Directory.Exists(unpacked))
+            {
+                Directory.Delete(unpacked, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>The sync folder's package unpacked into <paramref name="unpacked"/>.</summary>
+    private static async Task UnpackFolderSettingsAsync(IFileSystemProvider provider, VfsPath folder, string unpacked)
+    {
+        var package = unpacked + ".zip";
+        try
+        {
+            await using (var source = await provider.OpenReadAsync(folder.Combine(SettingsSync.PackageName), CancellationToken.None))
+            await using (var target = File.Create(package))
+            {
+                await source.CopyToAsync(target);
+            }
+            Directory.CreateDirectory(unpacked);
+            await Task.Run(() => SettingsTransfer.Import(package, unpacked));
+        }
+        finally
+        {
+            File.Delete(package);
+        }
+    }
+
     /// <summary>
     /// The strip's Use them: the other computer's settings merged into this one's (the window, the panels and what
     /// belongs to this computer stay; a backup of the settings as they were), its own themes, icon packs and languages
@@ -282,28 +341,24 @@ public sealed partial class MainWindowViewModel
             return;
         }
         var unpacked = Path.Combine(Path.GetTempPath(), $"nc-settings-sync-{Environment.ProcessId}");
-        var package = unpacked + ".zip";
         try
         {
             var provider = _registry.Resolve(folder);
             var note = await ReadSyncNoteAsync(provider, folder) ?? _offered;
-            await using (var source = await provider.OpenReadAsync(folder.Combine(SettingsSync.PackageName), CancellationToken.None))
-            await using (var target = File.Create(package))
-            {
-                await source.CopyToAsync(target);
-            }
-            Directory.CreateDirectory(unpacked);
-            await Task.Run(() => SettingsTransfer.Import(package, unpacked));
+            await UnpackFolderSettingsAsync(provider, folder, unpacked);
             var incoming = new SettingsStore(unpacked).TryRead() ?? throw new InvalidDataException(L.T("The sync folder's settings do not load."));
             SaveSettings(complete: true);
             _store.BackupBefore("Sync");
-            var merged = SettingsSync.Merge(_settings, incoming);
-            merged.SettingsSync.LastHash = note?.Hash ?? SettingsSync.Hash(incoming);
+            var kept = _settings.SettingsSync.KeptHere;
+            var merged = SettingsSync.Merge(_settings, incoming, kept);
+            merged.SettingsSync.LastHash = note is not null ? SettingsSync.Fingerprint(note, kept) : SettingsSync.Fingerprint(incoming, kept);
             merged.SettingsSync.LastSync = DateTime.Now;
             foreach (var sub in SettingsTransfer.Folders)
             {
                 var from = Path.Combine(unpacked, sub);
-                if (!Directory.Exists(from))
+                // the own themes go with the color theme, icon packs and languages with the other settings
+                var part = sub == "themes" ? SettingsPart.ColorTheme : SettingsPart.Settings;
+                if (!Directory.Exists(from) || kept.Contains(part))
                 {
                     continue;
                 }
@@ -324,7 +379,6 @@ public sealed partial class MainWindowViewModel
         }
         finally
         {
-            File.Delete(package);
             if (Directory.Exists(unpacked))
             {
                 Directory.Delete(unpacked, recursive: true);

@@ -42,7 +42,7 @@ public sealed partial class SettingsView : UserControl
         "Display", "Display/Icons", "Display/Font", "Display/Color", "Display/Data formats", "Display/Folder tabs", "Display/View modes",
         "Display/Language",
         "Operation", "Operation/Edit and view", "Operation/Copy and delete", "Operation/Quick search", "Operation/FTP", "Operation/Proxy", "Operation/Plugins", "Operation/Thumbnails",
-        "Operation/Associations", "Operation/File index", "Operation/PC link", "Operation/Rules", "Operation/Compare", "Operation/AI", "Operation/Disk cleanup",
+        "Operation/Associations", "Operation/File index", "Operation/PC link", "Operation/Rules", "Operation/Compare", "Operation/AI", "Operation/Disk cleanup", "Operation/Sync settings",
         "Packer", "Packer/Zip", "Packer/7-Zip",
         "Refresh", "Ignore list", "History", "Log file",
         "Misc.",
@@ -55,7 +55,7 @@ public sealed partial class SettingsView : UserControl
         ["Display/Data formats"] = "MiHash", ["Display/Folder tabs"] = "MiTabs", ["Display/View modes"] = "MiColumns", ["Display/Language"] = "MiGlobe",
         ["Operation"] = "MiGear", ["Operation/Edit and view"] = "MiPencil", ["Operation/Copy and delete"] = "MiCopy", ["Operation/Quick search"] = "MiSearch",
         ["Operation/FTP"] = "MiNetwork", ["Operation/Proxy"] = "MiPlug", ["Operation/Plugins"] = "MiChip", ["Operation/Thumbnails"] = "MiFullView",
-        ["Operation/Associations"] = "MiExchange", ["Operation/File index"] = "MiDrive", ["Operation/PC link"] = "MiMonitor", ["Operation/Rules"] = "MiHammer", ["Operation/Compare"] = "MiCompare", ["Operation/AI"] = "MiStar", ["Operation/Disk cleanup"] = "MiTrash", ["Packer"] = "MiStacked", ["Packer/Zip"] = "MiCombine",
+        ["Operation/Associations"] = "MiExchange", ["Operation/File index"] = "MiDrive", ["Operation/PC link"] = "MiMonitor", ["Operation/Rules"] = "MiHammer", ["Operation/Compare"] = "MiCompare", ["Operation/AI"] = "MiStar", ["Operation/Disk cleanup"] = "MiTrash", ["Operation/Sync settings"] = "MiRefresh", ["Packer"] = "MiStacked", ["Packer/Zip"] = "MiCombine",
         ["Packer/7-Zip"] = "MiSplit", ["Refresh"] = "MiRefresh", ["Ignore list"] = "MiFilter", ["History"] = "MiHistory", ["Log file"] = "MiDoc",
         ["Misc."] = "MiHammer",
     };
@@ -918,6 +918,19 @@ public sealed partial class SettingsView : UserControl
     // ---------------------------------------------------------------- editors
 
     private static Action<AppSettings, AppSettings> CopyOf<T>(Func<AppSettings, T> get, Action<AppSettings, T> set) => (from, to) => set(to, get(from));
+
+    /// <summary>A switch of Operation/Sync settings: the part is synced (off: kept on this computer only).</summary>
+    private static SettingItem SyncPart(SettingsPart part, string label, string description) =>
+        Bool("Operation/Sync settings", "Synced with the other computers", label, description,
+            s => !s.SettingsSync.KeptHere.Contains(part),
+            (s, v) =>
+            {
+                s.SettingsSync.KeptHere.Remove(part);
+                if (!v)
+                {
+                    s.SettingsSync.KeptHere.Add(part);
+                }
+            });
 
     private static SettingItem Bool(string page, string group, string label, string? description, Func<AppSettings, bool> get, Action<AppSettings, bool> set,
         bool indent = false) =>
@@ -2573,6 +2586,14 @@ public sealed partial class SettingsView : UserControl
             Text(refresh, "File lists", "No automatic refresh in these folders", "Path masks separated by ; (e.g. C:\\Temp*;*\\node_modules*).",
                 s => s.AutoRefreshExcluded, (s, v) => s.AutoRefreshExcluded = v, "none", indent: true),
             Bool(refresh, "File lists", "Refresh the panels when the main window gets the focus", "Useful when automatic refresh is off.", s => s.RefreshOnWindowActivate, (s, v) => s.RefreshOnWindowActivate = v),
+
+            // Sync settings: the parts this computer syncs (the folder is chosen through Configuration > Sync settings)
+            SyncPart(SettingsPart.Settings, "Settings", "Layout, display, copy and other options"),
+            SyncPart(SettingsPart.Connections, "Connections", "Saved FTP, SFTP, SMB, S3… connections"),
+            SyncPart(SettingsPart.Hotlist, "Hotlist", "Directory hotlist entries"),
+            SyncPart(SettingsPart.Shortcuts, "Shortcuts", "Custom keyboard shortcuts"),
+            SyncPart(SettingsPart.ButtonBars, "Button bars", "Buttons and their order"),
+            SyncPart(SettingsPart.ColorTheme, "Color theme", "Active theme"),
 
             // Disk cleanup
             Choice("Operation/Disk cleanup", "By itself", "Clean by itself",

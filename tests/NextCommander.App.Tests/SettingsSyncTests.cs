@@ -32,7 +32,75 @@ public sealed class SettingsSyncTests : IDisposable
         }
         SettingsTransfer.Export(folder, Path.Combine(SyncFolder, SettingsSync.PackageName), includePasswords: false);
         File.WriteAllText(Path.Combine(SyncFolder, SettingsSync.NoteName),
-            SettingsSync.WriteNote(new SettingsSyncNote("OTHER-PC", DateTime.UtcNow, SettingsSync.Hash(settings), "26.12.999")));
+            SettingsSync.WriteNote(new SettingsSyncNote("OTHER-PC", DateTime.UtcNow, SettingsSync.Hash(settings), "26.12.999", SettingsSync.PartHashes(settings))));
+    }
+
+    private AppSettings SettingsInTheFolder()
+    {
+        var unpacked = Path.Combine(_fx.Root, "unpacked-" + Guid.NewGuid().ToString("N"));
+        SettingsTransfer.Import(Path.Combine(SyncFolder, SettingsSync.PackageName), unpacked);
+        return new SettingsStore(unpacked).TryRead()!;
+    }
+
+    [AvaloniaFact]
+    public async Task A_part_kept_here_is_not_taken_and_does_not_count()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        vm.SyncMachineName = "THIS-PC";
+        vm.SettingsSyncStartDelay = TimeSpan.FromHours(1);
+        Directory.CreateDirectory(SyncFolder);
+        vm.Settings.SettingsSync = new SettingsSyncOptions { Folder = SyncFolder, KeptHere = [SettingsPart.Hotlist] };
+        await vm.SyncSettingsAsync(interactive: false);
+        Assert.Equal(SettingsSyncStep.Send, vm.LastSyncStep);
+
+        vm.Settings.Hotlist.Add(new HotlistEntry { Name = "Here only", Path = "/here" });
+        await vm.SyncSettingsAsync(interactive: false);
+        Assert.Equal(SettingsSyncStep.Nothing, vm.LastSyncStep); // a kept part changed: nothing to send
+
+        OtherComputerSends(s =>
+        {
+            s.ShowHidden = !s.ShowHidden;
+            s.Hotlist = [new HotlistEntry { Name = "Work", Path = "/work" }];
+        });
+        var hidden = !vm.Settings.ShowHidden;
+        await vm.SyncSettingsAsync(interactive: false);
+        Assert.Equal(SettingsSyncStep.Take, vm.LastSyncStep);
+        vm.Restart = () => true;
+        await vm.RunNoticeAsync();
+        var taken = new SettingsStore(SettingsFolder).TryRead()!;
+        Assert.Equal(hidden, taken.ShowHidden);
+        Assert.Contains(taken.Hotlist, h => h.Name == "Here only"); // this computer's hotlist stays
+        Assert.DoesNotContain(taken.Hotlist, h => h.Name == "Work");
+        Assert.Equal(SettingsSync.Fingerprint(taken, taken.SettingsSync.KeptHere), taken.SettingsSync.LastHash);
+        vm.StopSettingsSync();
+    }
+
+    [AvaloniaFact]
+    public async Task A_part_kept_here_is_sent_as_the_folder_had_it()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        vm.SyncMachineName = "THIS-PC";
+        vm.SettingsSyncStartDelay = TimeSpan.FromHours(1);
+        Directory.CreateDirectory(SyncFolder);
+        OtherComputerSends(s => s.Hotlist = [new HotlistEntry { Name = "Work", Path = "/work" }]);
+        vm.Settings.Hotlist.Add(new HotlistEntry { Name = "Here only", Path = "/here" });
+        vm.Settings.SettingsSync = new SettingsSyncOptions { Folder = SyncFolder, KeptHere = [SettingsPart.Hotlist] };
+        vm.Settings.ShowCommandLine = !vm.Settings.ShowCommandLine;
+
+        await vm.SyncSettingsAsync(interactive: false);
+        Assert.Equal(SettingsSyncStep.Conflict, vm.LastSyncStep); // joining with other settings
+        await vm.RunNoticeAsync(second: true); // Keep mine
+        var sent = SettingsInTheFolder();
+        Assert.Equal(vm.Settings.ShowCommandLine, sent.ShowCommandLine);
+        Assert.Contains(sent.Hotlist, h => h.Name == "Work"); // the other computers keep theirs
+        Assert.DoesNotContain(sent.Hotlist, h => h.Name == "Here only");
+        var note = SettingsSync.ReadNote(File.ReadAllText(Path.Combine(SyncFolder, SettingsSync.NoteName)))!;
+        Assert.Equal(SettingsSync.Hash(sent), note.Hash);
+        Assert.Equal(SettingsSync.PartHashes(sent), note.Parts);
+
+        await vm.SyncSettingsAsync(interactive: false);
+        Assert.Equal(SettingsSyncStep.Nothing, vm.LastSyncStep);
+        vm.StopSettingsSync();
     }
 
     [AvaloniaFact]
