@@ -265,7 +265,9 @@ Esc closes it.
   otherwise. *Straighten photos taken sideways* turns a photo the camera marked as turned (EXIF orientation), so it
   looks right everywhere.
 - **Photo data:** what the picture on the stage holds: camera, lens, date taken, exposure, location, program, author,
-  copyright and description, and *All data* lists every tag by group. *Carry the photo data into the new picture* puts
+  copyright and description, and *All data* lists every tag by group. *Copy* puts it on the clipboard as text;
+  *Export…* writes it to a file, as text, a CSV table (File, Group, Name, Value) or JSON by the extension you choose;
+  *Export all…* writes the data of every picture in the list into one file. *Carry the photo data into the new picture* puts
   its EXIF and XMP data into the new picture whatever the formats (JPEG, PNG and WebP, in either direction), with the
   orientation set upright when the pixels were turned and the new pixel size; *Remove the location* (on by default)
   takes the GPS place out first.
