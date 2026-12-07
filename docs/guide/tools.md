@@ -495,7 +495,7 @@ panel is next to it, *Folder...* scans another folder (chosen in the folder tree
 
 *Tools > Disk cleanup...* finds the space caches, temporary files, logs and the trash take, on Windows, Linux and
 macOS, and frees it. It opens in place of the other panel (Maximize gives it a page of its own) and starts looking at
-once; *Scan again* (F5) looks again, Esc stops a scan, then closes it. The top line says how much can be freed and how
+once; the *Scan again* button (or F5) looks again, Esc stops a scan, then closes it. The top line says how much can be freed and how
 much space the disk has free; below it, when the last cleaning was, how much it freed, how it was started (by hand,
 by itself, while the program was closed) and how much was freed in the last 30 days. *History* lists the last 30
 cleanings.
@@ -510,9 +510,13 @@ cleanings.
 - **A switch for each.** The safe ones are on at first; the trash, the old settings folder and Mail's attachments
   (*Check first*) are off. The switches are kept for the next time. *Show the files* lists the largest items; a click
   shows one in the panel.
+- **Groups fold.** A click on a group's name folds or opens it (a folded group says how much of it is chosen). The
+  switch in its header turns all its rules on or off (in the middle while only some are on), and its last line says
+  how much of the group will be deleted.
 - **Clean** asks in the bottom line first. Caches and temp files are deleted for good (the trash would free nothing;
   the programs make them again); the user's own files (*To the trash*) go to the trash, and Ctrl+Z brings them back.
-  Files in use are left without a question. Afterwards the rules are measured again and the line says how much was
+  Files in use are left without a question. While it cleans, a bar under the line shows how far it is over
+  everything chosen ("1.2 G of 20.4 G"). Afterwards the rules are measured again and the line says how much was
   freed.
 - **The system's own space** (marked *Administrator*): **Windows**: the system's temp folder, Windows Update
   downloads, the Delivery Optimization cache, memory dumps and the system's error reports, Windows.old and the setup
