@@ -2580,6 +2580,12 @@ public sealed partial class SettingsView : UserControl
                 "Folder", null, s => s.DiskCleanup.ProjectFolders, (s, v) => s.DiskCleanup.ProjectFolders = v, ListFieldKind.Folder),
             Number("Operation/Disk cleanup", "Developer files", "Projects not changed for (days)", "A project's build output is offered only when none of its files changed for this long.",
                 1, 3650, s => s.DiskCleanup.ProjectDays, (s, v) => s.DiskCleanup.ProjectDays = (int)v),
+            Number("Operation/Disk cleanup", "Large and old files", "Installers in Downloads older than (days)", "Installers and disk images (.dmg, .exe, .msi, .deb, .iso ...) left in Downloads for this long are offered.",
+                1, 3650, s => s.DiskCleanup.OldDownloadDays, (s, v) => s.DiskCleanup.OldDownloadDays = (int)v),
+            Number("Operation/Disk cleanup", "Large and old files", "Large files from (MB)", "Files of the home folder at least this big are offered when they did not change for the days below.",
+                10, 1_000_000, s => s.DiskCleanup.LargeFileMegabytes, (s, v) => s.DiskCleanup.LargeFileMegabytes = (int)v, step: 100),
+            Number("Operation/Disk cleanup", "Large and old files", "Large files not changed for (days)", null,
+                1, 3650, s => s.DiskCleanup.LargeFileDays, (s, v) => s.DiskCleanup.LargeFileDays = (int)v),
 
             // Ignore list
             Bool(ignore, "Ignore list", "Do not show the files and folders below", "Can also be toggled with nc_SwitchIgnoreList.", s => s.IgnoreListEnabled, (s, v) => s.IgnoreListEnabled = v),

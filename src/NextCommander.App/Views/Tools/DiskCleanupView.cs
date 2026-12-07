@@ -52,6 +52,9 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
     private readonly Dictionary<string, CleanupFinding> _findings = [];
     private readonly Dictionary<string, CheckBox> _switches = [];
     private readonly HashSet<string> _open = [];
+
+    /// <summary>The items the user switched off in a list of a rule that <see cref="CleanupRule.PicksItems"/> (by path).</summary>
+    private readonly HashSet<string> _left = new(StringComparer.Ordinal);
     private readonly StackPanel _list = new() { Spacing = 12, Margin = new Thickness(14, 4, 14, 14) };
     private readonly TextBlock _headline = new() { Classes = { "nc-title", "noloc" }, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _free = new() { Classes = { "nc-meta", "noloc" }, TextWrapping = TextWrapping.Wrap };
@@ -133,6 +136,15 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
     public string StatusText => _status.Text ?? string.Empty;
 
     /// <summary>Whether a rule's switch is on.</summary>
+    /// <summary>Leaves an item of a rule that picks its items out of the cleaning (its switch in the list), or takes it again.</summary>
+    public void Leave(string path, bool left)
+    {
+        if (left ? _left.Add(path) : _left.Remove(path))
+        {
+            Update();
+        }
+    }
+
     public bool IsChosen(string ruleId) =>
         _switches.TryGetValue(ruleId, out var check) ? check.IsChecked == true : _request.Options.IsChosen(_rules.First(r => r.Id == ruleId));
 
@@ -346,6 +358,7 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
             }
             var link = new Button
             {
+                [DockPanel.DockProperty] = Dock.Left,
                 Classes = { "nc", "ghost", "sm" },
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -354,13 +367,23 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
                     Children =
                     {
                         new TextBlock { Text = SizeFormatter.Human(item.Size), Classes = { "noloc", "nc-meta" }, [DockPanel.DockProperty] = Dock.Right, Margin = new Thickness(10, 0, 0, 0) },
-                        new TextBlock { Text = item.Path, Classes = { "noloc" }, TextTrimming = TextTrimming.PathSegmentEllipsis },
+                        new TextBlock { Text = item.Label ?? item.Path, Classes = { "noloc" }, TextTrimming = TextTrimming.PathSegmentEllipsis },
                     },
                 },
             };
             ToolTip.SetTip(link, item.Path);
             link.Click += async (_, _) => await ShowAsync(item);
-            stack.Children.Add(link);
+            if (!finding.Rule.PicksItems)
+            {
+                stack.Children.Add(link);
+                continue;
+            }
+            var pick = new CheckBox { IsChecked = !_left.Contains(item.Path), IsEnabled = _cts is null, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+            pick.Classes.Add("nc-switch");
+            Avalonia.Automation.AutomationProperties.SetName(pick, item.Path);
+            pick.IsCheckedChanged += (_, _) => Leave(item.Path, pick.IsChecked != true);
+            DockPanel.SetDock(pick, Dock.Right);
+            stack.Children.Add(new DockPanel { LastChildFill = true, Children = { pick, link } });
         }
         if (finding.Items.Count > shown)
         {
@@ -381,7 +404,11 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
 
     /// <summary>The findings switched on that can be cleaned now.</summary>
     private List<CleanupFinding> Chosen() =>
-        [.. _rules.Where(r => _findings.TryGetValue(r.Id, out var f) && !f.IsEmpty && IsChosen(r.Id)).Select(r => _findings[r.Id])];
+        [.. _rules.Where(r => _findings.TryGetValue(r.Id, out var f) && !f.IsEmpty && IsChosen(r.Id)).Select(r => Picked(_findings[r.Id])).Where(f => f.Items.Count > 0)];
+
+    /// <summary>A finding without the items the user switched off.</summary>
+    private CleanupFinding Picked(CleanupFinding finding) =>
+        finding.Rule.PicksItems && finding.Items.Any(i => _left.Contains(i.Path)) ? finding with { Items = [.. finding.Items.Where(i => !_left.Contains(i.Path))] } : finding;
 
     private void Update()
     {
@@ -519,7 +546,7 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
             {
                 _findings[finding.Rule.Id] = finding;
             }
-            Freed = Math.Max(0, total - again.Sum(f => f.Size));
+            Freed = Math.Max(0, total - again.Sum(f => Picked(f).Size)); // what was left out is still there
             if (problems == 0 && again.Any(f => f.Size > 0 && f.Rule.Scope == CleanupScope.User))
             {
                 notes.Add(L.T("Files in use were left."));

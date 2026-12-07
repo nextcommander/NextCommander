@@ -61,6 +61,7 @@ public sealed class DiskCleanupLookTests : IDisposable
         Write("home/Projects/site/package.json", 10);
         Write("home/Projects/site/node_modules/lib/index.js", 450_000);
         Write("home/.npm/_cacache/content-v2/a", 60_000);
+        Write("home/Downloads/Setup.dmg", 30_000);
         Write("system/Library/Caches/com.apple.iconservices/store", 300_000);
         Write("system/private/var/log/system.log.0.gz", 12_000);
         Write("home/Library/Developer/Xcode/iOS DeviceSupport/16.0 (20A362)/Symbols/x", 900_000);

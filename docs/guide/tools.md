@@ -530,6 +530,11 @@ much space the disk has free.
   unavailable simulators, and Docker's unused data (stopped containers, images no container uses, the build cache;
   volumes stay). The projects are looked for in the usual folders of the home folder (Projects, Developer, src,
   source/repos ...); *Configuration > Options > Operation > Disk cleanup* sets other folders and the number of days.
+- **Large and old files**: installers and disk images left in Downloads for 30 days, files of the home folder of
+  500 MB or more not changed for 180 days (hidden folders, ~/Library / AppData, apps, photo libraries, virtual machines
+  and files only in the cloud are left out), and iPhone / iPad backups, named by their device and date. They go to the
+  trash and are off at first; in their list each file has its own switch, so only the ones picked go. The days and
+  the size are set on the same settings page.
 - Nothing outside the folders of a rule is deleted, nor the home folder, Documents, Pictures and the like, nor a
   drive's root; links are not followed.
 

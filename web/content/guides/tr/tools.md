@@ -530,6 +530,11 @@ boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler.
   kapsayıcılar, hiçbir kapsayıcının kullanmadığı imajlar, derleme önbelleği; birimler kalır). Projeler ev klasörünün
   alışılmış klasörlerinde aranır (Projects, Developer, src, source/repos ...); *Yapılandırma > Seçenekler > İşlem > Disk
   temizliği* başka klasörler ve gün sayısını belirler.
+- **Büyük ve eski dosyalar**: İndirilenler'de 30 gündür duran kurulum dosyaları ve disk görüntüleri, ev klasöründe 180
+  gündür değişmemiş 500 MB ve üzeri dosyalar (gizli klasörler, ~/Library / AppData, uygulamalar, fotoğraf arşivleri,
+  sanal makineler ve yalnızca bulutta olan dosyalar dışarıda kalır) ve aygıtının adı ve tarihiyle gösterilen iPhone /
+  iPad yedekleri. Bunlar çöpe gider ve baştan kapalıdır; listelerinde her dosyanın kendi anahtarı vardır, yalnızca
+  seçilenler gider. Gün sayıları ve boyut aynı ayar sayfasında belirlenir.
 - Bir kuralın klasörleri dışındaki hiçbir şey silinmez; ev klasörü, Belgeler, Resimler gibi klasörler ve bir sürücünün
   kökü de silinmez; bağlantılar izlenmez.
 

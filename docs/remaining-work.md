@@ -226,8 +226,12 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
   - [ ] Not done: Go's module cache (read-only files: `go clean -modcache`), Python virtual environments, CocoaPods,
     `__pycache__` folders, Android SDK / emulator images, JetBrains caches.
   - [ ] To be tried by the user: Docker and the simulators with the real programs (only fakes so far).
-- [ ] Step 4: large and old files: installers in Downloads older than a number of days, large files not changed for a
-  long time (the file index first), iOS backups; to the trash, off at first.
+- [x] Step 4: large and old files: installers in Downloads older than a number of days, large files of the home folder
+  not changed for a long time, iPhone / iPad backups (named by their Info.plist); to the trash, off at first, each item
+  with its own switch (Operation/Disk cleanup: the days and the size).
+  - [ ] Not done: the large files are found by walking the home folder (300,000 folders at most), not through the
+    program's file index; a finding cannot be handed to Duplicate files; the item switches are not kept between runs
+    and only the 30 largest items of a list have one.
 - [ ] To be tried by the user: the cleanup on Windows and Linux (only macOS and tests so far).
 
 ## Compare and merge (user's request, 25 November 2026)

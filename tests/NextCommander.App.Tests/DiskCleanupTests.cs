@@ -167,6 +167,37 @@ public sealed class DiskCleanupTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Items_switched_off_in_the_list_stay()
+    {
+        var keep = Write("Movies/keep.mov", 3000);
+        var drop = Write("Movies/drop.mov", 2000);
+        var rule = new PathRule("large", CleanupCategory.LargeFiles, "Large old files", "x")
+        {
+            Roots = [Path.Combine(Home, "Movies")],
+            Delete = CleanupDelete.Trash,
+            PicksItems = true,
+        };
+        var options = new CleanupOptions { Choices = { ["large"] = true } };
+        var view = new DiskCleanupView(new DiskCleanupRequest(new ProviderRegistry([new LocalFileSystemProvider()]), Environment(), options, _ => Task.CompletedTask)
+        {
+            Rules = [rule],
+            Trash = new FolderTrash(Path.Combine(_fx.Root, "trash")),
+        })
+        { Confirm = false };
+        var host = _fx.Track(new Window { Content = view, Width = 900, Height = 700 });
+        host.Closed += (_, _) => view.Release();
+        host.Show();
+        await WaitUntilAsync(() => view.Findings.Count == 1 && !view.Busy);
+
+        view.Leave(keep, true);
+        await view.CleanAsync();
+        Assert.True(File.Exists(keep));
+        Assert.False(File.Exists(drop));
+        Assert.True(File.Exists(Path.Combine(_fx.Root, "trash", "drop.mov")));
+        Assert.Equal(2000, view.Freed); // what was left is not counted as freed
+    }
+
+    [AvaloniaFact]
     public async Task The_systems_rules_go_to_the_elevated_helper_by_their_ids()
     {
         var cache = Write(".cache/app/blob.bin", 3000);

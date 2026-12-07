@@ -26,6 +26,9 @@ public partial class MainWindowViewModel
         {
             ProjectFolders = options.ProjectFolders.Count > 0 ? [.. options.ProjectFolders] : environment.ProjectFolders,
             ProjectAge = TimeSpan.FromDays(Math.Max(1, options.ProjectDays)),
+            DownloadAge = TimeSpan.FromDays(Math.Max(1, options.OldDownloadDays)),
+            LargeFileSize = Math.Max(1, options.LargeFileMegabytes) * 1024L * 1024,
+            LargeFileAge = TimeSpan.FromDays(Math.Max(1, options.LargeFileDays)),
         };
         ShowPanelTool(new Views.Tools.DiskCleanupRequest(_registry, environment, _settings.DiskCleanup.Clone(), GoToFileAsync)
         {
