@@ -5217,6 +5217,7 @@
   "PictureToolWindow.Before": "Antes",
   "PictureToolWindow.BestQuality": "Mejor calidad",
   "PictureToolWindow.CarryThePhotoData": "Pasar los datos de la foto a la nueva imagen",
+  "PictureToolWindow.ChangeInTheNewPictures": "Cambiar en las nuevas imágenes",
   "PictureToolWindow.ClockwiseANegativeAngle": "En el sentido de las agujas del reloj; un ángulo negativo gira a la izquierda.",
   "PictureToolWindow.CopyThePhotoData": "Copiar los datos de esta foto como texto",
   "PictureToolWindow.Copyright": "Derechos de autor",
@@ -5224,6 +5225,7 @@
   "PictureToolWindow.CutOffTheEmptyCorners": "Recortar las esquinas vacías",
   "PictureToolWindow.DateTakenCameraSettings": "Fecha de captura, cámara, ajustes, autor (EXIF y XMP); se conservan en JPEG, PNG y WebP.",
   "PictureToolWindow.Description": "Descripción",
+  "PictureToolWindow.EmptyFieldsKeepEach": "Los campos vacíos conservan los valores de cada imagen; el autor y los derechos se recuerdan para la próxima vez.",
   "PictureToolWindow.EnlargeSmallPictures": "Agrandar las imágenes pequeñas",
   "PictureToolWindow.EnlargingCanMakeAPicture": "Agrandar puede hacer que la imagen se vea borrosa.",
   "PictureToolWindow.EnterAnAngleFrom": "Introduzca un ángulo entre -360° y 360°.",
@@ -5236,6 +5238,7 @@
   "PictureToolWindow.FilesAreAlreadyThere": "{0} archivos ya existen",
   "PictureToolWindow.FitInABox": "Ajustar a un cuadro",
   "PictureToolWindow.HoldsALocation": "Tiene ubicación",
+  "PictureToolWindow.HoursOrHoursMinutes": "Horas, u horas:minutos, como +2 o -1:30: para una cámara con el reloj mal puesto.",
   "PictureToolWindow.InPlaceOfTheOriginals": "En lugar de los originales",
   "PictureToolWindow.ItsSizeDoesNotChange": "Su tamaño no cambia",
   "PictureToolWindow.JsonJson": "JSON (*.json)",
@@ -5281,6 +5284,7 @@
   "PictureToolWindow.Same": "igual",
   "PictureToolWindow.SaveOnePicture": "Guardar 1 imagen",
   "PictureToolWindow.SavePictures": "Guardar {0} imágenes",
+  "PictureToolWindow.ShiftTheDateTaken": "Desplazar la fecha de captura",
   "PictureToolWindow.ShortestSide": "Lado más corto",
   "PictureToolWindow.Smaller": "{0} % más pequeño",
   "PictureToolWindow.SmallerFile": "Archivo más pequeño",
@@ -5297,7 +5301,10 @@
   "PictureToolWindow.TheNewPicturesAreSaved": "Las nuevas imágenes se guardan con los mismos nombres.",
   "PictureToolWindow.TheOriginalsGoToThe": "Los originales van a la Papelera",
   "PictureToolWindow.ThePhotoDataCouldNot": "No se pudieron escribir los datos de la foto: {0}",
+  "PictureToolWindow.ThePhotoDataWillBe": "Los datos de la foto se cambiarán",
   "PictureToolWindow.ThisPictureHoldsNo": "Esta imagen no contiene datos de foto.",
   "PictureToolWindow.ToTheOtherPanel": "Al otro panel",
-  "PictureToolWindow.Working": "Procesando"
+  "PictureToolWindow.Unchanged": "Sin cambios",
+  "PictureToolWindow.Working": "Procesando",
+  "PictureToolWindow.WriteAShiftSuchAs": "Escriba un desplazamiento como +2, -1:30 o +1d 0:00 (diez años como máximo)."
 }

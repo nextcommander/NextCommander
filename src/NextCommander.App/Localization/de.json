@@ -5217,6 +5217,7 @@
   "PictureToolWindow.Before": "Vorher",
   "PictureToolWindow.BestQuality": "Beste Qualität",
   "PictureToolWindow.CarryThePhotoData": "Fotodaten in das neue Bild übernehmen",
+  "PictureToolWindow.ChangeInTheNewPictures": "In den neuen Bildern ändern",
   "PictureToolWindow.ClockwiseANegativeAngle": "Im Uhrzeigersinn; ein negativer Winkel dreht nach links.",
   "PictureToolWindow.CopyThePhotoData": "Die Fotodaten dieses Bildes als Text kopieren",
   "PictureToolWindow.Copyright": "Urheberrecht",
@@ -5224,6 +5225,7 @@
   "PictureToolWindow.CutOffTheEmptyCorners": "Leere Ecken abschneiden",
   "PictureToolWindow.DateTakenCameraSettings": "Aufnahmedatum, Kamera, Einstellungen, Autor (EXIF und XMP); in JPEG, PNG und WebP erhalten.",
   "PictureToolWindow.Description": "Beschreibung",
+  "PictureToolWindow.EmptyFieldsKeepEach": "Leere Felder behalten die Werte jedes Bildes; Autor und Urheberrecht werden für das nächste Mal gemerkt.",
   "PictureToolWindow.EnlargeSmallPictures": "Kleine Bilder vergrößern",
   "PictureToolWindow.EnlargingCanMakeAPicture": "Vergrößern kann ein Bild unscharf machen.",
   "PictureToolWindow.EnterAnAngleFrom": "Geben Sie einen Winkel von -360° bis 360° ein.",
@@ -5236,6 +5238,7 @@
   "PictureToolWindow.FilesAreAlreadyThere": "{0} Dateien sind schon vorhanden",
   "PictureToolWindow.FitInABox": "In ein Feld einpassen",
   "PictureToolWindow.HoldsALocation": "Enthält einen Ort",
+  "PictureToolWindow.HoursOrHoursMinutes": "Stunden oder Stunden:Minuten, etwa +2 oder -1:30: für eine Kamera mit falsch gestellter Uhr.",
   "PictureToolWindow.InPlaceOfTheOriginals": "Anstelle der Originale",
   "PictureToolWindow.ItsSizeDoesNotChange": "Ihre Größe ändert sich nicht",
   "PictureToolWindow.JsonJson": "JSON (*.json)",
@@ -5281,6 +5284,7 @@
   "PictureToolWindow.Same": "gleich",
   "PictureToolWindow.SaveOnePicture": "1 Bild speichern",
   "PictureToolWindow.SavePictures": "{0} Bilder speichern",
+  "PictureToolWindow.ShiftTheDateTaken": "Aufnahmedatum verschieben",
   "PictureToolWindow.ShortestSide": "Kürzeste Seite",
   "PictureToolWindow.Smaller": "{0} % kleiner",
   "PictureToolWindow.SmallerFile": "Kleinere Datei",
@@ -5297,7 +5301,10 @@
   "PictureToolWindow.TheNewPicturesAreSaved": "Die neuen Bilder werden unter denselben Namen gespeichert.",
   "PictureToolWindow.TheOriginalsGoToThe": "Die Originale kommen in den Papierkorb",
   "PictureToolWindow.ThePhotoDataCouldNot": "Die Fotodaten konnten nicht geschrieben werden: {0}",
+  "PictureToolWindow.ThePhotoDataWillBe": "Die Fotodaten werden geändert",
   "PictureToolWindow.ThisPictureHoldsNo": "Dieses Bild enthält keine Fotodaten.",
   "PictureToolWindow.ToTheOtherPanel": "In das andere Fenster",
-  "PictureToolWindow.Working": "In Arbeit"
+  "PictureToolWindow.Unchanged": "Unverändert",
+  "PictureToolWindow.Working": "In Arbeit",
+  "PictureToolWindow.WriteAShiftSuchAs": "Geben Sie eine Verschiebung wie +2, -1:30 oder +1d 0:00 ein (höchstens zehn Jahre)."
 }

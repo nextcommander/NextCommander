@@ -126,6 +126,93 @@ public sealed class PictureOptions
     /// <summary>The GPS place is taken out of the kept EXIF data (on by default: before sharing).</summary>
     public bool RemoveLocation { get; set; } = true;
 
+    /// <summary>The author written into the new pictures' EXIF data (empty: the picture's own stays; user's request, 7 December 2026).</summary>
+    public string Author { get; set; } = string.Empty;
+
+    /// <summary>The copyright written into the new pictures' EXIF data (empty: the picture's own stays).</summary>
+    public string Copyright { get; set; } = string.Empty;
+
+    /// <summary>The description written into the new pictures (empty: the picture's own stays); not kept for the next time.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Description { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Minutes added to the date taken (and the dates digitized and changed) of the new pictures, for a camera whose clock
+    /// was wrong; <see cref="InvalidShift"/> when what was typed is not a shift. Not kept for the next time.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int DateShiftMinutes { get; set; }
+
+    public const int InvalidShift = int.MinValue;
+
+    /// <summary>The largest shift: ten years.</summary>
+    public const int MaxShiftMinutes = 10 * 366 * 24 * 60;
+
+    /// <summary>The photo data is changed in the new pictures.</summary>
+    public bool ChangesData => Author.Trim().Length > 0 || Copyright.Trim().Length > 0 || Description.Trim().Length > 0
+        || DateShiftMinutes is not 0 and not InvalidShift;
+
+    /// <summary>
+    /// A shift typed as hours ("+2", "-3"), hours and minutes ("1:30", "-0:45") or days, hours and minutes ("1d 2:00");
+    /// empty: 0. Null when it cannot be read or is beyond <see cref="MaxShiftMinutes"/>.
+    /// </summary>
+    public static int? ParseShift(string? text)
+    {
+        var t = (text ?? string.Empty).Trim().Replace(" ", string.Empty, StringComparison.Ordinal);
+        if (t.Length == 0)
+        {
+            return 0;
+        }
+        var sign = 1;
+        if (t[0] is '+' or '-' or '\u2212')
+        {
+            sign = t[0] == '+' ? 1 : -1;
+            t = t[1..];
+        }
+        long days = 0;
+        var d = t.IndexOfAny(['d', 'D', 'g', 'G']);
+        if (d >= 0)
+        {
+            if (!long.TryParse(t[..d], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out days))
+            {
+                return null;
+            }
+            t = t[(d + 1)..];
+        }
+        long hours = 0;
+        long minutes = 0;
+        if (t.Length > 0)
+        {
+            var parts = t.Split(':');
+            if (parts.Length > 2 || !long.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out hours))
+            {
+                return null;
+            }
+            if (parts.Length == 2 && (!long.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out minutes) || minutes > 59))
+            {
+                return null;
+            }
+        }
+        var total = (((days * 24) + hours) * 60) + minutes;
+        return total > MaxShiftMinutes ? null : (int)(sign * total);
+    }
+
+    /// <summary>A shift as it is typed: "+1:30", "-2", "+1d 0:00".</summary>
+    public static string ShiftText(int minutes)
+    {
+        if (minutes is 0 or InvalidShift)
+        {
+            return string.Empty;
+        }
+        var sign = minutes < 0 ? "-" : "+";
+        var total = Math.Abs((long)minutes);
+        var days = total / (24 * 60);
+        var hours = total / 60 % 24;
+        var rest = total % 60;
+        var time = rest == 0 ? hours.ToString(System.Globalization.CultureInfo.InvariantCulture) : $"{hours}:{rest:00}";
+        return days > 0 ? $"{sign}{days}d {(rest == 0 ? hours + ":00" : time)}" : sign + time;
+    }
+
     public PictureOutput Output { get; set; }
 
     /// <summary>What <see cref="PictureOutput.SameFolder"/> puts after the name.</summary>
@@ -356,9 +443,12 @@ public sealed class PictureOptions
                     when Pixels is < MinPixels or > MaxPixelsValue => "Enter a value from 16 to 20,000 pixels.",
                 _ => null,
             };
-            return sizeProblem ?? AngleProblem ?? SuffixProblem;
+            return sizeProblem ?? AngleProblem ?? ShiftProblem ?? SuffixProblem;
         }
     }
+
+    /// <summary>What is wrong with the typed date shift (null: nothing).</summary>
+    public string? ShiftProblem => DateShiftMinutes == InvalidShift ? "Write a shift such as +2, -1:30 or +1d 0:00 (at most ten years)." : null;
 
     /// <summary>What is wrong with the typed angle (null: nothing, or no typed angle).</summary>
     public string? AngleProblem => Rotation != PictureRotation.Custom ? null

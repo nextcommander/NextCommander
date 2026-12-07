@@ -270,6 +270,11 @@ geri koy* onu yeniden diğer panelin yerine getirir. Dar ve uzun bir panelde aya
   ve XMP verilerini biçim ne olursa olsun yeni resme koyar (JPEG, PNG ve WebP, her yönde); pikseller döndürüldüyse yön
   düz olarak, piksel boyutu yenisi olarak yazılır. *Konum bilgisini sil* (varsayılan olarak açık) önce GPS konumunu
   çıkarır.
+  *Yeni görsellerde değiştir*, her yeni görsele bir **yazar**, **telif hakkı** ve **açıklama** yazar (boş alanlar her
+  görselin kendi değerini korur; yazar ve telif hakkı bir dahaki sefere hatırlanır); **Çekim tarihini kaydır** çekim,
+  sayısallaştırma ve değişiklik tarihlerini saat ya da saat:dakika kadar kaydırır (`+2`, `-1:30`, `+1d 0:00`), saati
+  yanlış ayarlı bir fotoğraf makinesi için. Verilerin geri kalanı olduğu gibi kalır; *Fotoğraf verilerini yeni görsele
+  aktar* kapalıyken yeni görsellere yalnızca bunlar yazılır.
 - **Kaydedilecek yer:** diğer panelin klasörü, asıl dosyanın yanına bir ekle (`photo_edited.webp`) ya da asılların
   yerine (asıllar geri dönüşüm kutusuna gider). Diğer panelde adlar doluysa pencere kaç tane olduğunu söyler ve yeni
   ad verme (`… (2)`), üzerine yazma ya da atlama seçeneği sunar.

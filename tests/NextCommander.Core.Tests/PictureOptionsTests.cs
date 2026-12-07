@@ -65,6 +65,35 @@ public sealed class PictureOptionsTests
     }
 
     [Fact]
+    public void Date_shifts_are_read_as_hours_minutes_and_days()
+    {
+        Assert.Equal(0, PictureOptions.ParseShift(""));
+        Assert.Equal(120, PictureOptions.ParseShift("+2"));
+        Assert.Equal(120, PictureOptions.ParseShift("2"));
+        Assert.Equal(-90, PictureOptions.ParseShift("-1:30"));
+        Assert.Equal(-45, PictureOptions.ParseShift("−0:45")); // the minus sign of some keyboards
+        Assert.Equal((24 * 60) + 120, PictureOptions.ParseShift("+1d 2:00"));
+        Assert.Null(PictureOptions.ParseShift("1:75"));
+        Assert.Null(PictureOptions.ParseShift("abc"));
+        Assert.Null(PictureOptions.ParseShift("+99999"));
+        foreach (var minutes in new[] { 120, -90, 1500, -45 })
+        {
+            Assert.Equal(minutes, PictureOptions.ParseShift(PictureOptions.ShiftText(minutes)));
+        }
+
+        var o = new PictureOptions();
+        Assert.False(o.ChangesData);
+        o.Author = "  ";
+        Assert.False(o.ChangesData);
+        o.DateShiftMinutes = PictureOptions.InvalidShift;
+        Assert.False(o.ChangesData);
+        Assert.NotNull(o.Problem);
+        o.DateShiftMinutes = 60;
+        Assert.True(o.ChangesData);
+        Assert.Null(o.Problem);
+    }
+
+    [Fact]
     public void Presets_set_the_longest_side_and_others_are_custom()
     {
         var o = new PictureOptions();
