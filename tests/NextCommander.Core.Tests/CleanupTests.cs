@@ -605,4 +605,62 @@ public sealed class CleanupTests : IDisposable
         Assert.Equal([Path.Combine(root, "a", "big.bin")], found);
         Assert.Null(index.LargeFiles(Path.Combine(_root, "elsewhere"), 1000, DateTime.UtcNow, (_, _) => false));
     }
+
+    [Fact]
+    public async Task Older_ide_caches_unused_android_images_pods_and_pycache()
+    {
+        var env = Environment(CleanupOs.MacOS) with { ProjectAge = TimeSpan.FromDays(3) };
+        Write("home/Library/Caches/JetBrains/Rider2024.3/caches/a", 100);
+        Write("home/Library/Caches/JetBrains/Rider2025.1/caches/b", 50);
+        Write("home/Library/Caches/JetBrains/IntelliJIdea2025.1/c", 30);
+        Write("home/Library/Caches/JetBrains/Toolbox/d", 10);
+        Write("home/Library/Android/sdk/system-images/android-33/google_apis/arm64-v8a/system.img", 400);
+        Write("home/Library/Android/sdk/system-images/android-34/google_apis/arm64-v8a/system.img", 500);
+        Write("home/.android/avd/Pixel_8.avd/config.ini", 0, text: "hw.cpu.arch=arm64\nimage.sysdir.1=system-images/android-34/google_apis/arm64-v8a/\n");
+        Write("home/.android/cache/x", 20);
+        Write("home/Library/Caches/CocoaPods/Pods/Release/y", 70);
+        Write("home/Projects/ios/Podfile", 10);
+        Write("home/Projects/ios/Pods/Alamofire/z.swift", 80);
+        Write("home/Projects/py/pyproject.toml", 10);
+        Write("home/Projects/py/pkg/mod.py", 10);
+        Write("home/Projects/py/pkg/__pycache__/mod.cpython-312.pyc", 15);
+
+        var rules = CleanupCatalog.For(env);
+        async Task<CleanupFinding> Measure(string id) => await rules.Single(r => r.Id == id).MeasureAsync(env, CancellationToken.None);
+        var ides = await Measure("dev.jetbrains");
+        Assert.Equal(["Rider2024.3"], ides.Items.Select(i => Path.GetFileName(i.Path)));
+        Assert.Equal(0, (await Measure("mac.caches")).Size); // the developer rules have their caches
+        var images = await Measure("dev.androidimages");
+        Assert.Equal([Path.Combine(Home, "Library", "Android", "sdk", "system-images", "android-33", "google_apis", "arm64-v8a")], images.Items.Select(i => i.Path));
+        Assert.Equal(20, (await Measure("dev.androidcache")).Size);
+        Assert.Equal(70, (await Measure("dev.cocoapods")).Size);
+        var projects = await Measure("dev.projects");
+        Assert.Equal(["Pods", "__pycache__"], projects.Items.Select(i => Path.GetFileName(i.Path)).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Old_kernels_of_apt_keep_the_running_and_the_newest()
+    {
+        // dpkg-query's lines: package, size in KB, status, separated by tabs (a raw literal keeps "\t" as two characters)
+        var dpkg = """
+            linux-image-6.8.0-31-generic|14000|ii
+            linux-modules-6.8.0-31-generic|90000|ii
+            linux-headers-6.8.0-31|80000|ii
+            linux-headers-6.8.0-31-generic|20000|ii
+            linux-image-6.8.0-40-generic|14000|ii
+            linux-modules-6.8.0-40-generic|90000|ii
+            linux-image-6.8.0-45-generic|14000|ii
+            linux-modules-6.8.0-45-generic|90000|ii
+            linux-image-6.8.0-9-generic|14000|ii
+            linux-image-6.8.0-20-generic|14000|rc
+            linux-image-generic|10|ii
+            """.Replace('|', '\t');
+        // 6.8.0-40 runs, 6.8.0-45 is the newest; 6.8.0-9 is autoremove's
+        var old = CleanupCatalog.OldAptKernels(dpkg, "6.8.0-40-generic", ["linux-image-6.8.0-9-generic"]);
+        Assert.Equal(["linux-image-6.8.0-31-generic", "linux-modules-6.8.0-31-generic", "linux-headers-6.8.0-31", "linux-headers-6.8.0-31-generic"], old.Select(o => o.Package));
+        Assert.Equal((14000L + 90000 + 80000 + 20000) * 1024, old.Sum(o => o.Size));
+        Assert.Empty(CleanupCatalog.OldAptKernels(dpkg, "5.15.0-1-generic", [])); // the running kernel not among them
+        Assert.Equal("6.8.0-45-generic", CleanupCatalog.KernelVersion("linux-image-unsigned-6.8.0-45-generic"));
+        Assert.Null(CleanupCatalog.KernelVersion("linux-headers-generic"));
+    }
 }

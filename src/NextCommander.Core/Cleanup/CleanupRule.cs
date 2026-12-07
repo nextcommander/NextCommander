@@ -129,6 +129,9 @@ public sealed class PathRule(string id, CleanupCategory category, string name, s
     /// <summary>Which entries of a root are taken (by name); null: all.</summary>
     public Func<string, bool>? Include { get; init; }
 
+    /// <summary>Entries kept by their full path (an emulator image a device uses, the newest version of an IDE).</summary>
+    public Func<string, bool>? Keep { get; init; }
+
     /// <summary>Entries of a root left out by name (another rule's).</summary>
     public IReadOnlyList<string> Exclude { get; init; } = [];
 
@@ -201,6 +204,7 @@ public sealed class PathRule(string id, CleanupCategory category, string name, s
                 if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)
                     || Exclude.Contains(entry.Name, StringComparer.OrdinalIgnoreCase)
                     || (Include is not null && !Include(entry.Name))
+                    || (Keep is not null && Keep(entry.FullName))
                     || !CleanupSafety.IsSafe(entry.FullName, root, environment))
                 {
                     continue;

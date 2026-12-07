@@ -220,14 +220,16 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
   - [x] Unused Flatpak runtimes (the user's and the system's installation; size not known: flatpak tells it only by
     asking) and pacman's older versions like `paccache -rk2` (the files listed and deleted by the program itself, with
     their .sig), 7 December 2026.
-  - [ ] Not done: old kernels on apt systems beyond what autoremove lists.
+  - [x] Old kernels on apt systems beyond what autoremove lists (`linux.aptkernels`: `dpkg-query`, the running and the
+    newest kept with their modules and headers, `apt-get purge`), 7 December 2026.
 - [x] Step 3: developer files: node_modules / .next / bin + obj / target / build + .gradle of projects not changed for
   a while (Operation/Disk cleanup: project folders, days), the package caches of NuGet, npm, pnpm, Yarn, pip, Go,
   Homebrew, Gradle, Cargo, Xcode DerivedData and Archives, simulator caches, unavailable simulators, Docker
   (`docker system df` / `system prune --all`).
   - [x] Go's module cache (`go env GOMODCACHE`, removed by `go clean -modcache`) and Python virtual environments
     (.venv / venv with a pyvenv.cfg beside a pyproject.toml, requirements.txt ...), 7 December 2026.
-  - [ ] Not done: CocoaPods, `__pycache__` folders, Android SDK / emulator images, JetBrains caches.
+  - [x] CocoaPods (its cache, Pods of old projects), `__pycache__` folders, Android build caches and the system images
+    no virtual device uses (the AVDs' config.ini), the caches of older JetBrains IDE versions, 7 December 2026.
   - [ ] To be tried by the user: Docker and the simulators with the real programs (only fakes so far).
 - [x] Step 4: large and old files: installers in Downloads older than a number of days, large files of the home folder
   not changed for a long time, iPhone / iPad backups (named by their Info.plist); to the trash, off at first, each item

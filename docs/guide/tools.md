@@ -517,7 +517,8 @@ much space the disk has free.
   folders of an upgrade, the component store (DISM; its size is not known beforehand) and **old drivers** (the older
   versions of a driver package in the driver store; the newest stays and a driver in use is never removed);
   **Linux**: the package caches (apt, dnf; pacman's older versions, the two newest of each package stay), packages no
-  longer needed (`apt-get autoremove`) and old kernels, Flatpak runtimes no app uses (the system's and your own; their
+  longer needed (`apt-get autoremove`) and old kernels (also those installed by hand, with their modules and headers;
+  the running one and the newest stay), Flatpak runtimes no app uses (the system's and your own; their
   size is known only after), the archived journal older than two weeks, disabled snap revisions, /var/crash, rotated
   logs and /var/tmp files older than 30 days; **macOS**: /Library/Caches, rotated system logs, downloaded updates and Time Machine's local
   snapshots. *Show the list* names the packages, drivers or snapshots a program would remove. Cleaning asks for the
@@ -526,9 +527,11 @@ much space the disk has free.
   device; the two newest of each are kept.
 - **Developer files**: the **build output of old projects** (node_modules or .next beside a package.json, bin / obj
   beside a .csproj, target beside a Cargo.toml or pom.xml, build / .gradle of Gradle and Flutter projects, a Python
-  virtual environment (.venv / venv) beside a pyproject.toml or requirements.txt; only of projects none of whose files
-  changed for 30 days; the project itself stays), the caches of NuGet, npm, pnpm, Yarn, pip, Go (its builds and its
-  modules), Homebrew, Gradle and Cargo, Xcode's build data (DerivedData), archives (to the trash), simulator caches and
+  virtual environment (.venv / venv) beside a pyproject.toml or requirements.txt, Pods beside a Podfile, __pycache__
+  beside Python files; only of projects none of whose files changed for 30 days; the project itself stays), the caches
+  of NuGet, npm, pnpm, Yarn, pip, Go (its builds and its modules), Homebrew, Gradle, Cargo and CocoaPods, the caches of
+  JetBrains IDE versions a newer one replaced, Android's build caches and the emulator system images no virtual device
+  uses, Xcode's build data (DerivedData), archives (to the trash), simulator caches and
   unavailable simulators, and Docker's unused data (stopped containers, images no container uses, the build cache;
   volumes stay). The projects are looked for in the usual folders of the home folder (Projects, Developer, src,
   source/repos ...); *Configuration > Options > Operation > Disk cleanup* sets other folders and the number of days.
