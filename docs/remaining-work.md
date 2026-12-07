@@ -666,10 +666,13 @@ Media and documents
   HEIC and camera RAW since 7 December 2026 (below), through a program of the system.
 - [x] The picture tool after the user's template (6 December 2026): preview before / after, the strip, size presets and
   modes, quality slider, removing the location, EXIF in WebP too, taken names as chosen, the estimate, the run in the
-  window. Not done from the template: AVIF as an output (SkiaSharp 3.119 cannot write it).
+  window. AVIF as an output since 7 December 2026 (below).
 - [x] HEIC / HEIF / AVIF read by the picture tool through the system's converter (sips, heif-dec, ImageMagick) and
   kept as JPEG; the photo data written into the selected JPEG / PNG / WebP originals without encoding them again
   (*Write into the originals…*, Undo). 7 December 2026.
+- [x] AVIF as an output of the picture tool (7 December 2026): SkiaSharp 3.119 cannot write it, so the picture is made
+  as a PNG with its photo data and handed to sips (macOS), avifenc or ImageMagick (`SystemPictureConverter.ToAvifAsync`);
+  the choice is shown only where one of them is installed.
 - [x] Camera RAW read by the picture tool the same way (sips on macOS, ImageMagick / darktable-cli elsewhere), kept
   as JPEG. 7 December 2026.
 - [ ] To be tried by the user: real RAW files (no camera RAW on this Mac; a hand-made DNG is refused by Apple's

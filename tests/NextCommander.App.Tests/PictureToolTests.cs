@@ -465,6 +465,53 @@ public sealed class PictureToolTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Avif_is_written_through_the_systems_program_with_the_photo_data()
+    {
+        var options = new PictureOptions { Resize = PictureResize.None, Format = PictureFormat.Avif, Quality = 60, Author = "Ayşe", RemoveLocation = false };
+        Assert.Equal("photo.avif", options.TargetName("photo.jpg"));
+        Assert.True(options.IsLossy("jpg"));
+        var photo = PhotoMapTests.PhotoAt(41.0256, 28.9741);
+        try
+        {
+            // the writer gets a PNG holding the photo data and the quality
+            byte[]? given = null;
+            var quality = 0;
+            SystemPictureConverter.AvifOverride = async (input, output, q, ct) =>
+            {
+                given = await File.ReadAllBytesAsync(input, ct);
+                quality = q;
+                await File.WriteAllBytesAsync(output, [1, 2, 3], ct);
+            };
+            Assert.True(SystemPictureConverter.CanWriteAvif);
+            var result = await PictureProcessor.ProcessAsync(photo, "jpg", options, CancellationToken.None);
+            Assert.Equal(PictureFormat.Avif, result.Format);
+            Assert.Equal([1, 2, 3], result.Data);
+            Assert.Equal(60, quality);
+            Assert.True(PngMetadata.IsPng(given!));
+            using var stream = new MemoryStream(given!);
+            Assert.Equal("Ayşe", NextCommander.Columns.PhotoDetails.Read(stream).Summary.FirstOrDefault(f => f.Label == "Author")?.Value);
+        }
+        finally
+        {
+            SystemPictureConverter.AvifOverride = null;
+        }
+
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+        // macOS's own sips: a real AVIF that keeps the place and the author, smaller at a lower quality
+        var avif = await PictureProcessor.ProcessAsync(photo, "jpg", options, CancellationToken.None);
+        Assert.Equal("ftypavif", System.Text.Encoding.ASCII.GetString(avif.Data, 4, 8));
+        using (var stream = new MemoryStream(avif.Data))
+        {
+            var details = NextCommander.Columns.PhotoDetails.Read(stream);
+            Assert.StartsWith("41.02560", details.Summary.FirstOrDefault(f => f.Label == "Location")?.Value, StringComparison.Ordinal);
+            Assert.Equal("Ayşe", details.Summary.FirstOrDefault(f => f.Label == "Author")?.Value);
+        }
+    }
+
+    [AvaloniaFact]
     public async Task The_window_writes_the_data_into_the_originals_and_puts_it_back()
     {
         var folder = Path.Combine(_fx.Root, "inplace");

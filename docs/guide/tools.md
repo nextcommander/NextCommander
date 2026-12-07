@@ -261,8 +261,10 @@ Esc closes it.
 - **Size:** Original, 4K, Full HD, HD, Web (the longest side) or Custom: longest or shortest side, width, height,
   percent, or fit in a box. Proportions are always kept; smaller pictures keep their size unless *Enlarge small
   pictures* is on.
-- **Format:** keep it, JPEG, PNG or WebP, with the quality for JPEG and WebP. GIF and BMP are written as PNG (an
-  animated GIF: its first frame).
+- **Format:** keep it, JPEG, PNG, WebP or AVIF, with the quality for JPEG, WebP and AVIF. GIF and BMP are written as
+  PNG (an animated GIF: its first frame). AVIF is written by a program of the system: macOS's own, elsewhere avifenc
+  (libavif) or ImageMagick; without one the AVIF choice is not shown. The photo data goes along; macOS keeps the author
+  in the XMP instead of the EXIF.
 - **Turn:** 90° either way, 180°, or **any angle**: type the degrees (clockwise, a negative angle turns to the left,
   decimals allowed) or drag the slider for a crooked horizon. *Cut off the empty corners* (on) keeps the largest upright
   rectangle inside the turned picture; off, the whole picture is kept and the corners are white in a JPEG, transparent

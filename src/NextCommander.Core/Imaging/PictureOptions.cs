@@ -27,6 +27,9 @@ public enum PictureFormat
     Jpeg,
     Png,
     Webp,
+
+    /// <summary>AVIF (7 December 2026): made as PNG, then turned into AVIF by a program of the system (sips, avifenc, ImageMagick).</summary>
+    Avif,
 }
 
 /// <summary>A turn the picture tool applies (clockwise).</summary>
@@ -258,7 +261,7 @@ public sealed class PictureOptions
 
     public static bool IsRaw(string extension) => RawExtensions.Contains(extension);
 
-    /// <summary>Whether the pictures are written with a quality (JPEG / WebP; PNG is lossless).</summary>
+    /// <summary>Whether the pictures are written with a quality (JPEG / WebP / AVIF; PNG is lossless).</summary>
     public bool IsLossy(string extension) => FormatFor(extension) != PictureFormat.Png;
 
     /// <summary>The name a picture is written under: its new extension (the old spelling when the format stays), the suffix next to the original.</summary>
@@ -280,6 +283,7 @@ public sealed class PictureOptions
     {
         PictureFormat.Jpeg => "jpg",
         PictureFormat.Webp => "webp",
+        PictureFormat.Avif => "avif",
         _ => "png",
     };
 
@@ -430,6 +434,7 @@ public sealed class PictureOptions
         {
             PictureFormat.Jpeg => 0.42 * quality,
             PictureFormat.Webp => 0.30 * quality,
+            PictureFormat.Avif => 0.20 * quality,
             _ => FormatOf(extension) == PictureFormat.Png && sourceBytes / sourcePixels < 1.2 ? sourceBytes / sourcePixels : 2.6,
         };
         var estimate = pixels * perPixel;

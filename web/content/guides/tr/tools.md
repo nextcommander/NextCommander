@@ -260,8 +260,10 @@ geri koy* onu yeniden diğer panelin yerine getirir. Dar ve uzun bir panelde aya
   değişmeyeceğini söyler.
 - **Boyut:** Asıl, 4K, Full HD, HD, Web (uzun kenar) ya da Özel: uzun veya kısa kenar, genişlik, yükseklik, yüzde ya
   da kutuya sığdırma. Oranlar hep korunur; *Küçük resimleri büyüt* açık değilse küçük resimler boyutunu korur.
-- **Biçim:** olduğu gibi, JPEG, PNG ya da WebP; JPEG ve WebP için kalite. GIF ve BMP, PNG olarak yazılır
-  (hareketli GIF'in ilk karesi).
+- **Biçim:** olduğu gibi, JPEG, PNG, WebP ya da AVIF; JPEG, WebP ve AVIF için kalite. GIF ve BMP, PNG olarak yazılır
+  (hareketli GIF'in ilk karesi). AVIF'i sistemin bir programı yazar: macOS'ta kendi aracı, başka sistemlerde avifenc
+  (libavif) ya da ImageMagick; hiçbiri yoksa AVIF seçeneği görünmez. Fotoğraf verisi de taşınır; macOS yazarı EXIF
+  yerine XMP'de tutar.
 - **Döndür:** iki yöne 90°, 180° ya da **herhangi bir açı**: dereceyi yazın (saat yönünde, eksi bir açı sola döndürür,
   ondalık olabilir) ya da eğri bir ufuk için kaydırıcıyı sürükleyin. *Boş köşeleri kırp* (açık) döndürülmüş resmin
   içindeki en büyük düz dikdörtgeni bırakır; kapalıyken resmin tamamı kalır, köşeler JPEG'de beyaz, diğerlerinde saydam

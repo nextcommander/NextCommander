@@ -99,7 +99,7 @@ public sealed class PictureToolView : UserControl, IPanelTool
     ];
 
     private static readonly (PictureFormat Format, string Name)[] s_formats =
-        [(PictureFormat.Keep, "Keep"), (PictureFormat.Jpeg, "JPEG"), (PictureFormat.Png, "PNG"), (PictureFormat.Webp, "WebP")];
+        [(PictureFormat.Keep, "Keep"), (PictureFormat.Jpeg, "JPEG"), (PictureFormat.Png, "PNG"), (PictureFormat.Webp, "WebP"), (PictureFormat.Avif, "AVIF")];
 
     private static readonly (PictureRotation Rotation, string Icon, string Name)[] s_turns =
     [
@@ -239,6 +239,10 @@ public sealed class PictureToolView : UserControl, IPanelTool
         if (_o.Output == PictureOutput.OtherPanel && request.OtherFolder is null)
         {
             _o.Output = PictureOutput.SameFolder;
+        }
+        if (_o.Format == PictureFormat.Avif && !SystemPictureConverter.CanWriteAvif)
+        {
+            _o.Format = PictureFormat.Jpeg; // AVIF chosen on a computer that could write it
         }
         _items = [.. request.Pictures.Select(p => new PictureItem(p))];
         Focusable = true;
@@ -465,7 +469,7 @@ public sealed class PictureToolView : UserControl, IPanelTool
     private Border FormatCard()
     {
         var chips = new WrapPanel();
-        foreach (var (format, name) in s_formats)
+        foreach (var (format, name) in s_formats.Where(f => f.Format != PictureFormat.Avif || SystemPictureConverter.CanWriteAvif))
         {
             var chip = Chip(name, null, translate: format == PictureFormat.Keep);
             _formatChips.Add((format, chip));
@@ -531,7 +535,7 @@ public sealed class PictureToolView : UserControl, IPanelTool
         _copyData.Click += async (_, _) => await CopyDataAsync();
         _exportData.Click += async (_, _) => await ExportDataAsync(all: false);
         _exportAllData.Click += async (_, _) => await ExportDataAsync(all: true);
-        var keep = Toggle(_keepExif, "Carry the photo data into the new picture", Small("Date taken, camera, settings, author (EXIF and XMP); kept in JPEG, PNG and WebP."));
+        var keep = Toggle(_keepExif, "Carry the photo data into the new picture", Small("Date taken, camera, settings, author (EXIF and XMP); kept in JPEG, PNG, WebP and AVIF."));
         _settingsInputs.AddRange([_keepExif, _removeGps]);
         // changed in the new pictures (user's request, 7 December 2026): empty fields leave the picture's own values
         var change = new TextBlock { Text = "Change in the new pictures", FontSize = 13, FontWeight = FontWeight.Medium, Margin = new Thickness(0, 14, 0, 2) };

@@ -57,6 +57,71 @@ public static class SystemPictureConverter
     public static bool Available(string extension) => Handles(extension)
         && (Override is not null || (Core.Imaging.PictureOptions.IsRaw(extension) ? s_raw : s_heic).Value is not null);
 
+    private static readonly Lazy<(string Program, Func<string, string, int, string[]> Arguments)?> s_avif = new(FindAvifProgram);
+
+    /// <summary>The AVIF writer to use (tests set their own: input PNG, output, quality; null: the system's).</summary>
+    internal static Func<string, string, int, CancellationToken, Task>? AvifOverride { get; set; }
+
+    /// <summary>The program writing AVIF from a PNG, its EXIF kept (null: none is installed).</summary>
+    internal static (string Program, Func<string, string, int, string[]> Arguments)? FindAvifProgram()
+    {
+        if (OperatingSystem.IsMacOS() && File.Exists("/usr/bin/sips"))
+        {
+            return ("/usr/bin/sips", (input, output, quality) => ["-s", "format", "avif", "-s", "formatOptions", quality.ToString(System.Globalization.CultureInfo.InvariantCulture), input, "--out", output]);
+        }
+        if (Find("avifenc") is { } avifenc)
+        {
+            return (avifenc, (input, output, quality) => ["-q", quality.ToString(System.Globalization.CultureInfo.InvariantCulture), input, output]);
+        }
+        if (Find("magick") is { } magick)
+        {
+            return (magick, (input, output, quality) => [input, "-quality", quality.ToString(System.Globalization.CultureInfo.InvariantCulture), output]);
+        }
+        return null;
+    }
+
+    /// <summary>Whether the picture tool can write AVIF on this computer.</summary>
+    public static bool CanWriteAvif => AvifOverride is not null || s_avif.Value is not null;
+
+    /// <summary>A PNG (with its photo data) as an AVIF of <paramref name="quality"/> (1-100).</summary>
+    /// <exception cref="InvalidDataException">No AVIF writer is installed, or it failed.</exception>
+    public static async Task<byte[]> ToAvifAsync(byte[] png, int quality, CancellationToken cancellationToken)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "NextCommander-picture-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var input = Path.Combine(folder, "picture.png");
+            var output = Path.Combine(folder, "picture.avif");
+            await File.WriteAllBytesAsync(input, png, cancellationToken).ConfigureAwait(false);
+            quality = Math.Clamp(quality, 1, 100);
+            if (AvifOverride is { } convert)
+            {
+                await convert(input, output, quality, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                var (program, arguments) = s_avif.Value
+                    ?? throw new InvalidDataException("Writing AVIF needs avifenc (libavif) or ImageMagick on this system.");
+                await RunAsync(program, arguments(input, output, quality), cancellationToken).ConfigureAwait(false);
+            }
+            return File.Exists(output) && new FileInfo(output).Length > 0
+                ? await File.ReadAllBytesAsync(output, cancellationToken).ConfigureAwait(false)
+                : throw new InvalidDataException("The picture could not be converted.");
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // left in the temp folder
+            }
+        }
+    }
+
     /// <summary>The picture <paramref name="data"/> as a JPEG.</summary>
     /// <exception cref="InvalidDataException">No converter is installed, or it could not read the picture.</exception>
     public static async Task<byte[]> ToJpegAsync(byte[] data, string extension, CancellationToken cancellationToken)
