@@ -19,7 +19,10 @@ Every commit is done in the following order:
 2. `git checkout main && git merge --no-ff development -m "Merge branch 'development'"` and push `main`.
 3. Tag that merge commit with its version, `v<YY.MM.NNN>` (`dotnet msbuild -t:NcVersion -getProperty:Version` on the
    commit), annotated `NextCommander <version>`, and push the tag (`build/release.ps1` makes the same tag, or finds it).
-4. Back to `development`.
+4. Back to `development`: `git checkout development && git merge --ff-only main`, push `development`. The build number
+   counts only the commit's own history (since 7 December 2026, so every machine gives a commit the same number); the
+   release's merge commit has to be in `development`'s history, else `development` would count fewer and come back to
+   a number already released.
 
 **Why:** Branch-based work is mandatory to keep the history readable and make bug tracking easier.
 
