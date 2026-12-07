@@ -2912,6 +2912,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Hotkeys.Rebuild(); // the keys of the saved workspaces
         StartRules();
         ApplySemanticIndexing();
+        ApplyCleanupSchedule();
         ApplyTagSettings();
         if (Avalonia.Application.Current is { } app)
         {

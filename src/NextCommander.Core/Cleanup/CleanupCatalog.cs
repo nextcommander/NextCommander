@@ -227,10 +227,22 @@ public sealed class CleanupOptions
     /// <summary>How many switched-off items are kept at most (the oldest go first).</summary>
     public const int MaxLeftItems = 2000;
 
+    /// <summary>How often the safe rules are cleaned by themselves (while the program runs).</summary>
+    public CleanupSchedule Schedule { get; set; } = CleanupSchedule.Off;
+
+    /// <summary>When the safe rules were last cleaned by themselves.</summary>
+    public DateTime? LastAutoClean { get; set; }
+
+    /// <summary>A strip in the main window when the home folder's disk is fuller than <see cref="WarnPercent"/>.</summary>
+    public bool WarnWhenFull { get; set; } = true;
+
+    public int WarnPercent { get; set; } = 90;
+
     public bool IsChosen(CleanupRule rule) => Choices.TryGetValue(rule.Id, out var on) ? on : rule.Risk == CleanupRisk.Safe;
 
     public CleanupOptions Clone() => new() { Choices = new Dictionary<string, bool>(Choices), ProjectFolders = [.. ProjectFolders], ProjectDays = ProjectDays,
-        OldDownloadDays = OldDownloadDays, LargeFileMegabytes = LargeFileMegabytes, LargeFileDays = LargeFileDays, LeftItems = [.. LeftItems] };
+        OldDownloadDays = OldDownloadDays, LargeFileMegabytes = LargeFileMegabytes, LargeFileDays = LargeFileDays, LeftItems = [.. LeftItems],
+        Schedule = Schedule, LastAutoClean = LastAutoClean, WarnWhenFull = WarnWhenFull, WarnPercent = WarnPercent };
 }
 
 /// <summary>Measures every rule, a few at a time.</summary>

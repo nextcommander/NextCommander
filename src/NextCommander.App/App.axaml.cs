@@ -152,6 +152,7 @@ public partial class App : Application
                 Program.ReleasePrimary(); // a new start need not wait for the index to be saved
                 NextCommander.App.Services.FileIndexService.Stop();
                 vm.StopSemanticIndexing();
+                vm.StopCleanupSchedule();
                 Log.CloseAndFlush();
             };
             _ = StartAsync(vm, window, desktop.Args ?? [], store, settings);
@@ -254,6 +255,7 @@ public partial class App : Application
         StartupTiming.Mark("drive watch");
         vm.StartRules();
         vm.ApplySemanticIndexing(); // the search by meaning's background index, when it is on
+        vm.ApplyCleanupSchedule(); // the disk cleanup by itself and the full-disk strip, when they are on
         StartupTiming.Finish("rules");
         if (StartupTiming.CloseWhenMeasured)
         {

@@ -2575,6 +2575,15 @@ public sealed partial class SettingsView : UserControl
             Bool(refresh, "File lists", "Refresh the panels when the main window gets the focus", "Useful when automatic refresh is off.", s => s.RefreshOnWindowActivate, (s, v) => s.RefreshOnWindowActivate = v),
 
             // Disk cleanup
+            Choice("Operation/Disk cleanup", "By itself", "Clean by itself",
+                "While the program runs, the switched-on rules that are safe (caches, temp files; never the trash, files to check first or the system's) are cleaned this often, and a strip says how much was freed.",
+                [("Never", NextCommander.Core.Cleanup.CleanupSchedule.Off), ("Every day", NextCommander.Core.Cleanup.CleanupSchedule.Daily),
+                 ("Every week", NextCommander.Core.Cleanup.CleanupSchedule.Weekly), ("Every month", NextCommander.Core.Cleanup.CleanupSchedule.Monthly)],
+                s => s.DiskCleanup.Schedule, (s, v) => s.DiskCleanup.Schedule = v),
+            Bool("Operation/Disk cleanup", "By itself", "Say when the disk is nearly full", "A strip in the main window when the home folder's disk is fuller than this, with a button to the disk cleanup.",
+                s => s.DiskCleanup.WarnWhenFull, (s, v) => s.DiskCleanup.WarnWhenFull = v),
+            Number("Operation/Disk cleanup", "By itself", "Full from (%)", null, 50, 99,
+                s => s.DiskCleanup.WarnPercent, (s, v) => s.DiskCleanup.WarnPercent = (int)v, indent: true),
             TextListItem("Operation/Disk cleanup", "Developer files", "Project folders",
                 "Where Tools > Disk cleanup looks for the build output of old projects. Empty: the usual folders of your home folder (Projects, Developer, src, source/repos ...).",
                 "Folder", null, s => s.DiskCleanup.ProjectFolders, (s, v) => s.DiskCleanup.ProjectFolders = v, ListFieldKind.Folder),
