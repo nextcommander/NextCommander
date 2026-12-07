@@ -1,6 +1,8 @@
 using Avalonia.Headless.XUnit;
 using NextCommander.App.ViewModels;
 using NextCommander.Core.Config;
+using NextCommander.Core.Vfs;
+using NextCommander.Vfs.Remote;
 
 namespace NextCommander.App.Tests;
 
@@ -119,5 +121,106 @@ public sealed class SettingsSyncTests : IDisposable
         await vm.ExecuteAsync("nc_StopSettingsSync");
         Assert.Null(vm.Settings.SettingsSync.Folder);
         Assert.True(File.Exists(Path.Combine(SyncFolder, SettingsSync.NoteName))); // the files there stay
+    }
+
+    public static TheoryData<string> Servers()
+    {
+        var data = new TheoryData<string>();
+        foreach (var variable in new[] { "FM_TEST_SFTP", "FM_TEST_FTP", "FM_TEST_WEBDAV", "FM_TEST_S3", "FM_TEST_SMB" })
+        {
+            if (Environment.GetEnvironmentVariable(variable) is { Length: > 0 } url)
+            {
+                data.Add(url);
+            }
+        }
+        if (data.Count == 0)
+        {
+            data.Add(string.Empty);
+        }
+        return data;
+    }
+
+    /// <summary>
+    /// Against the test servers (tests/servers/run-integration-tests.ps1): this computer sends to a remote folder that
+    /// does not exist yet, "another computer" (a second settings folder through the same server) takes them, changes one,
+    /// and this one is offered it.
+    /// </summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(Servers))]
+    public async Task Settings_travel_through_a_remote_folder(string url)
+    {
+        if (url.Length == 0)
+        {
+            return; // no test server configured
+        }
+        var uri = new Uri(url);
+        var userInfo = uri.UserInfo.Split(':', 2);
+        var hooks = new RemoteHooks
+        {
+            GetPassword = (_, retry) => Task.FromResult<string?>(retry ? null : Uri.UnescapeDataString(userInfo[1])),
+            ConfirmFingerprint = (_, _, _, _) => Task.FromResult(true),
+            ResolveConnection = (scheme, authority) =>
+            {
+                var connection = RemoteConnection.FromAuthority(scheme, authority);
+                connection.PlainHttp = connection.Host is "127.0.0.1" or "localhost";
+                return connection;
+            },
+        };
+        IFileSystemProvider[] providers =
+        [
+            new SftpFileSystemProvider(hooks), new FtpFileSystemProvider(hooks), new WebDavFileSystemProvider(hooks),
+            new S3FileSystemProvider(hooks), new SmbFileSystemProvider(hooks),
+        ];
+        var authority = Uri.EscapeDataString(Uri.UnescapeDataString(userInfo[0])) + "@" + uri.Host + (uri.IsDefaultPort ? "" : ":" + uri.Port);
+        var folder = VfsPath.Create(uri.Scheme, authority, uri.AbsolutePath.TrimEnd('/') + "/nc-sync-" + Guid.NewGuid().ToString("N")[..6] + "/NextCommander");
+        var (_, vm) = await _fx.OpenAsync(providers);
+        if (uri.Scheme == "s3")
+        {
+            var bucket = VfsPath.Create(uri.Scheme, authority, uri.AbsolutePath.TrimEnd('/'));
+            await vm.Tools.Registry.Resolve(bucket).CreateDirectoryAsync(bucket, CancellationToken.None);
+        }
+        vm.SyncMachineName = "THIS-PC";
+        vm.SettingsSyncStartDelay = TimeSpan.FromHours(1);
+        vm.Settings.SettingsSync = new SettingsSyncOptions { Folder = folder.ToString() };
+
+        await vm.SyncSettingsAsync(interactive: true); // the folder and its parent are made
+        Assert.Equal(SettingsSyncStep.Send, vm.LastSyncStep);
+        Assert.Equal("The settings were sent to " + folder + ".", vm.Notice?.Text);
+        var provider = vm.Tools.Registry.Resolve(folder);
+        Assert.NotNull(await provider.GetEntryAsync(folder.Combine(SettingsSync.PackageName), CancellationToken.None));
+
+        // another computer: reads the package the way this program does, changes a setting, sends it back
+        var other = Path.Combine(_fx.Root, "other-settings");
+        var package = Path.Combine(_fx.Root, "package.zip");
+        await using (var source = await provider.OpenReadAsync(folder.Combine(SettingsSync.PackageName), CancellationToken.None))
+        await using (var target = File.Create(package))
+        {
+            await source.CopyToAsync(target);
+        }
+        SettingsTransfer.Import(package, other);
+        var theirs = new SettingsStore(other).TryRead()!;
+        Assert.Equal(SettingsSync.Hash(vm.Settings), SettingsSync.Hash(theirs)); // the same settings arrived
+        theirs.ShowHidden = !theirs.ShowHidden;
+        new SettingsStore(other).Save(theirs);
+        SettingsTransfer.Export(other, package, includePasswords: false);
+        await using (var source = File.OpenRead(package))
+        await using (var target = await provider.OpenWriteAsync(folder.Combine(SettingsSync.PackageName), overwrite: true, CancellationToken.None))
+        {
+            await source.CopyToAsync(target);
+        }
+        await using (var target = await provider.OpenWriteAsync(folder.Combine(SettingsSync.NoteName), overwrite: true, CancellationToken.None))
+        await using (var writer = new StreamWriter(target))
+        {
+            await writer.WriteAsync(SettingsSync.WriteNote(new SettingsSyncNote("OTHER-PC", DateTime.UtcNow, SettingsSync.Hash(theirs), null)));
+        }
+
+        await vm.SyncSettingsAsync(interactive: false);
+        Assert.Equal(SettingsSyncStep.Take, vm.LastSyncStep);
+        var restarted = false;
+        vm.Restart = () => restarted = true;
+        await vm.RunNoticeAsync();
+        Assert.True(restarted, _fx.Dialogs.Messages.LastOrDefault());
+        Assert.Equal(theirs.ShowHidden, new SettingsStore(Path.Combine(_fx.Root, "settings")).TryRead()!.ShowHidden);
+        vm.StopSettingsSync();
     }
 }

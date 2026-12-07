@@ -230,8 +230,10 @@ public sealed partial class MainWindowViewModel
         {
             return null;
         }
+        // the stream is closed by await using, not by the reader: a remote stream closed
+        // synchronously on the UI thread waits for its server's answer there
         await using var stream = await provider.OpenReadAsync(path, CancellationToken.None);
-        using var reader = new StreamReader(stream);
+        using var reader = new StreamReader(stream, leaveOpen: true);
         return SettingsSync.ReadNote(await reader.ReadToEndAsync());
     }
 
@@ -253,10 +255,10 @@ public sealed partial class MainWindowViewModel
             }
             // the note last: a computer reading the note finds the package it describes
             var note = new SettingsSyncNote(SyncMachineName, DateTime.UtcNow, hash, NextCommander.Core.Tools.UpdateChecker.DisplayVersion(typeof(MainWindowViewModel).Assembly));
+            var bytes = new System.Text.UTF8Encoding(false).GetBytes(SettingsSync.WriteNote(note));
             await using (var target = await provider.OpenWriteAsync(folder.Combine(SettingsSync.NoteName), overwrite: true, CancellationToken.None))
-            await using (var writer = new StreamWriter(target))
             {
-                await writer.WriteAsync(SettingsSync.WriteNote(note));
+                await target.WriteAsync(bytes);
             }
         }
         finally
