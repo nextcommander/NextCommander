@@ -36,6 +36,11 @@ public partial class MainWindowViewModel
                 StartAtOnce = true,
             }),
             JobDone = CleanupJobDone,
+            Cleaned = run =>
+            {
+                _settings.DiskCleanup.AddRun(run);
+                SaveSettings();
+            },
             Elevate = ids => CleanSystemAsync(environment, ids),
         });
         return Task.CompletedTask;

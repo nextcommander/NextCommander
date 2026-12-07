@@ -496,7 +496,9 @@ panel is next to it, *Folder...* scans another folder (chosen in the folder tree
 *Tools > Disk cleanup...* finds the space caches, temporary files, logs and the trash take, on Windows, Linux and
 macOS, and frees it. It opens in place of the other panel (Maximize gives it a page of its own) and starts looking at
 once; *Scan again* (F5) looks again, Esc stops a scan, then closes it. The top line says how much can be freed and how
-much space the disk has free.
+much space the disk has free; below it, when the last cleaning was, how much it freed, how it was started (by hand,
+by itself, while the program was closed) and how much was freed in the last 30 days. *History* lists the last 30
+cleanings.
 
 - **What it finds**, grouped: the **trash**; **NextCommander**'s own leftovers (its temp copies older than a day,
   thumbnails, map tiles, logs not written for 30 days, the settings folder of the earlier name FileManager); the

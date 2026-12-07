@@ -75,6 +75,7 @@ public static class CleanupWhileClosed
         settings = store.TryRead() ?? settings;
         settings.DiskCleanup.LastAutoClean = DateTime.Now;
         settings.DiskCleanup.FreedWhileClosed += freed;
+        settings.DiskCleanup.AddRun(new CleanupRun(DateTime.Now, freed, CleanupRunKind.WhileClosed));
         if (renewed is not null)
         {
             settings.DiskCleanup.TaskEnds = renewed;

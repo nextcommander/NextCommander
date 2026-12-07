@@ -61,6 +61,7 @@ public sealed class CleanupWhileClosedTests : IDisposable
         var after = store.TryRead()!.DiskCleanup;
         Assert.NotNull(after.LastAutoClean);
         Assert.Equal(3000, after.FreedWhileClosed);
+        Assert.Equal(new CleanupRun(after.History[0].Time, 3000, CleanupRunKind.WhileClosed), Assert.Single(after.History));
 
         var later = Cache("b.bin", 10);
         CleanupWhileClosed.Run(store, Environment, programOpen: false);
