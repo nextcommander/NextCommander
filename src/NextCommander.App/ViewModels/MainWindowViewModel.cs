@@ -2881,6 +2881,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Views.Dialogs.SettingsView.AiKeySaved = secretId => _remote?.Secrets?.Contains(secretId) == true;
         Views.Dialogs.SettingsView.ListAiModels = Ai.ListModelsAsync;
         Views.Dialogs.SettingsView.TestAi = Ai.TestAsync;
+        Views.Dialogs.SettingsView.PickSyncFolder = PickSyncFolderAsync;
         Views.Dialogs.SettingsView.SemanticIndexSize = () => Ai.SemanticIndexSize;
         Views.Dialogs.SettingsView.ClearSemanticIndex = Ai.ClearSemanticIndex;
         Views.Dialogs.SettingsView.SemanticStatus = () => Ai.SemanticStatus;

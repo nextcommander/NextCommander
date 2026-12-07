@@ -1,4 +1,6 @@
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.LogicalTree;
 using NextCommander.App.ViewModels;
 using NextCommander.Core.Config;
 using NextCommander.Core.Vfs;
@@ -190,6 +192,89 @@ public sealed class SettingsSyncTests : IDisposable
         Assert.Null(vm.Settings.SettingsSync.Folder);
         Assert.True(File.Exists(Path.Combine(SyncFolder, SettingsSync.NoteName))); // the files there stay
     }
+
+    [AvaloniaFact]
+    public async Task A_folder_only_this_computer_sees_is_warned_about()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        vm.SettingsSyncStartDelay = TimeSpan.FromHours(1);
+        Directory.CreateDirectory(SyncFolder);
+        await vm.ActivePanel.NavigateToTextAsync(SyncFolder);
+        var before = MainWindowViewModel.SyncClientFolders;
+        try
+        {
+            MainWindowViewModel.SyncClientFolders = () => [];
+            _fx.Dialogs.ConfirmAnswer = false;
+            await vm.ExecuteAsync("nc_SyncSettingsHere");
+            Assert.Contains(MainWindowViewModel.OnlyThisComputerSees, _fx.Dialogs.ConfirmMessages[^1], StringComparison.Ordinal);
+            Assert.Null(vm.Settings.SettingsSync.Folder); // not taken
+
+            MainWindowViewModel.SyncClientFolders = () => [Path.Combine(_fx.Root, "cloud")]; // a sync client's folder
+            await vm.ExecuteAsync("nc_SyncSettingsHere");
+            Assert.DoesNotContain(MainWindowViewModel.OnlyThisComputerSees, _fx.Dialogs.ConfirmMessages[^1], StringComparison.Ordinal);
+            Assert.Contains(SyncFolder, _fx.Dialogs.ConfirmMessages[^1], StringComparison.Ordinal); // the full path, as shown
+        }
+        finally
+        {
+            MainWindowViewModel.SyncClientFolders = before;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task The_settings_page_shows_changes_and_stops_the_sync_folder()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        vm.SettingsSyncStartDelay = TimeSpan.FromHours(1);
+        var before = MainWindowViewModel.SyncClientFolders;
+        var pick = Views.Dialogs.SettingsView.PickSyncFolder;
+        var other = Path.Combine(_fx.Root, "cloud", "Other");
+        Directory.CreateDirectory(other);
+        try
+        {
+            MainWindowViewModel.SyncClientFolders = () => [];
+            Views.Dialogs.SettingsView.PickSyncFolder = (_, _) => Task.FromResult<string?>(VfsPath.Local(other).ToString());
+            vm.Settings.SettingsSync = new SettingsSyncOptions { Folder = VfsPath.Local(SyncFolder).ToString(), LastHash = "h" };
+            var view = new Views.Dialogs.SettingsView(vm.Settings, () => { }, []);
+            var shown = w.ShowSettingsAsync(view);
+            view.SelectPage("Operation/Sync settings");
+            await UiFixture.SettleAsync(4);
+            if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } dir)
+            {
+                Directory.CreateDirectory(dir);
+                Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(w)!.SavePng(Path.Combine(dir, "settings-sync.png"));
+            }
+            TextBlock Text(string text) => view.GetLogicalDescendants().OfType<TextBlock>().Single(t => t.Text == text);
+            Assert.True(Text(SyncFolder).IsVisible);
+            Assert.True(Text(MainWindowViewModel.OnlyThisComputerSees).IsVisible);
+
+            Click(view, "Change...");
+            await UiFixture.SettleAsync();
+            Assert.Equal(other, view.GetLogicalDescendants().OfType<TextBlock>().First(t => t.Text == other).Text);
+            Click(view, "Stop syncing");
+            await UiFixture.SettleAsync();
+            Assert.False(Text(MainWindowViewModel.OnlyThisComputerSees).IsVisible);
+            Assert.Contains(view.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Not syncing");
+            Assert.NotNull(vm.Settings.SettingsSync.Folder); // the working copy until Apply
+
+            Click(view, "Change...");
+            await UiFixture.SettleAsync();
+            view.Apply();
+            Assert.Equal(VfsPath.Local(other).ToString(), vm.Settings.SettingsSync.Folder);
+            Assert.Null(vm.Settings.SettingsSync.LastHash); // nothing synced with the new folder yet
+            view.Close();
+            await shown;
+        }
+        finally
+        {
+            MainWindowViewModel.SyncClientFolders = before;
+            Views.Dialogs.SettingsView.PickSyncFolder = pick;
+            vm.StopSettingsSync();
+        }
+    }
+
+    private static void Click(Control root, string content) =>
+        root.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, content))
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 
     public static TheoryData<string> Servers()
     {

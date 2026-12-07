@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using NextCommander.Core.Vfs;
 
 namespace NextCommander.Core.Config;
 
@@ -189,6 +190,24 @@ public static class SettingsSync
     /// </summary>
     public static AppSettings Outgoing(AppSettings mine, AppSettings? inFolder, IReadOnlyCollection<SettingsPart> kept) =>
         kept.Count == 0 || inFolder is null ? mine : SettingsDiff.Merge(mine, inFolder, kept);
+
+    /// <summary>
+    /// Whether other computers can see the folder: a connection's or a network share's, or a local folder inside a
+    /// sync client's (<paramref name="syncClientFolders"/>). A plain local folder (the desktop, downloads ...) is seen
+    /// by this computer only (user's report, 7 December 2026: the desktop was chosen without noticing).
+    /// </summary>
+    public static bool SeenElsewhere(VfsPath folder, IEnumerable<string> syncClientFolders)
+    {
+        if (!folder.IsLocal)
+        {
+            return true;
+        }
+        if (folder.Path.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            return true; // a Windows share
+        }
+        return syncClientFolders.Any(f => folder.IsSameOrUnder(VfsPath.Local(f)));
+    }
 
     public static string WriteNote(SettingsSyncNote note) => JsonSerializer.Serialize(note, SettingsStore.JsonOptions);
 

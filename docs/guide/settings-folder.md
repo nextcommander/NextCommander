@@ -94,6 +94,11 @@ Drive, OneDrive ...).
    (`nextcommander-settings.json`: the computer, the time and a fingerprint of the settings).
 3. Do the same with the same folder on the other computers.
 
+The folder can also be seen, changed and left on the page Configuration > Operation > Sync settings (*Change...*
+opens the folder tree, *Stop syncing* leaves the files there). A local folder no sync client keeps (the desktop,
+downloads ...) is seen by this computer only: the confirmation and the page say so, as no other computer could take
+the settings from it.
+
 From then on NextCommander looks at the folder half a minute after the start, every 15 minutes and after the
 Configuration window: settings changed only here are sent; settings changed only on another computer are offered by a
 strip above the command line (*Use them* takes them and starts again, the settings as they were are kept as a backup);

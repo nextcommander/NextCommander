@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NextCommander.Core.Config;
+using NextCommander.Core.Vfs;
 
 namespace NextCommander.App.Views.Dialogs;
 
@@ -918,6 +919,66 @@ public sealed partial class SettingsView : UserControl
     // ---------------------------------------------------------------- editors
 
     private static Action<AppSettings, AppSettings> CopyOf<T>(Func<AppSettings, T> get, Action<AppSettings, T> set) => (from, to) => set(to, get(from));
+
+    /// <summary>Picks the sync folder (the folder tree, any place the program opens); set by the main window.</summary>
+    public static Func<Window, string?, Task<string?>>? PickSyncFolder { get; set; }
+
+    /// <summary>
+    /// Operation/Sync settings: the folder the settings are kept in sync through, Change... and Stop syncing, and a
+    /// warning when only this computer sees it (user's report, 7 December 2026: the desktop was chosen unnoticed).
+    /// </summary>
+    private static SettingItem SyncFolderItem(string page, string group) =>
+        new(page, group, "Folder",
+            "Any folder the program opens: a cloud connection's or one a sync client keeps (iCloud Drive, OneDrive, Dropbox ...). Stopping leaves the files there.",
+            (s, changed) =>
+            {
+                var path = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 420 };
+                var change = new Button { Content = "Change...", VerticalAlignment = VerticalAlignment.Center };
+                var stop = new Button { Content = "Stop syncing", VerticalAlignment = VerticalAlignment.Center };
+                var warning = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 520, Text = ViewModels.MainWindowViewModel.OnlyThisComputerSees };
+                warning.Bind(TextBlock.ForegroundProperty, warning.GetResourceObservable("NcWarnBrush"));
+                void Show()
+                {
+                    var folder = s.SettingsSync.Folder;
+                    path.Classes.Set("noloc", folder is not null);
+                    path.Text = folder is null ? "Not syncing" : VfsPath.TryParse(folder, out var p) && p is not null ? p.ToDisplayString() : folder;
+                    stop.IsEnabled = folder is not null;
+                    change.IsEnabled = PickSyncFolder is not null;
+                    warning.IsVisible = folder is not null && !ViewModels.MainWindowViewModel.SyncFolderSeenElsewhere(folder);
+                }
+                void Set(string? folder)
+                {
+                    s.SettingsSync.Folder = folder;
+                    s.SettingsSync.LastHash = null; // another folder: nothing synced with it yet
+                    s.SettingsSync.LastSync = null;
+                    changed();
+                    Show();
+                }
+                change.Click += async (_, _) =>
+                {
+                    if (PickSyncFolder is { } pick && TopLevel.GetTopLevel(change) is Window owner
+                        && await pick(owner, s.SettingsSync.Folder) is { } picked && picked != s.SettingsSync.Folder)
+                    {
+                        Set(picked);
+                    }
+                };
+                stop.Click += (_, _) => Set(null);
+                Show();
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row.Children.AddRange([path, change, stop]);
+                var column = new StackPanel { Spacing = 6 };
+                column.Children.AddRange([row, warning]);
+                return column;
+            },
+            (from, to) =>
+            {
+                if (from.SettingsSync.Folder != to.SettingsSync.Folder)
+                {
+                    to.SettingsSync.Folder = from.SettingsSync.Folder;
+                    to.SettingsSync.LastHash = from.SettingsSync.LastHash;
+                    to.SettingsSync.LastSync = from.SettingsSync.LastSync;
+                }
+            });
 
     /// <summary>A switch of Operation/Sync settings: the part is synced (off: kept on this computer only).</summary>
     private static SettingItem SyncPart(SettingsPart part, string label, string description) =>
@@ -2587,7 +2648,8 @@ public sealed partial class SettingsView : UserControl
                 s => s.AutoRefreshExcluded, (s, v) => s.AutoRefreshExcluded = v, "none", indent: true),
             Bool(refresh, "File lists", "Refresh the panels when the main window gets the focus", "Useful when automatic refresh is off.", s => s.RefreshOnWindowActivate, (s, v) => s.RefreshOnWindowActivate = v),
 
-            // Sync settings: the parts this computer syncs (the folder is chosen through Configuration > Sync settings)
+            // Sync settings: the folder and the parts this computer syncs
+            SyncFolderItem("Operation/Sync settings", "Sync folder"),
             SyncPart(SettingsPart.Settings, "Settings", "Layout, display, copy and other options"),
             SyncPart(SettingsPart.Connections, "Connections", "Saved FTP, SFTP, SMB, S3… connections"),
             SyncPart(SettingsPart.Hotlist, "Hotlist", "Directory hotlist entries"),
