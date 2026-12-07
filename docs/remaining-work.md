@@ -297,6 +297,9 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   App `CompareModesTests`.
 
 ## Other
+- [ ] Distribution through winget, the Microsoft Store, Homebrew and an APT / RPM repository (instead of a Launchpad
+  PPA): put off by the user (7 December 2026). Prerequisites (Apple Developer ID + notarization, a Windows code signing
+  certificate, Partner Center, license / privacy policy) and the proposed work in `docs/plans/distribution.md`.
 - [x] After a delete / rename / paste from Explorer's own right-click menu the panel still showed the old files (user's
   report, 3 December 2026): the shell finishes the operation after the menu returns, and a delete waits on a confirmation
   window that takes the focus. The panel refreshes now and over the next second (quick operations), and again when the
