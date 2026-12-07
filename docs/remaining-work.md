@@ -237,6 +237,10 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
   - [x] The large files from the program's file index when it covers the home folder (`LocalFileIndex.LargeFiles`,
     each file checked on the disk), *Look for copies* (Duplicate files over the home folder from that size, searching
     at once), the item switches kept between runs (2,000 at most) and on the 500 largest items, 7 December 2026.
+- [x] By itself (7 December 2026): the safe rules switched on cleaned every day / week / month while the program runs
+  (`CleanupAuto`, `MainWindowViewModel.CleanupSchedule.cs`), a strip above the command line with what was freed and
+  when the home folder's disk is fuller than a limit (90%).
+  - [ ] Not done: cleaning while the program is closed (a system task: launchd / Task Scheduler / systemd timer).
 - [ ] To be tried by the user: the cleanup on Windows and Linux (only macOS and tests so far).
 
 ## Compare and merge (user's request, 25 November 2026)

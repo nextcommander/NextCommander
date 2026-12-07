@@ -542,6 +542,13 @@ much space the disk has free.
   switched off stays off the next time. The large files come from the program's file index when it covers the home
   folder (at once), else the folders are read. *Look for copies* opens Duplicate files over the home folder for files
   of that size and up, searching at once. The days and the size are set on the same settings page.
+- **By itself**: *Configuration > Options > Operation > Disk cleanup* can clean every day, week or month while the
+  program runs (a time missed while it was closed is caught up a few minutes after the start). Only the safe rules
+  that are switched on and deleted for good are cleaned so (caches, temp files): never the trash, the files to check
+  first, the large files or the system's. A strip above the command line says how much was freed; its button opens
+  the disk cleanup, × closes it.
+- **A nearly full disk**: the same strip says when the home folder's disk is fuller than a limit (90% at first),
+  once until it is under the limit again. On by default; switched off on the same settings page.
 - Nothing outside the folders of a rule is deleted, nor the home folder, Documents, Pictures and the like, nor a
   drive's root; links are not followed.
 

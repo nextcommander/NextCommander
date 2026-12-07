@@ -663,4 +663,55 @@ public sealed class CleanupTests : IDisposable
         Assert.Equal("6.8.0-45-generic", CleanupCatalog.KernelVersion("linux-image-unsigned-6.8.0-45-generic"));
         Assert.Null(CleanupCatalog.KernelVersion("linux-headers-generic"));
     }
+
+    [Fact]
+    public void AutoCleanIsDueByTheSchedule()
+    {
+        var now = new DateTime(2026, 12, 7, 12, 0, 0);
+        Assert.False(CleanupAuto.IsDue(CleanupSchedule.Off, null, now));
+        Assert.True(CleanupAuto.IsDue(CleanupSchedule.Daily, null, now)); // never ran: at once
+        Assert.False(CleanupAuto.IsDue(CleanupSchedule.Daily, now.AddHours(-23), now));
+        Assert.True(CleanupAuto.IsDue(CleanupSchedule.Daily, now.AddDays(-1), now));
+        Assert.False(CleanupAuto.IsDue(CleanupSchedule.Weekly, now.AddDays(-6), now));
+        Assert.True(CleanupAuto.IsDue(CleanupSchedule.Weekly, now.AddDays(-8), now));
+        Assert.False(CleanupAuto.IsDue(CleanupSchedule.Monthly, new DateTime(2026, 11, 8), now));
+        Assert.True(CleanupAuto.IsDue(CleanupSchedule.Monthly, new DateTime(2026, 11, 7, 12, 0, 0), now));
+        Assert.Equal(90, CleanupAuto.FullPercent(1000, 100));
+        Assert.Null(CleanupAuto.FullPercent(0, 0));
+        Assert.Null(CleanupAuto.FullPercent(100, 200));
+    }
+
+    [Fact]
+    public void AutoCleanTakesOnlyTheSafeRulesSwitchedOn()
+    {
+        var all = CleanupCatalog.For(Environment(CleanupOs.MacOS, trash: () => (10, 1)));
+        var options = new CleanupOptions();
+        var rules = CleanupAuto.Rules(all, options);
+        Assert.NotEmpty(rules);
+        Assert.All(rules, r =>
+        {
+            Assert.Equal(CleanupScope.User, r.Scope);
+            Assert.Equal(CleanupRisk.Safe, r.Risk);
+            Assert.Equal(CleanupDelete.Permanent, r.Delete);
+            Assert.False(r.PicksItems);
+        });
+        Assert.DoesNotContain(rules, r => r is TrashRule);
+        var first = rules[0];
+        options.Choices[first.Id] = false; // a switch turned off in the view
+        Assert.DoesNotContain(CleanupAuto.Rules(all, options), r => r.Id == first.Id);
+    }
+
+    [Fact]
+    public async Task AutoCleanDeletesAndTellsWhatWasFreed()
+    {
+        var env = Environment(CleanupOs.Linux);
+        Write("temp/cache/a.bin", 3000);
+        Write("temp/cache/b/c.bin", 2000);
+        var rule = new PathRule("test.cache", CleanupCategory.AppCache, "Test", "Test") { Roots = [Path.Combine(_root, "temp", "cache")] };
+        var freed = await CleanupAuto.RunAsync([rule], env, CancellationToken.None);
+        Assert.Equal(5000, freed);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(_root, "temp", "cache")));
+        Assert.True(Directory.Exists(Path.Combine(_root, "temp", "cache"))); // the root stays
+        Assert.Equal(0, await CleanupAuto.RunAsync([rule], env, CancellationToken.None)); // nothing left
+    }
 }

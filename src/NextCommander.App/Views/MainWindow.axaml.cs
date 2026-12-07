@@ -347,6 +347,7 @@ public partial class MainWindow : Window
         _vm.MainMenuRequested += (_, _) => OpenMainMenu();
         WireWorkspaces();
         WireAssistant();
+        WireNotice();
         _vm.PaneFocusRequested += (_, _) => ActiveView.FocusList();
         _vm.CommandPaletteRequested += (_, _) => OpenCommandPalette();
         _vm.TerminalMaximizeRequested += (_, _) => ToggleTerminalMaximized();

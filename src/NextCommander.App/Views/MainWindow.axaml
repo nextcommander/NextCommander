@@ -155,6 +155,10 @@
                  Foreground="{DynamicResource FmActiveAccentBrush}" />
     </Grid>
 
+    <!-- A notice above the command line (the disk cleanup by itself, a nearly full disk): MainWindow.Notice.cs -->
+    <Border x:Name="NoticeHost" DockPanel.Dock="Bottom" IsVisible="False" Margin="8,4,8,0" Padding="10,4,4,4" CornerRadius="6"
+            Background="{DynamicResource NcMwAccentSoftBrush}" />
+
     <!-- Internal terminal (nc_ToggleTerminal, the button at the end of the command line) -->
     <Border x:Name="TerminalHost" DockPanel.Dock="Bottom" IsVisible="False" BorderThickness="0,1,0,0"
             BorderBrush="{DynamicResource FmActiveAccentBrush}" />

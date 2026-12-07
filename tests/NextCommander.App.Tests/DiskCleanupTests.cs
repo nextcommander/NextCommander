@@ -282,4 +282,46 @@ public sealed class DiskCleanupTests : IDisposable
         Assert.False(w.PanelToolHost.IsVisible);
         Assert.True(File.Exists(Path.Combine(Home, ".cache", "x", "y.bin"))); // nothing cleaned without Clean
     }
+
+    [AvaloniaFact]
+    public async Task It_cleans_by_itself_and_says_when_the_disk_is_nearly_full()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        var cache = Write(".cache/x/y.bin", 4000);
+        vm.CleanupEnvironmentOverride = Environment;
+        (long, long)? space = (1000, 500);
+        vm.CleanupDriveSpaceOverride = () => space;
+        var options = vm.Settings.DiskCleanup;
+        options.Schedule = CleanupSchedule.Daily;
+        options.LastAutoClean = null;
+        options.WarnWhenFull = true;
+        options.WarnPercent = 90;
+
+        await vm.LookAtCleanupAsync(CancellationToken.None);
+        Assert.False(File.Exists(cache)); // a cache: cleaned without a question
+        Assert.NotNull(options.LastAutoClean);
+        Assert.Contains("Disk cleanup freed", vm.Notice?.Text, StringComparison.Ordinal);
+        Assert.True(w.NoticeHost.IsVisible);
+        var close = w.NoticeContent!.GetLogicalDescendants().OfType<Button>().First(b => b.Content is "×");
+        close.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.Null(vm.Notice);
+        Assert.False(w.NoticeHost.IsVisible);
+
+        Write(".cache/x/z.bin", 10);
+        space = (1000, 50);
+        await vm.LookAtCleanupAsync(CancellationToken.None);
+        Assert.True(File.Exists(Path.Combine(Home, ".cache", "x", "z.bin"))); // not due again the same day
+        Assert.Contains("95% full", vm.Notice?.Text, StringComparison.Ordinal);
+        await vm.RunNoticeAsync();
+        Assert.Null(vm.Notice);
+        Assert.IsType<DiskCleanupRequest>(vm.PanelTool); // the strip's button opens the disk cleanup
+
+        await vm.LookAtCleanupAsync(CancellationToken.None);
+        Assert.Null(vm.Notice); // said once until it is under the limit again
+        space = (1000, 500);
+        await vm.LookAtCleanupAsync(CancellationToken.None);
+        space = (1000, 50);
+        await vm.LookAtCleanupAsync(CancellationToken.None);
+        Assert.NotNull(vm.Notice);
+    }
 }
