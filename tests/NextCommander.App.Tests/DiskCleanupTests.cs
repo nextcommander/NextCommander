@@ -38,7 +38,8 @@ public sealed class DiskCleanupTests : IDisposable
 
     private string Write(string relative, int bytes)
     {
-        var path = Path.Combine(Home, relative);
+        // the system's own separator: the cleanup reports full paths as the system spells them ("\" on Windows)
+        var path = Path.Combine(Home, relative.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, new byte[bytes]);
         File.SetLastWriteTime(path, DateTime.Now.AddDays(-3));

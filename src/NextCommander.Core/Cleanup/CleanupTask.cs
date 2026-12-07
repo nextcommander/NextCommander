@@ -94,8 +94,9 @@ public static class CleanupTask
     /// <summary>The systemd service running the command once; without the program it removes the timer and itself.</summary>
     public static string SystemdService(IReadOnlyList<string> command, string folder)
     {
-        var service = Path.Combine(folder, SystemdName + ".service");
-        var timer = Path.Combine(folder, SystemdName + ".timer");
+        // a systemd unit is a Linux file: its paths are joined with "/" whatever system wrote it
+        var service = folder.TrimEnd('/') + "/" + SystemdName + ".service";
+        var timer = folder.TrimEnd('/') + "/" + SystemdName + ".timer";
         var line = SelfRemoving(command,
             $"systemctl --user disable {SystemdName}.timer; rm -f {ShellQuote(service)} {ShellQuote(timer)}; systemctl --user daemon-reload");
         return "[Unit]\nDescription=NextCommander disk cleanup\n\n[Service]\nType=oneshot\nNice=10\nIOSchedulingClass=idle\nExecStart=/bin/sh -c "
