@@ -74,8 +74,11 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
     /// <summary>The groups drawn now, by category: their panel, switch, sizes (kept up to date without drawing them again).</summary>
     private readonly Dictionary<CleanupCategory, (NcDisclosure Panel, CheckBox Switch, TextBlock Found, TextBlock Chosen, string[] Rules)> _groups = [];
 
-    /// <summary>The groups the user folded (they stay folded when the list is drawn again).</summary>
-    private readonly HashSet<CleanupCategory> _folded = [];
+    /// <summary>
+    /// The groups the user opened (they stay open when the list is drawn again); the others come folded (user's
+    /// request, 7 December 2026), their header saying what they found and what is chosen.
+    /// </summary>
+    private readonly HashSet<CleanupCategory> _opened = [];
     private bool _settingGroup;
     private long _cleanTotal;
     private long _cleanDone;
@@ -318,16 +321,16 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
             ChooseGroup(category, all.IsChecked == true);
         };
         var panel = new NcDisclosure(name, new StackPanel { Children = { Nc.Options(rows), chosen } }, found, all);
-        panel.IsOpen = !_folded.Contains(category);
+        panel.IsOpen = _opened.Contains(category);
         panel.OpenChanged += (_, _) =>
         {
             if (panel.IsOpen)
             {
-                _folded.Remove(category);
+                _opened.Add(category);
             }
             else
             {
-                _folded.Add(category);
+                _opened.Remove(category);
             }
         };
         _groups[category] = (panel, all, found, chosen, [.. rules.Select(r => r.Id)]);

@@ -510,7 +510,8 @@ cleanings.
 - **A switch for each.** The safe ones are on at first; the trash, the old settings folder and Mail's attachments
   (*Check first*) are off. The switches are kept for the next time. *Show the files* lists the largest items; a click
   shows one in the panel.
-- **Groups fold.** A click on a group's name folds or opens it (a folded group says how much of it is chosen). The
+- **Groups come folded.** A folded group says what it found and how much of it is chosen; a click on its name opens
+  it (and it stays open when the list is scanned again) or folds it again. The
   switch in its header turns all its rules on or off (in the middle while only some are on), and its last line says
   how much of the group will be deleted.
 - **Clean** asks in the bottom line first. Caches and temp files are deleted for good (the trash would free nothing;
