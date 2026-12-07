@@ -229,7 +229,7 @@ public partial class MainWindow : Window
     /// <summary>Ctrl+Q quick view (created on first use).</summary>
     public ListerView? QuickView => _quickView;
 
-    private FilePanelView ActiveView => _vm is not null && ReferenceEquals(_vm.ActiveSide, _vm.RightSide) ? RightPanel : LeftPanel;
+    internal FilePanelView ActiveView => _vm is not null && ReferenceEquals(_vm.ActiveSide, _vm.RightSide) ? RightPanel : LeftPanel;
 
     private PanelSideView ActiveSideView => _vm is not null && ReferenceEquals(_vm.ActiveSide, _vm.RightSide) ? RightSideView : LeftSideView;
 

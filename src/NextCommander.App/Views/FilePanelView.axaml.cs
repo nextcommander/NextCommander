@@ -207,6 +207,19 @@ public partial class FilePanelView : UserControl
         _ => Grid,
     };
 
+    /// <summary>
+    /// Marks the panel for a moment (its frame thicker in the accent color): a file another view showed here, such as
+    /// the map of photos' Show in the panel (7 December 2026).
+    /// </summary>
+    public void Flash()
+    {
+        PanelFrame.Classes.Add("found");
+        Avalonia.Threading.DispatcherTimer.RunOnce(() => PanelFrame.Classes.Remove("found"), TimeSpan.FromMilliseconds(1200));
+    }
+
+    /// <summary>Whether the panel is being marked by <see cref="Flash"/>.</summary>
+    internal bool IsFlashing => PanelFrame.Classes.Contains("found");
+
     public void FocusList()
     {
         // Getting the focus must not move the cursor: the list can select its own "current row" (or the row under the

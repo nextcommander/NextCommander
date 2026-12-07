@@ -7,7 +7,7 @@
              xmlns:controls="using:NextCommander.App.Controls"
              x:Class="NextCommander.App.Views.FilePanelView"
              x:DataType="vm:PanelViewModel">
-  <Border Classes="panelframe" Classes.active="{Binding IsActive}">
+  <Border x:Name="PanelFrame" Classes="panelframe" Classes.active="{Binding IsActive}">
     <DockPanel x:Name="FrameContent">
       <!-- Layout (the user's template, 22 November 2026): drive chips / tabs / path row with the drive box and the free space -->
       <!-- Drive chips; the folder shortcuts (Configuration > Layout) sit at the right end, icons only, after a separator -->

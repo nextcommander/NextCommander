@@ -837,6 +837,11 @@
   <Style Selector="Border.panelframe.active">
     <Setter Property="BorderBrush" Value="{DynamicResource FmActiveAccentBrush}" />
   </Style>
+  <!-- a file another view showed here (the map of photos' Show in the panel): marked for a moment -->
+  <Style Selector="Border.panelframe.found">
+    <Setter Property="BorderBrush" Value="{DynamicResource FmActiveAccentBrush}" />
+    <Setter Property="BorderThickness" Value="3" />
+  </Style>
   <!-- a tab of the other side dragged over this panel: it goes here when let go -->
   <Style Selector="views|PanelSideView.droptarget Border.panelframe">
     <Setter Property="BorderBrush" Value="{DynamicResource FmActiveAccentBrush}" />

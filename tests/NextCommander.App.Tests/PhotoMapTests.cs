@@ -233,6 +233,19 @@ public sealed class PhotoMapTests : IDisposable
         Assert.Null(w.PanelTool);
         Assert.Same(map, w.ToolPage);
         Assert.Equal(WorkspacePage.Tool, w.CurrentPage);
+
+        // Show in the panel from the page: the files page again, the cursor on the photo, the panel marked for a moment
+        vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "a.txt");
+        map.ShowPhotos(map.Map.Pins);
+        await SettleAsync();
+        Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(map).OfType<Avalonia.Controls.Button>()
+            .Single(b => b.Content is string text && text == "Show in the panel")
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        await WaitUntilAsync(() => w.ActiveView.IsFlashing);
+        Assert.Equal(WorkspacePage.Files, w.CurrentPage);
+        Assert.Equal("galata.jpg", vm.Left.CursorItem?.FullName);
+        Assert.Same(map, w.ToolPage); // the map stays on its page
+        await WaitUntilAsync(() => !w.ActiveView.IsFlashing, 5000);
         w.RestoreTool();
         Assert.Null(w.ToolPage);
         Assert.Same(map, w.PanelTool);
