@@ -552,7 +552,8 @@ boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler.
   programı saatte bir penceresiz başlatır, zamanı geldiyse temizler ve program açıkken hiçbir şey yapmaz. Açtığı yeri
   bir sonraki açılışta şerit söyler. Kapatıldığında (veya zamanlama *Hiçbir zaman* yapıldığında) görev kaldırılır.
   Görev yerindeyken program silinirse görev bir sonraki saatinde kendini kaldırır (macOS, Linux); Windows'ta onu
-  kaldırma programı siler.
+  kaldırma programı siler; geride kalan bir görev (elle silinen taşınabilir bir kopya) 30 gün içinde kendiliğinden
+  biter: program yerinde oldukça görevin kendi çalışmaları ve programın açılışları süresini uzatır.
 - **Dolmak üzere olan disk**: aynı şerit, ev klasörünün diski bir sınırdan (başta %90) daha doluyken bunu söyler;
   sınırın altına inene kadar bir kez. Baştan açıktır; aynı ayar sayfasından kapatılır.
 - Bir kuralın klasörleri dışındaki hiçbir şey silinmez; ev klasörü, Belgeler, Resimler gibi klasörler ve bir sürücünün

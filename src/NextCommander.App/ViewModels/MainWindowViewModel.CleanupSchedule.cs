@@ -78,16 +78,18 @@ public sealed partial class MainWindowViewModel
     {
         var on = options.WhileClosed && options.Schedule != CleanupSchedule.Off;
         var command = on ? Services.CleanupWhileClosed.Command() is { } parts ? $"{CleanupTask.Format}: {string.Join(' ', parts)}" : null : null;
-        if (command == options.TaskCommand || (on && command is null))
+        if ((command == options.TaskCommand && !(on && CleanupTask.NeedsRenewal(options.TaskEnds, DateTime.Now))) || (on && command is null))
         {
-            return;
+            return; // in place (and not near its end)
         }
         var register = CleanupTaskOverride ?? Services.CleanupWhileClosed.Register;
+        var ends = on ? Services.CleanupWhileClosed.EndOfNewTask(DateTime.Now) : null;
         CleanupTaskChange = Task.Run(() => register(on)).ContinueWith(t =>
         {
             if (t.Result)
             {
                 options.TaskCommand = command;
+                options.TaskEnds = ends;
                 SaveSettings();
             }
             else

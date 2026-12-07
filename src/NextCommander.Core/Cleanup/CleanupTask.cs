@@ -20,7 +20,19 @@ public static class CleanupTask
     public const string TaskName = "NextCommander disk cleanup";
 
     /// <summary>The form of the task's files: a task of an earlier form is made again.</summary>
-    public const int Format = 2;
+    public const int Format = 3;
+
+    /// <summary>
+    /// How long a Task Scheduler task lives: Windows deletes it when this has passed (a portable copy deleted by hand
+    /// leaves no task behind for long). Its own runs and the program's starts make it longer while the program is there.
+    /// </summary>
+    public static readonly TimeSpan Lifetime = TimeSpan.FromDays(30);
+
+    /// <summary>The task is made longer when less than this is left (about once a week).</summary>
+    public static readonly TimeSpan RenewWithin = TimeSpan.FromDays(23);
+
+    /// <summary>Whether a task ending then should be made longer now.</summary>
+    public static bool NeedsRenewal(DateTime? ends, DateTime now) => ends is { } end && end - now < RenewWithin;
 
     /// <summary>
     /// The shell line the task runs on macOS and Linux: the program when it is still there, else the task takes itself
@@ -94,9 +106,60 @@ public static class CleanupTask
     public static string SystemdTimer() =>
         "[Unit]\nDescription=NextCommander disk cleanup\n\n[Timer]\nOnCalendar=hourly\nPersistent=true\nRandomizedDelaySec=300\n\n[Install]\nWantedBy=timers.target\n";
 
-    /// <summary>The schtasks arguments making (or replacing) the hourly task.</summary>
-    public static IReadOnlyList<string> TaskSchedulerCreate(IReadOnlyList<string> command) =>
-        ["/Create", "/F", "/SC", "HOURLY", "/TN", TaskName, "/TR", string.Join(' ', command.Select(WindowsQuote))];
+    /// <summary>The schtasks arguments making (or replacing) the task from its XML file.</summary>
+    public static IReadOnlyList<string> TaskSchedulerCreate(string xmlPath) => ["/Create", "/F", "/TN", TaskName, "/XML", xmlPath];
+
+    /// <summary>
+    /// The Task Scheduler task (saved as UTF-16 for schtasks): every hour from <paramref name="start"/> until
+    /// <paramref name="end"/>, then deleted by Windows itself (DeleteExpiredTaskAfter); a missed hour runs when the
+    /// computer is on again; in the user's session with the user's rights, at a low priority.
+    /// </summary>
+    public static string TaskSchedulerXml(IReadOnlyList<string> command, DateTime start, DateTime end)
+    {
+        static string Time(DateTime time) => time.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        var arguments = string.Join(' ', command.Skip(1).Select(WindowsQuote));
+        return $"""
+            <?xml version="1.0" encoding="UTF-16"?>
+            <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+              <RegistrationInfo>
+                <Description>NextCommander disk cleanup (Configuration &gt; Options &gt; Operation &gt; Disk cleanup)</Description>
+              </RegistrationInfo>
+              <Triggers>
+                <TimeTrigger>
+                  <Repetition>
+                    <Interval>PT1H</Interval>
+                    <StopAtDurationEnd>false</StopAtDurationEnd>
+                  </Repetition>
+                  <StartBoundary>{Time(start)}</StartBoundary>
+                  <EndBoundary>{Time(end)}</EndBoundary>
+                  <Enabled>true</Enabled>
+                </TimeTrigger>
+              </Triggers>
+              <Principals>
+                <Principal id="Author">
+                  <LogonType>InteractiveToken</LogonType>
+                  <RunLevel>LeastPrivilege</RunLevel>
+                </Principal>
+              </Principals>
+              <Settings>
+                <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+                <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+                <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+                <StartWhenAvailable>true</StartWhenAvailable>
+                <DeleteExpiredTaskAfter>PT0S</DeleteExpiredTaskAfter>
+                <ExecutionTimeLimit>PT2H</ExecutionTimeLimit>
+                <Priority>7</Priority>
+              </Settings>
+              <Actions Context="Author">
+                <Exec>
+                  <Command>{XmlText(command[0])}</Command>
+                  <Arguments>{XmlText(arguments)}</Arguments>
+                </Exec>
+              </Actions>
+            </Task>
+
+            """;
+    }
 
     /// <summary>The schtasks arguments removing the task.</summary>
     public static IReadOnlyList<string> TaskSchedulerDelete() => ["/Delete", "/F", "/TN", TaskName];
