@@ -34,6 +34,37 @@ public sealed class PictureOptionsTests
     }
 
     [Fact]
+    public void Any_angle_turns_within_the_box_or_cut_to_the_largest_rectangle()
+    {
+        // right angles stay exact
+        Assert.Equal((300, 400), PictureOptions.AngleSize(400, 300, 90, crop: true));
+        Assert.Equal((300, 400), PictureOptions.AngleSize(400, 300, -270, crop: false));
+        Assert.Equal((400, 300), PictureOptions.AngleSize(400, 300, 360, crop: false));
+        Assert.Equal(355, PictureOptions.Normalize(-5), 6);
+        Assert.True(PictureOptions.IsRightAngle(-180));
+
+        // the box around a 400 × 300 picture turned 30°: 400 cos + 300 sin, 400 sin + 300 cos
+        Assert.Equal((497, 460), PictureOptions.AngleSize(400, 300, 30, crop: false));
+        // the largest upright rectangle inside it is smaller than the picture and fits in the box
+        var (w, h) = PictureOptions.AngleSize(400, 300, 5, crop: true);
+        Assert.InRange(w, 340, 399);
+        Assert.InRange(h, 240, 299);
+        // a few degrees one way or the other: the same size
+        Assert.Equal(PictureOptions.AngleSize(400, 300, 5, crop: true), PictureOptions.AngleSize(400, 300, -5, crop: true));
+
+        var o = new PictureOptions { Rotation = PictureRotation.Custom, Angle = 30, CropAngle = false, AutoOrient = false };
+        Assert.Equal((497, 460), o.Upright(400, 300, sideways: false));
+        Assert.Equal(30, o.TurnDegrees, 6);
+        Assert.Null(o.Problem);
+        o.Angle = 400;
+        Assert.Equal("Enter an angle from -360° to 360°.", o.Problem);
+        o.Angle = double.NaN;
+        Assert.NotNull(o.AngleProblem);
+        o.Rotation = PictureRotation.None;
+        Assert.Null(o.AngleProblem); // only a typed angle is checked
+    }
+
+    [Fact]
     public void Presets_set_the_longest_side_and_others_are_custom()
     {
         var o = new PictureOptions();

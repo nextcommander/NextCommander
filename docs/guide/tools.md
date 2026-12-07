@@ -259,10 +259,16 @@ Esc closes it.
   pictures* is on.
 - **Format:** keep it, JPEG, PNG or WebP, with the quality for JPEG and WebP. GIF and BMP are written as PNG (an
   animated GIF: its first frame).
-- **Turn:** 90° either way or 180°. *Straighten photos taken sideways* turns a photo the camera marked as turned
-  (EXIF orientation), so it looks right everywhere.
-- **Photo data (EXIF):** a JPEG or WebP written from a JPEG keeps the date taken, the camera and its settings;
-  *Remove the location* (on by default) takes the GPS place out first.
+- **Turn:** 90° either way, 180°, or **any angle**: type the degrees (clockwise, a negative angle turns to the left,
+  decimals allowed) or drag the slider for a crooked horizon. *Cut off the empty corners* (on) keeps the largest upright
+  rectangle inside the turned picture; off, the whole picture is kept and the corners are white in a JPEG, transparent
+  otherwise. *Straighten photos taken sideways* turns a photo the camera marked as turned (EXIF orientation), so it
+  looks right everywhere.
+- **Photo data:** what the picture on the stage holds: camera, lens, date taken, exposure, location, program, author,
+  copyright and description, and *All data* lists every tag by group. *Carry the photo data into the new picture* puts
+  its EXIF and XMP data into the new picture whatever the formats (JPEG, PNG and WebP, in either direction), with the
+  orientation set upright when the pixels were turned and the new pixel size; *Remove the location* (on by default)
+  takes the GPS place out first.
 - **Save to:** the other panel's folder, next to the original with a suffix (`photo_edited.webp`), or in place of
   the originals (they go to the recycle bin). When names are taken in the other panel the window says how many and
   offers a new name (`… (2)`), overwriting or skipping.

@@ -258,10 +258,16 @@ geri koy* onu yeniden diğer panelin yerine getirir. Dar ve uzun bir panelde aya
   da kutuya sığdırma. Oranlar hep korunur; *Küçük resimleri büyüt* açık değilse küçük resimler boyutunu korur.
 - **Biçim:** olduğu gibi, JPEG, PNG ya da WebP; JPEG ve WebP için kalite. GIF ve BMP, PNG olarak yazılır
   (hareketli GIF'in ilk karesi).
-- **Döndür:** iki yöne 90° ya da 180°. *Yan çekilmiş fotoğrafları düzelt*, makinenin döndürülmüş olarak işaretlediği
-  fotoğrafı (EXIF yönü) her yerde doğru görünecek şekilde döndürür.
-- **Fotoğraf bilgileri (EXIF):** JPEG'den yazılan JPEG ya da WebP çekim tarihini, fotoğraf makinesini ve ayarlarını
-  korur; *Konum bilgisini sil* (varsayılan olarak açık) önce GPS konumunu çıkarır.
+- **Döndür:** iki yöne 90°, 180° ya da **herhangi bir açı**: dereceyi yazın (saat yönünde, eksi bir açı sola döndürür,
+  ondalık olabilir) ya da eğri bir ufuk için kaydırıcıyı sürükleyin. *Boş köşeleri kırp* (açık) döndürülmüş resmin
+  içindeki en büyük düz dikdörtgeni bırakır; kapalıyken resmin tamamı kalır, köşeler JPEG'de beyaz, diğerlerinde saydam
+  olur. *Yan çekilmiş fotoğrafları düzelt*, makinenin döndürülmüş olarak işaretlediği fotoğrafı (EXIF yönü) her yerde
+  doğru görünecek şekilde döndürür.
+- **Fotoğraf verileri:** sahnedeki resmin içerdikleri: kamera, objektif, çekim tarihi, pozlama, konum, program, yazar,
+  telif hakkı ve açıklama; *Tüm veriler* her etiketi grubuyla listeler. *Fotoğraf verilerini yeni görsele aktar*, EXIF
+  ve XMP verilerini biçim ne olursa olsun yeni resme koyar (JPEG, PNG ve WebP, her yönde); pikseller döndürüldüyse yön
+  düz olarak, piksel boyutu yenisi olarak yazılır. *Konum bilgisini sil* (varsayılan olarak açık) önce GPS konumunu
+  çıkarır.
 - **Kaydedilecek yer:** diğer panelin klasörü, asıl dosyanın yanına bir ekle (`photo_edited.webp`) ya da asılların
   yerine (asıllar geri dönüşüm kutusuna gider). Diğer panelde adlar doluysa pencere kaç tane olduğunu söyler ve yeni
   ad verme (`… (2)`), üzerine yazma ya da atlama seçeneği sunar.

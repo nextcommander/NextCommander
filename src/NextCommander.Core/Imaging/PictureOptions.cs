@@ -38,6 +38,8 @@ public enum PictureRotation
     Half,
     /// <summary>90° counterclockwise.</summary>
     Left,
+    /// <summary>Any angle typed by the user (<see cref="PictureOptions.Angle"/>; user's request, 7 December 2026).</summary>
+    Custom,
 }
 
 /// <summary>Where the picture tool writes.</summary>
@@ -103,6 +105,17 @@ public sealed class PictureOptions
     public int Quality { get; set; } = 85;
 
     public PictureRotation Rotation { get; set; }
+
+    /// <summary>The degrees of <see cref="PictureRotation.Custom"/>, clockwise; a negative angle turns to the left.</summary>
+    public double Angle { get; set; } = 2;
+
+    /// <summary>
+    /// A picture turned by an angle that is not a right angle is cut to the largest upright rectangle inside it (no empty
+    /// corners); off: the whole picture is kept and the corners are filled (white in a JPEG, transparent otherwise).
+    /// </summary>
+    public bool CropAngle { get; set; } = true;
+
+    public const double MaxAngle = 360;
 
     /// <summary>Turns the picture the way the camera's orientation (EXIF) says, so it looks right everywhere.</summary>
     public bool AutoOrient { get; set; } = true;
@@ -220,7 +233,89 @@ public sealed class PictureOptions
         {
             (width, height) = (height, width);
         }
+        else if (Rotation == PictureRotation.Custom)
+        {
+            (width, height) = AngleSize(width, height, Angle, CropAngle);
+        }
         return (width, height);
+    }
+
+    /// <summary>The degrees of a turn the tool applies, from 0 up to 360 (0: none).</summary>
+    public double TurnDegrees => Rotation switch
+    {
+        PictureRotation.Right => 90,
+        PictureRotation.Half => 180,
+        PictureRotation.Left => 270,
+        PictureRotation.Custom => Normalize(Angle),
+        _ => 0,
+    };
+
+    /// <summary><paramref name="degrees"/> as 0 up to 360 (−5 → 355).</summary>
+    public static double Normalize(double degrees)
+    {
+        if (double.IsNaN(degrees) || double.IsInfinity(degrees))
+        {
+            return 0;
+        }
+        var d = degrees % 360;
+        if (d < 0)
+        {
+            d += 360;
+        }
+        return Math.Abs(d - 360) < 1e-9 ? 0 : d;
+    }
+
+    /// <summary>Whether <paramref name="degrees"/> is a multiple of 90 (turned without resampling).</summary>
+    public static bool IsRightAngle(double degrees) => Math.Abs(Normalize(degrees) % 90) < 1e-9;
+
+    /// <summary>
+    /// The size of a <paramref name="width"/> × <paramref name="height"/> picture turned by <paramref name="degrees"/>:
+    /// the box around the turned picture, or with <paramref name="crop"/> the largest upright rectangle inside it.
+    /// </summary>
+    public static (int Width, int Height) AngleSize(int width, int height, double degrees, bool crop)
+    {
+        var d = Normalize(degrees);
+        if (IsRightAngle(d))
+        {
+            return Math.Round(d) % 180 == 0 ? (width, height) : (height, width);
+        }
+        var (w, h) = crop ? CroppedSize(width, height, d) : BoundingSize(width, height, d);
+        return (Math.Max(1, (int)Math.Floor(w + 1e-6)), Math.Max(1, (int)Math.Floor(h + 1e-6)));
+    }
+
+    /// <summary>The box around a <paramref name="width"/> × <paramref name="height"/> picture turned by <paramref name="degrees"/>.</summary>
+    public static (double Width, double Height) BoundingSize(double width, double height, double degrees)
+    {
+        var a = degrees * Math.PI / 180;
+        var sin = Math.Abs(Math.Sin(a));
+        var cos = Math.Abs(Math.Cos(a));
+        return (Math.Ceiling((width * cos) + (height * sin) - 1e-6), Math.Ceiling((width * sin) + (height * cos) - 1e-6));
+    }
+
+    /// <summary>
+    /// The largest upright rectangle inside a <paramref name="width"/> × <paramref name="height"/> picture turned by
+    /// <paramref name="degrees"/> (centered in it).
+    /// </summary>
+    public static (double Width, double Height) CroppedSize(double width, double height, double degrees)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            return (0, 0);
+        }
+        var a = degrees * Math.PI / 180;
+        var sin = Math.Abs(Math.Sin(a));
+        var cos = Math.Abs(Math.Cos(a));
+        var widthLonger = width >= height;
+        var (longSide, shortSide) = widthLonger ? (width, height) : (height, width);
+        if (shortSide <= 2 * sin * cos * longSide || Math.Abs(sin - cos) < 1e-10)
+        {
+            // half-constrained: two corners of the rectangle touch the longer sides
+            var x = 0.5 * shortSide;
+            return widthLonger ? (x / sin, x / cos) : (x / cos, x / sin);
+        }
+        // fully constrained: the rectangle touches all four sides
+        var cos2 = (cos * cos) - (sin * sin);
+        return (((width * cos) - (height * sin)) / cos2, ((height * cos) - (width * sin)) / cos2);
     }
 
     /// <summary>
@@ -261,9 +356,14 @@ public sealed class PictureOptions
                     when Pixels is < MinPixels or > MaxPixelsValue => "Enter a value from 16 to 20,000 pixels.",
                 _ => null,
             };
-            return sizeProblem ?? SuffixProblem;
+            return sizeProblem ?? AngleProblem ?? SuffixProblem;
         }
     }
+
+    /// <summary>What is wrong with the typed angle (null: nothing, or no typed angle).</summary>
+    public string? AngleProblem => Rotation != PictureRotation.Custom ? null
+        : double.IsNaN(Angle) || Angle is < -MaxAngle or > MaxAngle ? "Enter an angle from -360° to 360°."
+        : null;
 
     /// <summary>What is wrong with the suffix next to the original (null: nothing, or not written next to it).</summary>
     public string? SuffixProblem => Output != PictureOutput.SameFolder ? null
