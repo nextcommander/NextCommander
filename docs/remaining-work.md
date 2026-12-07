@@ -244,7 +244,11 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
     runs `NextCommander --cleanup` every hour (`CleanupTask`, `Services/CleanupWhileClosed`).
     - [x] A program deleted with the task in place: the task's shell line (`CleanupTask.SelfRemoving`) removes the
       launchd agent / systemd units when the program file is gone; the Windows uninstaller deletes the schtasks task
-      (`[UninstallRun]`), 7 December 2026. A portable Windows copy deleted by hand still leaves its task.
+      (`[UninstallRun]`), 7 December 2026.
+    - [x] A portable Windows copy deleted by hand: the task (from XML, `CleanupTask.TaskSchedulerXml`) has an end 30
+      days ahead and `DeleteExpiredTaskAfter`; the `--cleanup` runs and the program's starts move the end on when
+      fewer than 23 days are left (`CleanupOptions.TaskEnds`), 7 December 2026.
+      - [ ] To be tried by the user on Windows: schtasks /XML, the end moved on, the task gone after its end.
     - [ ] To be tried by the user: the task on each system (only fakes in the tests).
 - [ ] To be tried by the user: the cleanup on Windows and Linux (only macOS and tests so far).
 

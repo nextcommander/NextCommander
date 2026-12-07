@@ -551,7 +551,8 @@ much space the disk has free.
   every hour; it cleans when the schedule says so and does nothing while the program is open. What it freed is told
   by the strip at the next start. Switching it off (or the schedule to *Never*) removes the task. When the program is
   deleted with the task still in place, the task removes itself at its next hour (macOS, Linux); on Windows the
-  uninstaller removes it.
+  uninstaller removes it, and a task left behind (a portable copy deleted by hand) ends by itself within 30 days: the
+  task's own runs and the program's starts make it longer while the program is there.
 - **A nearly full disk**: the same strip says when the home folder's disk is fuller than a limit (90% at first),
   once until it is under the limit again. On by default; switched off on the same settings page.
 - Nothing outside the folders of a rule is deleted, nor the home folder, Documents, Pictures and the like, nor a

@@ -14,6 +14,7 @@ public sealed class CleanupWhileClosedTests : IDisposable
     {
         CleanupWhileClosed.RunOverride = null;
         CleanupWhileClosed.HomeOverride = null;
+        CleanupWhileClosed.TaskExpires = OperatingSystem.IsWindows();
         _fx.Dispose();
     }
 
@@ -146,6 +147,59 @@ public sealed class CleanupWhileClosedTests : IDisposable
         await vm.CleanupTaskChange!;
         Assert.Equal([true, false], asked);
         Assert.Null(options.TaskCommand);
+        vm.StopCleanupSchedule();
+    }
+
+    [AvaloniaFact]
+    public async Task A_task_that_ends_is_made_longer_while_the_program_is_there()
+    {
+        var calls = 0;
+        CleanupWhileClosed.RunOverride = (_, _) =>
+        {
+            calls++;
+            return 0;
+        };
+        CleanupWhileClosed.HomeOverride = Home;
+        CleanupWhileClosed.TaskExpires = true; // as the Task Scheduler's
+
+        var store = new SettingsStore(Path.Combine(_fx.Root, "task-settings"));
+        var settings = new AppSettings();
+        var options = settings.DiskCleanup;
+        options.Schedule = CleanupSchedule.Weekly;
+        options.WhileClosed = true;
+        options.LastAutoClean = DateTime.Now; // not due
+        options.TaskCommand = "3: program --cleanup";
+        options.TaskEnds = DateTime.Now.AddDays(5);
+        store.Save(settings);
+        CleanupWhileClosed.Run(store, Environment, programOpen: false);
+        Assert.True(calls > 0);
+        var ends = store.TryRead()!.DiskCleanup.TaskEnds!.Value;
+        Assert.InRange(ends, DateTime.Now.AddDays(29), DateTime.Now.AddDays(31));
+        calls = 0;
+        CleanupWhileClosed.Run(store, Environment, programOpen: false);
+        Assert.Equal(0, calls); // far from its end: left alone
+
+        var (_, vm) = await _fx.OpenAsync();
+        var asked = 0;
+        vm.CleanupTaskOverride = _ =>
+        {
+            asked++;
+            return true;
+        };
+        vm.CleanupStartDelay = TimeSpan.FromHours(1);
+        var mine = vm.Settings.DiskCleanup;
+        mine.Schedule = CleanupSchedule.Daily;
+        mine.WhileClosed = true;
+        mine.LastAutoClean = DateTime.Now;
+        vm.ApplyCleanupSchedule();
+        await vm.CleanupTaskChange!;
+        Assert.Equal(1, asked);
+        Assert.NotNull(mine.TaskEnds);
+        mine.TaskEnds = DateTime.Now.AddDays(2); // the program was not started for weeks
+        vm.ApplyCleanupSchedule();
+        await vm.CleanupTaskChange!;
+        Assert.Equal(2, asked);
+        Assert.InRange(mine.TaskEnds!.Value, DateTime.Now.AddDays(29), DateTime.Now.AddDays(31));
         vm.StopCleanupSchedule();
     }
 }

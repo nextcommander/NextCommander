@@ -247,6 +247,9 @@ public sealed class CleanupOptions
     /// <summary>The command of the system task put in place (null: none), so it is made again when the program moved.</summary>
     public string? TaskCommand { get; set; }
 
+    /// <summary>When the Task Scheduler task ends unless made longer (Windows; null elsewhere: those tasks do not end).</summary>
+    public DateTime? TaskEnds { get; set; }
+
     /// <summary>The environment with the folders, days and sizes of these options.</summary>
     public CleanupEnvironment ApplyTo(CleanupEnvironment environment) => environment with
     {
@@ -262,7 +265,7 @@ public sealed class CleanupOptions
     public CleanupOptions Clone() => new() { Choices = new Dictionary<string, bool>(Choices), ProjectFolders = [.. ProjectFolders], ProjectDays = ProjectDays,
         OldDownloadDays = OldDownloadDays, LargeFileMegabytes = LargeFileMegabytes, LargeFileDays = LargeFileDays, LeftItems = [.. LeftItems],
         Schedule = Schedule, LastAutoClean = LastAutoClean, WarnWhenFull = WarnWhenFull, WarnPercent = WarnPercent,
-        WhileClosed = WhileClosed, FreedWhileClosed = FreedWhileClosed, TaskCommand = TaskCommand };
+        WhileClosed = WhileClosed, FreedWhileClosed = FreedWhileClosed, TaskCommand = TaskCommand, TaskEnds = TaskEnds };
 }
 
 /// <summary>Measures every rule, a few at a time.</summary>

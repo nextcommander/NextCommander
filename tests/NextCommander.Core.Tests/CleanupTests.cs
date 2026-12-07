@@ -735,8 +735,20 @@ public sealed class CleanupTests : IDisposable
         Assert.Contains("OnCalendar=hourly", CleanupTask.SystemdTimer(), StringComparison.Ordinal);
         Assert.Contains("Persistent=true", CleanupTask.SystemdTimer(), StringComparison.Ordinal);
 
-        var create = CleanupTask.TaskSchedulerCreate([@"C:\Program Files\NextCommander\NextCommander.exe", "--cleanup"]);
-        Assert.Equal(["/Create", "/F", "/SC", "HOURLY", "/TN", CleanupTask.TaskName, "/TR", "\"C:\\Program Files\\NextCommander\\NextCommander.exe\" --cleanup"], create);
+        Assert.Equal(["/Create", "/F", "/TN", CleanupTask.TaskName, "/XML", @"C:\t\task.xml"], CleanupTask.TaskSchedulerCreate(@"C:\t\task.xml"));
+        var xml = CleanupTask.TaskSchedulerXml([@"C:\Tools & More\NextCommander.exe", "--cleanup"],
+            new DateTime(2026, 12, 7, 10, 0, 0), new DateTime(2027, 1, 6, 10, 0, 0));
+        var task = System.Xml.Linq.XDocument.Parse(xml);
+        System.Xml.Linq.XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
+        Assert.Equal(@"C:\Tools & More\NextCommander.exe", task.Descendants(ns + "Command").Single().Value);
+        Assert.Equal("--cleanup", task.Descendants(ns + "Arguments").Single().Value);
+        Assert.Equal("2027-01-06T10:00:00", task.Descendants(ns + "EndBoundary").Single().Value); // Windows deletes it then ...
+        Assert.Equal("PT0S", task.Descendants(ns + "DeleteExpiredTaskAfter").Single().Value);
+        Assert.Equal("PT1H", task.Descendants(ns + "Interval").Single().Value);
+        var now = new DateTime(2026, 12, 7);
+        Assert.False(CleanupTask.NeedsRenewal(null, now)); // ... unless made longer about once a week
+        Assert.False(CleanupTask.NeedsRenewal(now.AddDays(29), now));
+        Assert.True(CleanupTask.NeedsRenewal(now.AddDays(22), now));
         Assert.Equal(Path.Combine("/h", ".config", "systemd", "user"), CleanupTask.SystemdFolder("/h", null));
     }
 
