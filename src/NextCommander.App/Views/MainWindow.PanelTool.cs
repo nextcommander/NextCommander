@@ -91,6 +91,7 @@ public partial class MainWindow
         {
             Tools.PictureToolRequest pictures => new Tools.PictureToolView(pictures),
             Tools.PhotoMapRequest photos => new Tools.PhotoMapView(photos with { GoToFile = entry => ShowFoundFileAsync(photos.GoToFile, entry) }),
+            Tools.DiskCleanupRequest cleanup => new Tools.DiskCleanupView(cleanup with { GoToFile = entry => ShowFoundFileAsync(cleanup.GoToFile, entry) }),
             _ => throw new ArgumentException("Not a tool of the panel: " + request.GetType().Name, nameof(request)),
         };
         view.CloseRequested += (_, _) => CloseTool(view);

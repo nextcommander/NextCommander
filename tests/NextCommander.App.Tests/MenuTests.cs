@@ -156,7 +156,7 @@ public sealed class MenuTests : IDisposable
             "Background transfer manager...", "Source <-> Target", "Target = Source", "Calculate folder sizes", "Show in system file manager", "Selection pools"], Headers(w, "_Commands"));
         // the tools in a menu of their own before Start (user's request, 24 November 2026)
         // the picture tools after a separator (user's request, 6 December 2026)
-        Assert.Equal(["Multi-Rename Tool...", "Duplicate files...", "Synchronize directories...", "Folder sizes...", "Picture tool...", "Map of photos...", "Apply patch...", "Merge files...", "Rules", "Macros", "Scripts"],
+        Assert.Equal(["Multi-Rename Tool...", "Duplicate files...", "Synchronize directories...", "Folder sizes...", "Disk cleanup...", "Picture tool...", "Map of photos...", "Apply patch...", "Merge files...", "Rules", "Macros", "Scripts"],
             Headers(w, "_Tools"));
         var tools = w.GetLogicalDescendants().OfType<MenuItem>().First(m => m.Header as string == "_Tools").Items.Cast<object>().ToList();
         Assert.IsType<Separator>(tools[tools.FindIndex(i => i is MenuItem { Header: "Picture tool..." }) - 1]);

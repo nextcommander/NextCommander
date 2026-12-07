@@ -1,0 +1,153 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using NextCommander.App.Views;
+using NextCommander.App.Views.Tools;
+using NextCommander.Core.Cleanup;
+using NextCommander.Core.Operations;
+using NextCommander.Core.Vfs;
+using NextCommander.Vfs.Local;
+using static NextCommander.App.Tests.UiFixture;
+
+namespace NextCommander.App.Tests;
+
+/// <summary>Tools > Disk cleanup (user's request, 7 December 2026) over made-up folders, never the computer's own.</summary>
+public sealed class DiskCleanupTests : IDisposable
+{
+    private readonly UiFixture _fx = new();
+
+    public void Dispose() => _fx.Dispose();
+
+    private string Home => Path.Combine(_fx.Root, "home");
+
+    private CleanupEnvironment Environment() => new()
+    {
+        Os = CleanupOs.Linux,
+        Home = Home,
+        Temp = Path.Combine(_fx.Root, "temp"),
+        CacheHome = Path.Combine(Home, ".cache"),
+        Protected = [Home],
+        IsRunning = _ => false,
+    };
+
+    private string Write(string relative, int bytes)
+    {
+        var path = Path.Combine(Home, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, new byte[bytes]);
+        File.SetLastWriteTime(path, DateTime.Now.AddDays(-3));
+        return path;
+    }
+
+    /// <summary>A trash that keeps what it gets in a folder of the test.</summary>
+    private sealed class FolderTrash(string folder) : ITrashService
+    {
+        public bool IsAvailable => true;
+
+        public Task MoveToTrashAsync(string nativePath, CancellationToken cancellationToken)
+        {
+            Directory.CreateDirectory(folder);
+            var target = Path.Combine(folder, Path.GetFileName(nativePath));
+            if (Directory.Exists(nativePath))
+            {
+                Directory.Move(nativePath, target);
+            }
+            else
+            {
+                File.Move(nativePath, target);
+            }
+            return Task.CompletedTask;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Chosen_findings_are_cleaned_the_rest_stays_and_the_freed_space_is_told()
+    {
+        var cache = Write(".cache/app/blob.bin", 3000);
+        Write(".cache/other.dat", 1000);
+        var download = Write("Old/setup.dmg", 5000);
+        var rules = new CleanupRule[]
+        {
+            new PathRule("cache", CleanupCategory.AppCache, "App caches", "Files apps keep to start and work faster (~/.cache), thumbnails too; made again when needed.")
+            {
+                Roots = [Path.Combine(Home, ".cache")],
+            },
+            new PathRule("old", CleanupCategory.OldDownloads, "Old installers", "x")
+            {
+                Roots = [Path.Combine(Home, "Old")],
+                Delete = CleanupDelete.Trash,
+                Risk = CleanupRisk.Review,
+            },
+            new PathRule("empty", CleanupCategory.Logs, "Nothing here", "x") { Roots = [Path.Combine(Home, "missing")] },
+        };
+        var jobs = new List<FileJob>();
+        CleanupOptions? saved = null;
+        var registry = new ProviderRegistry([new LocalFileSystemProvider()]);
+        var view = new DiskCleanupView(new DiskCleanupRequest(registry, Environment(), new CleanupOptions(), _ => Task.CompletedTask)
+        {
+            Rules = rules,
+            Trash = new FolderTrash(Path.Combine(_fx.Root, "trash")),
+            Save = options => saved = options,
+            JobDone = jobs.Add,
+        })
+        { Confirm = false };
+        var host = _fx.Track(new Window { Content = view, Width = 900, Height = 700 });
+        host.Closed += (_, _) => view.Release();
+        host.Show();
+        await WaitUntilAsync(() => view.Findings.Count == 3 && !view.Busy);
+
+        Assert.Equal(4000, view.Findings["cache"].Size);
+        Assert.Equal(2, view.Findings["cache"].Items.Count);
+        Assert.True(view.Findings["empty"].IsEmpty);
+        Assert.True(view.IsChosen("cache")); // safe: on at first
+        Assert.False(view.IsChosen("old")); // the user's own files: off at first
+        if (System.Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+        {
+            Directory.CreateDirectory(shots);
+            host.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "disk-cleanup.png"));
+        }
+
+        await view.CleanAsync();
+        Assert.False(File.Exists(cache));
+        Assert.True(Directory.Exists(Path.Combine(Home, ".cache"))); // the root stays
+        Assert.True(File.Exists(download)); // not chosen
+        Assert.Equal(4000, view.Freed);
+        Assert.Equal(NextCommander.Core.Formatting.SizeFormatter.Human(4000) + " freed.", view.StatusText);
+        var permanent = Assert.IsType<DeleteJob>(Assert.Single(jobs));
+        Assert.False(permanent.UsesTrash);
+
+        view.Choose("old", true);
+        Assert.True(saved?.Choices["old"]); // kept for the next time
+        await view.CleanAsync();
+        Assert.False(File.Exists(download));
+        Assert.True(File.Exists(Path.Combine(_fx.Root, "trash", "setup.dmg"))); // the user's own file: to the trash
+        Assert.True(Assert.IsType<DeleteJob>(jobs[^1]).UsesTrash);
+    }
+
+    [AvaloniaFact]
+    public async Task It_opens_in_the_other_panel_and_esc_closes_it()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        Write(".cache/x/y.bin", 10);
+        vm.CleanupEnvironmentOverride = Environment;
+        await vm.ExecuteAsync("nc_DiskCleanup");
+        Assert.IsType<DiskCleanupRequest>(vm.PanelTool);
+        Assert.Same(vm.RightSide, vm.PanelToolSide);
+        var view = Assert.IsType<DiskCleanupView>(w.PanelTool);
+        Assert.True(w.PanelToolHost.IsVisible);
+        await WaitUntilAsync(() => view.Findings.ContainsKey("linux.cache") && !view.Busy);
+        Assert.Equal(10, view.Findings["linux.cache"].Size);
+
+        w.MaximizeTool();
+        Assert.Same(view, w.ToolPage);
+        Assert.Equal(WorkspacePage.Tool, w.CurrentPage);
+        w.RestoreTool();
+        Assert.Same(view, w.PanelTool);
+
+        view.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = view });
+        Assert.Null(vm.PanelTool);
+        Assert.False(w.PanelToolHost.IsVisible);
+        Assert.True(File.Exists(Path.Combine(Home, ".cache", "x", "y.bin"))); // nothing cleaned without Clean
+    }
+}

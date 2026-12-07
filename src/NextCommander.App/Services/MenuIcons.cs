@@ -413,6 +413,7 @@ public static class MenuIcons
         ["nc_SearchFor"] = new("MiSearch", Blue),
         ["nc_FindDuplicates"] = new("MiCopy", Orange),
         ["nc_DiskUsage"] = new("MiPie", Teal),
+        ["nc_DiskCleanup"] = new("MiDrive", Teal, "OvCheck", Green),
         ["nc_SearchStandalone"] = new("MiSearch", Teal, "OvArrowRight", Green),
         ["nc_VolumeLabel"] = new("MiTag", Orange),
         ["nc_RestoreFromTrash"] = new("MiTrash", Gray, "OvArrowLeft", Green),

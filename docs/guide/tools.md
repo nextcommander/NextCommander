@@ -15,6 +15,7 @@
 - [Compare by content](#compare-by-content)
 - [Duplicate files](#duplicate-files)
 - [Folder sizes](#folder-sizes)
+- [Disk cleanup](#disk-cleanup)
 - [Checksums](#checksums)
 - [Split and combine](#split-and-combine)
 - [More file tools](#more-file-tools)
@@ -489,6 +490,30 @@ panel is next to it, *Folder...* scans another folder (chosen in the folder tree
   relative to it, sizes, file counts, dates) are sent (shown first, to send or to cancel). The folders the AI takes for
   build output, caches, temporary files, logs or downloaded packages are listed under the action bar with the reason
   and highlighted in the map; a click selects one. Deleting stays yours (*Move to trash*, asked first).
+
+## Disk cleanup
+
+*Tools > Disk cleanup...* finds the space caches, temporary files, logs and the trash take, on Windows, Linux and
+macOS, and frees it. It opens in place of the other panel (Maximize gives it a page of its own) and starts looking at
+once; *Scan again* (F5) looks again, Esc stops a scan, then closes it. The top line says how much can be freed and how
+much space the disk has free.
+
+- **What it finds**, grouped: the **trash**; **NextCommander**'s own leftovers (its temp copies older than a day,
+  thumbnails, map tiles, logs not written for 30 days, the settings folder of the earlier name FileManager); the
+  **browsers'** caches (Chrome, Edge, Brave, Firefox, Chromium, Safari: only the cache, passwords, history and cookies
+  stay; a browser that is open is left until it is closed); **Windows**: temp files older than a day, the Internet
+  cache, the thumbnail and shader caches, crash dumps and error reports; **macOS**: app caches (~/Library/Caches),
+  logs and diagnostic reports (~/Library/Logs), Mail's copies of opened attachments; **Linux**: app caches and
+  thumbnails (~/.cache).
+- **A switch for each.** The safe ones are on at first; the trash, the old settings folder and Mail's attachments
+  (*Check first*) are off. The switches are kept for the next time. *Show the files* lists the largest items; a click
+  shows one in the panel.
+- **Clean** asks in the bottom line first. Caches and temp files are deleted for good (the trash would free nothing;
+  the programs make them again); the user's own files (*To the trash*) go to the trash, and Ctrl+Z brings them back.
+  Files in use are left without a question. Afterwards the rules are measured again and the line says how much was
+  freed.
+- Nothing outside the folders of a rule is deleted, nor the home folder, Documents, Pictures and the like, nor a
+  drive's root; links are not followed.
 
 ## Checksums
 

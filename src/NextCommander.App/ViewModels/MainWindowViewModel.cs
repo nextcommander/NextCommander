@@ -1487,6 +1487,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterMacroCommands(c);
         RegisterPoolCommands(c);
         RegisterPictureCommands(c);
+        RegisterDiskCleanupCommands(c);
         RegisterScriptCommands(c);
         RegisterPatchCommands(c);
         RegisterMergeCommands(c);
