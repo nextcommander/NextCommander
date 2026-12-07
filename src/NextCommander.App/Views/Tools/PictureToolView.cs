@@ -5,6 +5,8 @@ using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Platform.Storage;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
@@ -82,6 +84,8 @@ public sealed class PictureToolView : UserControl, IPanelTool
     private const string IconPin = "M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM14.5 9a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z";
     private const string IconAlert = "M12 4 2 20h20zM12 10v4M12 17h.01";
     private const string IconInfo = "M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0zM12 11v5M12 8h.01";
+    private const string IconCopy = "M9 9h11v11H9zM5 15H4V4h11v1";
+    private const string IconExport = "M12 3v12M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4";
     private const string IconCheck = "m5 12 5 5 9-10";
     private const string IconMinus = "M5 12h14";
     private const string IconX = "M6 6l12 12M18 6 6 18";
@@ -174,6 +178,10 @@ public sealed class PictureToolView : UserControl, IPanelTool
     private readonly Expander _allData = new() { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(8, 6) };
     private readonly StackPanel _allDataList = new() { Spacing = 2 };
     private PictureItem? _detailsShown;
+    private readonly Button _copyData = Nc.Button("Copy", "sm", icon: IconCopy);
+    private readonly Button _exportData = Nc.Button("Export…", "sm", icon: IconExport);
+    private readonly Button _exportAllData = Nc.Button("Export all…", "sm", icon: IconExport);
+    private readonly WrapPanel _dataButtons = new() { Margin = new Thickness(0, 8, 0, 0), ItemSpacing = 6, LineSpacing = 6 };
     private readonly RadioButton _toOther = new() { GroupName = "pictureDest" };
     private readonly RadioButton _toSame = new() { GroupName = "pictureDest" };
     private readonly RadioButton _toPlace = new() { GroupName = "pictureDest" };
@@ -500,9 +508,16 @@ public sealed class PictureToolView : UserControl, IPanelTool
         _allData.Header = "All data";
         _allData.Content = new ScrollViewer { MaxHeight = 280, Content = _allDataList };
         _allData.Expanding += (_, _) => FillAllData();
+        // copied as text, or exported as text, CSV or JSON (user's request, 7 December 2026)
+        _dataButtons.Children.AddRange([_copyData, _exportData, _exportAllData]);
+        ToolTip.SetTip(_copyData, "Copy the photo data of this picture as text");
+        ToolTip.SetTip(_exportAllData, "One file with the photo data of every picture in the list");
+        _copyData.Click += async (_, _) => await CopyDataAsync();
+        _exportData.Click += async (_, _) => await ExportDataAsync(all: false);
+        _exportAllData.Click += async (_, _) => await ExportDataAsync(all: true);
         var keep = Toggle(_keepExif, "Carry the photo data into the new picture", Small("Date taken, camera, settings, author (EXIF and XMP); kept in JPEG, PNG and WebP."));
         _settingsInputs.AddRange([_keepExif, _removeGps]);
-        return Card(IconTag, "Photo data", _factsTitle, _facts, _allData, keep, Toggle(_removeGps, "Remove the location", _gpsHint));
+        return Card(IconTag, "Photo data", _factsTitle, _facts, _allData, _dataButtons, keep, Toggle(_removeGps, "Remove the location", _gpsHint));
     }
 
     private Border DestinationCard()
@@ -1388,12 +1403,16 @@ public sealed class PictureToolView : UserControl, IPanelTool
         }
         _factsTitle.Text = string.Join(" · ", kinds);
         _factsTitle.Classes.Set("noloc", true);
+        var withData = Read.Count(i => i.Details is { Tags.Count: > 0 });
+        _exportAllData.IsVisible = withData > 1;
         if (details is null)
         {
             _facts.Children.Add(Small("Reading…"));
             _allData.IsVisible = false;
+            _copyData.IsEnabled = _exportData.IsEnabled = false;
             return;
         }
+        _copyData.IsEnabled = _exportData.IsEnabled = details.Tags.Count > 0;
         if (details.Summary.Count == 0)
         {
             _facts.Children.Add(Small(details.Tags.Count == 0 ? "This picture holds no photo data." : "No camera data; see all data below."));
@@ -1410,6 +1429,88 @@ public sealed class PictureToolView : UserControl, IPanelTool
         }
         _allData.IsVisible = details.Tags.Count > 0;
         _allData.Header = $"All data ({details.Tags.Count})";
+    }
+
+    /// <summary>Puts text on the clipboard (tests set it to see what is copied).</summary>
+    internal Func<string, Task>? CopyText { get; set; }
+
+    /// <summary>Asks where to export (tests set it); null: not exported.</summary>
+    internal Func<string, Task<string?>>? AskExportPath { get; set; }
+
+    /// <summary>The photo data of the picture on the stage as text on the clipboard.</summary>
+    private async Task CopyDataAsync()
+    {
+        if (Current is not { Details: { } details } item)
+        {
+            return;
+        }
+        var text = NextCommander.Columns.PhotoDetailsExport.Text([(item.Entry.Name, details)], Core.Localization.Localizer.T);
+        if (CopyText is { } copy)
+        {
+            await copy(text);
+        }
+        else if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(text);
+        }
+        Toast("Photo data copied");
+    }
+
+    /// <summary>The photo data of the picture on the stage, or of every picture, into a text, CSV or JSON file.</summary>
+    private async Task ExportDataAsync(bool all)
+    {
+        var pictures = (all ? Read.Where(i => i.Details is { Tags.Count: > 0 }) : Current is { Details: not null } c ? [c] : [])
+            .Select(i => (i.Entry.Name, i.Details!)).ToList();
+        if (pictures.Count == 0)
+        {
+            return;
+        }
+        var suggested = (all ? "photo-data" : System.IO.Path.GetFileNameWithoutExtension(pictures[0].Name) + "-data") + ".txt";
+        string? path;
+        if (AskExportPath is { } ask)
+        {
+            path = await ask(suggested);
+        }
+        else
+        {
+            if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
+            {
+                return;
+            }
+            var start = Current?.Entry.Path.Parent is { IsLocal: true } parent ? await storage.TryGetFolderFromPathAsync(new Uri(parent.Path)) : null;
+            var file = await storage.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+            {
+                Title = "Export the photo data",
+                SuggestedFileName = suggested,
+                SuggestedStartLocation = start,
+                DefaultExtension = "txt",
+                FileTypeChoices =
+                [
+                    new Avalonia.Platform.Storage.FilePickerFileType("Text (*.txt)") { Patterns = ["*.txt"] },
+                    new Avalonia.Platform.Storage.FilePickerFileType("Table for a spreadsheet (*.csv)") { Patterns = ["*.csv"] },
+                    new Avalonia.Platform.Storage.FilePickerFileType("JSON (*.json)") { Patterns = ["*.json"] },
+                ],
+            });
+            path = file?.TryGetLocalPath();
+        }
+        if (path is null)
+        {
+            return;
+        }
+        try
+        {
+            var format = NextCommander.Columns.PhotoDetailsExport.FormatOf(path);
+            var text = format == NextCommander.Columns.PhotoDataFormat.Text
+                ? NextCommander.Columns.PhotoDetailsExport.Text(pictures, Core.Localization.Localizer.T)
+                : NextCommander.Columns.PhotoDetailsExport.Write(pictures, format);
+            // a BOM so spreadsheets read the letters of every language in a CSV
+            await File.WriteAllTextAsync(path, text, new System.Text.UTF8Encoding(format == NextCommander.Columns.PhotoDataFormat.Csv));
+            Toast($"Photo data exported: {System.IO.Path.GetFileName(path)}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Toast($"The photo data could not be written: {ex.Message}");
+        }
     }
 
     /// <summary>Every tag of the picture on the stage, by group (built when the list is opened).</summary>

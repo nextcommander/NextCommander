@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using NextCommander.App.Services.Design;
 using NextCommander.App.Services.Pictures;
 using NextCommander.App.Views;
 using NextCommander.App.Views.Tools;
@@ -496,6 +497,18 @@ public sealed class PictureToolTests : IDisposable
         Assert.Contains(Texts(), t => t.StartsWith("1 photo holds the coordinates", StringComparison.Ordinal));
         Assert.True(window.StartButton.IsEnabled);
 
+        // several pictures: the photo data of all of them in one file
+        var allData = Path.Combine(_fx.Root, "all-data.json");
+        window.AskExportPath = _ => Task.FromResult<string?>(allData);
+        var exportAll = window.GetLogicalDescendants().OfType<Button>().Single(b => Nc.TextOf(b) == "Export all…");
+        Assert.True(exportAll.IsVisible);
+        exportAll.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await WaitUntilAsync(() => File.Exists(allData));
+        using (var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(allData)))
+        {
+            Assert.Equal(3, json.RootElement.GetArrayLength());
+        }
+
         // a chip: Original
         var original = window.GetLogicalDescendants().OfType<ToggleButton>().First(b => b.Content is StackPanel p && p.Children.OfType<TextBlock>().Any(t => t.Text == "Original"));
         original.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -572,6 +585,53 @@ public sealed class PictureToolTests : IDisposable
         angle.Text = "12";
         await SettleAsync();
         Assert.True(window.StartButton.IsEnabled);
+
+        // the photo data copied as text and exported as text, CSV and JSON
+        string? copied = null;
+        window.CopyText = text =>
+        {
+            copied = text;
+            return Task.CompletedTask;
+        };
+        Button ButtonOf(string text) => window.GetLogicalDescendants().OfType<Button>().Single(b => Nc.TextOf(b) == text);
+        ButtonOf("Copy").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await SettleAsync();
+        Assert.Contains("Location: 41.02560, 28.97410", copied, StringComparison.Ordinal);
+        Assert.Contains("[GPS]", copied, StringComparison.Ordinal);
+        Assert.False(ButtonOf("Export all…").IsVisible); // one picture: no "all"
+        foreach (var extension in new[] { "csv", "json", "txt" })
+        {
+            var target = Path.Combine(_fx.Root, "data." + extension);
+            string? suggested = null;
+            window.AskExportPath = name =>
+            {
+                suggested = name;
+                return Task.FromResult<string?>(target);
+            };
+            ButtonOf("Export…").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await WaitUntilAsync(() => File.Exists(target));
+            Assert.Equal("gps-data.txt", suggested);
+            var written = File.ReadAllText(target);
+            switch (extension)
+            {
+                case "csv":
+                    Assert.StartsWith("File,Group,Name,Value", written, StringComparison.Ordinal);
+                    Assert.Contains("gps.jpg,GPS,", written, StringComparison.Ordinal);
+                    break;
+                case "json":
+                    using (var json = System.Text.Json.JsonDocument.Parse(written))
+                    {
+                        var first = json.RootElement[0];
+                        Assert.Equal("gps.jpg", first.GetProperty("file").GetString());
+                        Assert.Equal("41.02560, 28.97410", first.GetProperty("summary").GetProperty("Location").GetString());
+                        Assert.True(first.GetProperty("tags").TryGetProperty("GPS", out _));
+                    }
+                    break;
+                default:
+                    Assert.Contains("Location: 41.02560, 28.97410", written, StringComparison.Ordinal);
+                    break;
+            }
+        }
         if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } dir)
         {
             Directory.CreateDirectory(dir);

@@ -264,7 +264,9 @@ geri koy* onu yeniden diğer panelin yerine getirir. Dar ve uzun bir panelde aya
   olur. *Yan çekilmiş fotoğrafları düzelt*, makinenin döndürülmüş olarak işaretlediği fotoğrafı (EXIF yönü) her yerde
   doğru görünecek şekilde döndürür.
 - **Fotoğraf verileri:** sahnedeki resmin içerdikleri: kamera, objektif, çekim tarihi, pozlama, konum, program, yazar,
-  telif hakkı ve açıklama; *Tüm veriler* her etiketi grubuyla listeler. *Fotoğraf verilerini yeni görsele aktar*, EXIF
+  telif hakkı ve açıklama; *Tüm veriler* her etiketi grubuyla listeler. *Kopyala* bunları metin olarak panoya
+  koyar; *Dışa aktar…* seçtiğiniz uzantıya göre metin, CSV tablosu (File, Group, Name, Value) ya da JSON olarak bir
+  dosyaya yazar; *Tümünü dışa aktar…* listedeki her resmin verilerini tek bir dosyaya yazar. *Fotoğraf verilerini yeni görsele aktar*, EXIF
   ve XMP verilerini biçim ne olursa olsun yeni resme koyar (JPEG, PNG ve WebP, her yönde); pikseller döndürüldüyse yön
   düz olarak, piksel boyutu yenisi olarak yazılır. *Konum bilgisini sil* (varsayılan olarak açık) önce GPS konumunu
   çıkarır.
