@@ -129,7 +129,7 @@ public sealed class PoolUiTests : IDisposable
         await vm.ExecuteAsync("nc_ShowPool");
         Assert.Equal("pool:///", vm.Left.CurrentPath?.ToString());
         w.FillPoolsMenu();
-        var headers = w.PoolsMenu.Items.OfType<Avalonia.Controls.MenuItem>().Select(m => m.Header as string).ToList();
+        var headers = w.Menus.PoolsMenu.Items.OfType<Avalonia.Controls.MenuItem>().Select(m => m.Header as string).ToList();
         Assert.Equal(["Default Pool (1)", "Photos (1)", "Show the pools", "New pool...", "Add to pool..."], headers);
     }
 

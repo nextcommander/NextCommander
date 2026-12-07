@@ -186,6 +186,14 @@ public sealed class PictureToolView : UserControl, IPanelTool
     private readonly TextBox _description = DataBox("Description");
     private readonly TextBox _shift = new() { Width = 110, PlaceholderText = "+0", Classes = { "noloc", "nc-mono" } };
     private readonly Border _shiftNote = Note(IconAlert, "bad");
+    private readonly Button _writeOriginals = Nc.Button("Write into the originals…", "sm");
+    private readonly TextBlock _originalsText = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly Button _originalsYes = Nc.Button("Write", "sm primary");
+    private readonly Button _originalsNo = Nc.Button("Cancel", "sm");
+    private readonly Button _originalsUndo = Nc.Button("Undo", "sm");
+    private readonly Border _originalsBox = new() { IsVisible = false, Padding = new Thickness(10, 8), CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 8, 0, 0) };
+    private List<(PictureItem Item, byte[] Before)>? _originalsDone;
+    private bool _writingOriginals;
     private readonly WrapPanel _dataButtons = new() { Margin = new Thickness(0, 8, 0, 0), ItemSpacing = 6, LineSpacing = 6 };
     private readonly RadioButton _toOther = new() { GroupName = "pictureDest" };
     private readonly RadioButton _toSame = new() { GroupName = "pictureDest" };
@@ -544,8 +552,18 @@ public sealed class PictureToolView : UserControl, IPanelTool
         }
         var shiftHint = Small("Hours, or hours:minutes, such as +2 or -1:30: for a camera whose clock was wrong.");
         _settingsInputs.AddRange([_author, _copyright, _description, _shift]);
+        // the same changes written into the originals themselves, without making new pictures (lossless; 7 December 2026)
+        _writeOriginals.Margin = new Thickness(0, 10, 0, 0);
+        ToolTip.SetTip(_writeOriginals, "Only the data is written: the pictures are not encoded again (JPEG, PNG and WebP)");
+        var originalsButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 8, 0, 0), Children = { _originalsYes, _originalsNo, _originalsUndo } };
+        _originalsBox.Child = new StackPanel { Children = { _originalsText, originalsButtons } };
+        _originalsBox[!Border.BackgroundProperty] = new DynamicResourceExtension("NcMwHoverBrush");
+        _writeOriginals.Click += (_, _) => AskWriteOriginals();
+        _originalsNo.Click += (_, _) => _originalsBox.IsVisible = false;
+        _originalsYes.Click += async (_, _) => await WriteOriginalsAsync();
+        _originalsUndo.Click += async (_, _) => await UndoOriginalsAsync();
         return Card(IconTag, "Photo data", _factsTitle, _facts, _allData, _dataButtons, keep, Toggle(_removeGps, "Remove the location", _gpsHint),
-            change, changeHint, fields, shiftHint, _shiftNote);
+            change, changeHint, fields, shiftHint, _shiftNote, _writeOriginals, _originalsBox);
     }
 
     private Border DestinationCard()
@@ -1114,6 +1132,7 @@ public sealed class PictureToolView : UserControl, IPanelTool
             PictureRotation.Custom => $"All {AngleText(_o.Angle)}°",
             _ => "No turn",
         };
+        _writeOriginals.IsEnabled = idle && !_writingOriginals && _o.ChangesData && _o.ShiftProblem is null && InPlaceItems.Count > 0;
         SetNote(_shiftNote, _o.ShiftProblem);
         _shift.Classes.Set("error", _o.ShiftProblem is not null);
         SetNote(_angleNote, _o.AngleProblem);
@@ -1483,6 +1502,116 @@ public sealed class PictureToolView : UserControl, IPanelTool
         _allData.Header = $"All data ({details.Tags.Count})";
     }
 
+    /// <summary>The pictures whose data can be changed in place (JPEG, PNG, WebP).</summary>
+    private List<PictureItem> InPlaceItems => [.. Read.Where(i => PictureOptions.FormatOf(i.Entry.Extension) is PictureFormat.Jpeg or PictureFormat.Png or PictureFormat.Webp)];
+
+    private void AskWriteOriginals()
+    {
+        var count = InPlaceItems.Count;
+        var others = Read.Count() - count;
+        _originalsText.Text = Counted(count, "Change the data of 1 original? Only the data is written; the picture stays as it is.",
+                "Change the data of {0} originals? Only the data is written; the pictures stay as they are.")
+            + (others > 0 ? " " + Counted(others, "1 picture of another format is left.", "{0} pictures of other formats are left.") : string.Empty);
+        _originalsYes.IsVisible = _originalsNo.IsVisible = true;
+        _originalsUndo.IsVisible = false;
+        _originalsBox.IsVisible = true;
+    }
+
+    /// <summary>The translated text for one or for <paramref name="count"/> ("{0}").</summary>
+    private static string Counted(int count, string one, string many)
+        => count == 1 ? Core.Localization.Localizer.T(one)
+            : Core.Localization.Localizer.T(many).Replace("{0}", count.ToString(System.Globalization.CultureInfo.CurrentCulture), StringComparison.Ordinal);
+
+    /// <summary>The changes of the fields written into the originals (through a temp file next to each, then moved over it); the old bytes kept for Undo.</summary>
+    private async Task WriteOriginalsAsync()
+    {
+        _originalsYes.IsVisible = _originalsNo.IsVisible = false;
+        _writingOriginals = true;
+        Update();
+        var done = new List<(PictureItem Item, byte[] Before)>();
+        var failed = new List<string>();
+        foreach (var item in InPlaceItems)
+        {
+            try
+            {
+                var before = await ReadAsync(item.Entry);
+                if (await Task.Run(() => PhotoMetadata.ChangeInPlace(before, _o)) is not { } after)
+                {
+                    continue;
+                }
+                await ReplaceBytesAsync(item, after);
+                done.Add((item, before));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
+            {
+                failed.Add($"{item.Entry.Name}: {ex.Message}");
+            }
+        }
+        _writingOriginals = false;
+        _originalsDone = done;
+        _originalsText.Text = Counted(done.Count, "The data of 1 original was changed.", "The data of {0} originals was changed.")
+            + (failed.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, failed) : string.Empty);
+        _originalsUndo.IsVisible = done.Count > 0;
+        Update();
+    }
+
+    private async Task UndoOriginalsAsync()
+    {
+        if (_originalsDone is not { } done)
+        {
+            return;
+        }
+        _originalsUndo.IsVisible = false;
+        _originalsDone = null;
+        foreach (var (item, before) in done)
+        {
+            try
+            {
+                await ReplaceBytesAsync(item, before);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Toast($"{item.Entry.Name}: {ex.Message}");
+            }
+        }
+        _originalsText.Text = Counted(done.Count, "The data of 1 original was put back.", "The data of {0} originals was put back.");
+        Update();
+    }
+
+    /// <summary>Writes <paramref name="data"/> over a picture (a temp file first, so a failure leaves the original) and reads its data again.</summary>
+    private async Task ReplaceBytesAsync(PictureItem item, byte[] data)
+    {
+        var path = item.Entry.Path;
+        var provider = _request.Registry.Resolve(path);
+        var temp = path.Parent!.Combine($".{item.Entry.Name}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            await using (var output = await provider.OpenWriteAsync(temp, false, _cts.Token))
+            {
+                await output.WriteAsync(data, _cts.Token);
+            }
+            await provider.MoveAsync(temp, path, overwrite: true, _cts.Token);
+        }
+        catch
+        {
+            try
+            {
+                await provider.DeleteAsync(temp, recursive: false, CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // the temp file was not made
+            }
+            throw;
+        }
+        using var memory = new MemoryStream(data, writable: false);
+        item.Details = NextCommander.Columns.PhotoDetails.Read(memory);
+        if (ReferenceEquals(_detailsShown, item))
+        {
+            _detailsShown = null; // the card shows the new data
+        }
+    }
+
     /// <summary>Puts text on the clipboard (tests set it to see what is copied).</summary>
     internal Func<string, Task>? CopyText { get; set; }
 
@@ -1657,8 +1786,13 @@ public sealed class PictureToolView : UserControl, IPanelTool
 
     private async Task<byte[]> ReadAsync(VfsEntry entry)
     {
-        await using var stream = await _request.Registry.Resolve(entry.Path).OpenReadAsync(entry.Path, _cts.Token);
-        return await LimitedRead.ReadAllAsync(stream, PictureProcessor.MaxFileBytes, entry.Name, _cts.Token);
+        byte[] data;
+        await using (var stream = await _request.Registry.Resolve(entry.Path).OpenReadAsync(entry.Path, _cts.Token))
+        {
+            data = await LimitedRead.ReadAllAsync(stream, PictureProcessor.MaxFileBytes, entry.Name, _cts.Token);
+        }
+        // HEIC: read as the JPEG a program of the system makes of it
+        return HeicConverter.Handles(entry.Extension) ? await HeicConverter.ToJpegAsync(data, entry.Extension, _cts.Token) : data;
     }
 
     /// <summary>An Avalonia picture of a SkiaSharp one (pixels copied row by row).</summary>

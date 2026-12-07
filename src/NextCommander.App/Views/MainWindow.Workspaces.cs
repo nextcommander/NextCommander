@@ -17,12 +17,6 @@ public partial class MainWindow
         }
         _vm.TerminalLayout = CurrentTerminalLayout;
         _vm.WorkspaceTerminalRequested += (_, workspace) => ApplyWorkspaceTerminal(workspace);
-        WorkspacesMenu.SubmenuOpened += (_, _) => FillWorkspacesMenu();
-        TagsMenu.SubmenuOpened += (_, _) => FillTagsMenu();
-        SavedSearchesMenu.SubmenuOpened += (_, _) => FillSavedSearchesMenu();
-        ScriptsMenu.SubmenuOpened += (_, _) => FillScriptsMenu();
-        MacrosMenu.SubmenuOpened += (_, _) => FillMacrosMenu();
-        PoolsMenu.SubmenuOpened += (_, _) => FillPoolsMenu();
     }
 
     /// <summary>
@@ -35,7 +29,7 @@ public partial class MainWindow
         {
             return;
         }
-        var items = PoolsMenu.Items;
+        var items = Menus.PoolsMenu.Items;
         items.Clear();
         foreach (var name in _vm.Pools.Names)
         {
@@ -82,7 +76,7 @@ public partial class MainWindow
         {
             return;
         }
-        var items = MacrosMenu.Items;
+        var items = Menus.MacrosMenu.Items;
         while (items.Count > 3)
         {
             items.RemoveAt(3); // Macros..., Record macro and the line stay
@@ -126,7 +120,7 @@ public partial class MainWindow
         {
             return;
         }
-        var items = ScriptsMenu.Items;
+        var items = Menus.ScriptsMenu.Items;
         items.Clear();
         foreach (var (header, command) in new[] { ("New script...", "nc_NewScript"), ("New column script...", "nc_NewColumnScript"), ("New file system script...", "nc_NewFileSystemScript"), ("Open the scripts folder", "nc_OpenScriptsFolder") })
         {
@@ -160,7 +154,7 @@ public partial class MainWindow
         {
             return;
         }
-        var items = SavedSearchesMenu.Items;
+        var items = Menus.SavedSearchesMenu.Items;
         items.Clear();
         foreach (var name in _vm.Settings.SavedSearches.Keys.Order(StringComparer.CurrentCultureIgnoreCase))
         {
@@ -190,7 +184,7 @@ public partial class MainWindow
         {
             return;
         }
-        var items = TagsMenu.Items;
+        var items = Menus.TagsMenu.Items;
         items.Clear();
         var paths = _vm.ActivePanel.GetSelectedEntries().Select(e => e.Path).ToList();
         foreach (var tag in _vm.Settings.Tags)
@@ -285,7 +279,7 @@ public partial class MainWindow
         {
             return;
         }
-        var items = WorkspacesMenu.Items;
+        var items = Menus.WorkspacesMenu.Items;
         items.Clear();
         MenuItem Command(string header, string command, Avalonia.Input.KeyGesture? gesture = null)
         {

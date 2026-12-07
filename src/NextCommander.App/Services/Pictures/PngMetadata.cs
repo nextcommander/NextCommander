@@ -109,6 +109,33 @@ public static class PngMetadata
         return null;
     }
 
+    /// <summary><paramref name="png"/> without its eXIf chunk and XMP iTXt chunk (everything else byte for byte).</summary>
+    public static byte[] WithoutPhotoData(byte[] png)
+    {
+        if (!IsPng(png))
+        {
+            return png;
+        }
+        var chunks = Chunks(png);
+        if (chunks.Count == 0)
+        {
+            return png;
+        }
+        using var result = new MemoryStream(png.Length);
+        result.Write(png, 0, 8);
+        foreach (var chunk in chunks)
+        {
+            var xmp = chunk.Type == "iTXt" && png.AsSpan(chunk.Offset + 8, chunk.Size).StartsWith(Encoding.Latin1.GetBytes(XmpKeyword + "\0"));
+            if (chunk.Type != "eXIf" && !xmp)
+            {
+                result.Write(png, chunk.Offset, 12 + chunk.Size);
+            }
+        }
+        var end = chunks[^1].Offset + 12 + chunks[^1].Size;
+        result.Write(png, end, png.Length - end);
+        return result.ToArray();
+    }
+
     /// <summary>
     /// <paramref name="png"/> with an eXIf chunk (<paramref name="exif"/>) and an iTXt XMP chunk (<paramref name="xmp"/>)
     /// before its first IDAT; either may be null. The file as it was when it is not a PNG or has them already.

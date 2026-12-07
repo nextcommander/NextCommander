@@ -100,6 +100,32 @@ public sealed partial record PhotoMetadata(byte[]? Exif, byte[]? Xmp)
         return new PhotoMetadata(exif, xmp);
     }
 
+    /// <summary>
+    /// <paramref name="picture"/> (a JPEG, PNG or WebP file) with its photo data changed as <paramref name="options"/>
+    /// say, its picture untouched (user's request, 7 December 2026: no new encoding, nothing lost); null when it is
+    /// another format or nothing changes.
+    /// </summary>
+    public static byte[]? ChangeInPlace(byte[] picture, PictureOptions options)
+    {
+        var format = JpegMetadata.IsJpeg(picture) ? PictureFormat.Jpeg
+            : PngMetadata.IsPng(picture) ? PictureFormat.Png
+            : WebpMetadata.IsWebp(picture) ? PictureFormat.Webp
+            : (PictureFormat?)null;
+        if (format is null || !options.ChangesData)
+        {
+            return null;
+        }
+        var own = Read(picture);
+        var changed = new PhotoMetadata(ExifEditor.Apply(own?.Exif, options), XmpEditor.Apply(own?.Xmp, options));
+        var bare = format switch
+        {
+            PictureFormat.Jpeg => JpegMetadata.WithoutPhotoData(picture),
+            PictureFormat.Png => PngMetadata.WithoutPhotoData(picture),
+            _ => WebpMetadata.WithoutPhotoData(picture),
+        };
+        return changed.WriteInto(bare, format.Value);
+    }
+
     /// <summary><paramref name="encoded"/> (a picture of <paramref name="format"/> SkiaSharp wrote) with this data in it.</summary>
     public byte[] WriteInto(byte[] encoded, PictureFormat format)
     {

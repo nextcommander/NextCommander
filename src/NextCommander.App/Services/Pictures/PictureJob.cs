@@ -95,6 +95,10 @@ public sealed class PictureJob : FileJob
         PictureResult result;
         try
         {
+            if (HeicConverter.Handles(source.Extension))
+            {
+                data = await HeicConverter.ToJpegAsync(data, source.Extension, ct).ConfigureAwait(false);
+            }
             result = await Task.Run(() => PictureProcessor.Process(data, source.Extension, _options), ct).ConfigureAwait(false);
         }
         catch (InvalidDataException ex)

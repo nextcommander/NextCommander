@@ -487,7 +487,10 @@ Measured with 20,000 local files (`FM_PERF_FILES=20000`, `Phase1Tests.Local_fold
   page availability, macros, scripts, translations, the tests), the function keys / command line / drive bar ~20 ms,
   each side ~10 ms. The run-time compiler is not the cause (a few methods, ~1 ms: the timing file now shows it). Before
   the XAML, `Window`'s own constructor (the native window) takes ~55 ms; after it the first layout and drawing ~110 ms.
-- [ ] The main menu's items made when a menu first opens (~12 ms at the start; see above for what it touches).
+- [x] The main menu's items made after the first frame (7 December 2026): `Views/MainMenuItems.axaml` holds every
+  top menu's items but Start; the window's top menus hold a placeholder until `MainWindow.EnsureMenus` moves them in
+  (posted at background priority from `Opened`, or at once when a menu opens, when its icons are set, or when
+  something walks the menu: `RunsOnThisPage`, `CommandCategories`, the page availability, `Menus` for the named ones).
 - [x] The menu icons (55-75 ms at the start) are set when each top menu first opens (`MainWindow.EnsureMenuIcons`;
   a settings change clears them and they are set again at the next opening). 1 December 2026.
 - [x] The drive list: read once for both sides (it was read per side); on Windows the letters come first
@@ -660,10 +663,13 @@ Media and documents
   tool (`nc_PictureTool`; JPEG / PNG / WebP / GIF / BMP in, JPEG / PNG / WebP out through SkiaSharp; the camera's
   orientation applied, EXIF kept for JPEG → JPEG; into the other panel, next to the original with a suffix, or in
   place with the original to the Recycle Bin; Ctrl+Z) and Multi-Rename's *Date taken (EXIF)* for `[YMD]` / `[hms]`.
-  HEIC and RAW are not read (SkiaSharp has no decoder for them here).
+  RAW is not read (SkiaSharp has no decoder for it here); HEIC since 7 December 2026 (below).
 - [x] The picture tool after the user's template (6 December 2026): preview before / after, the strip, size presets and
   modes, quality slider, removing the location, EXIF in WebP too, taken names as chosen, the estimate, the run in the
-  window. Not done from the template: AVIF (SkiaSharp 3.119 cannot write it) and HEIC → JPEG (no HEIC decoder here).
+  window. Not done from the template: AVIF as an output (SkiaSharp 3.119 cannot write it).
+- [x] HEIC / HEIF / AVIF read by the picture tool through the system's converter (sips, heif-dec, ImageMagick) and
+  kept as JPEG; the photo data written into the selected JPEG / PNG / WebP originals without encoding them again
+  (*Write into the originals…*, Undo). 7 December 2026.
 - [x] The picture tool in place of the other panel like the folder sizes, Maximize to a page with a tab and back
   (user's request, 6 December 2026); the settings under the picture in a narrow, tall panel.
 - [x] The map of photos the same way (user's request, 6 December 2026): both are `IPanelTool`s in one slot over the

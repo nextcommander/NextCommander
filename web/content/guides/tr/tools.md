@@ -245,8 +245,10 @@ Birçok dosyayı bir seferde yeniden adlandırır. Liste, siz yazarken eski ve y
 
 ## Resim aracı
 
-Araçlar > Resim aracı seçili resimleri boyutlandırır, dönüştürür ve döndürür (JPEG, PNG, WebP, GIF, BMP; diğer
-dosyalar dışarıda kalır). Ayarlar bir sonraki kullanım için saklanır. Klasör boyutları gibi diğer panelin yerinde
+Araçlar > Resim aracı seçili resimleri boyutlandırır, dönüştürür ve döndürür (JPEG, PNG, WebP, GIF, BMP ve HEIC /
+HEIF / AVIF; diğer dosyalar dışarıda kalır). HEIC resimler sistemin bir programıyla okunur: macOS'un kendi `sips`'i,
+diğer sistemlerde `heif-dec` (libheif) ya da ImageMagick (biri yoksa dışarıda kalırlar); verileri de aktarılır, biçim
+korunduğunda yeni resim JPEG olur. Ayarlar bir sonraki kullanım için saklanır. Klasör boyutları gibi diğer panelin yerinde
 açılır; sağ üstteki düğme (*Büyüt*) onu resimleri ve süren işiyle birlikte sekmesi olan kendi sayfasına taşır, *Panele
 geri koy* onu yeniden diğer panelin yerine getirir. Dar ve uzun bir panelde ayarlar resmin altına geçer. ✕ ya da Esc kapatır.
 
@@ -276,7 +278,10 @@ geri koy* onu yeniden diğer panelin yerine getirir. Dar ve uzun bir panelde aya
   yanlış ayarlı bir fotoğraf makinesi için. XMP verisi olan bir görselde aynı değerler oraya da yazılır (dc:creator,
   dc:rights, dc:description; tarihleri de aynı şekilde kaydırılır), böylece XMP'yi önce okuyan Lightroom ya da Bridge
   gibi programlar da bunları gösterir. Verilerin geri kalanı olduğu gibi kalır; *Fotoğraf verilerini yeni görsele
-  aktar* kapalıyken yeni görsellere yalnızca bunlar yazılır.
+  aktar* kapalıyken yeni görsellere yalnızca bunlar yazılır. **Orijinallere yaz…** aynı değişiklikleri yeni görsel
+  yapmadan seçili JPEG, PNG ve WebP dosyalarının kendisine yazar: yalnızca veriler yazılır, görsel yeniden
+  kodlanmaz, böylece kalitesinden hiçbir şey kaybolmaz (başka biçimlerdeki görseller atlanır). Önce sorar; sonra
+  *Geri al* eski verileri geri koyar.
 - **Kaydedilecek yer:** diğer panelin klasörü, asıl dosyanın yanına bir ekle (`photo_edited.webp`) ya da asılların
   yerine (asıllar geri dönüşüm kutusuna gider). Diğer panelde adlar doluysa pencere kaç tane olduğunu söyler ve yeni
   ad verme (`… (2)`), üzerine yazma ya da atlama seçeneği sunar.
