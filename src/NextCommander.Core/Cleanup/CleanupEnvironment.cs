@@ -14,7 +14,7 @@ public enum CleanupOs
 /// Where the disk cleanup looks: the folders of this computer and user, the program's own folders, and what it asks the
 /// system (a running program, the trash). Tests build one over a temp folder.
 /// </summary>
-public sealed class CleanupEnvironment
+public sealed record CleanupEnvironment
 {
     public required CleanupOs Os { get; init; }
 
@@ -46,6 +46,27 @@ public sealed class CleanupEnvironment
 
     public DateTime Now { get; init; } = DateTime.Now;
 
+    /// <summary>Windows: the Windows folder (C:\Windows); elsewhere empty.</summary>
+    public string WindowsFolder { get; init; } = string.Empty;
+
+    /// <summary>Windows: the root of the system drive (C:\); elsewhere empty.</summary>
+    public string SystemDrive { get; init; } = string.Empty;
+
+    /// <summary>Windows: %ProgramData%; elsewhere empty.</summary>
+    public string ProgramData { get; init; } = string.Empty;
+
+    /// <summary>The root of the system's own folders ("/" on Linux and macOS; tests put it in a temp folder).</summary>
+    public string SystemRoot { get; init; } = "/";
+
+    /// <summary>Runs a program of the system (tests: a fake one).</summary>
+    public Ai.ProgramRunner Run { get; init; } = CleanupPrograms.RunAsync;
+
+    /// <summary>The full path of a program of the system (null: not installed).</summary>
+    public Func<string, string?> FindProgram { get; init; } = CleanupPrograms.Find;
+
+    /// <summary>A path below <see cref="SystemRoot"/> ("var/log").</summary>
+    public string System(string relative) => Path.Combine(SystemRoot, relative);
+
     /// <summary>This computer and user.</summary>
     public static CleanupEnvironment Current(string? settingsFolder, string? legacySettingsFolder, Func<(long Size, long Items)>? trash)
     {
@@ -63,6 +84,9 @@ public sealed class CleanupEnvironment
             LegacySettingsFolder = legacySettingsFolder,
             Protected = ProtectedFolders(home),
             TrashContents = trash,
+            WindowsFolder = os == CleanupOs.Windows ? Environment.GetFolderPath(Environment.SpecialFolder.Windows) : string.Empty,
+            SystemDrive = os == CleanupOs.Windows ? Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? "C:\\" : string.Empty,
+            ProgramData = os == CleanupOs.Windows ? Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData) : string.Empty,
         };
     }
 

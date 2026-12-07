@@ -52,7 +52,16 @@ public sealed class DiskCleanupLookTests : IDisposable
             Protected = [home],
             IsRunning = name => name == "Google Chrome",
             TrashContents = () => (5_000_000, 12),
+            SystemRoot = Path.Combine(_fx.Root, "system"),
+            FindProgram = name => name == "tmutil" ? "/usr/bin/tmutil" : null,
+            Run = (_, _, _) => Task.FromResult((0, "Snapshot dates for all disks:\n2026-12-06-101010\n")),
         };
+        Write("system/Library/Caches/com.apple.iconservices/store", 300_000);
+        Write("system/private/var/log/system.log.0.gz", 12_000);
+        Write("home/Library/Developer/Xcode/iOS DeviceSupport/16.0 (20A362)/Symbols/x", 900_000);
+        Write("home/Library/Developer/Xcode/iOS DeviceSupport/17.0 (21A329)/Symbols/x", 10);
+        Write("home/Library/Developer/Xcode/iOS DeviceSupport/18.0 (22A3354)/Symbols/x", 10);
+        Directory.SetLastWriteTime(Path.Combine(home, "Library/Developer/Xcode/iOS DeviceSupport/16.0 (20A362)"), DateTime.Now.AddYears(-2));
         var registry = new ProviderRegistry([new LocalFileSystemProvider()]);
 
         var shots = Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR");
@@ -64,7 +73,10 @@ public sealed class DiskCleanupLookTests : IDisposable
             App.ApplyColorTheme(theme);
             Localizer.Current = language == "tr" ? turkish : null;
             UiLocalization.Untranslated = language == "tr" ? t => missing.Add(t) : null;
-            var view = new DiskCleanupView(new DiskCleanupRequest(registry, environment, new CleanupOptions(), _ => Task.CompletedTask));
+            var view = new DiskCleanupView(new DiskCleanupRequest(registry, environment, new CleanupOptions(), _ => Task.CompletedTask)
+            {
+                Elevate = _ => Task.FromResult<IReadOnlyList<string>?>([]),
+            });
             var host = _fx.Track(new Window { Content = view, Width = 900, Height = 760 });
             host.Closed += (_, _) => view.Release();
             host.Show();

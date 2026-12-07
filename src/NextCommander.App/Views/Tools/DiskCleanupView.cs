@@ -30,6 +30,12 @@ public sealed record DiskCleanupRequest(ProviderRegistry Registry, CleanupEnviro
     /// <summary>A delete is over (logged, Ctrl+Z).</summary>
     public Action<FileJob>? JobDone { get; init; }
 
+    /// <summary>
+    /// Cleans the system's rules (ids) with administrator / root rights, after the system's own question; null: not
+    /// allowed; else the errors. Null callback: the system's rules are not offered.
+    /// </summary>
+    public Func<IReadOnlyList<string>, Task<IReadOnlyList<string>?>>? Elevate { get; init; }
+
     /// <summary>The rules (tests give their own; null: <see cref="CleanupCatalog.For"/>).</summary>
     public IReadOnlyList<CleanupRule>? Rules { get; init; }
 }
@@ -65,7 +71,7 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
     public DiskCleanupView(DiskCleanupRequest request)
     {
         _request = request;
-        _rules = request.Rules ?? CleanupCatalog.For(request.Environment);
+        _rules = [.. (request.Rules ?? CleanupCatalog.For(request.Environment)).Where(r => r.Scope == CleanupScope.User || request.Elevate is not null)];
         Focusable = true;
         this[!BackgroundProperty] = new DynamicResourceExtension("NcSurfaceBrush");
         this[!ForegroundProperty] = new DynamicResourceExtension("NcTextBrush");
@@ -251,6 +257,10 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         {
             tags.Add("To the trash");
         }
+        if (rule.Scope == CleanupScope.System)
+        {
+            tags.Add("Administrator");
+        }
         if (rule.Risk == CleanupRisk.Review)
         {
             tags.Add("Check first");
@@ -258,10 +268,15 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         var row = Nc.Option(check, rule.Name, rule.Description, tags.Count > 0 ? string.Join(" · ", tags.Select(L.T)) : null);
         var dock = (DockPanel)row.Child!;
         var texts = (StackPanel)dock.Children[1];
+        if (tags.Count > 0 && texts.Children[0] is StackPanel { Children: [.., Border { Child: TextBlock tagLine }] })
+        {
+            // Already translated tag by tag; the joined line has no key of its own.
+            tagLine.Classes.Add("noloc");
+        }
 
         var size = new TextBlock
         {
-            Text = (finding.Incomplete ? "≥ " : string.Empty) + SizeFormatter.Human(finding.Size),
+            Text = finding.SizeUnknown ? L.T("size not known") : (finding.Incomplete ? "≥ " : string.Empty) + SizeFormatter.Human(finding.Size),
             Classes = { "noloc" },
             FontWeight = FontWeight.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,
@@ -278,9 +293,11 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         {
             texts.Children.Add(Warning(L.T("Some folders could not be read: at least this much.")));
         }
-        if (rule is PathRule && finding.Items.Count > 0)
+        if (finding.Items.Count > 0 && rule is not TrashRule && (rule is PathRule || finding.Items.Any(i => i.Label is not null)))
         {
-            var more = Nc.Button(_open.Contains(rule.Id) ? "Hide the files" : "Show the files", "ghost sm");
+            var more = rule is PathRule
+                ? Nc.Button(_open.Contains(rule.Id) ? "Hide the files" : "Show the files", "ghost sm")
+                : Nc.Button(_open.Contains(rule.Id) ? "Hide the list" : "Show the list", "ghost sm");
             more.HorizontalAlignment = HorizontalAlignment.Left;
             more.Click += (_, _) =>
             {
@@ -313,6 +330,20 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         var stack = new StackPanel { Spacing = 1, Margin = new Thickness(0, 4, 0, 0) };
         foreach (var item in finding.Items.OrderByDescending(i => i.Size).Take(shown))
         {
+            if (item.Path.Length == 0)
+            {
+                // what a program removes (a driver package, a snapshot): told, not shown in the panel
+                stack.Children.Add(new DockPanel
+                {
+                    Margin = new Thickness(10, 3),
+                    Children =
+                    {
+                        new TextBlock { Text = item.Size > 0 ? SizeFormatter.Human(item.Size) : string.Empty, Classes = { "noloc", "nc-meta" }, [DockPanel.DockProperty] = Dock.Right, Margin = new Thickness(10, 0, 0, 0) },
+                        new TextBlock { Text = item.Label ?? string.Empty, Classes = { "noloc" }, TextTrimming = TextTrimming.CharacterEllipsis },
+                    },
+                });
+                continue;
+            }
             var link = new Button
             {
                 Classes = { "nc", "ghost", "sm" },
@@ -416,6 +447,10 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
             _status.Text = toTrash > 0
                 ? F("Clean {0}? {1} of it goes to the trash; the rest is deleted for good.", SizeFormatter.Human(total), SizeFormatter.Human(toTrash))
                 : F("Delete {0} for good? Caches and temp files cannot come back, but the programs make them again.", SizeFormatter.Human(total));
+            if (chosen.Any(f => f.Rule.Scope == CleanupScope.System))
+            {
+                _status.Text += " " + L.T("The system's files need administrator rights: the system asks for them once.");
+            }
             _answer = new TaskCompletionSource<bool>();
             Update();
             _keep.Focus();
@@ -433,7 +468,8 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         Update();
         try
         {
-            foreach (var group in chosen.Where(f => f.Rule is not TrashRule).GroupBy(f => f.Rule.Delete == CleanupDelete.Trash && _request.Trash is not null))
+            var notes = new List<string>();
+            foreach (var group in chosen.Where(f => f.Rule is PathRule && f.Rule.Scope == CleanupScope.User).GroupBy(f => f.Rule.Delete == CleanupDelete.Trash && _request.Trash is not null))
             {
                 _cts.Token.ThrowIfCancellationRequested();
                 var entries = group.SelectMany(f => f.Items).Select(item =>
@@ -452,6 +488,31 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
                 _status.Text = L.T("Emptying the trash…");
                 await empty();
             }
+            var problems = 0;
+            foreach (var finding in chosen.Where(f => f.Rule is CommandRule && f.Rule.Scope == CleanupScope.User))
+            {
+                _cts.Token.ThrowIfCancellationRequested();
+                _status.Text = finding.Rule.Name;
+                problems += (await finding.Rule.CleanAsync(_request.Environment, finding, _cts.Token)).Count;
+            }
+            var system = chosen.Where(f => f.Rule.Scope == CleanupScope.System).Select(f => f.Rule.Id).ToList();
+            if (system.Count > 0 && _request.Elevate is { } elevate && !_cts.IsCancellationRequested)
+            {
+                _status.Text = L.T("Cleaning the system's files…");
+                var errors = await elevate(system);
+                if (errors is null)
+                {
+                    notes.Add(L.T("Administrator rights were not given: the system's files stay."));
+                }
+                else
+                {
+                    problems += errors.Count;
+                }
+            }
+            if (problems > 0)
+            {
+                notes.Add(problems == 1 ? L.T("1 item could not be removed.") : F("{0} items could not be removed.", problems));
+            }
             _status.Text = L.T("Measuring again…");
             var again = await CleanupScanner.ScanAsync([.. chosen.Select(f => f.Rule)], _request.Environment, null, CancellationToken.None);
             foreach (var finding in again)
@@ -459,8 +520,11 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
                 _findings[finding.Rule.Id] = finding;
             }
             Freed = Math.Max(0, total - again.Sum(f => f.Size));
-            _status.Text = F("{0} freed.", SizeFormatter.Human(Freed))
-                + (again.Any(f => f.Size > 0) ? " " + L.T("Files in use were left.") : string.Empty);
+            if (problems == 0 && again.Any(f => f.Size > 0 && f.Rule.Scope == CleanupScope.User))
+            {
+                notes.Add(L.T("Files in use were left."));
+            }
+            _status.Text = string.Join(" ", [F("{0} freed.", SizeFormatter.Human(Freed)), .. notes]);
         }
         catch (OperationCanceledException)
         {

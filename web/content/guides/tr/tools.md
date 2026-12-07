@@ -510,6 +510,18 @@ boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler.
   programlar onları yeniden oluşturur); kullanıcının kendi dosyaları (*Çöpe*) çöp kutusuna gider ve Ctrl+Z onları geri
   getirir. Kullanımdaki dosyalar sorulmadan bırakılır. Ardından kurallar yeniden ölçülür ve satır ne kadar yer
   boşaldığını söyler.
+- **Sistemin kendi alanı** (*Yönetici* işaretli): **Windows**: sistemin geçici klasörü, Windows Update indirmeleri,
+  Teslim İyileştirme önbelleği, bellek dökümleri ve sistemin hata raporları, Windows.old ve bir yükseltmenin kurulum
+  klasörleri, bileşen deposu (DISM; boyutu önceden bilinmez) ve **eski sürücüler** (sürücü deposundaki bir sürücü
+  paketinin eski sürümleri; en yenisi kalır, kullanımdaki bir sürücü hiç kaldırılmaz); **Linux**: paket önbellekleri
+  (apt, dnf, pacman), artık gerekmeyen paketler (`apt-get autoremove`) ve eski çekirdekler, iki haftadan eski arşivlenmiş
+  günlük (journal), devre dışı snap sürümleri, /var/crash, döndürülmüş günlükler ve /var/tmp'de 30 günden eski
+  dosyalar; **macOS**: /Library/Caches, döndürülmüş sistem günlükleri, indirilmiş güncellemeler ve Time Machine'in
+  yerel anlık görüntüleri. *Listeyi göster* bir programın kaldıracağı paketleri, sürücüleri ya da anlık görüntüleri
+  sayar. Temizlik hepsi için yönetici yetkisini bir kez ister; verilmezse kullanıcının kısmı yine temizlenir, sistemin
+  kısmı kalır.
+- **Eski aygıt desteği** (macOS): Xcode'un her aygıttan kopyaladığı iOS / watchOS / tvOS / visionOS DeviceSupport
+  klasörleri; her birinin en yeni ikisi kalır.
 - Bir kuralın klasörleri dışındaki hiçbir şey silinmez; ev klasörü, Belgeler, Resimler gibi klasörler ve bir sürücünün
   kökü de silinmez; bağlantılar izlenmez.
 

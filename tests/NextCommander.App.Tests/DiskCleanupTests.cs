@@ -29,6 +29,8 @@ public sealed class DiskCleanupTests : IDisposable
         CacheHome = Path.Combine(Home, ".cache"),
         Protected = [Home],
         IsRunning = _ => false,
+        SystemRoot = Path.Combine(_fx.Root, "system"),
+        FindProgram = _ => null,
     };
 
     private string Write(string relative, int bytes)
@@ -123,6 +125,46 @@ public sealed class DiskCleanupTests : IDisposable
         Assert.False(File.Exists(download));
         Assert.True(File.Exists(Path.Combine(_fx.Root, "trash", "setup.dmg"))); // the user's own file: to the trash
         Assert.True(Assert.IsType<DeleteJob>(jobs[^1]).UsesTrash);
+    }
+
+    [AvaloniaFact]
+    public async Task The_systems_rules_go_to_the_elevated_helper_by_their_ids()
+    {
+        var cache = Write(".cache/app/blob.bin", 3000);
+        var log = Path.Combine(_fx.Root, "system", "var", "log", "syslog.1");
+        Directory.CreateDirectory(Path.GetDirectoryName(log)!);
+        File.WriteAllBytes(log, new byte[700]);
+        var asked = new List<IReadOnlyList<string>>();
+        IReadOnlyList<string>? answer = null; // the user says no to the system's question
+        var registry = new ProviderRegistry([new LocalFileSystemProvider()]);
+        var view = new DiskCleanupView(new DiskCleanupRequest(registry, Environment(), new CleanupOptions(), _ => Task.CompletedTask)
+        {
+            Elevate = ids =>
+            {
+                asked.Add(ids);
+                return Task.FromResult(answer);
+            },
+        })
+        { Confirm = false };
+        var host = _fx.Track(new Window { Content = view, Width = 900, Height = 700 });
+        host.Closed += (_, _) => view.Release();
+        host.Show();
+        await WaitUntilAsync(() => view.Findings.ContainsKey("linux.rotatedlogs") && !view.Busy);
+        Assert.Equal(CleanupScope.System, view.Findings["linux.rotatedlogs"].Rule.Scope);
+        Assert.Equal(700, view.Findings["linux.rotatedlogs"].Size);
+        Assert.True(view.IsChosen("linux.rotatedlogs"));
+
+        await view.CleanAsync();
+        Assert.Equal(["linux.rotatedlogs"], Assert.Single(asked));
+        Assert.False(File.Exists(cache)); // the user's own part is done anyway
+        Assert.True(File.Exists(log));
+        Assert.Contains("Administrator rights were not given", view.StatusText, StringComparison.Ordinal);
+        Assert.Equal(3000, view.Freed);
+
+        answer = ["/var/log/syslog.1: busy"];
+        await view.CleanAsync();
+        Assert.Equal(2, asked.Count);
+        Assert.Contains("1 item could not be removed.", view.StatusText, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]
