@@ -512,6 +512,17 @@ much space the disk has free.
   the programs make them again); the user's own files (*To the trash*) go to the trash, and Ctrl+Z brings them back.
   Files in use are left without a question. Afterwards the rules are measured again and the line says how much was
   freed.
+- **The system's own space** (marked *Administrator*): **Windows**: the system's temp folder, Windows Update
+  downloads, the Delivery Optimization cache, memory dumps and the system's error reports, Windows.old and the setup
+  folders of an upgrade, the component store (DISM; its size is not known beforehand) and **old drivers** (the older
+  versions of a driver package in the driver store; the newest stays and a driver in use is never removed);
+  **Linux**: the package caches (apt, dnf, pacman), packages no longer needed (`apt-get autoremove`) and old kernels,
+  the archived journal older than two weeks, disabled snap revisions, /var/crash, rotated logs and /var/tmp files
+  older than 30 days; **macOS**: /Library/Caches, rotated system logs, downloaded updates and Time Machine's local
+  snapshots. *Show the list* names the packages, drivers or snapshots a program would remove. Cleaning asks for the
+  administrator's rights once for all of them; refused, the user's part is still cleaned and the system's stays.
+- **Old device support** (macOS): the iOS / watchOS / tvOS / visionOS DeviceSupport folders Xcode copies from every
+  device; the two newest of each are kept.
 - Nothing outside the folders of a rule is deleted, nor the home folder, Documents, Pictures and the like, nor a
   drive's root; links are not followed.
 

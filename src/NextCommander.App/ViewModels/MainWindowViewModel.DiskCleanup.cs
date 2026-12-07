@@ -27,9 +27,30 @@ public partial class MainWindowViewModel
             EmptyTrash = () => Task.Run(store.Empty),
             Save = options => _settings.DiskCleanup = options,
             JobDone = CleanupJobDone,
+            Elevate = ids => CleanSystemAsync(environment, ids),
         });
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// The system's rules: in this process when it already has administrator / root rights, else in the elevated helper
+    /// after the system's own question (null: not allowed); the errors.
+    /// </summary>
+    private async Task<IReadOnlyList<string>?> CleanSystemAsync(CleanupEnvironment environment, IReadOnlyList<string> ruleIds)
+    {
+        if (CleanupElevationOverride is { } fake)
+        {
+            return await fake(ruleIds);
+        }
+        if (Environment.IsPrivilegedProcess)
+        {
+            return await Task.Run(() => CleanupRunner.RunSystemAsync(environment, [.. ruleIds], CancellationToken.None));
+        }
+        return await Services.Elevation.RunAsync(_platform, new Services.ElevatedRequest(Services.ElevatedOperation.Cleanup, ruleIds, environment.Home));
+    }
+
+    /// <summary>Tests: what the elevated helper would answer (never the system's question in tests).</summary>
+    internal Func<IReadOnlyList<string>, Task<IReadOnlyList<string>?>>? CleanupElevationOverride { get; set; }
 
     /// <summary>Tests: the folders the disk cleanup looks at instead of this computer's.</summary>
     internal Func<CleanupEnvironment>? CleanupEnvironmentOverride { get; set; }

@@ -5,7 +5,7 @@ namespace NextCommander.Core.Cleanup;
 /// browser caches, then the system's own caches, logs and crash reports of the user. The names and descriptions are
 /// English; the language files translate them where they are shown.
 /// </summary>
-public static class CleanupCatalog
+public static partial class CleanupCatalog
 {
     /// <summary>Temp names the program itself uses ("NextCommander-edit-…", "nc-mtp-…", "fm-thumb-…").</summary>
     public static readonly IReadOnlyList<string> OwnTempPrefixes = ["NextCommander", "nc-", "fm-"];
@@ -23,12 +23,15 @@ public static class CleanupCatalog
         {
             case CleanupOs.Windows:
                 AddWindows(environment, rules);
+                AddWindowsSystem(environment, rules);
                 break;
             case CleanupOs.MacOS:
                 AddMac(environment, rules);
+                AddMacSystem(environment, rules);
                 break;
             default:
                 AddLinux(environment, rules);
+                AddLinuxSystem(environment, rules);
                 break;
         }
         return rules;
@@ -229,5 +232,34 @@ public static class CleanupScanner
                 found?.Invoke(finding);
             }).ConfigureAwait(false);
         return [.. findings.Select(f => f!)];
+    }
+}
+
+/// <summary>Cleans rules by their ids: what the elevated helper runs for the system's rules.</summary>
+public static class CleanupRunner
+{
+    /// <summary>
+    /// The system's rules of <paramref name="ruleIds"/> (nothing else: the request names rules, never paths) measured
+    /// again with the rights of the helper and cleaned; the errors.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> RunSystemAsync(CleanupEnvironment environment, IReadOnlyCollection<string> ruleIds, CancellationToken cancellationToken)
+    {
+        var errors = new List<string>();
+        foreach (var rule in CleanupCatalog.For(environment).Where(r => r.Scope == CleanupScope.System && ruleIds.Contains(r.Id)))
+        {
+            try
+            {
+                var finding = await rule.MeasureAsync(environment, cancellationToken).ConfigureAwait(false);
+                if (!finding.IsEmpty)
+                {
+                    errors.AddRange(await rule.CleanAsync(environment, finding, cancellationToken).ConfigureAwait(false));
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                errors.Add($"{rule.Name}: {ex.Message}");
+            }
+        }
+        return errors;
     }
 }

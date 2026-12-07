@@ -97,6 +97,45 @@ public static class CleanupPaths
         }
         return (size, files, newest, unreadable);
     }
+
+    /// <summary>
+    /// Deletes a file or a folder tree for good, read-only files too, never following links; what cannot be deleted (in
+    /// use, no rights) is left and told in <paramref name="errors"/> (at most 20).
+    /// </summary>
+    public static void Delete(string path, List<string> errors)
+    {
+        try
+        {
+            var attributes = File.GetAttributes(path);
+            if (attributes.HasFlag(FileAttributes.Directory) && !attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                foreach (var entry in new DirectoryInfo(path).EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false }))
+                {
+                    Delete(entry.FullName, errors);
+                }
+                Directory.Delete(path);
+            }
+            else if (attributes.HasFlag(FileAttributes.Directory))
+            {
+                Directory.Delete(path); // a link to a folder: the link only
+            }
+            else
+            {
+                if (attributes.HasFlag(FileAttributes.ReadOnly))
+                {
+                    File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+                }
+                File.Delete(path);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            if (errors.Count < 20 && ex is not DirectoryNotFoundException and not FileNotFoundException)
+            {
+                errors.Add($"{path}: {ex.Message}");
+            }
+        }
+    }
 }
 
 /// <summary>The checks every path the disk cleanup deletes passes (here and in the elevated helper).</summary>

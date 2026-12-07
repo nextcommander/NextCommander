@@ -15,6 +15,9 @@ public enum ElevatedOperation
     Trash,
     CreateFolder,
     Rename,
+
+    /// <summary>The disk cleanup's system rules: <see cref="ElevatedRequest.Sources"/> are rule ids, <see cref="ElevatedRequest.Target"/> the user's home.</summary>
+    Cleanup,
 }
 
 /// <summary>A file operation for the elevated helper (written as JSON next to its result).</summary>
@@ -126,6 +129,15 @@ public static class Elevation
         }
         switch (request.Operation)
         {
+            case ElevatedOperation.Cleanup:
+                // the rules are made here again: the request names rules, never paths or commands
+                var home = request.Target ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                var environment = Core.Cleanup.CleanupEnvironment.Current(null, null, null) with
+                {
+                    Home = home,
+                    Protected = Core.Cleanup.CleanupEnvironment.ProtectedFolders(home),
+                };
+                return await Core.Cleanup.CleanupRunner.RunSystemAsync(environment, [.. request.Sources], CancellationToken.None);
             case ElevatedOperation.CreateFolder:
                 await local.CreateDirectoryAsync(VfsPath.Local(request.Target!), CancellationToken.None);
                 return [];

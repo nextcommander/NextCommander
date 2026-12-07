@@ -38,8 +38,12 @@ public enum CleanupRisk
     Review,
 }
 
-/// <summary>One thing the disk cleanup removes: a file or folder (deleted whole) found by a rule.</summary>
-public sealed record CleanupItem(string Path, bool IsDirectory, long Size, long Files, DateTime LastWriteTime);
+/// <summary>
+/// One thing the disk cleanup removes: a file or folder (deleted whole) found by a rule, or, for a rule that runs a
+/// program, what that program removes (<see cref="Label"/> shown, <see cref="Argument"/> given to it: a driver's
+/// published name, a snapshot's date ...).
+/// </summary>
+public sealed record CleanupItem(string Path, bool IsDirectory, long Size, long Files, DateTime LastWriteTime, string? Label = null, string? Argument = null);
 
 /// <summary>What a rule found: its items and their size.</summary>
 public sealed record CleanupFinding(CleanupRule Rule, IReadOnlyList<CleanupItem> Items)
@@ -50,6 +54,9 @@ public sealed record CleanupFinding(CleanupRule Rule, IReadOnlyList<CleanupItem>
 
     /// <summary>Some folders could not be read: the size is at least this much.</summary>
     public bool Incomplete { get; init; }
+
+    /// <summary>The size cannot be known before cleaning (the system's component store, snapshots).</summary>
+    public bool SizeUnknown { get; init; }
 
     /// <summary>The program using these files is running (its name): they are left until it is closed.</summary>
     public string? RunningProgram { get; init; }
@@ -80,11 +87,34 @@ public abstract class CleanupRule(string id, CleanupCategory category, string na
     public CleanupRisk Risk { get; init; } = CleanupRisk.Safe;
 
     public abstract Task<CleanupFinding> MeasureAsync(CleanupEnvironment environment, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Removes what was found, for good (the elevated helper; the view deletes the user's files through a job of its
+    /// own); returns the errors (files in use ...).
+    /// </summary>
+    public virtual Task<IReadOnlyList<string>> CleanAsync(CleanupEnvironment environment, CleanupFinding finding, CancellationToken cancellationToken) =>
+        Task.Run<IReadOnlyList<string>>(() =>
+        {
+            var errors = new List<string>();
+            foreach (var item in finding.Items)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (IsSafe(item, environment))
+                {
+                    CleanupPaths.Delete(item.Path, errors);
+                }
+            }
+            return errors;
+        }, cancellationToken);
+
+    /// <summary>Whether an item may be deleted (checked again just before).</summary>
+    protected virtual bool IsSafe(CleanupItem item, CleanupEnvironment environment) => false;
 }
 
 /// <summary>
 /// Files and folders inside a few folders (<see cref="Roots"/>, a segment may be "*": every profile of a browser): each
-/// entry right inside a root is an item, deleted whole; the roots themselves stay.
+/// entry right inside a root is an item, deleted whole; the roots themselves stay. <see cref="Deep"/>: the files
+/// anywhere inside instead (rotated logs).
 /// </summary>
 public sealed class PathRule(string id, CleanupCategory category, string name, string description) : CleanupRule(id, category, name, description)
 {
@@ -99,14 +129,38 @@ public sealed class PathRule(string id, CleanupCategory category, string name, s
     /// <summary>Only entries (a folder: all inside it) not changed for this long.</summary>
     public TimeSpan? OlderThan { get; init; }
 
+    /// <summary>The files anywhere inside the roots that <see cref="Include"/> takes, instead of the entries right inside.</summary>
+    public bool Deep { get; init; }
+
+    /// <summary>The newest this many entries of each root stay (the last versions of a device's support files).</summary>
+    public int KeepNewest { get; init; }
+
     /// <summary>The programs using the files (process names): nothing is taken while one runs.</summary>
     public IReadOnlyList<string> RunningPrograms { get; init; } = [];
 
     /// <summary>The name of the program in <see cref="RunningPrograms"/> shown to the user.</summary>
     public string? ProgramName { get; init; }
 
+    /// <summary>Run before an item is deleted (with the rights of the helper: taking a folder over).</summary>
+    public Func<CleanupEnvironment, CleanupItem, CancellationToken, Task>? BeforeDelete { get; init; }
+
     public override Task<CleanupFinding> MeasureAsync(CleanupEnvironment environment, CancellationToken cancellationToken) =>
         Task.Run(() => Measure(environment, cancellationToken), cancellationToken);
+
+    public override async Task<IReadOnlyList<string>> CleanAsync(CleanupEnvironment environment, CleanupFinding finding, CancellationToken cancellationToken)
+    {
+        if (BeforeDelete is { } before)
+        {
+            foreach (var item in finding.Items.Where(i => IsSafe(i, environment)))
+            {
+                await before(environment, item, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        return await base.CleanAsync(environment, finding, cancellationToken).ConfigureAwait(false);
+    }
+
+    protected override bool IsSafe(CleanupItem item, CleanupEnvironment environment) =>
+        CleanupPaths.Expand(Roots).Any(root => CleanupSafety.IsSafe(item.Path, root, environment));
 
     private CleanupFinding Measure(CleanupEnvironment environment, CancellationToken ct)
     {
@@ -116,16 +170,20 @@ public sealed class PathRule(string id, CleanupCategory category, string name, s
         foreach (var root in CleanupPaths.Expand(Roots))
         {
             ct.ThrowIfCancellationRequested();
-            IEnumerable<FileSystemInfo> entries;
+            List<FileSystemInfo> entries;
             try
             {
-                entries = new DirectoryInfo(root).EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false }).ToList();
+                var options = new EnumerationOptions { AttributesToSkip = Deep ? FileAttributes.ReparsePoint : 0, IgnoreInaccessible = Deep, RecurseSubdirectories = Deep };
+                entries = Deep
+                    ? [.. new DirectoryInfo(root).EnumerateFiles("*", options)]
+                    : [.. new DirectoryInfo(root).EnumerateFileSystemInfos("*", options)];
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
             {
                 incomplete = true;
                 continue;
             }
+            var found = new List<CleanupItem>();
             foreach (var entry in entries)
             {
                 ct.ThrowIfCancellationRequested();
@@ -142,12 +200,30 @@ public sealed class PathRule(string id, CleanupCategory category, string name, s
                 {
                     continue;
                 }
-                items.Add(new CleanupItem(entry.FullName, entry is DirectoryInfo, size, files, newest.ToLocalTime()));
+                found.Add(new CleanupItem(entry.FullName, entry is DirectoryInfo, size, files, newest.ToLocalTime()));
             }
+            items.AddRange(KeepNewest > 0 ? found.OrderByDescending(i => i.LastWriteTime).Skip(KeepNewest) : found);
         }
         var running = items.Count > 0 ? RunningPrograms.FirstOrDefault(environment.IsRunning) : null;
         return new CleanupFinding(this, items) { Incomplete = incomplete, RunningProgram = running is null ? null : ProgramName ?? running };
     }
+}
+
+/// <summary>
+/// What a program of the system measures and removes (package caches, old drivers, snapshots): <see cref="Measure"/>
+/// lists the items, <see cref="Clean"/> runs the program for them.
+/// </summary>
+public sealed class CommandRule(string id, CleanupCategory category, string name, string description) : CleanupRule(id, category, name, description)
+{
+    public required Func<CleanupEnvironment, CancellationToken, Task<CleanupFinding>> Measure { get; init; }
+
+    public required Func<CleanupEnvironment, CleanupFinding, CancellationToken, Task<IReadOnlyList<string>>> Clean { get; init; }
+
+    public override async Task<CleanupFinding> MeasureAsync(CleanupEnvironment environment, CancellationToken cancellationToken) =>
+        await Measure(environment, cancellationToken).ConfigureAwait(false) with { Rule = this };
+
+    public override Task<IReadOnlyList<string>> CleanAsync(CleanupEnvironment environment, CleanupFinding finding, CancellationToken cancellationToken) =>
+        Clean(environment, finding, cancellationToken);
 }
 
 /// <summary>The system's trash / Recycle Bin, emptied whole.</summary>

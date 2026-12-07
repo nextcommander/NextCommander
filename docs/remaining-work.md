@@ -210,11 +210,15 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
   caches, Windows temp / Internet / thumbnail / shader caches, crash dumps and error reports, macOS caches / logs /
   Mail attachments, Linux ~/.cache), the view in place of the other panel, switches kept, caches for good and the
   user's files to the trash (Ctrl+Z), measured again after cleaning.
-- [ ] Step 2: the system's own space through one administrator / root prompt (the elevated helper gets only rule ids):
-  Windows Update downloads, Delivery Optimization, WinSxS (DISM), Windows.old, memory dumps, old drivers
-  (`pnputil /enum-drivers`, the newest of each kept, no /force); Linux package caches (apt / dnf / pacman), the journal,
-  old kernels, disabled snap revisions, unused Flatpak runtimes, /var/crash, rotated logs; macOS /Library/Caches,
-  rotated logs, downloaded updates, Time Machine local snapshots, old iOS DeviceSupport.
+- [x] Step 2: the system's own space through one administrator / root prompt (the elevated helper gets only rule ids):
+  Windows temp, Update downloads, Delivery Optimization, memory dumps, system error reports, Windows.old, the component
+  store (DISM), old drivers (`pnputil /enum-drivers`, the newest of each kept, no /force); Linux package caches (apt /
+  dnf / pacman), autoremove, old kernels (dnf), the archived journal, disabled snap revisions, /var/crash, rotated logs,
+  /var/tmp; macOS /Library/Caches, rotated logs, downloaded updates, Time Machine local snapshots, old DeviceSupport.
+  - [ ] To be tried by the user with real rights: the system cleanup on Windows (UAC; DISM, pnputil, Windows.old),
+    Linux (pkexec; apt / dnf / pacman, snap, journal) and macOS (snapshots, /Library/Caches).
+  - [ ] Not done: unused Flatpak runtimes (`flatpak uninstall --unused`, a user and a system installation), old kernels
+    on apt systems beyond what autoremove lists, `paccache -rk2` instead of `pacman -Sc`.
 - [ ] Step 3: developer files: node_modules / bin + obj / target / build of projects not touched for a while (roots
   in the settings), the package caches of dotnet, npm, pnpm, yarn, pip, Go, Homebrew, Gradle, Cargo, Xcode DerivedData
   and Archives, unavailable simulators, Docker (`docker system df` / `prune`).
