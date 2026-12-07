@@ -1,0 +1,512 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Media;
+using Avalonia.Threading;
+using NextCommander.App.Services.Design;
+using NextCommander.Core.Cleanup;
+using NextCommander.Core.Formatting;
+using NextCommander.Core.Operations;
+using NextCommander.Core.Vfs;
+using L = NextCommander.Core.Localization.Localizer;
+
+namespace NextCommander.App.Views.Tools;
+
+/// <summary>What the disk cleanup needs from the main window.</summary>
+public sealed record DiskCleanupRequest(ProviderRegistry Registry, CleanupEnvironment Environment, CleanupOptions Options, Func<VfsEntry, Task> GoToFile)
+{
+    /// <summary>The trash for rules whose files go there (null: they are deleted for good).</summary>
+    public ITrashService? Trash { get; init; }
+
+    /// <summary>Empties the system's trash (the trash rule).</summary>
+    public Func<Task>? EmptyTrash { get; init; }
+
+    /// <summary>Keeps the switches in the settings.</summary>
+    public Action<CleanupOptions>? Save { get; init; }
+
+    /// <summary>A delete is over (logged, Ctrl+Z).</summary>
+    public Action<FileJob>? JobDone { get; init; }
+
+    /// <summary>The rules (tests give their own; null: <see cref="CleanupCatalog.For"/>).</summary>
+    public IReadOnlyList<CleanupRule>? Rules { get; init; }
+}
+
+/// <summary>
+/// Tools > Disk cleanup (user's request, 7 December 2026): every rule of this system measured, the findings grouped
+/// with a switch each (the safe ones on at first), Clean asks inline and deletes caches for good, the user's own
+/// files to the trash; then measures again and says how much was freed. Shown in place of the other panel.
+/// </summary>
+public sealed class DiskCleanupView : UserControl, IPanelTool
+{
+    private readonly DiskCleanupRequest _request;
+    private readonly IReadOnlyList<CleanupRule> _rules;
+    private readonly Dictionary<string, CleanupFinding> _findings = [];
+    private readonly Dictionary<string, CheckBox> _switches = [];
+    private readonly HashSet<string> _open = [];
+    private readonly StackPanel _list = new() { Spacing = 12, Margin = new Thickness(14, 4, 14, 14) };
+    private readonly TextBlock _headline = new() { Classes = { "nc-title", "noloc" }, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _free = new() { Classes = { "nc-meta", "noloc" }, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new() { Classes = { "noloc" }, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+    private readonly Button _scan = Nc.Button("Scan again", "ghost", "F5");
+    private readonly Button _clean = Nc.Button("Clean", "primary");
+    private readonly Button _stop = Nc.Button("Stop", "stop");
+    private readonly Button _keep = Nc.Button("Keep", "ghost");
+    private readonly Button _yes = Nc.Button("Clean", "stop");
+    private readonly Border _footer;
+    private CancellationTokenSource? _cts;
+    private FileJob? _job;
+    private TaskCompletionSource<bool>? _answer;
+    private bool _started;
+    private bool _released;
+
+    public DiskCleanupView(DiskCleanupRequest request)
+    {
+        _request = request;
+        _rules = request.Rules ?? CleanupCatalog.For(request.Environment);
+        Focusable = true;
+        this[!BackgroundProperty] = new DynamicResourceExtension("NcSurfaceBrush");
+        this[!ForegroundProperty] = new DynamicResourceExtension("NcTextBrush");
+
+        _scan.Click += async (_, _) => await ScanAsync();
+        _clean.Click += async (_, _) => await CleanAsync();
+        _stop.Click += (_, _) => Stop();
+        _keep.Click += (_, _) => _answer?.TrySetResult(false);
+        _yes.Click += (_, _) => _answer?.TrySetResult(true);
+        _stop.IsVisible = _keep.IsVisible = _yes.IsVisible = false;
+
+        var top = new DockPanel { Margin = new Thickness(14, 12, 14, 8) };
+        DockPanel.SetDock(_scan, Dock.Right);
+        _scan.VerticalAlignment = VerticalAlignment.Top;
+        top.Children.Add(_scan);
+        top.Children.Add(new StackPanel { Spacing = 3, Children = { _headline, _free } });
+
+        _footer = Nc.Footer([_status], _keep, _yes, _stop, _clean);
+        var root = new DockPanel();
+        DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(_footer, Dock.Bottom);
+        root.Children.AddRange([top, _footer, new ScrollViewer { Content = _list }]);
+        Content = root;
+        ShowFreeSpace();
+        Update();
+
+        AttachedToVisualTree += async (_, _) =>
+        {
+            if (!_started)
+            {
+                _started = true; // once: moving between the panel and its page attaches it again
+                await ScanAsync();
+            }
+        };
+    }
+
+    public string ToolName => "Disk cleanup";
+
+    public string ToolCommand => "nc_DiskCleanup";
+
+    public string PageText => _headline.Text ?? string.Empty;
+
+    public object Request => _request;
+
+    public event EventHandler? CloseRequested;
+
+    /// <summary>Ask before cleaning (tests turn it off).</summary>
+    public bool Confirm { get; set; } = true;
+
+    /// <summary>What each rule found (by rule id) in the last scan.</summary>
+    public IReadOnlyDictionary<string, CleanupFinding> Findings => _findings;
+
+    /// <summary>Scanning or cleaning.</summary>
+    public bool Busy => _cts is not null;
+
+    /// <summary>The space the last clean freed.</summary>
+    public long Freed { get; private set; }
+
+    public string StatusText => _status.Text ?? string.Empty;
+
+    /// <summary>Whether a rule's switch is on.</summary>
+    public bool IsChosen(string ruleId) =>
+        _switches.TryGetValue(ruleId, out var check) ? check.IsChecked == true : _request.Options.IsChosen(_rules.First(r => r.Id == ruleId));
+
+    /// <summary>Turns a rule's switch (as the user does; kept in the settings).</summary>
+    public void Choose(string ruleId, bool on)
+    {
+        _request.Options.Choices[ruleId] = on;
+        _request.Save?.Invoke(_request.Options.Clone());
+        if (_switches.TryGetValue(ruleId, out var check))
+        {
+            check.IsChecked = on;
+        }
+        Update();
+    }
+
+    public void Release()
+    {
+        if (_released)
+        {
+            return;
+        }
+        _released = true;
+        Stop();
+        _answer?.TrySetResult(false);
+    }
+
+    private void Stop()
+    {
+        _cts?.Cancel();
+        _job?.Cancel();
+    }
+
+    // ---------------------------------------------------------------- scanning
+
+    /// <summary>Measures every rule; the list grows as they come.</summary>
+    public async Task ScanAsync()
+    {
+        if (_cts is not null)
+        {
+            return;
+        }
+        _cts = new CancellationTokenSource();
+        _findings.Clear();
+        Freed = 0;
+        _status.Text = L.T("Looking for files to clean…");
+        Update();
+        try
+        {
+            await CleanupScanner.ScanAsync(_rules, _request.Environment,
+                finding => Dispatcher.UIThread.Post(() =>
+                {
+                    if (!_released)
+                    {
+                        _findings[finding.Rule.Id] = finding;
+                        Render();
+                    }
+                }), _cts.Token);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background); // the posted findings first
+            _status.Text = string.Empty;
+        }
+        catch (OperationCanceledException)
+        {
+            _status.Text = L.T("Stopped.");
+        }
+        finally
+        {
+            _cts.Dispose();
+            _cts = null;
+            Render();
+        }
+    }
+
+    // ---------------------------------------------------------------- the list
+
+    private static string CategoryName(CleanupCategory category) => category switch
+    {
+        CleanupCategory.Trash => "Trash",
+        CleanupCategory.AppOwn => "NextCommander",
+        CleanupCategory.Browser => "Browsers",
+        CleanupCategory.SystemCache => "System caches",
+        CleanupCategory.AppCache => "App caches",
+        CleanupCategory.Logs => "Logs",
+        CleanupCategory.CrashReports => "Crash reports",
+        CleanupCategory.OsUpdates => "System updates",
+        CleanupCategory.Drivers => "Old drivers",
+        CleanupCategory.Developer => "Developer files",
+        CleanupCategory.OldDownloads => "Old downloads",
+        _ => "Large files",
+    };
+
+    private void Render()
+    {
+        _list.Children.Clear();
+        _switches.Clear();
+        foreach (var group in _rules.Where(r => _findings.TryGetValue(r.Id, out var f) && (f.Items.Count > 0 || f.Incomplete)).GroupBy(r => r.Category).OrderBy(g => g.Key))
+        {
+            var rows = group.Select(rule => Row(rule, _findings[rule.Id])).ToArray();
+            _list.Children.Add(Nc.Card(CategoryName(group.Key), Nc.Options(rows)));
+        }
+        if (_findings.Count == _rules.Count && _list.Children.Count == 0)
+        {
+            _list.Children.Add(new TextBlock { Text = "Nothing to clean: no caches, temp files or logs were found.", Classes = { "nc-hint" }, Margin = new Thickness(0, 20) });
+        }
+        Update();
+    }
+
+    private Border Row(CleanupRule rule, CleanupFinding finding)
+    {
+        var check = new CheckBox { IsChecked = _request.Options.IsChosen(rule), IsEnabled = !finding.IsEmpty && _cts is null };
+        _switches[rule.Id] = check;
+        check.IsCheckedChanged += (_, _) =>
+        {
+            if (_request.Options.IsChosen(rule) != (check.IsChecked == true))
+            {
+                _request.Options.Choices[rule.Id] = check.IsChecked == true;
+                _request.Save?.Invoke(_request.Options.Clone());
+            }
+            Update();
+        };
+        var tags = new List<string>();
+        if (rule.Delete == CleanupDelete.Trash)
+        {
+            tags.Add("To the trash");
+        }
+        if (rule.Risk == CleanupRisk.Review)
+        {
+            tags.Add("Check first");
+        }
+        var row = Nc.Option(check, rule.Name, rule.Description, tags.Count > 0 ? string.Join(" · ", tags.Select(L.T)) : null);
+        var dock = (DockPanel)row.Child!;
+        var texts = (StackPanel)dock.Children[1];
+
+        var size = new TextBlock
+        {
+            Text = (finding.Incomplete ? "≥ " : string.Empty) + SizeFormatter.Human(finding.Size),
+            Classes = { "noloc" },
+            FontWeight = FontWeight.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 0, 0),
+        };
+        DockPanel.SetDock(size, Dock.Right);
+        dock.Children.Insert(1, size);
+
+        if (finding.RunningProgram is { } program)
+        {
+            texts.Children.Add(Warning(F("{0} is open: close it to clean its cache.", program)));
+        }
+        else if (finding.Incomplete)
+        {
+            texts.Children.Add(Warning(L.T("Some folders could not be read: at least this much.")));
+        }
+        if (rule is PathRule && finding.Items.Count > 0)
+        {
+            var more = Nc.Button(_open.Contains(rule.Id) ? "Hide the files" : "Show the files", "ghost sm");
+            more.HorizontalAlignment = HorizontalAlignment.Left;
+            more.Click += (_, _) =>
+            {
+                if (!_open.Remove(rule.Id))
+                {
+                    _open.Add(rule.Id);
+                }
+                Render();
+            };
+            texts.Children.Add(more);
+            if (_open.Contains(rule.Id))
+            {
+                texts.Children.Add(Items(finding));
+            }
+        }
+        return row;
+    }
+
+    private static TextBlock Warning(string text)
+    {
+        var block = new TextBlock { Text = text, Classes = { "nc-hint", "noloc" }, TextWrapping = TextWrapping.Wrap };
+        block[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("NcWarnBrush");
+        return block;
+    }
+
+    /// <summary>The largest items of a finding; a click shows one in the panel.</summary>
+    private StackPanel Items(CleanupFinding finding)
+    {
+        const int shown = 30;
+        var stack = new StackPanel { Spacing = 1, Margin = new Thickness(0, 4, 0, 0) };
+        foreach (var item in finding.Items.OrderByDescending(i => i.Size).Take(shown))
+        {
+            var link = new Button
+            {
+                Classes = { "nc", "ghost", "sm" },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Content = new DockPanel
+                {
+                    Children =
+                    {
+                        new TextBlock { Text = SizeFormatter.Human(item.Size), Classes = { "noloc", "nc-meta" }, [DockPanel.DockProperty] = Dock.Right, Margin = new Thickness(10, 0, 0, 0) },
+                        new TextBlock { Text = item.Path, Classes = { "noloc" }, TextTrimming = TextTrimming.PathSegmentEllipsis },
+                    },
+                },
+            };
+            ToolTip.SetTip(link, item.Path);
+            link.Click += async (_, _) => await ShowAsync(item);
+            stack.Children.Add(link);
+        }
+        if (finding.Items.Count > shown)
+        {
+            stack.Children.Add(new TextBlock
+            {
+                Text = F("… and {0} more", finding.Items.Count - shown),
+                Classes = { "nc-hint", "noloc" },
+            });
+        }
+        return stack;
+    }
+
+    private Task ShowAsync(CleanupItem item)
+    {
+        var path = VfsPath.Local(item.Path);
+        return _request.GoToFile(new VfsEntry { Name = path.Name, Path = path, IsDirectory = item.IsDirectory, Size = item.Size, LastWriteTime = item.LastWriteTime });
+    }
+
+    /// <summary>The findings switched on that can be cleaned now.</summary>
+    private List<CleanupFinding> Chosen() =>
+        [.. _rules.Where(r => _findings.TryGetValue(r.Id, out var f) && !f.IsEmpty && IsChosen(r.Id)).Select(r => _findings[r.Id])];
+
+    private void Update()
+    {
+        var chosen = Chosen();
+        var total = _findings.Values.Where(f => !f.IsEmpty).Sum(f => f.Size);
+        _headline.Text = _cts is not null && _findings.Count < _rules.Count && _job is null
+            ? L.T("Looking for files to clean…")
+            : F("{0} can be freed", SizeFormatter.Human(total));
+        var asking = _answer is not null;
+        _clean.IsVisible = !asking && _cts is null;
+        _clean.IsEnabled = chosen.Count > 0;
+        _clean.Content = new TextBlock
+        {
+            Text = chosen.Count > 0 ? F("Clean {0}", SizeFormatter.Human(chosen.Sum(f => f.Size))) : L.T("Clean"),
+            Classes = { "noloc" },
+        };
+        _stop.IsVisible = !asking && _cts is not null;
+        _scan.IsEnabled = _cts is null && !asking;
+        _keep.IsVisible = _yes.IsVisible = asking;
+        foreach (var (id, check) in _switches)
+        {
+            check.IsEnabled = _cts is null && !asking && _findings.TryGetValue(id, out var f) && !f.IsEmpty;
+        }
+    }
+
+    private void ShowFreeSpace()
+    {
+        try
+        {
+            var drive = new DriveInfo(Path.GetPathRoot(_request.Environment.Home) ?? "/");
+            _free.Text = _request.Environment.Os == CleanupOs.Windows
+                ? F("{0} free of {1} on {2}", SizeFormatter.Human(drive.AvailableFreeSpace), SizeFormatter.Human(drive.TotalSize), drive.Name)
+                : F("{0} free of {1}", SizeFormatter.Human(drive.AvailableFreeSpace), SizeFormatter.Human(drive.TotalSize));
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            _free.Text = string.Empty;
+        }
+    }
+
+#pragma warning disable CA1863 // the pattern is the translation of the running language
+    /// <summary>A text of the language files with its holes filled.</summary>
+    private static string F(string pattern, params object[] values) => string.Format(CultureInfo.CurrentCulture, L.T(pattern), values);
+#pragma warning restore CA1863
+
+    // ---------------------------------------------------------------- cleaning
+
+    /// <summary>
+    /// Asks inline, then deletes what is switched on: one job for the files deleted for good, one for those going to the
+    /// trash (each undone with Ctrl+Z as far as the trash allows), the trash emptied; then the rules are measured again.
+    /// </summary>
+    public async Task CleanAsync()
+    {
+        var chosen = Chosen();
+        if (chosen.Count == 0 || _cts is not null)
+        {
+            return;
+        }
+        var total = chosen.Sum(f => f.Size);
+        if (Confirm)
+        {
+            var toTrash = chosen.Where(f => f.Rule.Delete == CleanupDelete.Trash && _request.Trash is not null).Sum(f => f.Size);
+            _status.Text = toTrash > 0
+                ? F("Clean {0}? {1} of it goes to the trash; the rest is deleted for good.", SizeFormatter.Human(total), SizeFormatter.Human(toTrash))
+                : F("Delete {0} for good? Caches and temp files cannot come back, but the programs make them again.", SizeFormatter.Human(total));
+            _answer = new TaskCompletionSource<bool>();
+            Update();
+            _keep.Focus();
+            var yes = await _answer.Task;
+            _answer = null;
+            _status.Text = string.Empty;
+            Update();
+            if (!yes || _released)
+            {
+                return;
+            }
+        }
+
+        _cts = new CancellationTokenSource();
+        Update();
+        try
+        {
+            foreach (var group in chosen.Where(f => f.Rule is not TrashRule).GroupBy(f => f.Rule.Delete == CleanupDelete.Trash && _request.Trash is not null))
+            {
+                _cts.Token.ThrowIfCancellationRequested();
+                var entries = group.SelectMany(f => f.Items).Select(item =>
+                {
+                    var path = VfsPath.Local(item.Path);
+                    return new VfsEntry { Name = path.Name, Path = path, IsDirectory = item.IsDirectory, Size = item.Size, LastWriteTime = item.LastWriteTime };
+                }).ToList();
+                _status.Text = L.T(group.Key ? "Moving to the trash…" : "Deleting…");
+                _job = new DeleteJob(_request.Registry, entries, group.Key ? _request.Trash : null);
+                await Task.Run(_job.RunAsync);
+                _request.JobDone?.Invoke(_job);
+                _job = null;
+            }
+            if (chosen.Any(f => f.Rule is TrashRule) && _request.EmptyTrash is { } empty && !_cts.IsCancellationRequested)
+            {
+                _status.Text = L.T("Emptying the trash…");
+                await empty();
+            }
+            _status.Text = L.T("Measuring again…");
+            var again = await CleanupScanner.ScanAsync([.. chosen.Select(f => f.Rule)], _request.Environment, null, CancellationToken.None);
+            foreach (var finding in again)
+            {
+                _findings[finding.Rule.Id] = finding;
+            }
+            Freed = Math.Max(0, total - again.Sum(f => f.Size));
+            _status.Text = F("{0} freed.", SizeFormatter.Human(Freed))
+                + (again.Any(f => f.Size > 0) ? " " + L.T("Files in use were left.") : string.Empty);
+        }
+        catch (OperationCanceledException)
+        {
+            _status.Text = L.T("Stopped.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            _status.Text = ex.Message;
+        }
+        finally
+        {
+            _job = null;
+            _cts.Dispose();
+            _cts = null;
+            ShowFreeSpace();
+            Render();
+        }
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled)
+        {
+            return;
+        }
+        if (e.Key == Key.F5 && _cts is null && _answer is null)
+        {
+            _ = ScanAsync();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            if (_answer is not null)
+            {
+                _answer.TrySetResult(false);
+            }
+            else if (_cts is not null)
+            {
+                Stop();
+            }
+            else
+            {
+                CloseRequested?.Invoke(this, EventArgs.Empty);
+            }
+            e.Handled = true;
+        }
+    }
+}

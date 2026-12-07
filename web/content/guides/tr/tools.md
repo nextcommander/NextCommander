@@ -15,6 +15,7 @@
 - [İçeriğe göre karşılaştır](#compare-by-content)
 - [Yinelenen dosyalar](#duplicate-files)
 - [Klasör boyutları](#folder-sizes)
+- [Disk temizliği](#disk-cleanup)
 - [Sağlama toplamları](#checksums)
 - [Böl ve birleştir](#split-and-combine)
 - [Diğer dosya araçları](#more-file-tools)
@@ -487,6 +488,30 @@ düğme) onu yeniden diğer panelin üstüne koyar; sekmesinin ×, ✕ veya Esc 
   veya iptal edebilirsiniz). Yapay zekânın derleme çıktısı, önbellek, geçici dosya, günlük veya indirilmiş paket saydığı
   klasörler eylem çubuğunun altında nedeniyle listelenir ve haritada vurgulanır; tıklamak birini seçer. Silmek size
   kalır (*Çöp kutusuna taşı*, önce sorulur).
+
+## Disk temizliği
+
+*Araçlar > Disk temizliği...* Windows, Linux ve macOS'ta önbelleklerin, geçici dosyaların, günlüklerin ve çöp
+kutusunun kapladığı yeri bulur ve boşaltır. Diğer panelin yerinde açılır (Büyüt ona ayrı bir sayfa verir) ve hemen
+aramaya başlar; *Yeniden tara* (F5) yeniden arar, Esc taramayı durdurur, sonra kapatır. Üst satır ne kadar yer
+boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler.
+
+- **Neleri bulur**, gruplar hâlinde: **çöp kutusu**; **NextCommander**'ın kendi artıkları (bir günden eski geçici
+  kopyaları, küçük resimler, harita parçaları, 30 gündür yazılmamış günlükler, eski adı FileManager'ın ayar klasörü);
+  **tarayıcıların** önbellekleri (Chrome, Edge, Brave, Firefox, Chromium, Safari: yalnızca önbellek; parolalar, geçmiş
+  ve çerezler kalır; açık bir tarayıcı kapatılana kadar bırakılır); **Windows**: bir günden eski geçici dosyalar,
+  İnternet önbelleği, küçük resim ve gölgelendirici önbellekleri, çökme dökümleri ve hata raporları; **macOS**:
+  uygulama önbellekleri (~/Library/Caches), günlükler ve tanılama raporları (~/Library/Logs), Mail'in açılmış eklerin
+  kopyaları; **Linux**: uygulama önbellekleri ve küçük resimler (~/.cache).
+- **Her biri için bir anahtar.** Güvenli olanlar baştan açıktır; çöp kutusu, eski ayar klasörü ve Mail ekleri (*Önce
+  bakın*) kapalıdır. Anahtarlar bir dahaki sefere saklanır. *Dosyaları göster* en büyük öğeleri listeler; birine
+  tıklamak onu panelde gösterir.
+- **Temizle** önce alt satırda sorar. Önbellekler ve geçici dosyalar kalıcı olarak silinir (çöp kutusu yer açmazdı;
+  programlar onları yeniden oluşturur); kullanıcının kendi dosyaları (*Çöpe*) çöp kutusuna gider ve Ctrl+Z onları geri
+  getirir. Kullanımdaki dosyalar sorulmadan bırakılır. Ardından kurallar yeniden ölçülür ve satır ne kadar yer
+  boşaldığını söyler.
+- Bir kuralın klasörleri dışındaki hiçbir şey silinmez; ev klasörü, Belgeler, Resimler gibi klasörler ve bir sürücünün
+  kökü de silinmez; bağlantılar izlenmez.
 
 ## Sağlama toplamları
 

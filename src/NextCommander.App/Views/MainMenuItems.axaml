@@ -308,6 +308,7 @@
       <MenuItem Header="Duplicate files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_FindDuplicates" />
       <MenuItem Header="Synchronize directories..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SyncDirs" />
       <MenuItem Header="Folder sizes..." Command="{Binding RunCommandCommand}" CommandParameter="nc_DiskUsage" />
+      <MenuItem Header="Disk cleanup..." Command="{Binding RunCommandCommand}" CommandParameter="nc_DiskCleanup" />
       <Separator />
       <MenuItem Header="Picture tool..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PictureTool" />
       <MenuItem Header="Map of photos..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PhotoMap" />
