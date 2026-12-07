@@ -131,7 +131,9 @@ public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerP
             || text.Contains("Crypto", StringComparison.OrdinalIgnoreCase)
             || text.Contains("encrypt", StringComparison.OrdinalIgnoreCase)
             || text.Contains("authentication", StringComparison.OrdinalIgnoreCase);
-        return mentionsPassword || (encrypted && hadPassword && ex is InvalidDataException or SharpCompress.Common.InvalidFormatException);
+        // an encrypted entry read with a password that gives garbage: RAR 4 says only that the size or CRC does not match
+        return mentionsPassword || (encrypted && hadPassword
+            && ex is InvalidDataException or SharpCompress.Common.InvalidFormatException or SharpCompress.Common.ArchiveOperationException);
     }
 
     internal void ScheduleCommit(ArchiveContainer container)

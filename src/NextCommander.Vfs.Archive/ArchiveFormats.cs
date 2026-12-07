@@ -95,6 +95,10 @@ public static class ArchiveFormats
         {
             return kind;
         }
+        if (extension.Length == 3 && extension[0] is 'r' or 'R' && char.IsAsciiDigit(extension[1]) && char.IsAsciiDigit(extension[2]))
+        {
+            return ArchiveKind.Rar; // a volume of an old-style multi-volume RAR (name.r00 ...): it opens the whole set
+        }
         return includeDocuments && ZipDocuments.Contains(extension) ? ArchiveKind.Zip : null;
     }
 

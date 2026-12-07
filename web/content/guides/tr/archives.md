@@ -26,6 +26,12 @@ kapsayıcı kalıbı arşivlerini (docker save, OCI) salt okunur açar; bkz. [Pa
 açılır: `name.7z.001` üzerinde Enter içeriğini gösterir, tüm ciltlerden sırayla okunur (diskte hiçbir şey birleştirilmez).
 Bölünmüş arşivler salt okunurdur. Sonraki ciltler kendiliğinden açılmaz.
 
+**Çok ciltli RAR:** yeni adlarla (`name.part1.rar`, `name.part2.rar` ... ya da `name.part01.rar` ...) veya eski
+adlarla (`name.rar`, `name.r00`, `name.r01` ...) ciltlere ayrılmış bir RAR arşivi, ciltlerinden herhangi birinden tek
+bir arşiv olarak açılır: `name.part3.rar` ya da `name.r02` üzerinde Enter takımın tamamını gösterir. Ciltler aynı
+klasörde olmalıdır; bir sunucuda ya da başka bir arşivin içindeyse her biri önce geçici bir dosyaya kopyalanır.
+Ciltleri tek tek şifrelenmiş bir takım okunamaz (kitaplık bunu reddeder).
+
 **Disk kalıpları:** Bir `.iso` dosyasında Enter diskin dosyalarını gösterir: CD kalıpları uzun (Joliet) adlı ISO 9660
 dosya sistemiyle, DVD ve Blu-ray kalıpları UDF dosya sistemiyle. Dosyalar her arşivde olduğu gibi görüntülenebilir,
 dışarı kopyalanabilir, aranabilir ve karşılaştırılabilir; kalıbın kendisi değiştirilmez.
