@@ -297,6 +297,13 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   App `CompareModesTests`.
 
 ## Other
+- [x] Multi-volume RAR archives (user's request, 7 December 2026): `name.part1.rar` … and `name.rar` + `name.r00` …
+  open as one archive from any volume (`RarVolumes`; SharpCompress reads the volumes as a list, not joined); on a
+  server or inside another archive each volume is copied to a temp file. RAR had no tests before: now SharpCompress's
+  own test archives (`tests/TestArchives/Rar`, MIT) cover RAR 4 / 5, solid, encrypted files / headers and three sets
+  (`RarArchiveTests`). They found that a wrong password for a RAR 4 archive's files was reported as damaged data
+  instead of being asked again (fixed: `IsPasswordProblem` takes SharpCompress's `ArchiveOperationException`). Not
+  supported: a set whose volumes are encrypted one by one (SharpCompress refuses it).
 - [ ] Distribution through winget, the Microsoft Store, Homebrew and an APT / RPM repository (instead of a Launchpad
   PPA): put off by the user (7 December 2026). Prerequisites (Apple Developer ID + notarization, a Windows code signing
   certificate, Partner Center, license / privacy policy) and the proposed work in `docs/plans/distribution.md`.

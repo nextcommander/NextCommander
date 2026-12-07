@@ -37,5 +37,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Shared\TestDocuments.cs" Link="Shared\TestDocuments.cs" />
+    <!-- SharpCompress's RAR test archives (no tool here writes RAR): next to the tests' output -->
+    <None Include="..\TestArchives\Rar\*.rar;..\TestArchives\Rar\*.r0*" LinkBase="TestArchives\Rar" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

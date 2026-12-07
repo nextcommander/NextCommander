@@ -26,6 +26,12 @@ file splitter writes them; also `name.zip.001` and the other formats) opens from
 archive: Enter on `name.7z.001` shows its contents, read from all volumes in turn (nothing is joined on the disk).
 Split archives are read-only. The later volumes do not open by themselves.
 
+**Multi-volume RAR:** a RAR archive in volumes, with the new names (`name.part1.rar`, `name.part2.rar` ... or
+`name.part01.rar` ...) or the old ones (`name.rar`, `name.r00`, `name.r01` ...), opens as one archive from any of its
+volumes: Enter on `name.part3.rar` or `name.r02` shows the whole set. The volumes must be in the same folder; on a
+server or inside another archive each is copied to a temporary file first. A set whose volumes are encrypted one
+by one cannot be read (the library refuses it).
+
 **Disc images:** Enter on an `.iso` file shows the files of the disc: CD images by their ISO 9660 file system with
 the long (Joliet) names, DVD and Blu-ray images by their UDF file system. Files can be viewed, copied out, searched
 and compared like any archive's; the image itself is not changed.
