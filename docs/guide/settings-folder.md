@@ -105,6 +105,11 @@ when they changed on both sides the strip offers *Use theirs* or *Keep mine*. *S
 - What stays on each computer: the window, the panels and their tabs, the histories, the disk cleanup's task and its
   history, and the saved passwords (enter them once on each computer, or move them with *Export settings*).
 - A connection that needs a password asks for it when the folder is first read, as when the panel opens it.
+- Each computer chooses what it syncs (Configuration > Operation > Sync settings): settings, connections, Hotlist,
+  shortcuts, button bars, color theme. A part switched off stays as it is on this computer: it is not taken from the
+  folder, its changes here are not sent, and what this computer sends carries the folder's values for it, so the
+  other computers keep theirs (for example a dark theme on one computer only). The own themes come with the color
+  theme, the own icon packs and languages with the settings.
 
 ## Former name
 

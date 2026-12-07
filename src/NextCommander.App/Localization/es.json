@@ -3928,6 +3928,7 @@
   "Settings.Operation.TheModelThatWritesDown": "El modelo que transcribe lo que se dice al micrófono del asistente; vacío: el que se muestra.",
   "Settings.Operation.TheServiceListedNoModels": "El servicio no listó ningún modelo.",
   "Settings.Rules.Rules.Description": "Se aplican mientras el programa está abierto: los archivos que llegan a una carpeta se mueven o copian (cuando ya nada escribe en ellos), las carpetas se sincronizan cada día a una hora (una noche perdida en el siguiente inicio). Herramientas > Reglas > Registro de reglas... muestra lo realizado.",
+  "Settings.SyncSettings.SyncedWithTheOtherComputers": "Sincronizado con los otros equipos",
   "Settings.Tabs.SavedWorkspaces": "Espacios de trabajo guardados",
   "Settings.Tabs.SavedWorkspaces.Description": "Mostrar > Espacios de trabajo > Guardar espacio de trabajo... guarda las pestañas de ambos paneles y el terminal con un nombre; aquí se renombran, reciben una tecla o se eliminan.",
   "SettingsWindow.AddWords": "Añadir palabras",

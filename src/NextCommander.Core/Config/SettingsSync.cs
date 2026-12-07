@@ -15,10 +15,18 @@ public sealed class SettingsSyncOptions
 
     /// <summary>When the last sync was.</summary>
     public DateTime? LastSync { get; set; }
+
+    /// <summary>
+    /// The parts this computer keeps for itself (user's request, 7 December 2026): neither sent nor taken; what is
+    /// sent carries the sync folder's values for them, so the other computers keep theirs.
+    /// </summary>
+    public List<SettingsPart> KeptHere { get; set; } = [];
 }
 
 /// <summary>What the sync folder's note says about the settings in it.</summary>
-public sealed record SettingsSyncNote(string Machine, DateTime Time, string Hash, string? Version);
+/// <param name="Parts">The fingerprint of each part (<see cref="SettingsPart"/> name → hash); null in notes of the first
+/// version.</param>
+public sealed record SettingsSyncNote(string Machine, DateTime Time, string Hash, string? Version, Dictionary<string, string>? Parts = null);
 
 /// <summary>What a sync does.</summary>
 public enum SettingsSyncStep
@@ -82,19 +90,64 @@ public static class SettingsSync
     public static string Hash(AppSettings settings) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(SettingsDiff.Normalized(Shared(settings)))));
 
+    private static string HashOf(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
+    /// <summary>The fingerprint of each part of the settings that travel.</summary>
+    public static Dictionary<string, string> PartHashes(AppSettings settings)
+    {
+        var json = JsonSerializer.SerializeToNode(Shared(settings), SettingsStore.JsonOptions)!.AsObject();
+        return SettingsDiff.Parts.ToDictionary(
+            part => part.ToString(),
+            part =>
+            {
+                var piece = new System.Text.Json.Nodes.JsonObject();
+                foreach (var (name, value) in json.Where(p => !SettingsDiff.IsVolatile(p.Key) && SettingsDiff.PartOf(p.Key) == part).OrderBy(p => p.Key, StringComparer.Ordinal))
+                {
+                    piece[name] = value?.DeepClone();
+                }
+                return HashOf(piece.ToJsonString());
+            });
+    }
+
+    /// <summary>The parts this computer syncs.</summary>
+    public static IReadOnlyList<SettingsPart> Synced(IReadOnlyCollection<SettingsPart> kept) =>
+        [.. SettingsDiff.Parts.Where(p => !kept.Contains(p))];
+
+    private static string Combined(IReadOnlyDictionary<string, string> parts, IReadOnlyCollection<SettingsPart> kept) =>
+        HashOf(string.Join(";", Synced(kept).Select(p => p + "=" + (parts.TryGetValue(p.ToString(), out var h) ? h : ""))));
+
+    /// <summary>
+    /// The fingerprint compared on this computer: the whole <see cref="Hash"/> while every part is synced, else that
+    /// of the synced parts only.
+    /// </summary>
+    public static string Fingerprint(AppSettings settings, IReadOnlyCollection<SettingsPart> kept) =>
+        kept.Count == 0 ? Hash(settings) : Combined(PartHashes(settings), kept);
+
+    /// <summary>The same fingerprint of the folder's note (a note without parts: its whole hash, never equal to a partial one).</summary>
+    public static string Fingerprint(SettingsSyncNote note, IReadOnlyCollection<SettingsPart> kept) =>
+        kept.Count == 0 || note.Parts is null ? note.Hash : Combined(note.Parts, kept);
+
     /// <summary>What to do, from this computer's settings, the fingerprint of the last sync and the folder's note.</summary>
-    public static SettingsSyncStep Decide(string hash, string? lastHash, SettingsSyncNote? note)
+    public static SettingsSyncStep Decide(string hash, string? lastHash, SettingsSyncNote? note) =>
+        Decide(hash, lastHash, note, []);
+
+    /// <summary>
+    /// What to do, from this computer's fingerprint (<see cref="Fingerprint(AppSettings, IReadOnlyCollection{SettingsPart})"/>),
+    /// the one of the last sync and the folder's note, comparing only the parts not <paramref name="kept"/> here.
+    /// </summary>
+    public static SettingsSyncStep Decide(string hash, string? lastHash, SettingsSyncNote? note, IReadOnlyCollection<SettingsPart> kept)
     {
         if (note is null)
         {
             return SettingsSyncStep.Send; // an empty folder: the first computer
         }
-        if (note.Hash == hash)
+        var there = Fingerprint(note, kept);
+        if (there == hash)
         {
             return SettingsSyncStep.Nothing;
         }
         var changedHere = hash != lastHash;
-        var changedThere = note.Hash != lastHash;
+        var changedThere = there != lastHash;
         return (changedHere, changedThere) switch
         {
             (true, true) => SettingsSyncStep.Conflict,
@@ -108,9 +161,12 @@ public static class SettingsSync
     /// This computer's settings with another computer's: every part taken, what belongs to this computer kept (the
     /// window, the panels, the histories, the disk cleanup's task, this sync's state).
     /// </summary>
-    public static AppSettings Merge(AppSettings current, AppSettings incoming)
+    public static AppSettings Merge(AppSettings current, AppSettings incoming) => Merge(current, incoming, []);
+
+    /// <summary>The same, leaving the parts <paramref name="kept"/> on this computer as they are.</summary>
+    public static AppSettings Merge(AppSettings current, AppSettings incoming, IReadOnlyCollection<SettingsPart> kept)
     {
-        var json = JsonSerializer.SerializeToNode(SettingsDiff.Merge(current, incoming, SettingsDiff.Parts), SettingsStore.JsonOptions)!.AsObject();
+        var json = JsonSerializer.SerializeToNode(SettingsDiff.Merge(current, incoming, Synced(kept)), SettingsStore.JsonOptions)!.AsObject();
         var own = JsonSerializer.SerializeToNode(current, SettingsStore.JsonOptions)!.AsObject();
         foreach (var name in s_local)
         {
@@ -126,6 +182,13 @@ public static class SettingsSync
         cleanup.History = [.. mine.History];
         return merged;
     }
+
+    /// <summary>
+    /// What is sent: this computer's settings, the parts <paramref name="kept"/> here with the sync folder's values
+    /// (<paramref name="inFolder"/>; none yet: this computer's).
+    /// </summary>
+    public static AppSettings Outgoing(AppSettings mine, AppSettings? inFolder, IReadOnlyCollection<SettingsPart> kept) =>
+        kept.Count == 0 || inFolder is null ? mine : SettingsDiff.Merge(mine, inFolder, kept);
 
     public static string WriteNote(SettingsSyncNote note) => JsonSerializer.Serialize(note, SettingsStore.JsonOptions);
 

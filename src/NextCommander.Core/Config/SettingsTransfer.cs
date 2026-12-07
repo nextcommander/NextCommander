@@ -30,7 +30,9 @@ public static class SettingsTransfer
     /// Writes the settings folder's settings (and with <paramref name="includePasswords"/> secrets.json; with
     /// <paramref name="includeMachineKey"/> also the key that only works on this computer, for a backup) into a zip.
     /// </summary>
-    public static void Export(string settingsDirectory, string zipPath, bool includePasswords, bool includeMachineKey = false)
+    /// <param name="settingsJson">Written as settings.json instead of the folder's file (the settings sync: parts kept
+    /// on this computer carry the sync folder's values).</param>
+    public static void Export(string settingsDirectory, string zipPath, bool includePasswords, bool includeMachineKey = false, string? settingsJson = null)
     {
         var settings = Path.Combine(settingsDirectory, SettingsFile);
         if (!File.Exists(settings))
@@ -47,7 +49,15 @@ public static class SettingsTransfer
             {
                 writer.Write(JsonSerializer.Serialize(manifest, SettingsStore.JsonOptions));
             }
-            zip.CreateEntryFromFile(settings, SettingsFile);
+            if (settingsJson is null)
+            {
+                zip.CreateEntryFromFile(settings, SettingsFile);
+            }
+            else
+            {
+                using var writer = new StreamWriter(zip.CreateEntry(SettingsFile).Open());
+                writer.Write(settingsJson);
+            }
             var files = new List<string>();
             if (includePasswords)
             {
