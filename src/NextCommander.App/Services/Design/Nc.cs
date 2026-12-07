@@ -361,6 +361,15 @@ public static class Nc
         }
         DockPanel.SetDock(rightRow, Dock.Right);
         dock.Children.Add(rightRow);
+        if (left.Length == 1)
+        {
+            // one control fills the room left of the buttons: a long text wraps instead of running under them
+            // (the disk cleanup's question ran under its buttons; user's report, 7 December 2026)
+            left[0].VerticalAlignment = VerticalAlignment.Center;
+            left[0].Margin = new Thickness(0, 0, 12, 0);
+            dock.Children.Add(left[0]);
+            return new Border { Classes = { "nc-footer" }, Child = dock };
+        }
         var leftRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         foreach (var control in left)
         {

@@ -1,8 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using NextCommander.App.Views;
 using NextCommander.App.Views.Tools;
 using NextCommander.Core.Cleanup;
@@ -62,6 +64,81 @@ public sealed class DiskCleanupTests : IDisposable
             }
             return Task.CompletedTask;
         }
+    }
+
+    [AvaloniaFact]
+    public async Task Groups_fold_switch_together_and_the_cleaning_shows_its_progress()
+    {
+        Write(".cache/a/blob.bin", 3000);
+        Write(".thumbs/b.bin", 2000);
+        Write("Old/setup.dmg", 5000);
+        var rules = new CleanupRule[]
+        {
+            new PathRule("cacheA", CleanupCategory.AppCache, "App caches", "x") { Roots = [Path.Combine(Home, ".cache")] },
+            new PathRule("cacheB", CleanupCategory.AppCache, "Thumbnails", "x") { Roots = [Path.Combine(Home, ".thumbs")] },
+            new PathRule("old", CleanupCategory.OldDownloads, "Old installers", "x") { Roots = [Path.Combine(Home, "Old")], Delete = CleanupDelete.Trash },
+        };
+        var progress = new List<(bool Shown, double Value)>();
+        DiskCleanupView view = null!;
+        var registry = new ProviderRegistry([new LocalFileSystemProvider()]);
+        view = new DiskCleanupView(new DiskCleanupRequest(registry, Environment(), new CleanupOptions(), _ => Task.CompletedTask)
+        {
+            Rules = rules,
+            Trash = new FolderTrash(Path.Combine(_fx.Root, "trash")),
+            JobDone = _ => progress.Add((view.ProgressShown, view.ProgressValue)),
+        });
+        var host = _fx.Track(new Window { Content = view, Width = 900, Height = 700 });
+        host.Closed += (_, _) => view.Release();
+        host.Show();
+        await WaitUntilAsync(() => view.Findings.Count == 3 && !view.Busy);
+        await SettleAsync();
+
+        // the groups: a switch for all their rules (on, off, in the middle), what they found, what will be deleted
+        var caches = view.Groups[CleanupCategory.AppCache];
+        Assert.True(caches.Switch.IsChecked);
+        Assert.Equal(NextCommander.Core.Formatting.SizeFormatter.Human(5000), caches.Found.Text);
+        Assert.Equal("To delete in this group: " + NextCommander.Core.Formatting.SizeFormatter.Human(5000), caches.Chosen.Text);
+        view.Choose("cacheB", false);
+        Assert.Null(caches.Switch.IsChecked);
+        Assert.Equal("To delete in this group: " + NextCommander.Core.Formatting.SizeFormatter.Human(3000), caches.Chosen.Text);
+        caches.Switch.IsChecked = true; // as a click does
+        Assert.True(view.IsChosen("cacheA") && view.IsChosen("cacheB"));
+        view.Groups[CleanupCategory.OldDownloads].Switch.IsChecked = true;
+        Assert.True(view.IsChosen("old"));
+
+        // folded stays folded when the list is drawn again
+        caches.Panel.IsOpen = false;
+        Assert.Equal(NextCommander.Core.Formatting.SizeFormatter.Human(5000) + " chosen", caches.Panel.Summary);
+        await view.ScanAsync();
+        Assert.False(view.Groups[CleanupCategory.AppCache].Panel.IsOpen);
+        Assert.True(view.Groups[CleanupCategory.OldDownloads].Panel.IsOpen);
+
+        // Scan again is a button of its own
+        var scan = view.GetLogicalDescendants().OfType<Button>().Single(b => Services.Design.Nc.TextOf(b) == "Scan again");
+        Assert.DoesNotContain("ghost", scan.Classes);
+
+        // the question wraps left of its buttons instead of running under them
+        var cleaning = view.CleanAsync();
+        await SettleAsync();
+        var question = view.GetLogicalDescendants().OfType<TextBlock>().Single(t => t.Text?.StartsWith("Clean ", StringComparison.Ordinal) == true && t.Text.Contains('?'));
+        var keep = view.GetLogicalDescendants().OfType<Button>().Single(b => Services.Design.Nc.TextOf(b) == "Keep" && b.IsVisible);
+        var right = question.TranslatePoint(new Avalonia.Point(question.Bounds.Width, 0), host)!.Value.X;
+        var left = keep.TranslatePoint(new Avalonia.Point(0, 0), host)!.Value.X;
+        Assert.True(right <= left, $"the question ends at {right}, the buttons start at {left}");
+        if (System.Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+        {
+            Directory.CreateDirectory(shots);
+            host.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "disk-cleanup-groups.png"));
+        }
+
+        // cleaning: the bar over everything chosen, the first part's share counted before the second
+        view.GetLogicalDescendants().OfType<Button>().Single(b => Services.Design.Nc.TextOf(b) == "Clean" && b.Classes.Contains("stop")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await cleaning;
+        Assert.Equal(2, progress.Count);
+        Assert.All(progress, p => Assert.True(p.Shown));
+        Assert.True(progress[1].Value > 0);
+        Assert.False(view.ProgressShown); // gone afterwards
+        Assert.EndsWith("freed.", view.StatusText, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

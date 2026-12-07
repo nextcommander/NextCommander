@@ -493,7 +493,7 @@ düğme) onu yeniden diğer panelin üstüne koyar; sekmesinin ×, ✕ veya Esc 
 
 *Araçlar > Disk temizliği...* Windows, Linux ve macOS'ta önbelleklerin, geçici dosyaların, günlüklerin ve çöp
 kutusunun kapladığı yeri bulur ve boşaltır. Diğer panelin yerinde açılır (Büyüt ona ayrı bir sayfa verir) ve hemen
-aramaya başlar; *Yeniden tara* (F5) yeniden arar, Esc taramayı durdurur, sonra kapatır. Üst satır ne kadar yer
+aramaya başlar; *Yeniden tara* düğmesi (ya da F5) yeniden arar, Esc taramayı durdurur, sonra kapatır. Üst satır ne kadar yer
 boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler; altındaki satır son temizliğin ne zaman yapıldığını,
 ne kadar yer açtığını, nasıl başladığını (elle, kendiliğinden, program kapalıyken) ve son 30 günde ne kadar yer
 açıldığını söyler. *Geçmiş* son 30 temizliği listeler.
@@ -508,10 +508,14 @@ açıldığını söyler. *Geçmiş* son 30 temizliği listeler.
 - **Her biri için bir anahtar.** Güvenli olanlar baştan açıktır; çöp kutusu, eski ayar klasörü ve Mail ekleri (*Önce
   bakın*) kapalıdır. Anahtarlar bir dahaki sefere saklanır. *Dosyaları göster* en büyük öğeleri listeler; birine
   tıklamak onu panelde gösterir.
+- **Gruplar katlanır.** Bir grubun adına tıklamak onu katlar ya da açar (katlanmış grup ne kadarının seçili olduğunu
+  söyler). Başlığındaki anahtar grubun tüm kurallarını açar ya da kapatır (yalnızca bazıları açıkken ortadadır),
+  son satırı da gruptan ne kadarının silineceğini söyler.
 - **Temizle** önce alt satırda sorar. Önbellekler ve geçici dosyalar kalıcı olarak silinir (çöp kutusu yer açmazdı;
   programlar onları yeniden oluşturur); kullanıcının kendi dosyaları (*Çöpe*) çöp kutusuna gider ve Ctrl+Z onları geri
-  getirir. Kullanımdaki dosyalar sorulmadan bırakılır. Ardından kurallar yeniden ölçülür ve satır ne kadar yer
-  boşaldığını söyler.
+  getirir. Kullanımdaki dosyalar sorulmadan bırakılır. Temizlerken satırın altındaki çubuk seçilenlerin tamamı
+  üzerinden ne kadar ilerlediğini gösterir ("20,4 G içinde 1,2 G"). Ardından kurallar yeniden ölçülür ve satır ne
+  kadar yer boşaldığını söyler.
 - **Sistemin kendi alanı** (*Yönetici* işaretli): **Windows**: sistemin geçici klasörü, Windows Update indirmeleri,
   Teslim İyileştirme önbelleği, bellek dökümleri ve sistemin hata raporları, Windows.old ve bir yükseltmenin kurulum
   klasörleri, bileşen deposu (DISM; boyutu önceden bilinmez) ve **eski sürücüler** (sürücü deposundaki bir sürücü

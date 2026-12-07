@@ -68,7 +68,18 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
     private readonly TextBlock _last = new() { Classes = { "nc-meta", "noloc" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _showHistory = Nc.Button("History", "ghost");
     private readonly StackPanel _history = new() { Spacing = 2, Margin = new Thickness(14, 0, 14, 8), IsVisible = false };
-    private readonly Button _scan = Nc.Button("Scan again", "ghost", "F5");
+    private readonly Button _scan = Nc.Button("Scan again", icon: Nc.Icons.Reset);
+    private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 1, Height = 4, MinHeight = 4, Margin = new Thickness(0, 6, 0, 0), IsVisible = false };
+
+    /// <summary>The groups drawn now, by category: their panel, switch, sizes (kept up to date without drawing them again).</summary>
+    private readonly Dictionary<CleanupCategory, (NcDisclosure Panel, CheckBox Switch, TextBlock Found, TextBlock Chosen, string[] Rules)> _groups = [];
+
+    /// <summary>The groups the user folded (they stay folded when the list is drawn again).</summary>
+    private readonly HashSet<CleanupCategory> _folded = [];
+    private bool _settingGroup;
+    private long _cleanTotal;
+    private long _cleanDone;
+    private readonly DispatcherTimer _progressTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly Button _clean = Nc.Button("Clean", "primary");
     private readonly Button _stop = Nc.Button("Stop", "stop");
     private readonly Button _keep = Nc.Button("Keep", "ghost");
@@ -90,6 +101,8 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         this[!ForegroundProperty] = new DynamicResourceExtension("NcTextBrush");
 
         _scan.Click += async (_, _) => await ScanAsync();
+        ToolTip.SetTip(_scan, "F5");
+        _progressTimer.Tick += (_, _) => ShowProgress();
         _clean.Click += async (_, _) => await CleanAsync();
         _stop.Click += (_, _) => Stop();
         _keep.Click += (_, _) => _answer?.TrySetResult(false);
@@ -105,7 +118,7 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         var lastRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _last, _showHistory } };
         top.Children.Add(new StackPanel { Spacing = 3, Children = { _headline, _free, lastRow } });
 
-        _footer = Nc.Footer([_status], _keep, _yes, _stop, _clean);
+        _footer = Nc.Footer([new StackPanel { Children = { _status, _progress } }], _keep, _yes, _stop, _clean);
         var root = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(_history, Dock.Top);
@@ -197,6 +210,7 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
             return;
         }
         _released = true;
+        _progressTimer.Stop();
         Stop();
         _answer?.TrySetResult(false);
     }
@@ -269,10 +283,10 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
     {
         _list.Children.Clear();
         _switches.Clear();
+        _groups.Clear();
         foreach (var group in _rules.Where(r => _findings.TryGetValue(r.Id, out var f) && (f.Items.Count > 0 || f.Incomplete)).GroupBy(r => r.Category).OrderBy(g => g.Key))
         {
-            var rows = group.Select(rule => Row(rule, _findings[rule.Id])).ToArray();
-            _list.Children.Add(Nc.Card(CategoryName(group.Key), Nc.Options(rows)));
+            _list.Children.Add(Group(group.Key, [.. group]));
         }
         if (_findings.Count == _rules.Count && _list.Children.Count == 0)
         {
@@ -280,6 +294,67 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         }
         Update();
     }
+
+    /// <summary>
+    /// A category as a panel that folds (user's request, 7 December 2026): its name, what it found and a switch for all
+    /// its rules in the header (in the middle when some are on), the rules inside, what will be deleted at its end.
+    /// </summary>
+    private NcDisclosure Group(CleanupCategory category, IReadOnlyList<CleanupRule> rules)
+    {
+        var rows = rules.Select(rule => Row(rule, _findings[rule.Id])).ToArray();
+        var chosen = new TextBlock { Classes = { "noloc" }, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 4, 0) };
+        var found = new TextBlock { Classes = { "noloc", "nc-meta" }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        var all = new CheckBox { VerticalAlignment = VerticalAlignment.Center };
+        all.Classes.Add("nc-switch");
+        var name = CategoryName(category);
+        Avalonia.Automation.AutomationProperties.SetName(all, F("Everything in {0}", L.T(name)));
+        ToolTip.SetTip(all, F("Everything in {0}", L.T(name)));
+        all.IsCheckedChanged += (_, _) =>
+        {
+            if (_settingGroup || all.IsChecked is null)
+            {
+                return;
+            }
+            ChooseGroup(category, all.IsChecked == true);
+        };
+        var panel = new NcDisclosure(name, new StackPanel { Children = { Nc.Options(rows), chosen } }, found, all);
+        panel.IsOpen = !_folded.Contains(category);
+        panel.OpenChanged += (_, _) =>
+        {
+            if (panel.IsOpen)
+            {
+                _folded.Remove(category);
+            }
+            else
+            {
+                _folded.Add(category);
+            }
+        };
+        _groups[category] = (panel, all, found, chosen, [.. rules.Select(r => r.Id)]);
+        return panel;
+    }
+
+    /// <summary>Turns every rule of a group that found something on or off (kept in the settings).</summary>
+    public void ChooseGroup(CleanupCategory category, bool on)
+    {
+        if (!_groups.TryGetValue(category, out var group))
+        {
+            return;
+        }
+        foreach (var id in group.Rules.Where(id => _findings.TryGetValue(id, out var f) && !f.IsEmpty))
+        {
+            _request.Options.Choices[id] = on;
+            if (_switches.TryGetValue(id, out var check))
+            {
+                check.IsChecked = on;
+            }
+        }
+        _request.Save?.Invoke(_request.Options.Clone());
+        Update();
+    }
+
+    /// <summary>The groups drawn, by category (tests).</summary>
+    internal IReadOnlyDictionary<CleanupCategory, (NcDisclosure Panel, CheckBox Switch, TextBlock Found, TextBlock Chosen, string[] Rules)> Groups => _groups;
 
     private Border Row(CleanupRule rule, CleanupFinding finding)
     {
@@ -474,7 +549,65 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         {
             check.IsEnabled = _cts is null && !asking && _findings.TryGetValue(id, out var f) && !f.IsEmpty;
         }
+        UpdateGroups(chosen);
     }
+
+    /// <summary>Each group's switch (on, off, or in the middle), what it found and what will be deleted of it.</summary>
+    private void UpdateGroups(List<CleanupFinding> chosen)
+    {
+        _settingGroup = true;
+        try
+        {
+            foreach (var (category, group) in _groups)
+            {
+                var cleanable = group.Rules.Where(id => _findings.TryGetValue(id, out var f) && !f.IsEmpty).ToList();
+                var on = cleanable.Count(IsChosen);
+                group.Switch.IsChecked = on == 0 ? false : on == cleanable.Count ? true : null;
+                group.Switch.IsEnabled = cleanable.Count > 0 && _cts is null && _answer is null;
+                var found = group.Rules.Where(id => _findings.TryGetValue(id, out var f) && !f.IsEmpty).Sum(id => _findings[id].Size);
+                group.Found.Text = SizeFormatter.Human(found);
+                var toDelete = chosen.Where(f => f.Rule.Category == category).Sum(f => f.Size);
+                group.Chosen.Text = F("To delete in this group: {0}", SizeFormatter.Human(toDelete));
+                group.Panel.Summary = toDelete > 0 ? F("{0} chosen", SizeFormatter.Human(toDelete)) : L.T("nothing chosen");
+            }
+        }
+        finally
+        {
+            _settingGroup = false;
+        }
+    }
+
+    // ---------------------------------------------------------------- progress
+
+    /// <summary>The cleaning's progress over everything chosen: finished parts plus the running delete's share.</summary>
+    private void ShowProgress()
+    {
+        if (_cleanTotal <= 0)
+        {
+            return;
+        }
+        var running = _job is { } job ? (long)(job.Progress.Snapshot().Fraction * _jobBytes) : 0;
+        var done = Math.Min(_cleanTotal, _cleanDone + running);
+        _progress.Value = (double)done / _cleanTotal;
+        _progressText = F("{0} of {1}", SizeFormatter.Human(done), SizeFormatter.Human(_cleanTotal));
+        _status.Text = string.IsNullOrEmpty(_stepText) ? _progressText : _stepText + " " + _progressText;
+    }
+
+    private long _jobBytes;
+    private string _stepText = string.Empty;
+    private string _progressText = string.Empty;
+
+    /// <summary>A step of the cleaning begins (its text before the progress).</summary>
+    private void Step(string text)
+    {
+        _stepText = text;
+        ShowProgress();
+    }
+
+    /// <summary>The cleaning's progress (tests): 0 to 1.</summary>
+    internal double ProgressValue => _progress.Value;
+
+    internal bool ProgressShown => _progress.IsVisible;
 
     // ---------------------------------------------------------------- history
 
@@ -598,6 +731,12 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         }
 
         _cts = new CancellationTokenSource();
+        _cleanTotal = total;
+        _cleanDone = 0;
+        _stepText = string.Empty;
+        _progress.Value = 0;
+        _progress.IsVisible = true;
+        _progressTimer.Start();
         Update();
         try
         {
@@ -610,29 +749,38 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
                     var path = VfsPath.Local(item.Path);
                     return new VfsEntry { Name = path.Name, Path = path, IsDirectory = item.IsDirectory, Size = item.Size, LastWriteTime = item.LastWriteTime };
                 }).ToList();
-                _status.Text = L.T(group.Key ? "Moving to the trash…" : "Deleting…");
+                _jobBytes = group.Sum(f => f.Size);
                 _job = new DeleteJob(_request.Registry, entries, group.Key ? _request.Trash : null);
+                Step(L.T(group.Key ? "Moving to the trash…" : "Deleting…"));
                 await Task.Run(_job.RunAsync);
                 _request.JobDone?.Invoke(_job);
                 _job = null;
+                _cleanDone += _jobBytes;
+                ShowProgress();
             }
             if (chosen.Any(f => f.Rule is TrashRule) && _request.EmptyTrash is { } empty && !_cts.IsCancellationRequested)
             {
-                _status.Text = L.T("Emptying the trash…");
+                Step(L.T("Emptying the trash…"));
                 await empty();
+                _cleanDone += chosen.Where(f => f.Rule is TrashRule).Sum(f => f.Size);
+                ShowProgress();
             }
             var problems = 0;
             foreach (var finding in chosen.Where(f => f.Rule is CommandRule && f.Rule.Scope == CleanupScope.User))
             {
                 _cts.Token.ThrowIfCancellationRequested();
-                _status.Text = finding.Rule.Name;
+                Step(L.T(finding.Rule.Name));
                 problems += (await finding.Rule.CleanAsync(_request.Environment, finding, _cts.Token)).Count;
+                _cleanDone += finding.Size;
+                ShowProgress();
             }
             var system = chosen.Where(f => f.Rule.Scope == CleanupScope.System).Select(f => f.Rule.Id).ToList();
             if (system.Count > 0 && _request.Elevate is { } elevate && !_cts.IsCancellationRequested)
             {
-                _status.Text = L.T("Cleaning the system's files…");
+                Step(L.T("Cleaning the system's files…"));
                 var errors = await elevate(system);
+                _cleanDone += chosen.Where(f => f.Rule.Scope == CleanupScope.System).Sum(f => f.Size);
+                ShowProgress();
                 if (errors is null)
                 {
                     notes.Add(L.T("Administrator rights were not given: the system's files stay."));
@@ -646,6 +794,8 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
             {
                 notes.Add(problems == 1 ? L.T("1 item could not be removed.") : F("{0} items could not be removed.", problems));
             }
+            _progressTimer.Stop();
+            _progress.Value = 1;
             _status.Text = L.T("Measuring again…");
             var again = await CleanupScanner.ScanAsync([.. chosen.Select(f => f.Rule)], _request.Environment, null, CancellationToken.None);
             foreach (var finding in again)
@@ -673,6 +823,9 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         }
         finally
         {
+            _progressTimer.Stop();
+            _progress.IsVisible = false;
+            _cleanTotal = 0;
             _job = null;
             _cts.Dispose();
             _cts = null;
