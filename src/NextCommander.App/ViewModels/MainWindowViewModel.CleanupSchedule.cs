@@ -141,6 +141,7 @@ public sealed partial class MainWindowViewModel
                 Serilog.Log.Warning(ex, "Disk cleanup by itself");
             }
             options.LastAutoClean = DateTime.Now;
+            options.AddRun(new CleanupRun(DateTime.Now, freed, CleanupRunKind.ByItself));
             SaveSettings();
             Serilog.Log.Information("Disk cleanup by itself: {Rules} rules, {Freed} bytes freed", rules.Count, freed);
             if (freed > 0)

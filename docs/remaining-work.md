@@ -250,6 +250,8 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
       fewer than 23 days are left (`CleanupOptions.TaskEnds`), 7 December 2026.
       - [ ] To be tried by the user on Windows: schtasks /XML, the end moved on, the task gone after its end.
     - [ ] To be tried by the user: the task on each system (only fakes in the tests).
+- [x] The history (7 December 2026): every cleaning (by hand, by itself, while closed) with its time and the bytes
+  freed in `CleanupOptions.History` (30 at most); the view's line of the last one with the last 30 days, *History*.
 - [ ] To be tried by the user: the cleanup on Windows and Linux (only macOS and tests so far).
 
 ## Compare and merge (user's request, 25 November 2026)

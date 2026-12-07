@@ -85,6 +85,7 @@ public sealed class DiskCleanupTests : IDisposable
             new PathRule("empty", CleanupCategory.Logs, "Nothing here", "x") { Roots = [Path.Combine(Home, "missing")] },
         };
         var jobs = new List<FileJob>();
+        var cleaned = new List<CleanupRun>();
         CleanupOptions? saved = null;
         var registry = new ProviderRegistry([new LocalFileSystemProvider()]);
         var view = new DiskCleanupView(new DiskCleanupRequest(registry, Environment(), new CleanupOptions(), _ => Task.CompletedTask)
@@ -93,8 +94,10 @@ public sealed class DiskCleanupTests : IDisposable
             Trash = new FolderTrash(Path.Combine(_fx.Root, "trash")),
             Save = options => saved = options,
             JobDone = jobs.Add,
+            Cleaned = cleaned.Add,
         })
         { Confirm = false };
+        Assert.Equal("Not cleaned yet.", view.LastRunText);
         var host = _fx.Track(new Window { Content = view, Width = 900, Height = 700 });
         host.Closed += (_, _) => view.Release();
         host.Show();
@@ -119,6 +122,13 @@ public sealed class DiskCleanupTests : IDisposable
         Assert.Equal(NextCommander.Core.Formatting.SizeFormatter.Human(4000) + " freed.", view.StatusText);
         var permanent = Assert.IsType<DeleteJob>(Assert.Single(jobs));
         Assert.False(permanent.UsesTrash);
+        var run = Assert.Single(cleaned); // into the history of the settings
+        Assert.Equal((4000L, CleanupRunKind.ByHand), (run.Freed, run.Kind));
+        Assert.StartsWith("Last cleaned ", view.LastRunText, StringComparison.Ordinal);
+        Assert.Contains("(by hand)", view.LastRunText, StringComparison.Ordinal);
+        Assert.False(view.HistoryShown);
+        view.ShowHistory(true);
+        Assert.Single(view.HistoryLines);
 
         view.Choose("old", true);
         Assert.True(saved?.Choices["old"]); // kept for the next time
@@ -126,6 +136,8 @@ public sealed class DiskCleanupTests : IDisposable
         Assert.False(File.Exists(download));
         Assert.True(File.Exists(Path.Combine(_fx.Root, "trash", "setup.dmg"))); // the user's own file: to the trash
         Assert.True(Assert.IsType<DeleteJob>(jobs[^1]).UsesTrash);
+        Assert.Equal(2, view.HistoryLines.Count); // the newest first
+        Assert.Contains(NextCommander.Core.Formatting.SizeFormatter.Human(5000), view.HistoryLines[0], StringComparison.Ordinal);
     }
 
     [AvaloniaFact]
@@ -300,6 +312,7 @@ public sealed class DiskCleanupTests : IDisposable
         await vm.LookAtCleanupAsync(CancellationToken.None);
         Assert.False(File.Exists(cache)); // a cache: cleaned without a question
         Assert.NotNull(options.LastAutoClean);
+        Assert.Equal(CleanupRunKind.ByItself, options.History[^1].Kind);
         Assert.Contains("Disk cleanup freed", vm.Notice?.Text, StringComparison.Ordinal);
         Assert.True(w.NoticeHost.IsVisible);
         var close = w.NoticeContent!.GetLogicalDescendants().OfType<Button>().First(b => b.Content is "×");

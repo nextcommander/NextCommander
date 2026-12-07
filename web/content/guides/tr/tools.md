@@ -494,7 +494,9 @@ düğme) onu yeniden diğer panelin üstüne koyar; sekmesinin ×, ✕ veya Esc 
 *Araçlar > Disk temizliği...* Windows, Linux ve macOS'ta önbelleklerin, geçici dosyaların, günlüklerin ve çöp
 kutusunun kapladığı yeri bulur ve boşaltır. Diğer panelin yerinde açılır (Büyüt ona ayrı bir sayfa verir) ve hemen
 aramaya başlar; *Yeniden tara* (F5) yeniden arar, Esc taramayı durdurur, sonra kapatır. Üst satır ne kadar yer
-boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler.
+boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler; altındaki satır son temizliğin ne zaman yapıldığını,
+ne kadar yer açtığını, nasıl başladığını (elle, kendiliğinden, program kapalıyken) ve son 30 günde ne kadar yer
+açıldığını söyler. *Geçmiş* son 30 temizliği listeler.
 
 - **Neleri bulur**, gruplar hâlinde: **çöp kutusu**; **NextCommander**'ın kendi artıkları (bir günden eski geçici
   kopyaları, küçük resimler, harita parçaları, 30 gündür yazılmamış günlükler, eski adı FileManager'ın ayar klasörü);

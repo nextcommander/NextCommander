@@ -200,6 +200,17 @@ public static partial class CleanupCatalog
     }
 }
 
+/// <summary>How a cleaning was started.</summary>
+public enum CleanupRunKind
+{
+    ByHand,
+    ByItself,
+    WhileClosed,
+}
+
+/// <summary>One cleaning of the history (user's request, 7 December 2026): when, how much was freed, how it was started.</summary>
+public sealed record CleanupRun(DateTime Time, long Freed, CleanupRunKind Kind);
+
 /// <summary>The disk cleanup's switches (user's request, 7 December 2026), kept between runs.</summary>
 public sealed class CleanupOptions
 {
@@ -247,6 +258,24 @@ public sealed class CleanupOptions
     /// <summary>The command of the system task put in place (null: none), so it is made again when the program moved.</summary>
     public string? TaskCommand { get; set; }
 
+    /// <summary>The last cleanings, the newest last (<see cref="MaxHistory"/> at most).</summary>
+    public List<CleanupRun> History { get; set; } = [];
+
+    public const int MaxHistory = 30;
+
+    /// <summary>Adds a cleaning to the history (the oldest go).</summary>
+    public void AddRun(CleanupRun run)
+    {
+        History.Add(run);
+        if (History.Count > MaxHistory)
+        {
+            History.RemoveRange(0, History.Count - MaxHistory);
+        }
+    }
+
+    /// <summary>The bytes freed since a time (the history's).</summary>
+    public long FreedSince(DateTime time) => History.Where(r => r.Time >= time).Sum(r => r.Freed);
+
     /// <summary>When the Task Scheduler task ends unless made longer (Windows; null elsewhere: those tasks do not end).</summary>
     public DateTime? TaskEnds { get; set; }
 
@@ -265,7 +294,7 @@ public sealed class CleanupOptions
     public CleanupOptions Clone() => new() { Choices = new Dictionary<string, bool>(Choices), ProjectFolders = [.. ProjectFolders], ProjectDays = ProjectDays,
         OldDownloadDays = OldDownloadDays, LargeFileMegabytes = LargeFileMegabytes, LargeFileDays = LargeFileDays, LeftItems = [.. LeftItems],
         Schedule = Schedule, LastAutoClean = LastAutoClean, WarnWhenFull = WarnWhenFull, WarnPercent = WarnPercent,
-        WhileClosed = WhileClosed, FreedWhileClosed = FreedWhileClosed, TaskCommand = TaskCommand, TaskEnds = TaskEnds };
+        WhileClosed = WhileClosed, FreedWhileClosed = FreedWhileClosed, TaskCommand = TaskCommand, TaskEnds = TaskEnds, History = [.. History] };
 }
 
 /// <summary>Measures every rule, a few at a time.</summary>

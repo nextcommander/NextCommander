@@ -27,6 +27,9 @@ public sealed record DiskCleanupRequest(ProviderRegistry Registry, CleanupEnviro
     /// <summary>Keeps the switches in the settings.</summary>
     public Action<CleanupOptions>? Save { get; init; }
 
+    /// <summary>A cleaning by hand is over: into the history of the settings.</summary>
+    public Action<CleanupRun>? Cleaned { get; init; }
+
     /// <summary>A delete is over (logged, Ctrl+Z).</summary>
     public Action<FileJob>? JobDone { get; init; }
 
@@ -62,6 +65,9 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
     private readonly TextBlock _headline = new() { Classes = { "nc-title", "noloc" }, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _free = new() { Classes = { "nc-meta", "noloc" }, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _status = new() { Classes = { "noloc" }, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _last = new() { Classes = { "nc-meta", "noloc" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _showHistory = Nc.Button("History", "ghost");
+    private readonly StackPanel _history = new() { Spacing = 2, Margin = new Thickness(14, 0, 14, 8), IsVisible = false };
     private readonly Button _scan = Nc.Button("Scan again", "ghost", "F5");
     private readonly Button _clean = Nc.Button("Clean", "primary");
     private readonly Button _stop = Nc.Button("Stop", "stop");
@@ -94,15 +100,20 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         DockPanel.SetDock(_scan, Dock.Right);
         _scan.VerticalAlignment = VerticalAlignment.Top;
         top.Children.Add(_scan);
-        top.Children.Add(new StackPanel { Spacing = 3, Children = { _headline, _free } });
+        _showHistory.Padding = new Thickness(6, 0);
+        _showHistory.Click += (_, _) => ShowHistory(!_history.IsVisible);
+        var lastRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _last, _showHistory } };
+        top.Children.Add(new StackPanel { Spacing = 3, Children = { _headline, _free, lastRow } });
 
         _footer = Nc.Footer([_status], _keep, _yes, _stop, _clean);
         var root = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(_history, Dock.Top);
         DockPanel.SetDock(_footer, Dock.Bottom);
-        root.Children.AddRange([top, _footer, new ScrollViewer { Content = _list }]);
+        root.Children.AddRange([top, _history, _footer, new ScrollViewer { Content = _list }]);
         Content = root;
         ShowFreeSpace();
+        ShowLastRun();
         Update();
 
         AttachedToVisualTree += async (_, _) =>
@@ -465,6 +476,70 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         }
     }
 
+    // ---------------------------------------------------------------- history
+
+    /// <summary>The history's list is shown (tests).</summary>
+    public bool HistoryShown => _history.IsVisible;
+
+    /// <summary>The lines of the history's list, the newest first (tests).</summary>
+    public IReadOnlyList<string> HistoryLines => [.. _history.Children.OfType<TextBlock>().Select(t => t.Text ?? string.Empty)];
+
+    /// <summary>The line of the last cleaning (tests).</summary>
+    public string LastRunText => _last.Text ?? string.Empty;
+
+    /// <summary>The line of the last cleaning, with the bytes freed in the last 30 days.</summary>
+    private void ShowLastRun()
+    {
+        var history = _request.Options.History;
+        _showHistory.IsVisible = history.Count > 0;
+        if (history.Count == 0)
+        {
+            _last.Text = L.T("Not cleaned yet.");
+            _history.IsVisible = false;
+            return;
+        }
+        var last = history[^1];
+        var month = _request.Options.FreedSince(DateTime.Now.AddDays(-30));
+        _last.Text = F("Last cleaned {0}: {1} freed ({2}). In the last 30 days: {3}.",
+            When(last.Time), SizeFormatter.Human(last.Freed), KindText(last.Kind), SizeFormatter.Human(month));
+        if (_history.IsVisible)
+        {
+            FillHistory();
+        }
+    }
+
+    /// <summary>Shows or hides the list of the last cleanings.</summary>
+    public void ShowHistory(bool show)
+    {
+        _history.IsVisible = show && _request.Options.History.Count > 0;
+        if (_history.IsVisible)
+        {
+            FillHistory();
+        }
+    }
+
+    private void FillHistory()
+    {
+        _history.Children.Clear();
+        foreach (var run in Enumerable.Reverse(_request.Options.History))
+        {
+            _history.Children.Add(new TextBlock
+            {
+                Classes = { "nc-meta", "noloc" },
+                Text = string.Join(" · ", When(run.Time), SizeFormatter.Human(run.Freed), KindText(run.Kind)),
+            });
+        }
+    }
+
+    private static string When(DateTime time) => time.ToString("g", CultureInfo.CurrentCulture);
+
+    private static string KindText(CleanupRunKind kind) => kind switch
+    {
+        CleanupRunKind.ByItself => L.T("by itself"),
+        CleanupRunKind.WhileClosed => L.T("while the program was closed"),
+        _ => L.T("by hand"),
+    };
+
     private void ShowFreeSpace()
     {
         try
@@ -583,6 +658,10 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
                 notes.Add(L.T("Files in use were left."));
             }
             _status.Text = string.Join(" ", [F("{0} freed.", SizeFormatter.Human(Freed)), .. notes]);
+            var run = new CleanupRun(DateTime.Now, Freed, CleanupRunKind.ByHand);
+            _request.Options.AddRun(run);
+            _request.Cleaned?.Invoke(run);
+            ShowLastRun();
         }
         catch (OperationCanceledException)
         {

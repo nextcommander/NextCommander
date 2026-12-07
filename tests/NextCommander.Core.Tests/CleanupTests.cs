@@ -797,4 +797,21 @@ public sealed class CleanupTests : IDisposable
         Assert.False(File.Exists(marker));
         Assert.False(File.Exists(taskFile)); // the task took itself away
     }
+
+    [Fact]
+    public void TheHistoryKeepsTheLastCleanings()
+    {
+        var options = new CleanupOptions();
+        var start = new DateTime(2026, 11, 1);
+        for (var i = 0; i < CleanupOptions.MaxHistory + 5; i++)
+        {
+            options.AddRun(new CleanupRun(start.AddDays(i), 100, CleanupRunKind.ByItself));
+        }
+        Assert.Equal(CleanupOptions.MaxHistory, options.History.Count);
+        Assert.Equal(start.AddDays(5), options.History[0].Time); // the oldest went
+        Assert.Equal(300, options.FreedSince(start.AddDays(CleanupOptions.MaxHistory + 2)));
+        var copy = options.Clone();
+        copy.AddRun(new CleanupRun(start, 1, CleanupRunKind.ByHand));
+        Assert.Equal(CleanupOptions.MaxHistory, options.History.Count); // a copy of its own
+    }
 }
