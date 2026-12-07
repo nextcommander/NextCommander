@@ -5217,6 +5217,7 @@
   "PictureToolWindow.Before": "Avant",
   "PictureToolWindow.BestQuality": "Meilleure qualité",
   "PictureToolWindow.CarryThePhotoData": "Reporter les données de la photo dans la nouvelle image",
+  "PictureToolWindow.ChangeInTheNewPictures": "Modifier dans les nouvelles images",
   "PictureToolWindow.ClockwiseANegativeAngle": "Dans le sens horaire ; un angle négatif tourne vers la gauche.",
   "PictureToolWindow.CopyThePhotoData": "Copier les données de cette photo sous forme de texte",
   "PictureToolWindow.Copyright": "Droits d'auteur",
@@ -5224,6 +5225,7 @@
   "PictureToolWindow.CutOffTheEmptyCorners": "Rogner les coins vides",
   "PictureToolWindow.DateTakenCameraSettings": "Date de prise de vue, appareil, réglages, auteur (EXIF et XMP) ; conservés en JPEG, PNG et WebP.",
   "PictureToolWindow.Description": "Description",
+  "PictureToolWindow.EmptyFieldsKeepEach": "Les champs vides gardent les valeurs de chaque image ; l'auteur et les droits sont conservés pour la prochaine fois.",
   "PictureToolWindow.EnlargeSmallPictures": "Agrandir les petites images",
   "PictureToolWindow.EnlargingCanMakeAPicture": "L'agrandissement peut rendre une image floue.",
   "PictureToolWindow.EnterAnAngleFrom": "Saisissez un angle de -360° à 360°.",
@@ -5236,6 +5238,7 @@
   "PictureToolWindow.FilesAreAlreadyThere": "{0} fichiers existent déjà",
   "PictureToolWindow.FitInABox": "Ajuster dans un cadre",
   "PictureToolWindow.HoldsALocation": "Contient un lieu",
+  "PictureToolWindow.HoursOrHoursMinutes": "Heures, ou heures:minutes, comme +2 ou -1:30 : pour un appareil dont l'horloge était fausse.",
   "PictureToolWindow.InPlaceOfTheOriginals": "À la place des originaux",
   "PictureToolWindow.ItsSizeDoesNotChange": "Sa taille ne change pas",
   "PictureToolWindow.JsonJson": "JSON (*.json)",
@@ -5281,6 +5284,7 @@
   "PictureToolWindow.Same": "identique",
   "PictureToolWindow.SaveOnePicture": "Enregistrer 1 image",
   "PictureToolWindow.SavePictures": "Enregistrer {0} images",
+  "PictureToolWindow.ShiftTheDateTaken": "Décaler la date de prise de vue",
   "PictureToolWindow.ShortestSide": "Plus petit côté",
   "PictureToolWindow.Smaller": "{0} % plus petit",
   "PictureToolWindow.SmallerFile": "Fichier plus petit",
@@ -5297,7 +5301,10 @@
   "PictureToolWindow.TheNewPicturesAreSaved": "Les nouvelles images sont enregistrées sous les mêmes noms.",
   "PictureToolWindow.TheOriginalsGoToThe": "Les originaux vont dans la Corbeille",
   "PictureToolWindow.ThePhotoDataCouldNot": "Les données de la photo n'ont pas pu être écrites : {0}",
+  "PictureToolWindow.ThePhotoDataWillBe": "Les données de la photo seront modifiées",
   "PictureToolWindow.ThisPictureHoldsNo": "Cette image ne contient aucune donnée de photo.",
   "PictureToolWindow.ToTheOtherPanel": "Vers l'autre panneau",
-  "PictureToolWindow.Working": "En cours"
+  "PictureToolWindow.Unchanged": "Inchangé",
+  "PictureToolWindow.Working": "En cours",
+  "PictureToolWindow.WriteAShiftSuchAs": "Saisissez un décalage comme +2, -1:30 ou +1d 0:00 (dix ans au plus)."
 }

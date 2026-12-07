@@ -5217,6 +5217,7 @@
   "PictureToolWindow.Before": "Before",
   "PictureToolWindow.BestQuality": "Best quality",
   "PictureToolWindow.CarryThePhotoData": "Carry the photo data into the new picture",
+  "PictureToolWindow.ChangeInTheNewPictures": "Change in the new pictures",
   "PictureToolWindow.ClockwiseANegativeAngle": "Clockwise; a negative angle turns to the left.",
   "PictureToolWindow.CopyThePhotoData": "Copy the photo data of this picture as text",
   "PictureToolWindow.Copyright": "Copyright",
@@ -5224,6 +5225,7 @@
   "PictureToolWindow.CutOffTheEmptyCorners": "Cut off the empty corners",
   "PictureToolWindow.DateTakenCameraSettings": "Date taken, camera, settings, author (EXIF and XMP); kept in JPEG, PNG and WebP.",
   "PictureToolWindow.Description": "Description",
+  "PictureToolWindow.EmptyFieldsKeepEach": "Empty fields keep each picture's own; the author and copyright are kept for the next time.",
   "PictureToolWindow.EnlargeSmallPictures": "Enlarge small pictures",
   "PictureToolWindow.EnlargingCanMakeAPicture": "Enlarging can make a picture blurry.",
   "PictureToolWindow.EnterAnAngleFrom": "Enter an angle from -360° to 360°.",
@@ -5236,6 +5238,7 @@
   "PictureToolWindow.FilesAreAlreadyThere": "{0} files are already there",
   "PictureToolWindow.FitInABox": "Fit in a box",
   "PictureToolWindow.HoldsALocation": "Holds a location",
+  "PictureToolWindow.HoursOrHoursMinutes": "Hours, or hours:minutes, such as +2 or -1:30: for a camera whose clock was wrong.",
   "PictureToolWindow.InPlaceOfTheOriginals": "In place of the originals",
   "PictureToolWindow.ItsSizeDoesNotChange": "Its size does not change",
   "PictureToolWindow.JsonJson": "JSON (*.json)",
@@ -5281,6 +5284,7 @@
   "PictureToolWindow.Same": "same",
   "PictureToolWindow.SaveOnePicture": "Save 1 picture",
   "PictureToolWindow.SavePictures": "Save {0} pictures",
+  "PictureToolWindow.ShiftTheDateTaken": "Shift the date taken",
   "PictureToolWindow.ShortestSide": "Shortest side",
   "PictureToolWindow.Smaller": "{0}% smaller",
   "PictureToolWindow.SmallerFile": "Smaller file",
@@ -5297,7 +5301,10 @@
   "PictureToolWindow.TheNewPicturesAreSaved": "The new pictures are saved under the same names.",
   "PictureToolWindow.TheOriginalsGoToThe": "The originals go to the Recycle Bin",
   "PictureToolWindow.ThePhotoDataCouldNot": "The photo data could not be written: {0}",
+  "PictureToolWindow.ThePhotoDataWillBe": "The photo data will be changed",
   "PictureToolWindow.ThisPictureHoldsNo": "This picture holds no photo data.",
   "PictureToolWindow.ToTheOtherPanel": "To the other panel",
-  "PictureToolWindow.Working": "Working"
+  "PictureToolWindow.Unchanged": "Unchanged",
+  "PictureToolWindow.Working": "Working",
+  "PictureToolWindow.WriteAShiftSuchAs": "Write a shift such as +2, -1:30 or +1d 0:00 (at most ten years)."
 }

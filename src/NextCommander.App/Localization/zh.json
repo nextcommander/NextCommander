@@ -5217,6 +5217,7 @@
   "PictureToolWindow.Before": "之前",
   "PictureToolWindow.BestQuality": "最佳质量",
   "PictureToolWindow.CarryThePhotoData": "将照片数据带入新图片",
+  "PictureToolWindow.ChangeInTheNewPictures": "在新图片中更改",
   "PictureToolWindow.ClockwiseANegativeAngle": "顺时针；负角度向左旋转。",
   "PictureToolWindow.CopyThePhotoData": "以文本形式复制此图片的照片数据",
   "PictureToolWindow.Copyright": "版权",
@@ -5224,6 +5225,7 @@
   "PictureToolWindow.CutOffTheEmptyCorners": "裁掉空白角落",
   "PictureToolWindow.DateTakenCameraSettings": "拍摄日期、相机、设置、作者（EXIF 和 XMP）；在 JPEG、PNG 和 WebP 中保留。",
   "PictureToolWindow.Description": "描述",
+  "PictureToolWindow.EmptyFieldsKeepEach": "空白字段保留每张图片自己的值；作者和版权会保留到下次使用。",
   "PictureToolWindow.EnlargeSmallPictures": "放大小图片",
   "PictureToolWindow.EnlargingCanMakeAPicture": "放大可能使图片变模糊。",
   "PictureToolWindow.EnterAnAngleFrom": "请输入 -360° 到 360° 之间的角度。",
@@ -5236,6 +5238,7 @@
   "PictureToolWindow.FilesAreAlreadyThere": "{0} 个文件已存在",
   "PictureToolWindow.FitInABox": "适应方框",
   "PictureToolWindow.HoldsALocation": "包含位置信息",
+  "PictureToolWindow.HoursOrHoursMinutes": "小时，或小时:分钟，例如 +2 或 -1:30：用于时钟设置错误的相机。",
   "PictureToolWindow.InPlaceOfTheOriginals": "替换原文件",
   "PictureToolWindow.ItsSizeDoesNotChange": "大小不变",
   "PictureToolWindow.JsonJson": "JSON (*.json)",
@@ -5281,6 +5284,7 @@
   "PictureToolWindow.Same": "相同",
   "PictureToolWindow.SaveOnePicture": "保存 1 张图片",
   "PictureToolWindow.SavePictures": "保存 {0} 张图片",
+  "PictureToolWindow.ShiftTheDateTaken": "调整拍摄日期",
   "PictureToolWindow.ShortestSide": "最短边",
   "PictureToolWindow.Smaller": "小 {0}%",
   "PictureToolWindow.SmallerFile": "文件更小",
@@ -5297,7 +5301,10 @@
   "PictureToolWindow.TheNewPicturesAreSaved": "新图片以相同名称保存。",
   "PictureToolWindow.TheOriginalsGoToThe": "原文件将移到回收站",
   "PictureToolWindow.ThePhotoDataCouldNot": "无法写入照片数据：{0}",
+  "PictureToolWindow.ThePhotoDataWillBe": "照片数据将被更改",
   "PictureToolWindow.ThisPictureHoldsNo": "此图片不含照片数据。",
   "PictureToolWindow.ToTheOtherPanel": "到另一个面板",
-  "PictureToolWindow.Working": "处理中"
+  "PictureToolWindow.Unchanged": "不变",
+  "PictureToolWindow.Working": "处理中",
+  "PictureToolWindow.WriteAShiftSuchAs": "请输入如 +2、-1:30 或 +1d 0:00 的偏移（最多十年）。"
 }

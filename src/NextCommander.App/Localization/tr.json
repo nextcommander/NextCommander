@@ -5217,6 +5217,7 @@
   "PictureToolWindow.Before": "Önce",
   "PictureToolWindow.BestQuality": "En iyi kalite",
   "PictureToolWindow.CarryThePhotoData": "Fotoğraf verilerini yeni görsele aktar",
+  "PictureToolWindow.ChangeInTheNewPictures": "Yeni görsellerde değiştir",
   "PictureToolWindow.ClockwiseANegativeAngle": "Saat yönünde; eksi bir açı sola döndürür.",
   "PictureToolWindow.CopyThePhotoData": "Bu görselin fotoğraf verilerini metin olarak kopyala",
   "PictureToolWindow.Copyright": "Telif hakkı",
@@ -5224,6 +5225,7 @@
   "PictureToolWindow.CutOffTheEmptyCorners": "Boş köşeleri kırp",
   "PictureToolWindow.DateTakenCameraSettings": "Çekim tarihi, kamera, ayarlar, yazar (EXIF ve XMP); JPEG, PNG ve WebP'de korunur.",
   "PictureToolWindow.Description": "Açıklama",
+  "PictureToolWindow.EmptyFieldsKeepEach": "Boş alanlar her görselin kendi değerini korur; yazar ve telif hakkı bir dahaki sefere hatırlanır.",
   "PictureToolWindow.EnlargeSmallPictures": "Küçük resimleri büyüt",
   "PictureToolWindow.EnlargingCanMakeAPicture": "Büyütmek resmi bulanıklaştırabilir.",
   "PictureToolWindow.EnterAnAngleFrom": "-360° ile 360° arasında bir açı girin.",
@@ -5236,6 +5238,7 @@
   "PictureToolWindow.FilesAreAlreadyThere": "{0} dosya hedefte zaten var",
   "PictureToolWindow.FitInABox": "Kutuya sığdır",
   "PictureToolWindow.HoldsALocation": "Konum bilgisi var",
+  "PictureToolWindow.HoursOrHoursMinutes": "Saat ya da saat:dakika, ör. +2 ya da -1:30: saati yanlış ayarlı bir fotoğraf makinesi için.",
   "PictureToolWindow.InPlaceOfTheOriginals": "Asıllarının yerine",
   "PictureToolWindow.ItsSizeDoesNotChange": "Boyutu değişmeyecek",
   "PictureToolWindow.JsonJson": "JSON (*.json)",
@@ -5281,6 +5284,7 @@
   "PictureToolWindow.Same": "aynı",
   "PictureToolWindow.SaveOnePicture": "1 resmi kaydet",
   "PictureToolWindow.SavePictures": "{0} resmi kaydet",
+  "PictureToolWindow.ShiftTheDateTaken": "Çekim tarihini kaydır",
   "PictureToolWindow.ShortestSide": "Kısa kenar",
   "PictureToolWindow.Smaller": "%{0} daha küçük",
   "PictureToolWindow.SmallerFile": "Küçük dosya",
@@ -5297,7 +5301,10 @@
   "PictureToolWindow.TheNewPicturesAreSaved": "Asılların küçültülmüş hâli aynı adla kaydedilir.",
   "PictureToolWindow.TheOriginalsGoToThe": "Asıllar Geri Dönüşüm Kutusu’na gider",
   "PictureToolWindow.ThePhotoDataCouldNot": "Fotoğraf verileri yazılamadı: {0}",
+  "PictureToolWindow.ThePhotoDataWillBe": "Fotoğraf verileri değiştirilecek",
   "PictureToolWindow.ThisPictureHoldsNo": "Bu görselde fotoğraf verisi yok.",
   "PictureToolWindow.ToTheOtherPanel": "Diğer panele",
-  "PictureToolWindow.Working": "İşleniyor"
+  "PictureToolWindow.Unchanged": "Değişmez",
+  "PictureToolWindow.Working": "İşleniyor",
+  "PictureToolWindow.WriteAShiftSuchAs": "+2, -1:30 ya da +1d 0:00 gibi bir kaydırma yazın (en fazla on yıl)."
 }

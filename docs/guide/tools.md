@@ -271,6 +271,11 @@ Esc closes it.
   its EXIF and XMP data into the new picture whatever the formats (JPEG, PNG and WebP, in either direction), with the
   orientation set upright when the pixels were turned and the new pixel size; *Remove the location* (on by default)
   takes the GPS place out first.
+  *Change in the new pictures* writes an **author**, a **copyright** and a **description** into every new picture
+  (empty fields keep each picture's own; the author and copyright are remembered for the next time), and **Shift the
+  date taken** moves the dates taken, digitized and changed by hours or hours:minutes (`+2`, `-1:30`, `+1d 0:00`) for a
+  camera whose clock was wrong. The rest of the data stays as it was; with *Carry the photo data* off, only these go
+  into the new pictures.
 - **Save to:** the other panel's folder, next to the original with a suffix (`photo_edited.webp`), or in place of
   the originals (they go to the recycle bin). When names are taken in the other panel the window says how many and
   offers a new name (`… (2)`), overwriting or skipping.

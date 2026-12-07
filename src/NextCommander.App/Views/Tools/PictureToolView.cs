@@ -181,6 +181,11 @@ public sealed class PictureToolView : UserControl, IPanelTool
     private readonly Button _copyData = Nc.Button("Copy", "sm", icon: IconCopy);
     private readonly Button _exportData = Nc.Button("Export…", "sm", icon: IconExport);
     private readonly Button _exportAllData = Nc.Button("Export all…", "sm", icon: IconExport);
+    private readonly TextBox _author = DataBox("Author");
+    private readonly TextBox _copyright = DataBox("Copyright");
+    private readonly TextBox _description = DataBox("Description");
+    private readonly TextBox _shift = new() { Width = 110, PlaceholderText = "+0", Classes = { "noloc", "nc-mono" } };
+    private readonly Border _shiftNote = Note(IconAlert, "bad");
     private readonly WrapPanel _dataButtons = new() { Margin = new Thickness(0, 8, 0, 0), ItemSpacing = 6, LineSpacing = 6 };
     private readonly RadioButton _toOther = new() { GroupName = "pictureDest" };
     private readonly RadioButton _toSame = new() { GroupName = "pictureDest" };
@@ -220,6 +225,9 @@ public sealed class PictureToolView : UserControl, IPanelTool
     {
         _request = request;
         _o = request.Options.Clone();
+        // these belong to one batch: never carried over from the last use
+        _o.Description = string.Empty;
+        _o.DateShiftMinutes = 0;
         if (_o.Output == PictureOutput.OtherPanel && request.OtherFolder is null)
         {
             _o.Output = PictureOutput.SameFolder;
@@ -517,7 +525,27 @@ public sealed class PictureToolView : UserControl, IPanelTool
         _exportAllData.Click += async (_, _) => await ExportDataAsync(all: true);
         var keep = Toggle(_keepExif, "Carry the photo data into the new picture", Small("Date taken, camera, settings, author (EXIF and XMP); kept in JPEG, PNG and WebP."));
         _settingsInputs.AddRange([_keepExif, _removeGps]);
-        return Card(IconTag, "Photo data", _factsTitle, _facts, _allData, _dataButtons, keep, Toggle(_removeGps, "Remove the location", _gpsHint));
+        // changed in the new pictures (user's request, 7 December 2026): empty fields leave the picture's own values
+        var change = new TextBlock { Text = "Change in the new pictures", FontSize = 13, FontWeight = FontWeight.Medium, Margin = new Thickness(0, 14, 0, 2) };
+        var changeHint = Small("Empty fields keep each picture's own; the author and copyright are kept for the next time.");
+        var fields = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10, RowSpacing = 6, Margin = new Thickness(0, 8, 0, 0) };
+        var shiftBox = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _shift, Unit("h:mm") } };
+        Avalonia.Automation.AutomationProperties.SetName(_shift, "Shift the date taken");
+        var rows = new (string Label, Control Field)[] { ("Author", _author), ("Copyright", _copyright), ("Description", _description), ("Shift the date taken", shiftBox) };
+        for (var i = 0; i < rows.Length; i++)
+        {
+            fields.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            var label = new TextBlock { Text = rows[i].Label, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center };
+            label[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("NcMutedBrush");
+            Grid.SetRow(label, i);
+            Grid.SetRow(rows[i].Field, i);
+            Grid.SetColumn(rows[i].Field, 1);
+            fields.Children.AddRange([label, rows[i].Field]);
+        }
+        var shiftHint = Small("Hours, or hours:minutes, such as +2 or -1:30: for a camera whose clock was wrong.");
+        _settingsInputs.AddRange([_author, _copyright, _description, _shift]);
+        return Card(IconTag, "Photo data", _factsTitle, _facts, _allData, _dataButtons, keep, Toggle(_removeGps, "Remove the location", _gpsHint),
+            change, changeHint, fields, shiftHint, _shiftNote);
     }
 
     private Border DestinationCard()
@@ -688,6 +716,13 @@ public sealed class PictureToolView : UserControl, IPanelTool
         return block;
     }
 
+    private static TextBox DataBox(string name)
+    {
+        var box = new TextBox { PlaceholderText = "Unchanged", HorizontalAlignment = HorizontalAlignment.Stretch, Classes = { "noloc" } };
+        Avalonia.Automation.AutomationProperties.SetName(box, name);
+        return box;
+    }
+
     private static TextBox Number() => new() { Width = 96, TextAlignment = TextAlignment.Right, Classes = { "noloc" } };
 
     private static TextBlock Unit(string text)
@@ -831,6 +866,10 @@ public sealed class PictureToolView : UserControl, IPanelTool
             SetText(_angle, AngleText(_o.Angle));
             _updating = false;
         }, pictures: true);
+        _author.TextChanged += (_, _) => Changed(() => _o.Author = _author.Text ?? string.Empty);
+        _copyright.TextChanged += (_, _) => Changed(() => _o.Copyright = _copyright.Text ?? string.Empty);
+        _description.TextChanged += (_, _) => Changed(() => _o.Description = _description.Text ?? string.Empty);
+        _shift.TextChanged += (_, _) => Changed(() => _o.DateShiftMinutes = PictureOptions.ParseShift(_shift.Text) ?? PictureOptions.InvalidShift);
         _cropAngle.IsCheckedChanged += (_, _) => Changed(() => _o.CropAngle = _cropAngle.IsChecked == true, pictures: true);
         _autoOrient.IsCheckedChanged += (_, _) => Changed(() => _o.AutoOrient = _autoOrient.IsChecked == true, pictures: true);
         _keepExif.IsCheckedChanged += (_, _) => Changed(() =>
@@ -943,6 +982,13 @@ public sealed class PictureToolView : UserControl, IPanelTool
             _angleSlider.Value = Math.Clamp(_o.Angle, _angleSlider.Minimum, _angleSlider.Maximum);
         }
         _cropAngle.IsChecked = _o.CropAngle;
+        SetText(_author, _o.Author);
+        SetText(_copyright, _o.Copyright);
+        SetText(_description, _o.Description);
+        if (_o.DateShiftMinutes != PictureOptions.InvalidShift && PictureOptions.ParseShift(_shift.Text) != _o.DateShiftMinutes)
+        {
+            _shift.Text = PictureOptions.ShiftText(_o.DateShiftMinutes);
+        }
         _autoOrient.IsChecked = _o.AutoOrient;
         _keepExif.IsChecked = _o.KeepMetadata;
         _removeGps.IsChecked = _o.RemoveLocation || !_o.KeepMetadata;
@@ -1039,7 +1085,7 @@ public sealed class PictureToolView : UserControl, IPanelTool
             PictureResize.Percent => $"{Core.Localization.Localizer.T(modeName).ToLower(System.Globalization.CultureInfo.CurrentCulture)} {_o.Percent} %",
             _ => $"{Core.Localization.Localizer.T(modeName).ToLower(System.Globalization.CultureInfo.CurrentCulture)} {_o.Pixels:N0} {unit}",
         };
-        var sizeProblem = _o.Resize == PictureResize.None ? null : _o.Problem is { } p && p != _o.SuffixProblem && p != _o.AngleProblem ? p : null;
+        var sizeProblem = _o.Resize == PictureResize.None ? null : _o.Problem is { } p && p != _o.SuffixProblem && p != _o.AngleProblem && p != _o.ShiftProblem ? p : null;
         SetNote(_sizeNote, sizeProblem);
         _pixels.Classes.Set("error", sizeProblem is not null && _o.Resize != PictureResize.Fit);
         _boxWidth.Classes.Set("error", sizeProblem is not null && _o.Resize == PictureResize.Fit && _o.BoxWidth is < PictureOptions.MinPixels or > PictureOptions.MaxPixelsValue);
@@ -1068,6 +1114,8 @@ public sealed class PictureToolView : UserControl, IPanelTool
             PictureRotation.Custom => $"All {AngleText(_o.Angle)}°",
             _ => "No turn",
         };
+        SetNote(_shiftNote, _o.ShiftProblem);
+        _shift.Classes.Set("error", _o.ShiftProblem is not null);
         SetNote(_angleNote, _o.AngleProblem);
         _angle.Classes.Set("error", _o.AngleProblem is not null);
         var sideways = Read.Count(i => i.Info!.Turned);
@@ -1351,6 +1399,10 @@ public sealed class PictureToolView : UserControl, IPanelTool
             if (keptSize && _o.Resize != PictureResize.None)
             {
                 _tags.Children.Add(StageTag(IconInfo, "Already small — its size does not change", ""));
+            }
+            if (_o.ChangesData)
+            {
+                _tags.Children.Add(StageTag(IconTag, "The photo data will be changed", "ok"));
             }
             if (item.HasGps)
             {

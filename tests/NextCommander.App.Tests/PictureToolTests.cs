@@ -281,6 +281,46 @@ public sealed class PictureToolTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void The_photo_data_is_changed_in_the_new_pictures()
+    {
+        var taken = new DateTime(2021, 8, 15, 10, 20, 30);
+        var photo = PhotoMapTests.PhotoAt(41.0256, 28.9741);
+        var dated = Photo(orientation: 6, taken: taken);
+        NextCommander.Columns.PhotoDetails Details(byte[] data)
+        {
+            using var stream = new MemoryStream(data);
+            return NextCommander.Columns.PhotoDetails.Read(stream);
+        }
+        string? Fact(byte[] data, string label) => Details(data).Summary.FirstOrDefault(f => f.Label == label)?.Value;
+
+        var options = new PictureOptions { Resize = PictureResize.None, Author = "Ayşe Yılmaz", Copyright = "© 2026 Ayşe", Description = "Kapadokya, balonlar", RemoveLocation = false };
+        foreach (var format in new[] { PictureFormat.Jpeg, PictureFormat.Png, PictureFormat.Webp })
+        {
+            options.Format = format;
+            var result = PictureProcessor.Process(photo, "jpg", options).Data;
+            Assert.Equal("Ayşe Yılmaz", Fact(result, "Author"));
+            Assert.Equal("© 2026 Ayşe", Fact(result, "Copyright"));
+            Assert.Equal("Kapadokya, balonlar", Fact(result, "Description"));
+            Assert.StartsWith("41.02560", Fact(result, "Location"), StringComparison.Ordinal); // the rest of the data stays
+        }
+
+        // the date taken shifted, the orientation still set upright after the pixels were turned
+        var shifted = PictureProcessor.Process(dated, "jpg", new PictureOptions { Resize = PictureResize.None, DateShiftMinutes = -90 }).Data;
+        using (var stream = new MemoryStream(shifted))
+        {
+            Assert.Equal(taken.AddMinutes(-90), NextCommander.Columns.PhotoDates.Read(stream));
+        }
+        Assert.Equal(1, JpegMetadata.OrientationOf(Assert.Single(JpegMetadata.App1Segments(shifted))));
+
+        // without carrying the picture's own data: only the new values
+        var only = PictureProcessor.Process(photo, "jpg", new PictureOptions { Resize = PictureResize.None, KeepMetadata = false, Author = "Ali" }).Data;
+        Assert.Equal("Ali", Fact(only, "Author"));
+        Assert.Null(Fact(only, "Location"));
+        // nothing asked: nothing written
+        Assert.Empty(JpegMetadata.App1Segments(PictureProcessor.Process(Photo(), "jpg", new PictureOptions { Resize = PictureResize.None }).Data));
+    }
+
+    [AvaloniaFact]
     public void The_photo_data_is_read_for_the_window()
     {
         using var stream = new MemoryStream(PhotoMapTests.PhotoAt(41.0256, 28.9741));
@@ -586,6 +626,21 @@ public sealed class PictureToolTests : IDisposable
         await SettleAsync();
         Assert.True(window.StartButton.IsEnabled);
 
+        // the photo data changed in the new pictures: the fields go into the options, a wrong shift stops Save
+        TextBox Field(string name) => window.GetLogicalDescendants().OfType<TextBox>().Single(t => Avalonia.Automation.AutomationProperties.GetName(t) == name);
+        Field("Author").Text = "Ayşe";
+        Field("Shift the date taken").Text = "-1:30";
+        await SettleAsync();
+        Assert.Equal("Ayşe", window.Options.Author);
+        Assert.Equal(-90, window.Options.DateShiftMinutes);
+        Assert.Contains("The photo data will be changed", Texts());
+        Field("Shift the date taken").Text = "1:99";
+        await SettleAsync();
+        Assert.False(window.StartButton.IsEnabled);
+        Field("Shift the date taken").Text = string.Empty;
+        await SettleAsync();
+        Assert.True(window.StartButton.IsEnabled);
+
         // the photo data copied as text and exported as text, CSV and JSON
         string? copied = null;
         window.CopyText = text =>
@@ -636,6 +691,12 @@ public sealed class PictureToolTests : IDisposable
         {
             Directory.CreateDirectory(dir);
             host.CaptureRenderedFrame()!.SavePng(Path.Combine(dir, "picture-tool-angle-data.png"));
+            all.IsExpanded = false;
+            await SettleAsync();
+            var cards = window.GetLogicalDescendants().OfType<ScrollViewer>().First(v => v.Content is StackPanel p && p.Children.Count > 3);
+            cards.Offset = new Avalonia.Vector(0, cards.Extent.Height);
+            await SettleAsync();
+            host.CaptureRenderedFrame()!.SavePng(Path.Combine(dir, "picture-tool-data-edit.png"));
         }
         host.Close();
     }

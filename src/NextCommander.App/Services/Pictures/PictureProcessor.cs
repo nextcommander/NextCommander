@@ -64,10 +64,18 @@ public static class PictureProcessor
 
             var format = options.FormatFor(extension);
             var output = Encode(bitmap, format, options.Quality);
-            if (options.KeepMetadata && PhotoMetadata.Read(data) is { } metadata)
+            // the EXIF says "upright" once the pixels were turned by it, and the new size
+            var metadata = options.KeepMetadata && PhotoMetadata.Read(data) is { } read
+                ? read.Prepared(resetOrientation: turned, options.RemoveLocation, bitmap.Width, bitmap.Height)
+                : null;
+            if (options.ChangesData)
             {
-                // the EXIF says "upright" once the pixels were turned by it, and the new size
-                output = metadata.Prepared(resetOrientation: turned, options.RemoveLocation, bitmap.Width, bitmap.Height).WriteInto(output, format);
+                // the author, copyright, description and dates asked for (without the picture's own data: only these)
+                metadata = (metadata ?? new PhotoMetadata(null, null)) with { Exif = ExifEditor.Apply(metadata?.Exif, options) };
+            }
+            if (metadata is not null)
+            {
+                output = metadata.WriteInto(output, format);
             }
             return new PictureResult(output, format, bitmap.Width, bitmap.Height);
         }
