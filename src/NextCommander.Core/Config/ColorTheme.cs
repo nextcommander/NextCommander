@@ -47,6 +47,18 @@ public sealed class ColorTheme
     /// <summary>"Light" or "Dark".</summary>
     public string Base { get; set; } = "Light";
 
+    /// <summary>
+    /// A high-contrast theme (accessibility, 7 December 2026): the window's faint lines, cards and cursor are drawn in
+    /// the theme's own solid colors instead of see-through tints, and "follow the system" picks it while the operating
+    /// system asks for more contrast.
+    /// </summary>
+    public bool HighContrast { get; set; }
+
+    /// <summary>The shipped high-contrast themes (light and dark).</summary>
+    public const string HighContrastThemeId = "high-contrast";
+
+    public const string HighContrastDarkThemeId = "high-contrast-dark";
+
     /// <summary>Colors by area key ("FileList.Text", "Window.Background" ...).</summary>
     public Dictionary<string, string> Colors { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -99,6 +111,10 @@ public sealed class ColorTheme
         text.Append("{\n");
         text.Append("  \"Name\": ").Append(Quote(Name)).Append(",\n");
         text.Append("  \"Base\": ").Append(Quote(IsDark ? "Dark" : "Light")).Append(",   // Light or Dark\n");
+        if (HighContrast)
+        {
+            text.Append("  \"HighContrast\": true,   // solid lines and cursor instead of see-through tints\n");
+        }
         text.Append("  \"Colors\": {\n");
         for (var i = 0; i < keys.Count; i++)
         {

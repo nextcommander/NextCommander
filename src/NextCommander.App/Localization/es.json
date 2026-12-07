@@ -3961,6 +3961,7 @@
   "Command.nc_RunScript": "Ejecutar un script JavaScript de la carpeta de scripts (parámetro: su nombre y lo que recibe)",
   "Command.nc_SaveWorkspace": "Guardar el espacio de trabajo (pestañas de ambos paneles y el terminal) con un nombre",
   "Command.nc_SecureDelete": "Eliminar de forma segura: los archivos se sobrescriben con datos aleatorios y luego se eliminan definitivamente",
+  "Command.nc_ShowMainMenu": "Menú principal: su primer menú seleccionado, para las teclas de flecha (accesibilidad)",
   "Command.nc_SplitSideBySide": "Dividir el lado activo: dos paneles de archivos uno al lado del otro",
   "Command.nc_SplitStacked": "Dividir el lado activo: dos paneles de archivos uno encima del otro",
   "Command.nc_SuggestCommand": "Sugerir un comando (IA)",
@@ -5318,5 +5319,10 @@
   "PictureToolWindow.Unchanged": "Sin cambios",
   "PictureToolWindow.Working": "Procesando",
   "PictureToolWindow.WriteAShiftSuchAs": "Escriba un desplazamiento como +2, -1:30 o +1d 0:00 (diez años como máximo).",
-  "PictureToolWindow.WriteIntoTheOriginals": "Escribir en los originales…"
+  "PictureToolWindow.WriteIntoTheOriginals": "Escribir en los originales…",
+  "FileListAutomation.File": "archivo",
+  "FileListAutomation.Folder": "carpeta",
+  "FileListAutomation.Marked": "marcado",
+  "ColorTheme.HighContrast": "Alto contraste",
+  "ColorTheme.HighContrastDark": "Alto contraste oscuro"
 }

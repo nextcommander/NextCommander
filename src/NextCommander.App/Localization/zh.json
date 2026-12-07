@@ -3961,6 +3961,7 @@
   "Command.nc_RunScript": "运行脚本文件夹中的 JavaScript 脚本（参数：脚本名称及传给它的内容）",
   "Command.nc_SaveWorkspace": "以名称保存工作区（两个面板的标签和终端）",
   "Command.nc_SecureDelete": "安全删除：先用随机数据覆盖文件，再永久删除",
+  "Command.nc_ShowMainMenu": "主菜单：选中第一个菜单，可用方向键操作（无障碍）",
   "Command.nc_SplitSideBySide": "拆分活动侧：两个文件面板左右并排",
   "Command.nc_SplitStacked": "拆分活动侧：两个文件面板上下排列",
   "Command.nc_SuggestCommand": "建议命令（AI）",
@@ -5318,5 +5319,10 @@
   "PictureToolWindow.Unchanged": "不变",
   "PictureToolWindow.Working": "处理中",
   "PictureToolWindow.WriteAShiftSuchAs": "请输入如 +2、-1:30 或 +1d 0:00 的偏移（最多十年）。",
-  "PictureToolWindow.WriteIntoTheOriginals": "写入原始图片…"
+  "PictureToolWindow.WriteIntoTheOriginals": "写入原始图片…",
+  "FileListAutomation.File": "文件",
+  "FileListAutomation.Folder": "文件夹",
+  "FileListAutomation.Marked": "已标记",
+  "ColorTheme.HighContrast": "高对比度",
+  "ColorTheme.HighContrastDark": "高对比度深色"
 }

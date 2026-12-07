@@ -63,7 +63,7 @@ public sealed class WelcomeTourTests : IDisposable
         Assert.True(vm.Settings.WelcomeTourShown);
     }
 
-    [Fact]
+    [AvaloniaFact] // the class's UiFixture touches Avalonia: a plain [Fact] would start the dispatcher on a pool thread
     public void Settings_of_an_older_version_do_not_show_it()
     {
         Assert.False(new AppSettings().WelcomeTourShown); // a first start

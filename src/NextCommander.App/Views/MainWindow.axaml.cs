@@ -344,6 +344,7 @@ public partial class MainWindow : Window
         _vm.CommandLineHistoryRequested += (_, _) => ShowCommandHistory();
         _vm.TerminalToggleRequested += (_, _) => ToggleTerminalPage();
         _vm.TerminalHereRequested += (_, _) => Dispatcher.UIThread.Post(OpenTerminalHere, DispatcherPriority.Background);
+        _vm.MainMenuRequested += (_, _) => OpenMainMenu();
         WireWorkspaces();
         WireAssistant();
         _vm.PaneFocusRequested += (_, _) => ActiveView.FocusList();
@@ -632,6 +633,21 @@ public partial class MainWindow : Window
         ToolPage?.Release();
         base.OnClosed(e);
         _vm?.Dispose();
+    }
+
+    /// <summary>
+    /// F10 (nc_ShowMainMenu): the main menu active with its first menu selected; the arrow keys, Enter and Esc work as
+    /// in any menu bar (accessibility, 7 December 2026: before, only Alt reached it).
+    /// </summary>
+    internal void OpenMainMenu()
+    {
+        EnsureMenus();
+        if (MainMenu.Items.OfType<MenuItem>().FirstOrDefault(m => m.IsEffectivelyVisible) is not { } first)
+        {
+            return;
+        }
+        MainMenu.Open();
+        first.Focus(NavigationMethod.Directional);
     }
 
     private MainMenuItems? _menus;

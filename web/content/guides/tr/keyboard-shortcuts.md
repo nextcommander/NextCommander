@@ -151,6 +151,7 @@ Tümünü seç, Num +, Num - ve Num * varsayılan olarak yalnızca dosyaları al
 | Ctrl+Alt+D | Tüm ayrıntılarla panoya kopyala |
 | Ctrl+Alt+P | Klasör yolunu panoya kopyala |
 | Ctrl+Shift+P | Komut paleti: yazarak herhangi bir komutu, klasörü, Hotlist girdisini ya da kayıtlı bağlantıyı bulun |
+| F10 | Ana menü (ok tuşları içinde gezer, Esc çıkar) |
 
 ## Lister içinde (F3)
 

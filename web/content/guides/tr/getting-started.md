@@ -368,6 +368,18 @@ Yalnızca o tek işlem yüksek haklarla çalışır; NextCommander'ın kendisi s
 
 Bir düğme çubuğu düğmesinde, bir program adının önündeki `*` o programı yönetici olarak çalıştırır.
 
+## Erişilebilirlik
+
+- **Ekran okuyucular** (Ekran Okuyucusu, NVDA, VoiceOver, Orca): dosya listeleri imleç hareket ettikçe imlecin
+  altındaki dosyayı söyler (adı, klasör ya da dosya olduğu, boyutu, tarihi ve işaretli olup olmadığı), kısa
+  görünümde ve küçük resimlerde de; yalnızca simgesi olan düğmeler ipucu metinleriyle okunur.
+- **Yüksek kontrast:** Yapılandırma > Renk teması > *Yüksek kontrast* (beyaz üzerine siyah) ya da *Yüksek kontrast
+  koyu* (siyah üzerine beyaz): her metin arka planına karşı en az 7:1, çizgiler ve imleç çubuğu düz renkte. Varsayılan
+  *Sistemi izle* ile sistem daha fazla kontrast istediğinde (Windows'un kontrast temaları, macOS'un *Kontrastı
+  artır* ayarı) kendiliğinden seçilirler. *Monochrome* simge paketi her simgeyi temanın simge renginde çizer.
+- **Klavye:** F10 (ya da Alt) ana menüyü ok tuşlarıyla açar; her komut adıyla komut paletinde (Ctrl+Shift+P)
+  bulunabilir ve Yapılandırma > Komutlar ve kısayollar'dan kendi tuşunuz verilebilir.
+
 ## Sonraki adımlar
 
 - [Klavye kısayolları](keyboard-shortcuts.md)

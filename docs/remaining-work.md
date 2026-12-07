@@ -751,7 +751,14 @@ Automation and extending
   24 November 2026: no catalog is published yet; where it is read from is to be decided).
 
 Usability
-- [ ] Accessibility: screen reader support, a high-contrast theme, a check that everything can be reached by keyboard.
+- [x] Accessibility (7 December 2026): high-contrast themes (`high-contrast.json`, `high-contrast-dark.json`,
+  `ColorTheme.HighContrast`: solid lines / cards / cursor through `DesignColors.ApplyHighContrast`, the class
+  `highcontrast` on every window for the cursor text; "follow the system" takes them while the system asks for more
+  contrast), screen readers (`Controls/FileListAutomationPeer` for the brief view and the thumbnails, `AccessibleNames`
+  for icon-only buttons; `AccessibilityTests` checks every visible button of the main window and its pages has a
+  name), the keyboard (F10 `nc_ShowMainMenu`).
+- [ ] To be tried by the user: a real screen reader (Narrator / NVDA on Windows, VoiceOver on macOS, Orca on Linux)
+  with the file lists, the menus and the dialogs; whether the cursor's name change is read in every view.
 - [x] A short tour at the first start showing the main shortcuts (6 December 2026): six pages (panels, marking, the
   function keys, tabs and places, finding, more) with the keys the commands have now; Help > Welcome tour shows it again
   (`nc_WelcomeTour`, `Services/WelcomeTour`, `Views/Dialogs/WelcomeTourWindow`). Settings of an older version do not

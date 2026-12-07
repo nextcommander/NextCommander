@@ -3961,6 +3961,7 @@
   "Command.nc_RunScript": "Betik klasöründeki bir JavaScript betiğini çalıştır (parametre: adı ve ona verilecekler)",
   "Command.nc_SaveWorkspace": "Çalışma alanını (iki panelin sekmeleri ve terminal) bir adla kaydet",
   "Command.nc_SecureDelete": "Güvenli sil: dosyaların üzerine rastgele veri yazılır, sonra kalıcı olarak silinir",
+  "Command.nc_ShowMainMenu": "Ana menü: ilk menüsü seçili, ok tuşlarıyla gezinmek için (erişilebilirlik)",
   "Command.nc_SplitSideBySide": "Etkin tarafı böl: yan yana iki dosya paneli",
   "Command.nc_SplitStacked": "Etkin tarafı böl: alt alta iki dosya paneli",
   "Command.nc_SuggestCommand": "Komut öner (yapay zekâ)",
@@ -5318,5 +5319,10 @@
   "PictureToolWindow.Unchanged": "Değişmez",
   "PictureToolWindow.Working": "İşleniyor",
   "PictureToolWindow.WriteAShiftSuchAs": "+2, -1:30 ya da +1d 0:00 gibi bir kaydırma yazın (en fazla on yıl).",
-  "PictureToolWindow.WriteIntoTheOriginals": "Orijinallere yaz…"
+  "PictureToolWindow.WriteIntoTheOriginals": "Orijinallere yaz…",
+  "FileListAutomation.File": "dosya",
+  "FileListAutomation.Folder": "klasör",
+  "FileListAutomation.Marked": "işaretli",
+  "ColorTheme.HighContrast": "Yüksek kontrast",
+  "ColorTheme.HighContrastDark": "Yüksek kontrast koyu"
 }
