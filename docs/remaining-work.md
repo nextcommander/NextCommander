@@ -242,6 +242,9 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
   when the home folder's disk is fuller than a limit (90%).
   - [x] Also while the program is closed (7 December 2026): a launchd agent / systemd user timer / Task Scheduler task
     runs `NextCommander --cleanup` every hour (`CleanupTask`, `Services/CleanupWhileClosed`).
+    - [x] A program deleted with the task in place: the task's shell line (`CleanupTask.SelfRemoving`) removes the
+      launchd agent / systemd units when the program file is gone; the Windows uninstaller deletes the schtasks task
+      (`[UninstallRun]`), 7 December 2026. A portable Windows copy deleted by hand still leaves its task.
     - [ ] To be tried by the user: the task on each system (only fakes in the tests).
 - [ ] To be tried by the user: the cleanup on Windows and Linux (only macOS and tests so far).
 

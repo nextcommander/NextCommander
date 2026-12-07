@@ -77,7 +77,7 @@ public sealed partial class MainWindowViewModel
     private void ApplyCleanupTask(CleanupOptions options)
     {
         var on = options.WhileClosed && options.Schedule != CleanupSchedule.Off;
-        var command = on ? Services.CleanupWhileClosed.Command() is { } parts ? string.Join(' ', parts) : null : null;
+        var command = on ? Services.CleanupWhileClosed.Command() is { } parts ? $"{CleanupTask.Format}: {string.Join(' ', parts)}" : null : null;
         if (command == options.TaskCommand || (on && command is null))
         {
             return;
