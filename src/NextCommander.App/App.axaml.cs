@@ -29,9 +29,12 @@ public partial class App : Application
         NextCommander.App.Services.MacAppMenu.Prepare(this);
         // every window (and its subclasses): a style, since Window.Icon's default cannot be overridden once more
         Styles.Add(new Style(x => x.Is<Window>()) { Setters = { new Setter(Window.IconProperty, LoadAppIcon()) } });
+        // a button with only an icon is read out by its tool tip (accessibility, 7 December 2026)
+        Control.LoadedEvent.AddClassHandler<Avalonia.Controls.Button>((button, _) => NextCommander.App.Controls.AccessibleNames.Apply(button));
         // the class icon too: the taskbar's fallback when its WM_GETICON finds the UI thread busy
         Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) =>
         {
+            NextCommander.App.Services.ColorThemes.Track(window); // the class "highcontrast" of a high-contrast theme
             if (OperatingSystem.IsWindows())
             {
                 NextCommander.Platform.Windows.WindowClassIcon.Apply(window.TryGetPlatformHandle()?.Handle ?? 0);

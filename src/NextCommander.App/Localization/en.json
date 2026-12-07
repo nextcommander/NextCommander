@@ -3961,6 +3961,7 @@
   "Command.nc_RunScript": "Run a JavaScript script of the scripts folder (parameter: its name and what it is given)",
   "Command.nc_SaveWorkspace": "Save workspace (tabs of both panels and the terminal) under a name",
   "Command.nc_SecureDelete": "Delete securely: the files are overwritten with random data, then deleted for good",
+  "Command.nc_ShowMainMenu": "Main menu: its first menu selected, for the arrow keys (accessibility)",
   "Command.nc_SplitSideBySide": "Split the active side: two file panels side by side",
   "Command.nc_SplitStacked": "Split the active side: two file panels one above the other",
   "Command.nc_SuggestCommand": "Suggest a command (AI)",
@@ -5318,5 +5319,10 @@
   "PictureToolWindow.Unchanged": "Unchanged",
   "PictureToolWindow.Working": "Working",
   "PictureToolWindow.WriteAShiftSuchAs": "Write a shift such as +2, -1:30 or +1d 0:00 (at most ten years).",
-  "PictureToolWindow.WriteIntoTheOriginals": "Write into the originals…"
+  "PictureToolWindow.WriteIntoTheOriginals": "Write into the originals…",
+  "FileListAutomation.File": "file",
+  "FileListAutomation.Folder": "folder",
+  "FileListAutomation.Marked": "marked",
+  "ColorTheme.HighContrast": "High Contrast",
+  "ColorTheme.HighContrastDark": "High Contrast Dark"
 }

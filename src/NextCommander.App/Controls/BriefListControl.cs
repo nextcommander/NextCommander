@@ -172,6 +172,10 @@ public sealed class BriefListControl : Control
         InvalidateVisual();
     }
 
+    /// <summary>A screen reader reads the file under the cursor (<see cref="FileListAutomationPeer"/>).</summary>
+    protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new FileListAutomationPeer(this, () => CursorItem, () => Items?.Count ?? 0);
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -185,6 +189,7 @@ public sealed class BriefListControl : Control
         else if (change.Property == CursorItemProperty)
         {
             ScrollIntoView(CursorItem);
+            FileListAutomationPeer.CursorMoved(this);
         }
         else if (change.Property == BoundsProperty || change.Property == ColumnWidthProperty || change.Property == RowHeightProperty)
         {
@@ -244,6 +249,10 @@ public sealed class BriefListControl : Control
         var hidden = Resource("FmHiddenBrush", theme) ?? Brushes.Gray;
         var accent = Resource("SystemControlHighlightAccentBrush", theme) ?? Brushes.SteelBlue;
         var cursor = CursorItem;
+        // a high-contrast theme: the cursor solid in the theme's cursor color, its text in the cursor text color
+        var highContrast = Services.ColorThemes.Current?.HighContrast == true;
+        var cursorFill = highContrast ? Resource(IsActivePanel ? "NcMwCursorBrush" : "NcMwCursorInactiveBrush", theme) : null;
+        var cursorText = highContrast && IsActivePanel ? Resource("FmCursorTextBrush", theme) : null;
         var bold = new Typeface(Font.FontFamily, FontStyle.Normal, FontWeight.SemiBold);
 
         for (var c = 0; ; c++)
@@ -265,7 +274,11 @@ public sealed class BriefListControl : Control
                 var y = r * rowHeight;
                 var cell = new Rect(x, y, columnWidth, rowHeight);
 
-                if (ReferenceEquals(item, cursor))
+                if (ReferenceEquals(item, cursor) && cursorFill is not null)
+                {
+                    context.FillRectangle(cursorFill, cell.Deflate(new Thickness(1, 0)));
+                }
+                else if (ReferenceEquals(item, cursor))
                 {
                     using (context.PushOpacity(IsActivePanel ? 0.45 : 0.2))
                     {
@@ -286,7 +299,8 @@ public sealed class BriefListControl : Control
                     }
                 }
 
-                var brush = item.IsGroupHeader ? accent : item.IsMarked ? marked : item.IsDimmed ? hidden : item.RuleBrush ?? foreground;
+                var brush = ReferenceEquals(item, cursor) && cursorText is not null ? cursorText
+                    : item.IsGroupHeader ? accent : item.IsMarked ? marked : item.IsDimmed ? hidden : item.RuleBrush ?? foreground;
                 var text = _rendered.Text(item, item.BriefName, item.IsMarked || item.IsGroupHeader ? bold : Font, PanelFontSize, brush,
                     Math.Max(1, columnWidth - (item.IsGroupHeader ? 12 : 34)));
                 // a group's header (Show > Group by) starts where the icons are

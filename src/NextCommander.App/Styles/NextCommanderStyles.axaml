@@ -1322,6 +1322,10 @@
   <Style Selector="DataGrid.files DataGridRow:selected TextBlock.cell.marked">
     <Setter Property="Foreground" Value="{DynamicResource FmMarkedBrush}" />
   </Style>
+  <!-- a high-contrast theme (MainWindow's class "highcontrast"): the cursor is solid, so its text takes the cursor text color -->
+  <Style Selector=":is(Window).highcontrast DataGrid.files:not(.inactive) DataGridRow:selected TextBlock.cell">
+    <Setter Property="Foreground" Value="{DynamicResource FmCursorTextBrush}" />
+  </Style>
   <Style Selector="TextBlock.cell">
     <Setter Property="Margin" Value="6,0" />
   </Style>

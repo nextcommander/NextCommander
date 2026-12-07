@@ -1,5 +1,6 @@
 using System.Reflection;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
@@ -209,6 +210,13 @@ public static class ColorThemes
     public static bool SystemIsDark(Application app) =>
         SystemIsDarkOverride ?? app.PlatformSettings?.GetColorValues().ThemeVariant == Avalonia.Platform.PlatformThemeVariant.Dark;
 
+    /// <summary>Tests: whether the system asks for more contrast instead of asking the platform.</summary>
+    public static bool? SystemHighContrastOverride { get; set; }
+
+    /// <summary>Whether the operating system asks for more contrast (Windows' contrast themes, macOS' Increase contrast).</summary>
+    public static bool SystemHighContrast(Application app) =>
+        SystemHighContrastOverride ?? app.PlatformSettings?.GetColorValues().ContrastPreference == Avalonia.Platform.ColorContrastPreference.High;
+
     public static IReadOnlyList<ColorTheme> Available() => ColorTheme.LoadAll([BuiltInDirectory, UserDirectory]);
 
     public static ColorTheme? Find(string? id) =>
@@ -218,10 +226,27 @@ public static class ColorThemes
     public static Color? Parse(string? text) =>
         !string.IsNullOrWhiteSpace(text) && Color.TryParse(text.Trim(), out var color) ? color : null;
 
+    private static readonly List<Window> s_windows = [];
+
+    /// <summary>An open window: it gets the class "highcontrast" while a high-contrast theme is in effect (styles of the solid cursor).</summary>
+    public static void Track(Window window)
+    {
+        window.Classes.Set("highcontrast", Current?.HighContrast == true);
+        if (!s_windows.Contains(window))
+        {
+            s_windows.Add(window);
+            window.Closed += (_, _) => s_windows.Remove(window);
+        }
+    }
+
     /// <summary>Applies a theme file by id; empty or unknown: the system colors.</summary>
     public static void Apply(Application app, string? themeId)
     {
         ApplyTheme(app, themeId);
+        foreach (var window in s_windows)
+        {
+            window.Classes.Set("highcontrast", Current?.HighContrast == true);
+        }
         // the colors of the tool windows that are made from the theme's (accent tints, text on the accent)
         Design.DesignColors.Update(app);
         Applied?.Invoke(null, EventArgs.Empty);
@@ -244,7 +269,9 @@ public static class ColorThemes
                     }
                 };
             }
-            themeId = SystemIsDark(app) ? ColorTheme.DarkThemeId : null;
+            themeId = SystemHighContrast(app)
+                ? (SystemIsDark(app) ? ColorTheme.HighContrastDarkThemeId : ColorTheme.HighContrastThemeId)
+                : SystemIsDark(app) ? ColorTheme.DarkThemeId : null;
         }
         foreach (var key in s_applied)
         {

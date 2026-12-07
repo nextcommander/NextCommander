@@ -421,6 +421,7 @@ public static class MenuIcons
         ["nc_SyncDirs"] = new("MiSwap", Green),
         ["nc_ExecuteTerminal"] = new("MiTerminal", Gray),
         ["nc_InternalTerminalHere"] = new("MiTerminal", Gray),
+        ["nc_ShowMainMenu"] = new("MiKeyboard", Gray),
         ["nc_ToggleTerminal"] = new("MiTerminal", Blue),
         ["nc_MaximizeTerminal"] = new("MiTerminal", Blue),
         ["nc_SwitchWorkspaceTab"] = new("FmBarTab", Blue),

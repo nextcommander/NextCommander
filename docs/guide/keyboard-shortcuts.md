@@ -152,6 +152,7 @@ Operation > Selection (with Num +)* > *Also select directories* makes them take 
 | Ctrl+Alt+D | Copy to clipboard with all details |
 | Ctrl+Alt+P | Copy folder path to the clipboard |
 | Ctrl+Shift+P | Command palette: find any command, folder, Hotlist entry or saved connection by typing |
+| F10 | Main menu (the arrow keys move in it, Esc leaves it) |
 
 ## Inside Lister (F3)
 
