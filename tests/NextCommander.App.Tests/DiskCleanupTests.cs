@@ -107,9 +107,11 @@ public sealed class DiskCleanupTests : IDisposable
         view.Groups[CleanupCategory.OldDownloads].Switch.IsChecked = true;
         Assert.True(view.IsChosen("old"));
 
-        // folded stays folded when the list is drawn again
-        caches.Panel.IsOpen = false;
+        // the groups come folded, their header saying what is chosen; one opened stays open when the list is drawn again
+        Assert.False(caches.Panel.IsOpen);
+        Assert.False(view.Groups[CleanupCategory.OldDownloads].Panel.IsOpen);
         Assert.Equal(NextCommander.Core.Formatting.SizeFormatter.Human(5000) + " chosen", caches.Panel.Summary);
+        view.Groups[CleanupCategory.OldDownloads].Panel.IsOpen = true;
         await view.ScanAsync();
         Assert.False(view.Groups[CleanupCategory.AppCache].Panel.IsOpen);
         Assert.True(view.Groups[CleanupCategory.OldDownloads].Panel.IsOpen);

@@ -508,8 +508,8 @@ açıldığını söyler. *Geçmiş* son 30 temizliği listeler.
 - **Her biri için bir anahtar.** Güvenli olanlar baştan açıktır; çöp kutusu, eski ayar klasörü ve Mail ekleri (*Önce
   bakın*) kapalıdır. Anahtarlar bir dahaki sefere saklanır. *Dosyaları göster* en büyük öğeleri listeler; birine
   tıklamak onu panelde gösterir.
-- **Gruplar katlanır.** Bir grubun adına tıklamak onu katlar ya da açar (katlanmış grup ne kadarının seçili olduğunu
-  söyler). Başlığındaki anahtar grubun tüm kurallarını açar ya da kapatır (yalnızca bazıları açıkken ortadadır),
+- **Gruplar katlanmış gelir.** Katlanmış grup ne bulduğunu ve ne kadarının seçili olduğunu söyler; adına tıklamak onu
+  açar (liste yeniden taranınca da açık kalır) ya da yeniden katlar. Başlığındaki anahtar grubun tüm kurallarını açar ya da kapatır (yalnızca bazıları açıkken ortadadır),
   son satırı da gruptan ne kadarının silineceğini söyler.
 - **Temizle** önce alt satırda sorar. Önbellekler ve geçici dosyalar kalıcı olarak silinir (çöp kutusu yer açmazdı;
   programlar onları yeniden oluşturur); kullanıcının kendi dosyaları (*Çöpe*) çöp kutusuna gider ve Ctrl+Z onları geri
