@@ -64,7 +64,8 @@ public static class PictureProcessor
             }
 
             var format = options.FormatFor(extension);
-            var output = Encode(bitmap, format, options.Quality);
+            // AVIF: a PNG here (the photo data written into it), turned into AVIF by ProcessAsync
+            var output = Encode(bitmap, format == PictureFormat.Avif ? PictureFormat.Png : format, options.Quality);
             // the EXIF says "upright" once the pixels were turned by it, and the new size
             var metadata = options.KeepMetadata && PhotoMetadata.Read(data) is { } read
                 ? read.Prepared(resetOrientation: turned, options.RemoveLocation, bitmap.Width, bitmap.Height)
@@ -76,7 +77,7 @@ public static class PictureProcessor
             }
             if (metadata is not null)
             {
-                output = metadata.WriteInto(output, format);
+                output = metadata.WriteInto(output, format == PictureFormat.Avif ? PictureFormat.Png : format);
             }
             return new PictureResult(output, format, bitmap.Width, bitmap.Height);
         }
@@ -84,6 +85,18 @@ public static class PictureProcessor
         {
             bitmap.Dispose();
         }
+    }
+
+    /// <summary>
+    /// <see cref="Process"/>, and for AVIF its PNG turned into AVIF by a program of the system (SkiaSharp 3.119 cannot
+    /// write AVIF; 7 December 2026).
+    /// </summary>
+    public static async Task<PictureResult> ProcessAsync(byte[] data, string extension, PictureOptions options, CancellationToken cancellationToken)
+    {
+        var result = await Task.Run(() => Process(data, extension, options), cancellationToken).ConfigureAwait(false);
+        return result.Format == PictureFormat.Avif
+            ? result with { Data = await SystemPictureConverter.ToAvifAsync(result.Data, options.Quality, cancellationToken).ConfigureAwait(false) }
+            : result;
     }
 
     /// <summary>

@@ -75,9 +75,13 @@ public sealed record PhotoDetails(IReadOnlyList<PhotoFact> Summary, IReadOnlyLis
         }
         Add("Orientation", ifd0?.TryGetInt32(ExifDirectoryBase.TagOrientation, out var orientation) == true && orientation != 1 ? Text(ifd0, ExifDirectoryBase.TagOrientation) : null);
         Add("Program", Text(ifd0, ExifDirectoryBase.TagSoftware));
-        Add("Author", Text(ifd0, ExifDirectoryBase.TagArtist));
-        Add("Copyright", Text(ifd0, ExifDirectoryBase.TagCopyright));
-        Add("Description", Text(ifd0, ExifDirectoryBase.TagImageDescription));
+        // the EXIF fields, else the XMP ones (macOS's sips moves the author of an AVIF it writes into the XMP)
+        var xmpProperties = directories.OfType<XmpDirectory>().FirstOrDefault()?.GetXmpProperties();
+        string? FromXmp(string property) =>
+            xmpProperties?.FirstOrDefault(p => p.Key.StartsWith(property, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(p.Value)).Value;
+        Add("Author", Text(ifd0, ExifDirectoryBase.TagArtist) ?? FromXmp("dc:creator"));
+        Add("Copyright", Text(ifd0, ExifDirectoryBase.TagCopyright) ?? FromXmp("dc:rights"));
+        Add("Description", Text(ifd0, ExifDirectoryBase.TagImageDescription) ?? FromXmp("dc:description"));
 
         var tags = new List<PhotoTag>();
         foreach (var directory in directories)

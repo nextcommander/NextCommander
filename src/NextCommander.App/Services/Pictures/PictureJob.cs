@@ -99,7 +99,7 @@ public sealed class PictureJob : FileJob
             {
                 data = await SystemPictureConverter.ToJpegAsync(data, source.Extension, ct).ConfigureAwait(false);
             }
-            result = await Task.Run(() => PictureProcessor.Process(data, source.Extension, _options), ct).ConfigureAwait(false);
+            result = await PictureProcessor.ProcessAsync(data, source.Extension, _options, ct).ConfigureAwait(false);
         }
         catch (InvalidDataException ex)
         {
