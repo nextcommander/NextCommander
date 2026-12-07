@@ -490,7 +490,9 @@ public abstract class RemoteProviderBase<TClient> : IFileSystemProvider, IRemote
         {
             if (disposing && !_closed)
             {
-                DisposeAsync().AsTask().GetAwaiter().GetResult();
+                // on the pool: a provider awaiting without ConfigureAwait(false) would otherwise wait
+                // for the caller's (UI) thread, which is blocked here (StreamWriter / StreamReader close synchronously)
+                Task.Run(() => DisposeAsync().AsTask()).GetAwaiter().GetResult();
             }
             base.Dispose(disposing);
         }

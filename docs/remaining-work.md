@@ -777,6 +777,9 @@ Connections and cloud
   local one), 7 December 2026: `Core/Config/SettingsSync`, `MainWindowViewModel.SettingsSync.cs`, Configuration >
   Sync settings; no passwords.
   - [ ] To be tried by the user: two real computers through a cloud connection.
+  - [x] Tried against the local FTP / SFTP / WebDAV / S3 / SMB test servers (7 December 2026,
+    `Settings_travel_through_a_remote_folder`): FTP hung on closing the note, a remote stream closed synchronously
+    on the UI thread (`StreamWriter`); `LeaseStream.Dispose` now closes on the pool.
   - [ ] Not done: the parts chosen per computer (everything shared now but what belongs to the computer).
 
 Automation and extending
