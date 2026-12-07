@@ -1488,6 +1488,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterPoolCommands(c);
         RegisterPictureCommands(c);
         RegisterDiskCleanupCommands(c);
+        RegisterSettingsSyncCommands(c);
         RegisterScriptCommands(c);
         RegisterPatchCommands(c);
         RegisterMergeCommands(c);
@@ -2913,6 +2914,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         StartRules();
         ApplySemanticIndexing();
         ApplyCleanupSchedule();
+        ApplySettingsSync();
+        SyncSettingsSoon(); // a change of the Configuration window goes to the other computers
         ApplyTagSettings();
         if (Avalonia.Application.Current is { } app)
         {

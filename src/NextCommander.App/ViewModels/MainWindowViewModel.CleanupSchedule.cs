@@ -6,7 +6,13 @@ using L = NextCommander.Core.Localization.Localizer;
 namespace NextCommander.App.ViewModels;
 
 /// <summary>A strip in the main window: a text, maybe a button running a command, a × to close it.</summary>
-public sealed record NoticeMessage(string Text, string? ActionText = null, string? Command = null);
+public sealed record NoticeMessage(string Text, string? ActionText = null, string? Command = null)
+{
+    /// <summary>A second button (the settings sync's Keep mine).</summary>
+    public string? SecondText { get; init; }
+
+    public string? SecondCommand { get; init; }
+}
 
 /// <summary>
 /// The disk cleanup by itself (user's request, 7 December 2026): while the program runs, the safe rules are cleaned on
@@ -182,9 +188,9 @@ public sealed partial class MainWindowViewModel
     }
 
     /// <summary>The strip's button: its command, then the strip goes.</summary>
-    public async Task RunNoticeAsync()
+    public async Task RunNoticeAsync(bool second = false)
     {
-        var command = Notice?.Command;
+        var command = second ? Notice?.SecondCommand : Notice?.Command;
         Notice = null;
         if (command is not null)
         {

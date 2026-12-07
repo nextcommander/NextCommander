@@ -153,6 +153,7 @@ public partial class App : Application
                 NextCommander.App.Services.FileIndexService.Stop();
                 vm.StopSemanticIndexing();
                 vm.StopCleanupSchedule();
+                vm.StopSettingsSync();
                 Log.CloseAndFlush();
             };
             _ = StartAsync(vm, window, desktop.Args ?? [], store, settings);
@@ -256,6 +257,7 @@ public partial class App : Application
         vm.StartRules();
         vm.ApplySemanticIndexing(); // the search by meaning's background index, when it is on
         vm.ApplyCleanupSchedule(); // the disk cleanup by itself and the full-disk strip, when they are on
+        vm.ApplySettingsSync(); // the settings kept in sync through a folder, when one is set
         StartupTiming.Finish("rules");
         if (StartupTiming.CloseWhenMeasured)
         {

@@ -770,7 +770,11 @@ Connections and cloud
 - [x] Git, more (24 November 2026): fetch, pull, push (upstream on agreement), merge a branch, conflicts listed, finish /
   abort merge (`GitActions.Remote.cs`, `GitTool.RunFullAsync`; credentials from git's helper, SSH with BatchMode).
 - [x] Push and pull against a real server work (user, 1 December 2026).
-- [ ] Settings kept in sync between computers through one of the user's own cloud connections.
+- [x] Settings kept in sync between computers through a folder of the user's own (a cloud connection's or a synced
+  local one), 7 December 2026: `Core/Config/SettingsSync`, `MainWindowViewModel.SettingsSync.cs`, Configuration >
+  Sync settings; no passwords.
+  - [ ] To be tried by the user: two real computers through a cloud connection.
+  - [ ] Not done: the parts chosen per computer (everything shared now but what belongs to the computer).
 
 Automation and extending
 - [x] Macro recording (Commands > Record macro; 24 November 2026): the commands run from menus, keys, buttons and the
