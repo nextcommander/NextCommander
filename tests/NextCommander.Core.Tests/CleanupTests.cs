@@ -204,6 +204,126 @@ public sealed class CleanupTests : IDisposable
         Assert.Equal("oem12.inf", old.Published); // the newer Intel package stays, the only Realtek one too
     }
 
+    /// <summary>
+    /// What <c>pnputil /enum-devices /drivers</c> says of a graphics card (shortened from a real one, 7 December 2026):
+    /// its driver, the extension drivers active with it, the packages that would only match; then a device with Turkish
+    /// labels whose older driver version is the one installed.
+    /// </summary>
+    private const string PnpDevices = """
+        Microsoft PnP Utility
+
+        Instance ID:                PCI\VEN_8086&DEV_46A6&SUBSYS_0B011028&REV_0C\3&11583659&0&10
+        Device Description:         Intel(R) Iris(R) Xe Graphics
+        Class Name:                 Display
+        Status:                     Started
+        Driver Name:                oem276.inf
+        Extension Driver Names:     oem49.inf
+                                    oem50.inf
+        Matching Drivers:
+            Driver Name:            oem276.inf
+            Original Name:          iigd_dch.inf
+            Driver Status:          Best Ranked / Installed
+
+            Driver Name:            oem49.inf
+            Original Name:          iigd_ext.inf
+            Driver Status:          Best Ranked / Installed / Extension
+
+            Driver Name:            oem6.inf
+            Original Name:          iigd_dch.inf
+            Driver Status:          Outranked
+
+        Örnek Kimliği:              USB\VID_27C6&PID_6594\UID0014C2B6
+        Cihaz Açıklaması:           Goodix MOC Fingerprint
+        Sürücü Adı:                 oem141.inf
+        Eşleşen Sürücüler:
+            Sürücü Adı:             oem141.inf
+            Sürücü Adı:             oem300.inf
+        """;
+
+    private const string PnpPackages = """
+        Published Name:     oem276.inf
+        Original Name:      iigd_dch.inf
+        Provider Name:      Intel Corporation
+        Class Name:         Display
+        Driver Version:     09/03/2026 32.0.101.7092
+
+        Published Name:     oem6.inf
+        Original Name:      iigd_dch.inf
+        Provider Name:      Intel Corporation
+        Class Name:         Display
+        Driver Version:     09/03/2026 32.0.101.7092
+
+        Published Name:     oem49.inf
+        Original Name:      iigd_ext.inf
+        Provider Name:      Intel Corporation
+        Class Name:         Extension
+        Driver Version:     02/22/2022 30.0.101.1314
+
+        Published Name:     oem50.inf
+        Original Name:      iigd_ext.inf
+        Provider Name:      Intel Corporation
+        Class Name:         Extension
+        Driver Version:     07/21/2022 31.0.101.3301
+
+        Published Name:     oem141.inf
+        Original Name:      goodixmocusb.inf
+        Provider Name:      Goodix
+        Class Name:         Biometric
+        Driver Version:     01/01/2022 3.4.39.490
+
+        Published Name:     oem300.inf
+        Original Name:      goodixmocusb.inf
+        Provider Name:      Goodix
+        Class Name:         Biometric
+        Driver Version:     01/01/2024 3.5.0.1
+
+        Published Name:     oem63.inf
+        Original Name:      ibtusb.inf
+        Provider Name:      Intel Corporation
+        Class Name:         Bluetooth
+        Driver Version:     01/01/2023 24.80.0.2
+
+        Published Name:     oem64.inf
+        Original Name:      ibtusb.inf
+        Provider Name:      Intel Corporation
+        Class Name:         Bluetooth
+        Driver Version:     01/01/2024 24.90.0.1
+        """;
+
+    [Fact]
+    public void Drivers_a_device_uses_are_never_offered()
+    {
+        var active = CleanupCatalog.ActiveDrivers(PnpDevices);
+        Assert.Equal(["oem141.inf", "oem276.inf", "oem49.inf", "oem50.inf"], active.Order(StringComparer.Ordinal));
+        // without knowing them every older package was offered, and pnputil refused those in use
+        var packages = CleanupCatalog.ParseDrivers(PnpPackages);
+        Assert.Equal(["oem49.inf", "oem141.inf", "oem63.inf"], CleanupCatalog.OldDrivers(packages).Select(p => p.Published).Where(p => p != "oem6.inf" && p != "oem276.inf"));
+        // the extension drivers are all active, the older Goodix version is the one installed, of the two of the same
+        // version the copy no device uses goes: what is left can really be deleted
+        Assert.Equal(["oem6.inf", "oem63.inf"], CleanupCatalog.OldDrivers(packages, active).Select(p => p.Published).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_driver_rule_asks_which_drivers_are_in_use()
+    {
+        var env = Environment(CleanupOs.Windows) with
+        {
+            FindProgram = name => name == "pnputil" ? "pnputil.exe" : null,
+            Run = (_, arguments, _) => Task.FromResult(arguments[0] switch
+            {
+                "/enum-drivers" => (0, PnpPackages),
+                "/enum-devices" => (0, PnpDevices),
+                _ => (1, string.Empty),
+            }),
+        };
+        var found = await CleanupCatalog.For(env).Single(r => r.Id == "win.drivers").MeasureAsync(env, CancellationToken.None);
+        Assert.Equal(["oem6.inf", "oem63.inf"], found.Items.Select(i => i.Argument).Order(StringComparer.Ordinal));
+
+        // an older Windows without /enum-devices: the older packages as before (pnputil still refuses those in use)
+        var older = env with { Run = (_, arguments, _) => Task.FromResult(arguments[0] == "/enum-drivers" ? (0, PnpPackages) : (1, "invalid")) };
+        Assert.Equal(4, (await CleanupCatalog.For(older).Single(r => r.Id == "win.drivers").MeasureAsync(older, CancellationToken.None)).Items.Count);
+    }
+
     [Fact]
     public void The_outputs_of_the_systems_programs_are_read()
     {

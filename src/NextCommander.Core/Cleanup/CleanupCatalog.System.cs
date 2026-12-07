@@ -155,9 +155,38 @@ public static partial class CleanupCatalog
     [GeneratedRegex(@"^\d+(\.\d+){1,3}$")]
     private static partial Regex DriverVersion();
 
-    /// <summary>The packages a newer one of the same driver (its .inf name and provider) replaced.</summary>
-    internal static IEnumerable<DriverPackage> OldDrivers(IEnumerable<DriverPackage> packages) =>
-        packages.GroupBy(p => (p.Original.ToUpperInvariant(), p.Provider.ToUpperInvariant())).SelectMany(g => g.OrderByDescending(p => p.Version).Skip(1));
+    /// <summary>
+    /// The packages a newer one of the same driver (its .inf name and provider) replaced, but none a device uses:
+    /// pnputil refuses to delete those whatever the rights (user's report, 7 December 2026: 13 of the 15 offered here
+    /// were in use, among them every version of an extension driver, which are all active together, each with an
+    /// extension id of its own, and an older version still installed on its device).
+    /// </summary>
+    internal static IEnumerable<DriverPackage> OldDrivers(IEnumerable<DriverPackage> packages, IReadOnlySet<string>? active = null) =>
+        packages.GroupBy(p => (p.Original.ToUpperInvariant(), p.Provider.ToUpperInvariant()))
+            // the newest stays; of two of the same version the one in use (a copy of it, "outranked", can go)
+            .SelectMany(g => g.OrderByDescending(p => p.Version).ThenByDescending(p => active?.Contains(p.Published) == true).Skip(1))
+            .Where(p => active is null || !active.Contains(p.Published));
+
+    /// <summary>
+    /// The packages devices use, from <c>pnputil /enum-devices /drivers</c>, whatever the language of its labels: per
+    /// device its driver and its extension drivers are on lines of its own (not indented) and their continuation lines
+    /// (no label); the packages that would only match it are listed indented, each with a label, and do not count.
+    /// </summary>
+    internal static IReadOnlySet<string> ActiveDrivers(string output)
+    {
+        var active = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in output.ReplaceLineEndings("\n").Split('\n'))
+        {
+            if (OemName().Match(line) is { Success: true } name && (line.Length > 0 && !char.IsWhiteSpace(line[0]) || !line.Contains(':', StringComparison.Ordinal)))
+            {
+                active.Add(name.Value);
+            }
+        }
+        return active;
+    }
+
+    [GeneratedRegex(@"oem\d+\.inf", RegexOptions.IgnoreCase)]
+    private static partial Regex OemName();
 
     private static async Task<CleanupFinding> MeasureDriversAsync(CleanupEnvironment environment, CancellationToken ct)
     {
@@ -167,9 +196,12 @@ public static partial class CleanupCatalog
         {
             return new CleanupFinding(rule, []) { Incomplete = result is not null };
         }
+        // the packages devices use are never offered (an older Windows without /enum-devices: pnputil still refuses them)
+        var devices = await CleanupPrograms.TryRunAsync(environment, "pnputil", ["/enum-devices", "/drivers"], ct).ConfigureAwait(false);
+        var active = devices is { ExitCode: 0 } listed ? ActiveDrivers(listed.Output) : null;
         var repository = Path.Combine(environment.WindowsFolder, "System32", "DriverStore", "FileRepository");
         var items = new List<CleanupItem>();
-        foreach (var driver in OldDrivers(ParseDrivers(done.Output)))
+        foreach (var driver in OldDrivers(ParseDrivers(done.Output), active))
         {
             ct.ThrowIfCancellationRequested();
             var (size, files) = DriverFolderSize(repository, driver);

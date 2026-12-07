@@ -217,6 +217,12 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
   /var/tmp; macOS /Library/Caches, rotated logs, downloaded updates, Time Machine local snapshots, old DeviceSupport.
   - [ ] To be tried by the user with real rights: the system cleanup on Windows (UAC; DISM, pnputil, Windows.old),
     Linux (pkexec; apt / dnf / pacman, snap, journal) and macOS (snapshots, /Library/Caches).
+  - [x] Old drivers could not be deleted even with administrator rights (user's report, 7 December 2026): 13 of the
+    15 packages offered on this computer were in use (every version of an extension driver, active together, and an
+    older version still installed on its device), and pnputil refuses those. `pnputil /enum-devices /drivers` now
+    tells which packages devices use (`ActiveDrivers`, by the lines' shape: any language), and they are never
+    offered; of two packages of the same version the one in use stays. Here 2 are left (1.7 GB). Deleting them with
+    real rights is still to be tried by the user.
   - [x] Unused Flatpak runtimes (the user's and the system's installation; size not known: flatpak tells it only by
     asking) and pacman's older versions like `paccache -rk2` (the files listed and deleted by the program itself, with
     their .sig), 7 December 2026.
