@@ -79,16 +79,27 @@ public sealed class CleanupWhileClosedTests : IDisposable
     public void The_task_is_put_in_place_and_taken_away()
     {
         var calls = new List<string>();
+        string? taskXml = null;
         CleanupWhileClosed.RunOverride = (program, arguments) =>
         {
             calls.Add(program + " " + string.Join(' ', arguments));
+            // the task comes from an XML file (schtasks /XML), deleted after the call: read while it is there
+            if (arguments.ToList() is var list && list.IndexOf("/XML") is >= 0 and var at && at + 1 < list.Count)
+            {
+                taskXml = File.ReadAllText(list[at + 1]);
+            }
             return 0;
         };
         CleanupWhileClosed.HomeOverride = Home;
         Assert.True(CleanupWhileClosed.Register(true));
         if (OperatingSystem.IsWindows())
         {
-            Assert.Contains(calls, c => c.StartsWith("schtasks /Create", StringComparison.Ordinal) && c.Contains(CleanupTask.Switch, StringComparison.Ordinal));
+            Assert.Contains(calls, c => c.StartsWith("schtasks /Create", StringComparison.Ordinal) && c.Contains("/XML", StringComparison.Ordinal));
+            Assert.NotNull(taskXml);
+            var task = System.Xml.Linq.XDocument.Parse(taskXml);
+            System.Xml.Linq.XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
+            Assert.Contains(CleanupTask.Switch, task.Descendants(ns + "Arguments").Single().Value, StringComparison.Ordinal);
+            Assert.False(string.IsNullOrEmpty(task.Descendants(ns + "Command").Single().Value)); // the program itself
         }
         else
         {
