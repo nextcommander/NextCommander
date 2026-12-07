@@ -523,6 +523,13 @@ much space the disk has free.
   administrator's rights once for all of them; refused, the user's part is still cleaned and the system's stays.
 - **Old device support** (macOS): the iOS / watchOS / tvOS / visionOS DeviceSupport folders Xcode copies from every
   device; the two newest of each are kept.
+- **Developer files**: the **build output of old projects** (node_modules or .next beside a package.json, bin / obj
+  beside a .csproj, target beside a Cargo.toml or pom.xml, build / .gradle of Gradle and Flutter projects; only of
+  projects none of whose files changed for 30 days; the project itself stays), the caches of NuGet, npm, pnpm, Yarn,
+  pip, Go, Homebrew, Gradle and Cargo, Xcode's build data (DerivedData), archives (to the trash), simulator caches and
+  unavailable simulators, and Docker's unused data (stopped containers, images no container uses, the build cache;
+  volumes stay). The projects are looked for in the usual folders of the home folder (Projects, Developer, src,
+  source/repos ...); *Configuration > Options > Operation > Disk cleanup* sets other folders and the number of days.
 - Nothing outside the folders of a rule is deleted, nor the home folder, Documents, Pictures and the like, nor a
   drive's root; links are not followed.
 

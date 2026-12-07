@@ -293,9 +293,9 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         {
             texts.Children.Add(Warning(L.T("Some folders could not be read: at least this much.")));
         }
-        if (finding.Items.Count > 0 && rule is not TrashRule && (rule is PathRule || finding.Items.Any(i => i.Label is not null)))
+        if (finding.Items.Count > 0 && rule is not TrashRule && (rule.FindsFiles || finding.Items.Any(i => i.Label is not null)))
         {
-            var more = rule is PathRule
+            var more = rule.FindsFiles
                 ? Nc.Button(_open.Contains(rule.Id) ? "Hide the files" : "Show the files", "ghost sm")
                 : Nc.Button(_open.Contains(rule.Id) ? "Hide the list" : "Show the list", "ghost sm");
             more.HorizontalAlignment = HorizontalAlignment.Left;
@@ -339,7 +339,7 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
                     Children =
                     {
                         new TextBlock { Text = item.Size > 0 ? SizeFormatter.Human(item.Size) : string.Empty, Classes = { "noloc", "nc-meta" }, [DockPanel.DockProperty] = Dock.Right, Margin = new Thickness(10, 0, 0, 0) },
-                        new TextBlock { Text = item.Label ?? string.Empty, Classes = { "noloc" }, TextTrimming = TextTrimming.CharacterEllipsis },
+                        new TextBlock { Text = L.T(item.Label ?? string.Empty), Classes = { "noloc" }, TextTrimming = TextTrimming.CharacterEllipsis },
                     },
                 });
                 continue;
@@ -469,7 +469,7 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         try
         {
             var notes = new List<string>();
-            foreach (var group in chosen.Where(f => f.Rule is PathRule && f.Rule.Scope == CleanupScope.User).GroupBy(f => f.Rule.Delete == CleanupDelete.Trash && _request.Trash is not null))
+            foreach (var group in chosen.Where(f => f.Rule.FindsFiles && f.Rule.Scope == CleanupScope.User).GroupBy(f => f.Rule.Delete == CleanupDelete.Trash && _request.Trash is not null))
             {
                 _cts.Token.ThrowIfCancellationRequested();
                 var entries = group.SelectMany(f => f.Items).Select(item =>

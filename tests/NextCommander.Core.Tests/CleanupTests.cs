@@ -325,4 +325,141 @@ public sealed class CleanupTests : IDisposable
         Assert.Equal(findings.Count, seen.Count);
         Assert.Equal(40, findings.Single(f => f.Rule.Id == "linux.cache").Size);
     }
+
+    [Fact]
+    public async Task Build_output_is_taken_only_from_projects_not_changed_for_a_while()
+    {
+        var env = Environment(CleanupOs.MacOS) with { ProjectAge = TimeSpan.FromDays(3) };
+        Write("home/Projects/web/package.json", 10);
+        Write("home/Projects/web/src/app.js", 10);
+        Write("home/Projects/web/node_modules/lib/index.js", 500);
+        Write("home/Projects/web/node_modules/lib/node_modules/deep/package.json", 5); // inside an output: not a project
+        Write("home/Projects/busy/package.json", 10);
+        Write("home/Projects/busy/src/new.js", 10, env.Now.AddHours(-1)); // changed lately
+        Write("home/Projects/busy/node_modules/x.js", 300);
+        Write("home/Projects/group/app/App.csproj", 10);
+        Write("home/Projects/group/app/bin/Debug/App.dll", 200);
+        Write("home/Projects/group/app/obj/project.assets.json", 100);
+        Write("home/Projects/notes/build/keep.md", 70); // no Gradle beside it: the user's own folder
+        Write("home/Projects/notes/readme.md", 10);
+        Write("home/Projects/rust/Cargo.toml", 10);
+        Write("home/Projects/rust/target/debug/app", 400, env.Now.AddHours(-1)); // the output's own time does not count
+        Write("home/Projects/.hidden/package.json", 10);
+        Write("home/Projects/.hidden/node_modules/a.js", 900);
+        Write("home/elsewhere/package.json", 10);
+        Write("home/elsewhere/node_modules/a.js", 900);
+
+        var rule = CleanupCatalog.For(env).Single(r => r.Id == "dev.projects");
+        Assert.True(rule.FindsFiles);
+        Assert.Equal(CleanupRisk.Review, rule.Risk);
+        var found = await rule.MeasureAsync(env, CancellationToken.None);
+        var names = found.Items.Select(i => Path.GetRelativePath(Path.Combine(Home, "Projects"), i.Path).Replace('\\', '/')).Order().ToList();
+        Assert.Equal(["group/app/bin", "group/app/obj", "rust/target", "web/node_modules"], names);
+        Assert.Equal(1205, found.Size);
+
+        // the folders of the settings instead of the usual ones
+        var chosen = env with { ProjectFolders = [Path.Combine(Home, "elsewhere")] };
+        var other = await CleanupCatalog.For(chosen).Single(r => r.Id == "dev.projects").MeasureAsync(chosen, CancellationToken.None);
+        Assert.Equal([Path.Combine(Home, "elsewhere", "node_modules")], other.Items.Select(i => i.Path).ToList());
+    }
+
+    [Fact]
+    public void The_usual_project_folders_are_found_once_by_their_real_names()
+    {
+        Directory.CreateDirectory(Path.Combine(Home, "Projects"));
+        Directory.CreateDirectory(Path.Combine(Home, "src"));
+        Directory.CreateDirectory(Path.Combine(Home, "Music"));
+        Directory.CreateDirectory(Path.Combine(Home, "source", "repos"));
+        var folders = CleanupCatalog.DefaultProjectFolders(Home).Select(Path.GetFileName).Order().ToList();
+        Assert.Equal(["Projects", "source", "src"], folders);
+        Assert.Empty(CleanupCatalog.DefaultProjectFolders(Path.Combine(_root, "missing")));
+    }
+
+    [Fact]
+    public async Task Developer_caches_have_their_own_rules_and_leave_the_app_caches()
+    {
+        var env = Environment(CleanupOs.MacOS);
+        Write("home/Library/Caches/pip/http/a", 60);
+        Write("home/Library/Caches/go-build/00/b", 40);
+        Write("home/Library/Caches/Homebrew/downloads/c.tar.gz", 80);
+        Write("home/Library/Caches/com.example.app/d", 10);
+        Write("home/.npm/_cacache/content-v2/e", 30);
+        Write("home/.nuget/packages/newtonsoft.json/13.0.1/f.nupkg", 90);
+        Write("home/Library/Developer/Xcode/DerivedData/App-abc/Build/g", 120);
+        Write("home/Library/Developer/Xcode/Archives/2026-11-01/App.xcarchive/h", 15);
+
+        var rules = CleanupCatalog.For(env);
+        async Task<long> Size(string id) => (await rules.Single(r => r.Id == id).MeasureAsync(env, CancellationToken.None)).Size;
+        Assert.Equal(10, await Size("mac.caches"));
+        Assert.Equal(60, await Size("dev.pip"));
+        Assert.Equal(40, await Size("dev.go"));
+        Assert.Equal(80, await Size("dev.homebrew"));
+        Assert.Equal(30, await Size("dev.npm"));
+        Assert.Equal(90, await Size("dev.nuget"));
+        Assert.Equal(120, await Size("dev.deriveddata"));
+        Assert.Equal(15, await Size("dev.archives"));
+        Assert.Equal(CleanupDelete.Trash, rules.Single(r => r.Id == "dev.archives").Delete);
+        Assert.All(rules.Where(r => r.Id.StartsWith("dev.", StringComparison.Ordinal)), r => Assert.Equal(CleanupCategory.Developer, r.Category));
+        Assert.All(rules.Where(r => r.Id.StartsWith("dev.", StringComparison.Ordinal)), r => Assert.Equal(CleanupScope.User, r.Scope));
+
+        // without the programs there is no rule for Docker nor the simulators; Windows has no Homebrew nor Xcode
+        Assert.DoesNotContain(rules, r => r.Id is "dev.docker" or "dev.simulators");
+        Assert.DoesNotContain(CleanupCatalog.For(Environment(CleanupOs.Windows)), r => r.Id is "dev.homebrew" or "dev.deriveddata");
+    }
+
+    [Fact]
+    public void Dockers_and_the_simulators_outputs_are_read()
+    {
+        const string df = """
+            {"Active":"1","Reclaimable":"1.234GB (40%)","Size":"3.1GB","TotalCount":"5","Type":"Images"}
+            {"Active":"1","Reclaimable":"512MB (90%)","Size":"600MB","TotalCount":"3","Type":"Containers"}
+            {"Active":"0","Reclaimable":"2GB (100%)","Size":"2GB","TotalCount":"2","Type":"Local Volumes"}
+            {"Active":"0","Reclaimable":"0B","Size":"0B","TotalCount":"0","Type":"Build Cache"}
+            not json
+            """;
+        var usage = CleanupCatalog.ParseDockerUsage(df);
+        Assert.Equal([("Images", 1_234_000_000L), ("Containers", 512_000_000L)], usage.Select(u => (u.Type, u.Reclaimable)));
+        Assert.Equal(12_500, CleanupCatalog.DockerSize("12.5kB"));
+        Assert.Equal(0, CleanupCatalog.DockerSize("n/a"));
+
+        const string simctl = """
+            {"devices":{
+              "com.apple.CoreSimulator.SimRuntime.iOS-16-4":[
+                {"dataPath":"/x/A","dataPathSize":1000,"udid":"A","isAvailable":false,"name":"iPhone 14","availabilityError":"runtime profile not found"},
+                {"udid":"B","isAvailable":true,"name":"iPhone 15"}],
+              "com.apple.CoreSimulator.SimRuntime.watchOS-9-0":[{"udid":"C","isAvailable":false,"name":"Apple Watch"}]}}
+            """;
+        var simulators = CleanupCatalog.ParseSimulators(simctl);
+        Assert.Equal(["iPhone 14 iOS 16.4 A 1000", "Apple Watch watchOS 9.0 C -1"], simulators.Select(s => $"{s.Name} {s.Runtime} {s.Udid} {s.Size}"));
+        Assert.Empty(CleanupCatalog.ParseSimulators("not json"));
+    }
+
+    [Fact]
+    public async Task Docker_is_measured_and_pruned_through_its_program()
+    {
+        var calls = new List<string>();
+        var env = Environment(CleanupOs.Linux) with
+        {
+            FindProgram = name => name == "docker" ? "/usr/bin/docker" : null,
+            Run = (program, arguments, _) =>
+            {
+                calls.Add(string.Join(' ', arguments));
+                return Task.FromResult(arguments[1] == "df"
+                    ? (0, """{"Reclaimable":"2GB (50%)","Type":"Images"}""" + "\n" + """{"Reclaimable":"1MB","Type":"Build Cache"}""")
+                    : (0, "Total reclaimed space: 2GB"));
+            },
+        };
+        var rule = CleanupCatalog.For(env).Single(r => r.Id == "dev.docker");
+        Assert.False(rule.FindsFiles);
+        var found = await rule.MeasureAsync(env, CancellationToken.None);
+        Assert.Same(rule, found.Rule);
+        Assert.Equal(["Images no container uses", "Build cache"], found.Items.Select(i => i.Label));
+        Assert.Equal(2_001_000_000, found.Size);
+        Assert.Empty(await rule.CleanAsync(env, found, CancellationToken.None));
+        Assert.Equal(["system df --format {{json .}}", "system prune --all --force"], calls);
+
+        // a Docker that is not running finds nothing
+        var stopped = env with { Run = (_, _, _) => Task.FromResult((1, "Cannot connect to the Docker daemon")) };
+        Assert.True((await CleanupCatalog.For(stopped).Single(r => r.Id == "dev.docker").MeasureAsync(stopped, CancellationToken.None)).IsEmpty);
+    }
 }

@@ -522,6 +522,14 @@ boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler.
   kısmı kalır.
 - **Eski aygıt desteği** (macOS): Xcode'un her aygıttan kopyaladığı iOS / watchOS / tvOS / visionOS DeviceSupport
   klasörleri; her birinin en yeni ikisi kalır.
+- **Geliştirici dosyaları**: **eski projelerin derleme çıktıları** (package.json yanındaki node_modules ya da .next,
+  .csproj yanındaki bin / obj, Cargo.toml ya da pom.xml yanındaki target, Gradle ve Flutter projelerinin build /
+  .gradle klasörleri; yalnızca hiçbir dosyası 30 gündür değişmemiş projelerinkiler; projenin kendisi kalır); NuGet,
+  npm, pnpm, Yarn, pip, Go, Homebrew, Gradle ve Cargo önbellekleri; Xcode'un derleme verileri (DerivedData), arşivleri
+  (çöpe gider), simülatör önbellekleri ve kullanılamayan simülatörler; Docker'ın kullanılmayan verileri (durdurulmuş
+  kapsayıcılar, hiçbir kapsayıcının kullanmadığı imajlar, derleme önbelleği; birimler kalır). Projeler ev klasörünün
+  alışılmış klasörlerinde aranır (Projects, Developer, src, source/repos ...); *Yapılandırma > Seçenekler > İşlem > Disk
+  temizliği* başka klasörler ve gün sayısını belirler.
 - Bir kuralın klasörleri dışındaki hiçbir şey silinmez; ev klasörü, Belgeler, Resimler gibi klasörler ve bir sürücünün
   kökü de silinmez; bağlantılar izlenmez.
 

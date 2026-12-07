@@ -53,9 +53,14 @@ public sealed class DiskCleanupLookTests : IDisposable
             IsRunning = name => name == "Google Chrome",
             TrashContents = () => (5_000_000, 12),
             SystemRoot = Path.Combine(_fx.Root, "system"),
-            FindProgram = name => name == "tmutil" ? "/usr/bin/tmutil" : null,
-            Run = (_, _, _) => Task.FromResult((0, "Snapshot dates for all disks:\n2026-12-06-101010\n")),
+            FindProgram = name => name is "tmutil" or "docker" ? "/usr/bin/" + name : null,
+            Run = (program, _, _) => Task.FromResult(program.EndsWith("docker", StringComparison.Ordinal)
+                ? (0, """{"Reclaimable":"1.5GB (60%)","Type":"Images"}""" + "\n" + """{"Reclaimable":"80MB","Type":"Build Cache"}""")
+                : (0, "Snapshot dates for all disks:\n2026-12-06-101010\n")),
         };
+        Write("home/Projects/site/package.json", 10);
+        Write("home/Projects/site/node_modules/lib/index.js", 450_000);
+        Write("home/.npm/_cacache/content-v2/a", 60_000);
         Write("system/Library/Caches/com.apple.iconservices/store", 300_000);
         Write("system/private/var/log/system.log.0.gz", 12_000);
         Write("home/Library/Developer/Xcode/iOS DeviceSupport/16.0 (20A362)/Symbols/x", 900_000);

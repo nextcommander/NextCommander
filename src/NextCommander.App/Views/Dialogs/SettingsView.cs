@@ -42,7 +42,7 @@ public sealed partial class SettingsView : UserControl
         "Display", "Display/Icons", "Display/Font", "Display/Color", "Display/Data formats", "Display/Folder tabs", "Display/View modes",
         "Display/Language",
         "Operation", "Operation/Edit and view", "Operation/Copy and delete", "Operation/Quick search", "Operation/FTP", "Operation/Proxy", "Operation/Plugins", "Operation/Thumbnails",
-        "Operation/Associations", "Operation/File index", "Operation/PC link", "Operation/Rules", "Operation/Compare", "Operation/AI",
+        "Operation/Associations", "Operation/File index", "Operation/PC link", "Operation/Rules", "Operation/Compare", "Operation/AI", "Operation/Disk cleanup",
         "Packer", "Packer/Zip", "Packer/7-Zip",
         "Refresh", "Ignore list", "History", "Log file",
         "Misc.",
@@ -55,7 +55,7 @@ public sealed partial class SettingsView : UserControl
         ["Display/Data formats"] = "MiHash", ["Display/Folder tabs"] = "MiTabs", ["Display/View modes"] = "MiColumns", ["Display/Language"] = "MiGlobe",
         ["Operation"] = "MiGear", ["Operation/Edit and view"] = "MiPencil", ["Operation/Copy and delete"] = "MiCopy", ["Operation/Quick search"] = "MiSearch",
         ["Operation/FTP"] = "MiNetwork", ["Operation/Proxy"] = "MiPlug", ["Operation/Plugins"] = "MiChip", ["Operation/Thumbnails"] = "MiFullView",
-        ["Operation/Associations"] = "MiExchange", ["Operation/File index"] = "MiDrive", ["Operation/PC link"] = "MiMonitor", ["Operation/Rules"] = "MiHammer", ["Operation/Compare"] = "MiCompare", ["Operation/AI"] = "MiStar", ["Packer"] = "MiStacked", ["Packer/Zip"] = "MiCombine",
+        ["Operation/Associations"] = "MiExchange", ["Operation/File index"] = "MiDrive", ["Operation/PC link"] = "MiMonitor", ["Operation/Rules"] = "MiHammer", ["Operation/Compare"] = "MiCompare", ["Operation/AI"] = "MiStar", ["Operation/Disk cleanup"] = "MiTrash", ["Packer"] = "MiStacked", ["Packer/Zip"] = "MiCombine",
         ["Packer/7-Zip"] = "MiSplit", ["Refresh"] = "MiRefresh", ["Ignore list"] = "MiFilter", ["History"] = "MiHistory", ["Log file"] = "MiDoc",
         ["Misc."] = "MiHammer",
     };
@@ -1620,14 +1620,14 @@ public sealed partial class SettingsView : UserControl
 
     /// <summary>A list of texts edited one entry per line of the list.</summary>
     private static SettingItem TextListItem(string page, string group, string label, string? description, string fieldLabel, string? watermark,
-        Func<AppSettings, List<string>> get, Action<AppSettings, List<string>> set) =>
+        Func<AppSettings, List<string>> get, Action<AppSettings, List<string>> set, ListFieldKind kind = ListFieldKind.Text) =>
         new(page, group, label, description, (s, changed) => new ListEditor<TextEntry>(get(s).Select(v => new TextEntry { Value = v }), new ListEditorOptions<TextEntry>
         {
             Create = () => new TextEntry(),
             Clone = e => new TextEntry { Value = e.Value },
             Summary = e => e.Value.Length > 0 ? e.Value : "(empty)",
             Validate = e => string.IsNullOrWhiteSpace(e.Value) ? "empty text" : null,
-            Fields = [new(fieldLabel, ListFieldKind.Text, e => e.Value, (e, v) => e.Value = v ?? string.Empty) { PlaceholderText = watermark }],
+            Fields = [new(fieldLabel, kind, e => e.Value, (e, v) => e.Value = v ?? string.Empty) { PlaceholderText = watermark }],
         }, list =>
         {
             set(s, list.Select(e => e.Value).ToList());
@@ -2573,6 +2573,13 @@ public sealed partial class SettingsView : UserControl
             Text(refresh, "File lists", "No automatic refresh in these folders", "Path masks separated by ; (e.g. C:\\Temp*;*\\node_modules*).",
                 s => s.AutoRefreshExcluded, (s, v) => s.AutoRefreshExcluded = v, "none", indent: true),
             Bool(refresh, "File lists", "Refresh the panels when the main window gets the focus", "Useful when automatic refresh is off.", s => s.RefreshOnWindowActivate, (s, v) => s.RefreshOnWindowActivate = v),
+
+            // Disk cleanup
+            TextListItem("Operation/Disk cleanup", "Developer files", "Project folders",
+                "Where Tools > Disk cleanup looks for the build output of old projects. Empty: the usual folders of your home folder (Projects, Developer, src, source/repos ...).",
+                "Folder", null, s => s.DiskCleanup.ProjectFolders, (s, v) => s.DiskCleanup.ProjectFolders = v, ListFieldKind.Folder),
+            Number("Operation/Disk cleanup", "Developer files", "Projects not changed for (days)", "A project's build output is offered only when none of its files changed for this long.",
+                1, 3650, s => s.DiskCleanup.ProjectDays, (s, v) => s.DiskCleanup.ProjectDays = (int)v),
 
             // Ignore list
             Bool(ignore, "Ignore list", "Do not show the files and folders below", "Can also be toggled with nc_SwitchIgnoreList.", s => s.IgnoreListEnabled, (s, v) => s.IgnoreListEnabled = v),

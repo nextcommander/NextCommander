@@ -86,6 +86,9 @@ public abstract class CleanupRule(string id, CleanupCategory category, string na
 
     public CleanupRisk Risk { get; init; } = CleanupRisk.Safe;
 
+    /// <summary>The items are files and folders the view deletes itself (a job: to the trash, Ctrl+Z), not a program's.</summary>
+    public virtual bool FindsFiles => false;
+
     public abstract Task<CleanupFinding> MeasureAsync(CleanupEnvironment environment, CancellationToken cancellationToken);
 
     /// <summary>
@@ -143,6 +146,8 @@ public sealed class PathRule(string id, CleanupCategory category, string name, s
 
     /// <summary>Run before an item is deleted (with the rights of the helper: taking a folder over).</summary>
     public Func<CleanupEnvironment, CleanupItem, CancellationToken, Task>? BeforeDelete { get; init; }
+
+    public override bool FindsFiles => true;
 
     public override Task<CleanupFinding> MeasureAsync(CleanupEnvironment environment, CancellationToken cancellationToken) =>
         Task.Run(() => Measure(environment, cancellationToken), cancellationToken);
