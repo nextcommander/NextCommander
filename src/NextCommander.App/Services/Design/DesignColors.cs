@@ -41,6 +41,47 @@ public static class DesignColors
         app.Resources["NcMwCursorInactiveBrush"] = new SolidColorBrush(Alpha(dark ? (byte)0x14 : (byte)0x10));
         app.Resources["NcMwCursorInactiveLineBrush"] = new SolidColorBrush(Alpha(0x40));
         app.Resources["NcMwAccentSoftBrush"] = new SolidColorBrush(Alpha(dark ? (byte)0x21 : (byte)0x1A));
+        foreach (var key in s_highContrastKeys)
+        {
+            app.Resources.Remove(key);
+        }
+        if (ColorThemes.Current is { HighContrast: true } theme)
+        {
+            ApplyHighContrast(app, theme, panelAccent);
+        }
+    }
+
+    private static readonly string[] s_highContrastKeys =
+    [
+        "NcMwStrokeBrush", "NcMwStrongStrokeBrush", "NcMwCardBrush", "NcMwChipBrush", "NcMwHoverBrush", "NcMwPressBrush",
+        "NcLineBrush", "NcLineStrongBrush", "NcMutedBrush", "NcFaintBrush",
+    ];
+
+    /// <summary>
+    /// A high-contrast theme: the see-through lines, cards and cursor of the main window drawn in the theme's own solid
+    /// colors (lines in the text color, the cursor as the theme's cursor bar with a line of the panel accent).
+    /// </summary>
+    private static void ApplyHighContrast(Application app, Core.Config.ColorTheme theme, Color panelAccent)
+    {
+        Color Of(string key, Color fallback) => ColorThemes.Parse(theme.Colors.GetValueOrDefault(key)) ?? fallback;
+        var text = Of("Window.Text", theme.IsDark ? Colors.White : Colors.Black);
+        var background = Of("Window.Background", theme.IsDark ? Colors.Black : Colors.White);
+        var line = Of("Controls.Border", text);
+        app.Resources["NcMwStrokeBrush"] = new SolidColorBrush(line);
+        app.Resources["NcMwStrongStrokeBrush"] = new SolidColorBrush(text);
+        app.Resources["NcLineBrush"] = new SolidColorBrush(line);
+        app.Resources["NcLineStrongBrush"] = new SolidColorBrush(text);
+        app.Resources["NcMwCardBrush"] = new SolidColorBrush(Of("FileList.Background", background));
+        app.Resources["NcMwChipBrush"] = new SolidColorBrush(Of("Controls.Background", background));
+        app.Resources["NcMwHoverBrush"] = new SolidColorBrush(Of("Lists.HoverBackground", background));
+        app.Resources["NcMwPressBrush"] = new SolidColorBrush(Of("Lists.SelectedBackground", background));
+        app.Resources["NcMutedBrush"] = new SolidColorBrush(Of("Controls.SecondaryText", text));
+        app.Resources["NcFaintBrush"] = new SolidColorBrush(Of("Controls.SecondaryText", text));
+        app.Resources["NcMwCursorBrush"] = new SolidColorBrush(Of("FileList.CursorBackground", panelAccent));
+        app.Resources["NcMwCursorLineBrush"] = new SolidColorBrush(text);
+        app.Resources["NcMwCursorInactiveBrush"] = new SolidColorBrush(Of("FileList.InactiveCursorBackground", background));
+        app.Resources["NcMwCursorInactiveLineBrush"] = new SolidColorBrush(panelAccent);
+        app.Resources["NcFocusRing"] = new BoxShadows(new BoxShadow { Spread = 2, Color = text });
     }
 
     /// <summary>White on a dark accent, near black on a light one (relative luminance).</summary>

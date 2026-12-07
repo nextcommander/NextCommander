@@ -6,6 +6,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using NextCommander.App.Services;
 using NextCommander.Core.Config;
 using NextCommander.Core.Vfs;
@@ -181,6 +182,94 @@ public sealed class ThemeTests : IDisposable
         }
         finally
         {
+            ColorThemes.SystemIsDarkOverride = null;
+            vm.Settings.ColorThemeFile = string.Empty;
+            App.ApplyAppearance(vm.Settings);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task The_high_contrast_themes_are_readable_and_follow_the_system()
+    {
+        static double Luminance(Color c)
+        {
+            static double Channel(byte v) => v / 255.0 <= 0.03928 ? v / 255.0 / 12.92 : Math.Pow((v / 255.0 + 0.055) / 1.055, 2.4);
+            return 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
+        }
+        static double Ratio(Color a, Color b)
+        {
+            var (x, y) = (Luminance(a), Luminance(b));
+            return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+        }
+        // text on its background: 7:1 (WCAG AAA) for text, 4.5:1 for disabled and hidden things
+        (string Text, string Background, double Minimum)[] pairs =
+        [
+            ("Window.Text", "Window.Background", 7), ("Controls.SecondaryText", "Window.Background", 7),
+            ("Controls.DisabledText", "Controls.Background", 4.5), ("Menu.Text", "Menu.Background", 7),
+            ("Menu.HoverText", "Menu.HoverBackground", 7), ("Menu.GestureText", "Menu.Background", 7),
+            ("FileList.Text", "FileList.Background", 7), ("FileList.MarkedText", "FileList.Background", 7),
+            ("FileList.HiddenText", "FileList.Background", 4.5), ("FileList.CursorText", "FileList.CursorBackground", 7),
+            ("FileList.Text", "FileList.InactiveCursorBackground", 7), ("FileList.HeaderText", "FileList.HeaderBackground", 7),
+            ("Lister.Text", "Lister.Background", 7), ("Window.Text", "Lists.SelectedBackground", 7),
+            ("FileList.FolderIcon", "FileList.Background", 4.5), ("Panel.ActiveAccent", "FileList.Background", 4.5),
+        ];
+        foreach (var id in new[] { ColorTheme.HighContrastThemeId, ColorTheme.HighContrastDarkThemeId })
+        {
+            var theme = ColorThemes.Find(id);
+            Assert.NotNull(theme);
+            Assert.True(theme.HighContrast);
+            Assert.All(ColorThemes.Keys, k => Assert.True(theme.Colors.ContainsKey(k.Key), $"{id}: {k.Key} left out"));
+            foreach (var (text, background, minimum) in pairs)
+            {
+                var ratio = Ratio(ColorThemes.Parse(theme.Colors[text])!.Value, ColorThemes.Parse(theme.Colors[background])!.Value);
+                Assert.True(ratio >= minimum, $"{id}: {text} on {background} is {ratio:0.0}:1");
+            }
+        }
+
+        var (w, vm) = await _fx.OpenAsync();
+        try
+        {
+            // the system asks for more contrast: "follow the system" takes the high-contrast theme of its mode
+            ColorThemes.SystemHighContrastOverride = true;
+            ColorThemes.SystemIsDarkOverride = true;
+            await vm.ExecuteAsync("nc_SetColorScheme system");
+            await SettleAsync();
+            Assert.Equal(ColorTheme.HighContrastDarkThemeId, ColorThemes.Current?.Id);
+            Assert.Equal(ThemeVariant.Dark, w.ActualThemeVariant);
+            // the main window's see-through lines and cursor are solid now
+            Assert.Equal(Colors.White, ((ISolidColorBrush)Application.Current!.Resources["NcMwStrongStrokeBrush"]!).Color);
+            Assert.Equal(Color.Parse("#1AEBFF"), ((ISolidColorBrush)Application.Current.Resources["NcMwCursorBrush"]!).Color);
+            Assert.Contains("highcontrast", w.Classes); // the cursor's text in the cursor text color
+            var cursorCell = w.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsSelected && r.IsEffectivelyVisible)
+                .SelectMany(r => r.GetVisualDescendants().OfType<TextBlock>()).First(t => t.Classes.Contains("cell") && !string.IsNullOrEmpty(t.Text));
+            Assert.Equal(Colors.Black, ((ISolidColorBrush)cursorCell.Foreground!).Color);
+
+            ColorThemes.SystemIsDarkOverride = false;
+            App.ApplyAppearance(vm.Settings);
+            await SettleAsync();
+            Assert.Equal(ColorTheme.HighContrastThemeId, ColorThemes.Current?.Id);
+
+            // no more contrast asked: the usual colors again, the solid ones taken back
+            ColorThemes.SystemHighContrastOverride = false;
+            App.ApplyAppearance(vm.Settings);
+            await SettleAsync();
+            Assert.Null(ColorThemes.Current);
+            Assert.False(Application.Current.Resources.ContainsKey("NcMwStrongStrokeBrush"));
+            Assert.DoesNotContain("highcontrast", w.Classes);
+            if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } dir)
+            {
+                Directory.CreateDirectory(dir);
+                foreach (var id in new[] { ColorTheme.HighContrastThemeId, ColorTheme.HighContrastDarkThemeId })
+                {
+                    await vm.ExecuteAsync("nc_SetColorScheme " + id);
+                    await SettleAsync();
+                    w.CaptureRenderedFrame()!.SavePng(Path.Combine(dir, $"theme-{id}.png"));
+                }
+            }
+        }
+        finally
+        {
+            ColorThemes.SystemHighContrastOverride = null;
             ColorThemes.SystemIsDarkOverride = null;
             vm.Settings.ColorThemeFile = string.Empty;
             App.ApplyAppearance(vm.Settings);

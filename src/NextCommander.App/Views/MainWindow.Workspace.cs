@@ -21,6 +21,7 @@ public enum WorkspacePage
     Sync,
     Duplicates,
     DiskUsage,
+    Tool,
     Connections,
     Terminal,
     RemoteDesktop,
@@ -69,6 +70,10 @@ public partial class MainWindow
             if (DiskUsagePage is not null)
             {
                 pages.Add(WorkspacePage.DiskUsage);
+            }
+            if (ToolPage is not null)
+            {
+                pages.Add(WorkspacePage.Tool);
             }
             if (ConnectionManager is not null)
             {
@@ -120,6 +125,9 @@ public partial class MainWindow
                 break;
             case WorkspacePage.DiskUsage:
                 DiskUsagePage?.Focus();
+                break;
+            case WorkspacePage.Tool:
+                (ToolPage as Control)?.Focus();
                 break;
             case WorkspacePage.Connections:
                 ConnectionManager?.FocusTree();
@@ -218,6 +226,7 @@ public partial class MainWindow
         SyncHost.IsVisible = _page == WorkspacePage.Sync;
         DuplicatesHost.IsVisible = _page == WorkspacePage.Duplicates;
         DiskUsagePageHost.IsVisible = _page == WorkspacePage.DiskUsage;
+        ToolPageHost.IsVisible = _page == WorkspacePage.Tool;
         ConnectionsHost.IsVisible = _page == WorkspacePage.Connections;
         RemoteDesktopHost.IsVisible = _page == WorkspacePage.RemoteDesktop;
         foreach (var desktop in _desktops)
@@ -270,6 +279,7 @@ public partial class MainWindow
         static bool In(MenuItem item, string command) =>
             item.CommandParameter is string c ? c.Equals(command, StringComparison.OrdinalIgnoreCase)
                 : item.Items.OfType<MenuItem>().Any(child => In(child, command));
+        EnsureMenus();
         return MainMenu.Items.OfType<MenuItem>().Where(IsAnyPageMenu).Any(top => In(top, command));
     }
 
@@ -285,7 +295,7 @@ public partial class MainWindow
             item.IsEnabled = true;
         }
         _pageDisabledItems.Clear();
-        if (!files)
+        if (!files && _menus is not null) // else when they are made
         {
             foreach (var top in MainMenu.Items.OfType<MenuItem>().Where(t => !IsAnyPageMenu(t)))
             {
@@ -314,6 +324,7 @@ public partial class MainWindow
                 Walk(child, category);
             }
         }
+        EnsureMenus();
         foreach (var top in MainMenu.Items.OfType<MenuItem>())
         {
             var name = (top.Header as string ?? string.Empty).Replace("_", string.Empty, StringComparison.Ordinal);
@@ -391,6 +402,7 @@ public partial class MainWindow
             WorkspacePage.Sync => (MenuIcons.Create("nc_SyncDirs") ?? new Panel(), "Synchronize", Tools.SyncDirsView.Title, false),
             WorkspacePage.Duplicates => (MenuIcons.Create("nc_FindDuplicates") ?? new Panel(), "Duplicates", Tools.DuplicatesView.Title, false),
             WorkspacePage.DiskUsage => (MenuIcons.Create("nc_DiskUsage") ?? new Panel(), "Folder sizes", DiskUsagePage?.FolderText ?? string.Empty, false),
+            WorkspacePage.Tool => (MenuIcons.Create(ToolPage?.ToolCommand ?? string.Empty) ?? new Panel(), ToolPage?.ToolName ?? string.Empty, ToolPage?.PageText ?? string.Empty, false),
             WorkspacePage.Connections => (MenuIcons.Create("nc_RemoteConnection") ?? new Panel(), "Connections", "Connection manager", false),
             _ => (LocationIcon(panel?.CurrentPath), panel?.Title ?? "?", panel?.CurrentPath?.ToDisplayString() ?? string.Empty, true),
         };
@@ -415,7 +427,7 @@ public partial class MainWindow
             ToolTip.SetTip(close, page switch
             {
                 WorkspacePage.Options => "Close the options (Esc)",
-                WorkspacePage.Sync or WorkspacePage.Duplicates or WorkspacePage.DiskUsage or WorkspacePage.Connections => "Close (Esc)",
+                WorkspacePage.Sync or WorkspacePage.Duplicates or WorkspacePage.DiskUsage or WorkspacePage.Tool or WorkspacePage.Connections => "Close (Esc)",
                 WorkspacePage.RemoteDesktop => "Disconnect and close",
                 WorkspacePage.Terminal => "Close the terminal (ends every shell)",
                 _ => "Close",
@@ -482,6 +494,9 @@ public partial class MainWindow
                 break;
             case WorkspacePage.DiskUsage:
                 CloseDiskUsagePage();
+                break;
+            case WorkspacePage.Tool:
+                CloseToolPage();
                 break;
             case WorkspacePage.Connections:
                 ConnectionManager?.Close();

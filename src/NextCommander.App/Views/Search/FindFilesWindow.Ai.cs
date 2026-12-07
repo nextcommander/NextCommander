@@ -1,8 +1,10 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using NextCommander.App.Services.Design;
 using NextCommander.Core.Ai;
 using NextCommander.Core.Search;
+using NextCommander.Core.Vfs;
 
 namespace NextCommander.App.Views.Search;
 
@@ -47,9 +49,11 @@ public sealed partial class FindFilesWindow
             }
         };
         _aiStatus = new TextBlock { FontSize = 12, Opacity = 0.75, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Classes = { "noloc" } };
+        var meaning = MeaningButton();
         var line = new DockPanel();
+        DockPanel.SetDock(meaning, Dock.Right);
         DockPanel.SetDock(_aiFill, Dock.Right);
-        line.Children.AddRange([_aiFill, _aiSearch]);
+        line.Children.AddRange([meaning, _aiFill, _aiSearch]);
         return Nc.Card("Describe the search (AI)", new StackPanel { Spacing = 6, Children = { line, _aiStatus } });
     }
 
@@ -94,6 +98,175 @@ public sealed partial class FindFilesWindow
         {
             _aiFill.IsEnabled = true;
         }
+    }
+
+    /// <summary>How many files a search by meaning reads at most, and how many it shows.</summary>
+    private const int MeaningFileLimit = 1000, MeaningResults = 30;
+
+    private Button? _aiMeaning;
+
+    /// <summary>The "By meaning" button (tests).</summary>
+    public Button? AiMeaningButton => _aiMeaning;
+
+    private Button MeaningButton()
+    {
+        _aiMeaning = Nc.Button("By meaning");
+        _aiMeaning.Margin = new Thickness(8, 0, 0, 0);
+        ToolTip.SetTip(_aiMeaning, Core.Localization.Localizer.T("Finds the files whose text is closest in meaning to the words typed, among the files the form finds"));
+        _aiMeaning.Click += async (_, _) => await SearchByMeaningAsync();
+        return _aiMeaning;
+    }
+
+    /// <summary>
+    /// The search by meaning (user's request, 5 December 2026): the form's criteria choose the files (text files and
+    /// documents, at most <see cref="MeaningFileLimit"/>), their text is turned into vectors by the embedding service
+    /// (kept in the index, so only new or changed files are read again), and the closest come first.
+    /// </summary>
+    public async Task SearchByMeaningAsync()
+    {
+        if (_request.Context.Ai is not { } ai || _aiSearch is null || string.IsNullOrWhiteSpace(_aiSearch.Text) || _aiMeaning is null)
+        {
+            return;
+        }
+        var question = _aiSearch.Text.Trim();
+        Stop();
+        SearchOptions options;
+        try
+        {
+            options = ReadOptions();
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException)
+        {
+            _status.Text = ex.Message;
+            return;
+        }
+        var cts = new CancellationTokenSource();
+        _cts = cts;
+        _aiMeaning.IsEnabled = false;
+        _start.IsEnabled = false;
+        _stop.IsEnabled = true;
+        _start.IsVisible = false;
+        _stop.IsVisible = true;
+        _progress.IsVisible = true;
+        Results.Clear();
+        var registry = _request.Context.Registry;
+        try
+        {
+            if (IndexedFilter(options) is { } include
+                && await ai.SearchIndexedAsync(question, include, MeaningResults, cts.Token) is { } indexed)
+            {
+                foreach (var hit in indexed)
+                {
+                    Results.Add(new SearchResultItem(hit.Entry, string.Format(CultureInfo.CurrentCulture, "{0:P0} · {1}: {2}", hit.Score, hit.Line, hit.Preview)));
+                }
+                _status.Text = string.Format(CultureInfo.CurrentCulture, "By meaning from the background index: {0:N0} files shown, the closest first", Results.Count)
+                    + (ai.SemanticStatus.Length > 0 ? " — " + ai.SemanticStatus : string.Empty);
+                if (Results.Count > 0)
+                {
+                    _results.SelectedIndex = 0;
+                }
+                return;
+            }
+            _status.Text = "Collecting the files...";
+            var files = new List<VfsEntry>();
+            var searcher = new FileSearcher(registry, options);
+            using (var enough = CancellationTokenSource.CreateLinkedTokenSource(cts.Token))
+            {
+                try
+                {
+                    await Task.Run(() => searcher.RunAsync(entry =>
+                    {
+                        if (entry.IsDirectory || !SemanticIndex.CanRead(entry.Name))
+                        {
+                            return;
+                        }
+                        lock (files)
+                        {
+                            if (files.Count < MeaningFileLimit)
+                            {
+                                files.Add(entry);
+                            }
+                            else
+                            {
+                                enough.Cancel();
+                            }
+                        }
+                    }, enough.Token), enough.Token);
+                }
+                catch (OperationCanceledException) when (!cts.IsCancellationRequested)
+                {
+                    // the limit was reached
+                }
+            }
+            if (files.Count == 0)
+            {
+                _status.Text = "No text files or documents match the criteria.";
+                return;
+            }
+            var progress = new Progress<(int Done, int Total)>(p =>
+                _status.Text = string.Format(CultureInfo.CurrentCulture, "Reading by meaning... {0:N0} of {1:N0} files", p.Done, p.Total));
+            var hits = await ai.SearchByMeaningAsync(files, question,
+                (entry, token) => SemanticIndex.ReadTextAsync(registry.Resolve(entry.Path), entry, token), progress, cts.Token);
+            if (hits is null)
+            {
+                _status.Text = "Not searched.";
+                return;
+            }
+            foreach (var hit in hits.Take(MeaningResults))
+            {
+                Results.Add(new SearchResultItem(hit.Entry, string.Format(CultureInfo.CurrentCulture, "{0:P0} · {1}: {2}", hit.Score, hit.Line, hit.Preview)));
+            }
+            _status.Text = string.Format(CultureInfo.CurrentCulture, "By meaning: {0:N0} of {1:N0} files shown, the closest first", Results.Count, files.Count);
+            if (Results.Count > 0)
+            {
+                _results.SelectedIndex = 0;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _status.Text = "Stopped";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _status.Text = ex.Message;
+        }
+        finally
+        {
+            if (ReferenceEquals(_cts, cts))
+            {
+                _cts = null;
+            }
+            cts.Dispose();
+            _aiMeaning.IsEnabled = true;
+            _start.IsEnabled = true;
+            _stop.IsEnabled = false;
+            _start.IsVisible = true;
+            _stop.IsVisible = false;
+            _progress.IsVisible = false;
+            ShowCount();
+        }
+    }
+
+    /// <summary>
+    /// The files of the background index the form asks for (every criterion but the contents): null when the index is
+    /// off, a folder searched is outside its folders, or the form searches contents or duplicates (the files are then read
+    /// as without the index).
+    /// </summary>
+    private Func<VfsEntry, bool>? IndexedFilter(SearchOptions options)
+    {
+        var settings = _request.Context.Settings;
+        if (!settings.AiSemanticBackground || options.ContainingText is not null || options.Duplicates != DuplicateMode.None)
+        {
+            return null;
+        }
+        var roots = SemanticIndexer.Roots(settings.AiSemanticFolders);
+        var folders = options.SearchIn.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (folders.Count == 0 || !folders.All(f => Path.IsPathFullyQualified(f) && SemanticIndexer.IsUnder(Path.TrimEndingDirectorySeparator(Path.GetFullPath(f)), roots)))
+        {
+            return null;
+        }
+        var searcher = new FileSearcher(_request.Context.Registry, options);
+        return searcher.MatchesWithoutReading;
     }
 
     /// <summary>Criteria of the folded part (sizes, dates, attributes, duplicates): shown open so the user sees them.</summary>

@@ -500,8 +500,9 @@ public sealed class AppSettings
     /// the settings. 6: the saved connections menu next to the connection manager. 7: the connection manager's button
     /// has the saved connections itself; the plugins' button in place of the connections menu. 8: icons on the folder
     /// tabs (a plain folder's too) are on. 9: no system terminal button. 10: "show hidden files on FTP" belongs to each
-    /// FTP connection. 11: the update check of the project's GitHub releases, once a day at start.</summary>
-    public const int CurrentSettingsVersion = 12;
+    /// FTP connection. 11: the update check of the project's GitHub releases, once a day at start. 12: the assistant's
+    /// button. 13: the welcome tour only at a first start (not for those who used an older version).</summary>
+    public const int CurrentSettingsVersion = 13;
 
     /// <summary>Default changes for files written by older versions.</summary>
     public void Upgrade()
@@ -548,6 +549,10 @@ public sealed class AppSettings
         if (SettingsVersion < 12)
         {
             AddAssistantButton(); // the assistant's button (user's request, 29 November 2026)
+        }
+        if (SettingsVersion < 13)
+        {
+            WelcomeTourShown = true; // the tour is for a first start (user's request, 6 December 2026); Help > Welcome tour shows it
         }
         FtpShowHidden = null;
         SettingsVersion = CurrentSettingsVersion;
@@ -1149,6 +1154,12 @@ public sealed class AppSettings
     /// <summary>The AI features are offered (a rename rule in words, explaining a connection error).</summary>
     public bool AiEnabled { get; set; }
 
+    /// <summary>
+    /// Before every AI request the text (or the recording's length) that leaves the computer is shown, to send or to
+    /// cancel (default); off: sent at once (user's request, 5 December 2026).
+    /// </summary>
+    public bool AiShowsWhatIsSent { get; set; } = true;
+
     /// <summary>The service that answers: Claude, Ollama, or an OpenAI-compatible service (OpenAI, Gemini, DeepSeek ...).</summary>
     public NextCommander.Core.Ai.AiProvider AiProvider { get; set; } = NextCommander.Core.Ai.AiProvider.Claude;
 
@@ -1166,6 +1177,27 @@ public sealed class AppSettings
 
     /// <summary>The address of the "Other (OpenAI-compatible)" service, its API's base (…/v1).</summary>
     public string AiCustomUrl { get; set; } = string.Empty;
+
+    /// <summary>The addresses of the local OpenAI-compatible servers (LM Studio, MLX) by service id; none: the table's.</summary>
+    public Dictionary<string, string> AiServiceUrls { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Sets the address of a service whose address is a setting (empty: its default).</summary>
+    public void SetAiUrl(NextCommander.Core.Ai.AiProvider provider, string url)
+    {
+        url = url.Trim();
+        switch (provider)
+        {
+            case NextCommander.Core.Ai.AiProvider.Ollama:
+                AiOllamaUrl = url.Length > 0 ? url : NextCommander.Core.Ai.AiModels.DefaultOllamaUrl;
+                break;
+            case NextCommander.Core.Ai.AiProvider.Custom:
+                AiCustomUrl = url;
+                break;
+            default:
+                AiServiceUrls[NextCommander.Core.Ai.AiProviders.Of(provider).Id] = url;
+                break;
+        }
+    }
 
     /// <summary>The model chosen for <paramref name="provider"/>.</summary>
     public string AiModelFor(NextCommander.Core.Ai.AiProvider provider) => provider switch
@@ -1192,6 +1224,36 @@ public sealed class AppSettings
         }
     }
 
+    /// <summary>The search by meaning's embedding service (user's request, 5 December 2026); a local one by default.</summary>
+    public NextCommander.Core.Ai.AiEmbeddingService AiEmbeddingService { get; set; } = NextCommander.Core.Ai.AiEmbeddingService.Ollama;
+
+    /// <summary>Its address (empty: the service's default).</summary>
+    public string AiEmbeddingUrl { get; set; } = string.Empty;
+
+    /// <summary>Its model (empty: the service's default).</summary>
+    public string AiEmbeddingModel { get; set; } = string.Empty;
+
+    /// <summary>The search by meaning keeps an index of <see cref="AiSemanticFolders"/> in the background (a service on this computer only).</summary>
+    public bool AiSemanticBackground { get; set; }
+
+    /// <summary>Its folders ("; " separated; empty: Documents, Desktop and Downloads).</summary>
+    public string AiSemanticFolders { get; set; } = string.Empty;
+
+    /// <summary>What writes down the assistant's recordings (user's request, 5 December 2026): the service, or a local Whisper.</summary>
+    public NextCommander.Core.Ai.AiSpeechEngine AiSpeechEngine { get; set; } = NextCommander.Core.Ai.AiSpeechEngine.Service;
+
+    /// <summary>whisper-cli / mlx_whisper: the program (empty: found on the PATH and the usual install folders).</summary>
+    public string AiWhisperProgram { get; set; } = string.Empty;
+
+    /// <summary>whisper-cli: the ggml model file; mlx_whisper: the model's name on the Hugging Face hub (empty: its default).</summary>
+    public string AiWhisperModel { get; set; } = string.Empty;
+
+    /// <summary>The local speech server's address, its API's base (…/v1).</summary>
+    public string AiWhisperUrl { get; set; } = "http://localhost:8000/v1";
+
+    /// <summary>The local speech server's model (empty: whisper-1).</summary>
+    public string AiWhisperServerModel { get; set; } = string.Empty;
+
     /// <summary>The speech-to-text model of <paramref name="provider"/> (empty: the service table's default).</summary>
     public string AiSpeechModelFor(NextCommander.Core.Ai.AiProvider provider) =>
         AiServiceModels.GetValueOrDefault(NextCommander.Core.Ai.AiProviders.Of(provider).Id + ":speech") ?? string.Empty;
@@ -1204,7 +1266,8 @@ public sealed class AppSettings
     {
         NextCommander.Core.Ai.AiProvider.Ollama => AiOllamaUrl,
         NextCommander.Core.Ai.AiProvider.Custom => AiCustomUrl,
-        _ => NextCommander.Core.Ai.AiProviders.Of(provider).BaseUrl,
+        _ => AiServiceUrls.GetValueOrDefault(NextCommander.Core.Ai.AiProviders.Of(provider).Id) is { Length: > 0 } url
+            ? url : NextCommander.Core.Ai.AiProviders.Of(provider).BaseUrl,
     };
 
     /// <summary>The assistant is offered (its panel, menu item and toolbar button) while the AI features are on.</summary>
@@ -1380,6 +1443,9 @@ public sealed class AppSettings
     /// <summary>Check <see cref="UpdateCheckUrl"/> once a day at startup.</summary>
     public bool CheckUpdatesOnStart { get; set; } = true;
 
+    /// <summary>The welcome tour was shown (at the first start; Help > Welcome tour shows it again). Files of older versions: shown.</summary>
+    public bool WelcomeTourShown { get; set; }
+
     /// <summary>Last automatic update check (UTC).</summary>
     public DateTime? LastUpdateCheck { get; set; }
 
@@ -1489,6 +1555,15 @@ public sealed class AppSettings
     private Dictionary<string, Rename.MultiRenameOptions> _renamePresets = new(StringComparer.OrdinalIgnoreCase);
 
     public Compare.SyncOptions SyncOptions { get; set; } = new();
+
+    /// <summary>The picture tool's last settings (Tools > Picture tool).</summary>
+    public Imaging.PictureOptions PictureTool { get; set; } = new();
+
+    /// <summary>The disk cleanup's switches (Tools > Disk cleanup).</summary>
+    public Cleanup.CleanupOptions DiskCleanup { get; set; } = new();
+
+    /// <summary>The settings kept in sync between computers through a folder (Configuration > Sync settings ...).</summary>
+    public SettingsSyncOptions SettingsSync { get; set; } = new();
 
     /// <summary>Folder compares kept under a name (two folders and their options).</summary>
     public List<Compare.SyncPreset> SyncPresets { get; set; } = [];

@@ -129,4 +129,9 @@ Root: HKA; Subkey: "Software\Classes\Drive\shell\NextCommanderTerminal\command";
 [Run]
 Filename: "{app}\NextCommander.exe"; Description: "{cm:LaunchProgram,NextCommander}"; Flags: nowait postinstall skipifsilent
 
+[UninstallRun]
+; The disk cleanup's hourly task (Configuration > Options > Operation > Disk cleanup > Also while the program is
+; closed) would go on starting a program that is no longer there. "Not found" when it was never made: no harm.
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /F /TN ""NextCommander disk cleanup"""; Flags: runhidden; RunOnceId: "DeleteCleanupTask"
+
 ; The settings (%APPDATA%\NextCommander) stay when the program is removed, so a new installation finds them.

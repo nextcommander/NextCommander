@@ -187,6 +187,10 @@ public static class ConnectionChecks
         {
             Add(ConnectionField.User, "Azure needs the name of the storage account.");
         }
+        if (connection.Protocol == RemoteProtocol.Swift && string.IsNullOrWhiteSpace(connection.User))
+        {
+            Add(ConnectionField.User, "Enter the user name of the OpenStack account.");
+        }
         var ssh = connection.Protocol is RemoteProtocol.Sftp or RemoteProtocol.Scp or RemoteProtocol.Ssh;
         if (ssh && string.IsNullOrWhiteSpace(connection.User))
         {

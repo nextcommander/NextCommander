@@ -194,6 +194,7 @@ public sealed class Phase1Tests : IDisposable
     {
         var (w, vm) = await _fx.OpenAsync();
         await SettleAsync();
+        w.LeftPanel.MacClicksOverride = false; // the classic clicks (on macOS Ctrl+click opens the menu, Cmd+click marks)
         var grid = w.GetVisualDescendants().OfType<DataGrid>().First();
         Point RowPoint(string name)
         {

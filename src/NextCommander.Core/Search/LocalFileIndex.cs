@@ -135,6 +135,12 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
     /// <summary>Status or counts changed (any thread).</summary>
     public event EventHandler? Changed;
 
+    /// <summary>
+    /// False: no file system watchers and no periodic refresh, only the changes reported through <see cref="Touched"/> /
+    /// <see cref="ContentChanged"/> (tests whose own file writes must not be reported behind their back).
+    /// </summary>
+    internal bool UsesWatchers { get; init; } = true;
+
     /// <summary>How often the roots are refreshed when a watcher cannot be used.</summary>
     public TimeSpan PeriodicRefresh { get; set; } = TimeSpan.FromMinutes(10);
 
@@ -587,7 +593,7 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
     {
         StopWatching();
         var failed = false;
-        foreach (var root in Roots.Where(Directory.Exists))
+        foreach (var root in Roots.Where(r => UsesWatchers && Directory.Exists(r)))
         {
             try
             {
@@ -615,7 +621,7 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
             }
         }
         _periodicTimer?.Dispose();
-        _periodicTimer = failed || _watchers.Count == 0 ? new Timer(_ => Guarded(RefreshAllQuietly), null, PeriodicRefresh, PeriodicRefresh) : null;
+        _periodicTimer = UsesWatchers && (failed || _watchers.Count == 0) ? new Timer(_ => Guarded(RefreshAllQuietly), null, PeriodicRefresh, PeriodicRefresh) : null;
         _flushTimer ??= new Timer(_ => Guarded(() => Flush(_closing.Token)), null, Timeout.Infinite, Timeout.Infinite);
         _saveTimer ??= new Timer(_ => Guarded(SaveIfDirty), null, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
         // a long-running window does the full checks too; asked every hour (or as often as the interval, if shorter)
@@ -1289,6 +1295,69 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
             cancellationToken.ThrowIfCancellationRequested();
             yield return path;
         }
+    }
+
+    /// <summary>
+    /// The files under <paramref name="root"/> at least <paramref name="minSize"/> big and last changed before
+    /// <paramref name="beforeUtc"/>, the folders <paramref name="skipFolder"/> takes (name, depth below the root: 1 =
+    /// right inside) not looked into; null: the root is not in the index or a folder under it was never read.
+    /// </summary>
+    public IReadOnlyList<string>? LargeFiles(string root, long minSize, DateTime beforeUtc, Func<string, int, bool> skipFolder, CancellationToken cancellationToken = default)
+    {
+        if (!IsReady || !Covers(root))
+        {
+            return null;
+        }
+        var before = beforeUtc.Ticks;
+        var result = new List<string>();
+        var buffer = new char[NodeStore.MaxNameBytes];
+        _lock.EnterReadLock();
+        try
+        {
+            var top = FindDirectoryLocked(root);
+            if (top < 0 || !_nodes.IsListed(top))
+            {
+                return null;
+            }
+            var stack = new Stack<(int Node, int Depth)>();
+            stack.Push((top, 0));
+            var seen = 0;
+            while (stack.Count > 0)
+            {
+                var (folder, depth) = stack.Pop();
+                if ((++seen & 0x3FF) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+                if (!_nodes.IsListed(folder))
+                {
+                    return null; // not read yet: the disk is asked instead
+                }
+                for (var child = _nodes.FirstChild(folder); child >= 0; child = _nodes.NextSibling(child))
+                {
+                    if (_nodes.IsRemoved(child))
+                    {
+                        continue;
+                    }
+                    if (_nodes.IsDirectory(child))
+                    {
+                        if (!skipFolder(new string(buffer.AsSpan(0, _nodes.Name(child, buffer))), depth + 1))
+                        {
+                            stack.Push((child, depth + 1));
+                        }
+                    }
+                    else if (_nodes.Size(child) >= minSize && _nodes.Modified(child) is >= 0 and var modified && modified < before)
+                    {
+                        result.Add(PathOfLocked(child));
+                    }
+                }
+            }
+        }
+        finally
+        {
+            _lock.ExitReadLock();
+        }
+        return result;
     }
 
     /// <summary>Total size of the files under a folder from the index (null: not indexed or not ready).</summary>

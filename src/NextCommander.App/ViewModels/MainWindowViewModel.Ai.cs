@@ -12,6 +12,43 @@ public sealed partial class MainWindowViewModel
     /// <summary>The AI features are offered (the menu items that need them are shown).</summary>
     public bool AiOffered => Ai.Enabled;
 
+    /// <summary>The settings window's search in plain words: the settings the AI points at (null: not sent, or no answer).</summary>
+    /// <summary>A color theme from a description, for the theme editor (null: not sent or not understood; the error is shown).</summary>
+    private async Task<ThemeSuggestion?> ThemeFromDescriptionAsync(string description, IReadOnlyList<(string Key, string Description)> keys)
+    {
+        var answer = await Ai.AskAsync(AiTasks.DescribeTheme(description, keys, AiTasks.LanguageName(Core.Localization.Localizer.CurrentLanguage)));
+        if (answer is null)
+        {
+            return null;
+        }
+        try
+        {
+            return AiTasks.ReadTheme(answer.Text, [.. keys.Select(k => k.Key)]);
+        }
+        catch (AiException ex)
+        {
+            await _dialogs.ShowMessageAsync("AI", ex.Message);
+            return null;
+        }
+    }
+
+    private async Task<SettingMatches?> FindSettingsWithAiAsync(string request, IReadOnlyList<SettingEntry> settings)
+    {
+        if (await Ai.AskAsync(AiTasks.FindSettings(request, settings, AiTasks.LanguageName(Core.Localization.Localizer.CurrentLanguage))) is not { } answer)
+        {
+            return null;
+        }
+        try
+        {
+            return AiTasks.ReadSettingMatches(answer.Text, settings.Count);
+        }
+        catch (AiException ex)
+        {
+            await _dialogs.ShowMessageAsync("AI", ex.Message);
+            return null;
+        }
+    }
+
     /// <summary>The shell that runs a command line (cmd.exe on Windows, sh elsewhere).</summary>
     private static string CommandLineShell => OperatingSystem.IsWindows() ? "cmd.exe" : "sh";
 

@@ -38,7 +38,7 @@ public sealed class SavedSearchFolderTests : IDisposable
         Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("Missing", StringComparison.Ordinal));
 
         w.FillSavedSearchesMenu();
-        var menu = w.FindControl<MenuItem>("SavedSearchesMenu")!;
+        var menu = w.Menus.SavedSearchesMenu;
         var item = menu.Items.OfType<MenuItem>().Single(m => m.Header as string == "Texts");
         Assert.Contains("noloc", item.Classes);
     }

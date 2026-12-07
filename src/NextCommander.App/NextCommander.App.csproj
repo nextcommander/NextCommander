@@ -42,6 +42,9 @@
     <AvaloniaResource Include="Assets\NextCommander.png" />
     <AvaloniaResource Include="Assets\NextCommander.ico" />
     <EmbeddedResource Include="Localization\*.json" LogicalName="NextCommander.App.Localization.%(Filename).json" />
+    <!-- The user guides, for the assistant's how-to answers (Services/Guides.cs); Turkish has the same headings in order -->
+    <EmbeddedResource Include="..\..\docs\guide\*.md" LogicalName="NextCommander.App.Guides.en.%(Filename).md" Visible="false" />
+    <EmbeddedResource Include="..\..\web\content\guides\tr\*.md" LogicalName="NextCommander.App.Guides.tr.%(Filename).md" Visible="false" />
     <!-- Language and color theme files next to the program: users can add or edit them (see README) -->
     <None Include="Localization\*.json" Link="Languages\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Themes\*.json" CopyToOutputDirectory="PreserveNewest" />

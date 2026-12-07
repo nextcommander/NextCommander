@@ -63,6 +63,8 @@ Developed with Claude Code in November 2026. This file keeps the information fro
 - **Single window:** Named mutex + named pipe. The listener starts early and buffers incoming requests until the window is ready. Checking the pipe with `File.Exists` was not reliable.
 - **Secrets (`SecretStore`):** AES-256-GCM. The key is derived with PBKDF2 (600k) when there is a master password; otherwise DPAPI on Windows, and a file with 0600 permissions on Unix.
 - **Office themes:** The Fluent palette is replaced at runtime with a new object; the Fm* brushes are written to the root of the application resources.
+- **Start folder that is gone (5 December 2026):** A panel whose saved folder is gone no longer shows an error at the start: `Core/Vfs/StartFolder` gives the nearest existing folder above it, the system drive (`C:\` / `/`) when the drive is gone, and the archive's folder when an archive is gone; server paths are left to their own errors. Looked up off the UI thread (an offline network drive is slow to answer).
+- **Selection pools (5 December 2026):** A pool keeps only paths (`pools.json`), never copies, so every command acts on the real files wherever they are. In a pool Del / F8 takes items out (undoable) and only *Delete the files...* / Shift+Del deletes them: a pool's Del deleting real files from many folders would be too easy to do by mistake. F5 / F6 / a drop onto a pool add to it instead of copying. Marks in a pool are keyed by full path (two folders' a.txt), and `PackJob` gives a repeated top-level name " (2)" instead of overwriting.
 
 ## Important bugs fixed (so as not to fall into them again)
 - Race when showing a folder in the tree: overlapping reveals overwrote a bool flag. Solved with a counter + generation check.

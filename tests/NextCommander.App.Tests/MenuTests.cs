@@ -30,14 +30,20 @@ public sealed class MenuTests : IDisposable
     {
         var (w, _) = await _fx.OpenAsync();
         // related commands in submenus (the menu fits on a smaller screen)
+        // Suggest comments (AI) beside Edit comment, shown while the AI features are on (5 December 2026)
         Assert.Equal(["Change attributes...", "Archive", "Compare by content...", "Associations", "Properties...", "Calculate occupied space...",
-            "Edit comment...", "Print", "Split / combine", "Encode / decode", "Checksum", "Permissions...", "Copy share link...", "Exit"], Headers(w, "_Files"));
+            "Edit comment...", "Suggest comments (AI)...", "Print", "Split / combine", "Encode / decode", "Checksum", "Permissions...", "Copy share link...", "Exit"], Headers(w, "_Files"));
         Assert.Equal("View", Headers(w, "_Edit")[0]); // the F key commands in their own menu after Files
-        Assert.Equal(["Pack...", "Unpack files...", "Test archives", "Mount disc image", "Unmount disc image"], Headers(w, "Archive"));
+        // macOS: Install... and Eject after them (disk images, apps, external disks; 5 December 2026)
+        Assert.Equal(OperatingSystem.IsMacOS()
+            ? ["Pack...", "Unpack files...", "Test archives", "Mount disc image", "Unmount disc image", "Install...", "Eject"]
+            : ["Pack...", "Unpack files...", "Test archives", "Mount disc image", "Unmount disc image"],
+            w.GetLogicalDescendants().OfType<MenuItem>().First(m => m.Header as string == "Archive").Items.OfType<MenuItem>().Where(m => m.IsVisible).Select(m => (string)m.Header!));
         Assert.Equal(["Create checksums (MD5/SHA)...", "Verify checksums"], Headers(w, "Checksum"));
         var mark = Headers(w, "_Mark");
         Assert.Equal(["Select group...", "Unselect group...", "Select all", "Unselect all", "Invert selection", "Select all with the same extension"], mark.Take(6));
-        Assert.Equal(["Compare folders", "Mark newer, hide identical", "Tags"], mark.TakeLast(3));
+        // Add to pool between separators above Tags (user's request, 6 December 2026)
+        Assert.Equal(["Compare folders", "Mark newer, hide identical", "Add to pool...", "Tags"], mark.TakeLast(4));
         Assert.DoesNotContain(w.GetLogicalDescendants().OfType<MenuItem>(), m => m.Header as string == "_Araçlar");
     }
 
@@ -147,10 +153,13 @@ public sealed class MenuTests : IDisposable
         var (w, vm) = await _fx.OpenAsync();
         Assert.Equal(["Command palette...", "Folder tree...", "Find files...", "Find files in separate process...", "Saved searches", "Volume label...", "System information...",
             "Hotlist", "Back", "Open command prompt window", "Internal terminal", "Suggest a command (AI)..." /* hidden while the AI is off */, "Assistant (AI)", "Branch View (with subfolders)", "Open Desktop folder",
-            "Background transfer manager...", "Source <-> Target", "Target = Source", "Calculate folder sizes", "Show in system file manager"], Headers(w, "_Commands"));
+            "Background transfer manager...", "Source <-> Target", "Target = Source", "Calculate folder sizes", "Show in system file manager", "Selection pools"], Headers(w, "_Commands"));
         // the tools in a menu of their own before Start (user's request, 24 November 2026)
-        Assert.Equal(["Multi-Rename Tool...", "Duplicate files...", "Synchronize directories...", "Folder sizes...", "Apply patch...", "Merge files...", "Rules", "Macros", "Scripts"],
+        // the picture tools after a separator (user's request, 6 December 2026)
+        Assert.Equal(["Multi-Rename Tool...", "Duplicate files...", "Synchronize directories...", "Folder sizes...", "Disk cleanup...", "Picture tool...", "Map of photos...", "Apply patch...", "Merge files...", "Rules", "Macros", "Scripts"],
             Headers(w, "_Tools"));
+        var tools = w.GetLogicalDescendants().OfType<MenuItem>().First(m => m.Header as string == "_Tools").Items.Cast<object>().ToList();
+        Assert.IsType<Separator>(tools[tools.FindIndex(i => i is MenuItem { Header: "Picture tool..." }) - 1]);
 
         SetCursor(vm.Left, "b.log");
         await vm.ExecuteAsync("nc_MatchSrc");
@@ -232,7 +241,7 @@ public sealed class MenuTests : IDisposable
         Assert.Equal(["Settings...", "Plugins...", "Color theme", "Dark <-> Normal", "Edit column sets...",
             "Button bar...", "Button bar 2 (vertical)...", "Add button to button bar...",
             "Commands and shortcuts...", "Add user command (uc_)...", "Edit Hotlist...",
-            "Save position", "Save settings", "Export settings...", "Import settings...", "Restore settings from a backup..."], Headers(w, "C_onfiguration"));
+            "Save position", "Save settings", "Export settings...", "Import settings...", "Restore settings from a backup...", "Sync settings"], Headers(w, "C_onfiguration"));
         Assert.Equal(4, w.FindControl<Menu>("MainMenu")!.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "C_onfiguration").Items.OfType<Separator>().Count());
 
         File.WriteAllText(_fx.L("run.exe"), "x");
@@ -294,7 +303,7 @@ public sealed class MenuTests : IDisposable
 
         await vm.ExecuteAsync("nc_OpenConnection yok");
         Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("yok", StringComparison.Ordinal));
-        var saved = w.FindControl<MenuItem>("SavedConnectionsMenu")!;
+        var saved = w.Menus.SavedConnectionsMenu;
         saved.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.SubmenuOpenedEvent));
         await SettleAsync();
         // grouped by type: a Dropbox submenu holding the connection

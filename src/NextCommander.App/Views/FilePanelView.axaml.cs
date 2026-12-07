@@ -40,28 +40,61 @@ public partial class FilePanelView : UserControl
         // shown only on a disc image the system can mount (.iso)
         ("Mount disc image", null, "nc_MountImage"),
         ("Unmount disc image", null, "nc_UnmountImage"),
+        // macOS: on a .dmg, an app or an installer package
+        ("Install...", null, "nc_InstallApp"),
+        // macOS: on an external disk or a mounted disk image (the volume under the cursor or the panel's)
+        ("Eject", null, "nc_Eject"),
         ("-", null, string.Empty),
         ("Copy full path", "Ctrl+Shift+C", "nc_CopyFullNamesToClip"),
         // shown only where links can be made (S3, Azure, cloud drives)
         ("Copy share link...", null, "nc_CopyShareLink"),
         ("Add to Hotlist", null, "nc_AddToHotlist"),
+        ("Add to pool...", "Alt+Insert", "nc_AddToPool"),
         ("Show in system file manager", "Ctrl+Shift+E", "nc_RevealInExplorer"),
-        ("Open terminal here", "Ctrl+Alt+T", "nc_ExecuteTerminal"),
+        ("Open in the internal terminal", null, "nc_InternalTerminalHere"),
         // shown only while the panel shows the trash
         ("-", null, TrashOnly),
         ("Restore from the trash", null, "nc_RestoreFromTrash"),
         ("Empty the trash...", null, "nc_EmptyTrash"),
+        // shown only while the panel shows a selection pool (in place of Delete, which takes items out of it there)
+        ("-", null, PoolOnly),
+        ("Remove from pool", "Delete", "nc_RemoveFromPool"),
+        ("Delete the files...", null, "nc_DeletePoolFiles"),
+        ("Empty the pool...", null, "nc_ClearPool"),
     ];
 
     private const string TrashOnly = "trash";
 
+    private const string PoolOnly = "pool";
+
     private static bool IsTrashOnly(object? tag) => tag is TrashOnly or "nc_RestoreFromTrash" or "nc_EmptyTrash";
+
+    private static bool IsPoolOnly(object? tag) => tag is PoolOnly or "nc_RemoveFromPool" or "nc_DeletePoolFiles" or "nc_ClearPool";
 
     private static bool IsImageOnly(object? tag) => tag is "nc_MountImage" or "nc_UnmountImage";
 
     /// <summary>The entry under the cursor is a disc image of this computer the system can mount (user's request, 21 November 2026).</summary>
     private bool CursorIsMountableImage() =>
         _vm?.CursorItem?.Entry is { IsDirectory: false, Path.IsLocal: true } entry && Platform.DiskImages.CanMount(entry.Name);
+
+    /// <summary>macOS: the cursor on a .dmg, an app bundle or an installer package of this computer (nc_InstallApp).</summary>
+    private bool CursorIsInstallable() =>
+        OperatingSystem.IsMacOS() && _vm?.CursorItem?.Entry is { Path.IsLocal: true } entry
+        && (Platform.DiskImages.IsAppleImage(entry.Name) || Platform.MacApplications.IsBundle(entry.Path.Path) || Platform.MacAppInstaller.IsPackage(entry.Name));
+
+    /// <summary>macOS: the volume nc_Eject would eject from this panel (the cursor's volume folder, else the panel's), or null.</summary>
+    private string? VolumeHere()
+    {
+        if (!OperatingSystem.IsMacOS() || _vm is null)
+        {
+            return null;
+        }
+        if (_vm.CursorItem?.Entry is { IsDirectory: true, Path.IsLocal: true } folder && Platform.MacOS.MacVolumes.CanEject(folder.Path.Path))
+        {
+            return folder.Path.Path.TrimEnd('/');
+        }
+        return _vm.CurrentPath is { IsLocal: true } here ? Platform.MacOS.MacVolumes.VolumeOf(here.Path) : null;
+    }
 
     private PanelViewModel? _vm;
 
@@ -173,6 +206,19 @@ public partial class FilePanelView : UserControl
         PanelViewMode.Thumbnails => Thumbs,
         _ => Grid,
     };
+
+    /// <summary>
+    /// Marks the panel for a moment (its frame thicker in the accent color): a file another view showed here, such as
+    /// the map of photos' Show in the panel (7 December 2026).
+    /// </summary>
+    public void Flash()
+    {
+        PanelFrame.Classes.Add("found");
+        Avalonia.Threading.DispatcherTimer.RunOnce(() => PanelFrame.Classes.Remove("found"), TimeSpan.FromMilliseconds(1200));
+    }
+
+    /// <summary>Whether the panel is being marked by <see cref="Flash"/>.</summary>
+    internal bool IsFlashing => PanelFrame.Classes.Contains("found");
 
     public void FocusList()
     {
@@ -325,8 +371,11 @@ public partial class FilePanelView : UserControl
         var selected = _vm?.GetSelectedEntries().Count > 0;
         var icons = _vm?.Settings.ShowMenuIcons != false;
         var inTrash = _vm?.CurrentPath?.Scheme == Platform.Trash.TrashFileSystemProvider.TrashScheme;
+        var inPool = _vm?.InPool == true;
         var image = CursorIsMountableImage();
         var shares = CanShareHere();
+        var installable = CursorIsInstallable();
+        var volume = VolumeHere();
         AddPluginActions(menu);
         foreach (var control in menu.Items.OfType<Control>())
         {
@@ -334,9 +383,29 @@ public partial class FilePanelView : UserControl
             {
                 control.IsVisible = inTrash;
             }
+            else if (IsPoolOnly(control.Tag))
+            {
+                control.IsVisible = inPool;
+            }
+            else if (control.Tag is "nc_Delete")
+            {
+                control.IsVisible = !inPool; // in a pool: Remove from pool / Delete the files
+            }
             else if (control.Tag is "nc_CopyShareLink")
             {
                 control.IsVisible = shares;
+            }
+            else if (control.Tag is "nc_InstallApp")
+            {
+                control.IsVisible = installable;
+            }
+            else if (control.Tag is "nc_Eject")
+            {
+                control.IsVisible = volume is not null;
+                if (volume is not null && control is MenuItem eject)
+                {
+                    eject.Header = $"Eject “{Path.GetFileName(volume)}”"; // the volume's name: it may not be the folder shown
+                }
             }
             else if (IsImageOnly(control.Tag))
             {
@@ -861,6 +930,12 @@ public partial class FilePanelView : UserControl
         if (drive.Kind == Platform.DriveKind.Trash)
         {
             Add("Empty the trash...", "nc_EmptyTrash", () => _ = RunAsync("nc_EmptyTrash"));
+        }
+        // macOS: an external disk, a card, a disk image or a network share is ejected from its drive's menu
+        if (OperatingSystem.IsMacOS() && drive.RootPath.Length > 0 && Platform.MacOS.MacVolumes.CanEject(drive.RootPath)
+            && TopLevel.GetTopLevel(this)?.DataContext is ViewModels.MainWindowViewModel ejectVm)
+        {
+            Add($"Eject “{drive.Name}”", "nc_Eject", () => _ = ejectVm.EjectAsync(drive.RootPath.TrimEnd('/')));
         }
         void SetIcons()
         {

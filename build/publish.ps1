@@ -440,8 +440,16 @@ switch -Wildcard ($Rid) {
             New-Item -ItemType Directory -Force $dmgDir | Out-Null
             ditto NextCommander.app "$dmgDir/NextCommander.app"
             ln -s /Applications "$dmgDir/Applications"
-            hdiutil create -volname NextCommander -srcfolder $dmgDir -ov -format UDZO "$dist/$name.dmg"
-            if ($LASTEXITCODE -ne 0) { throw "hdiutil failed" }
+            Remove-Item -Force "$dist/$name.dmg" -ErrorAction SilentlyContinue
+            # macOS 27 deprecates hdiutil: diskutil image where the system has it (an APFS volume, macOS 10.13 and later), else hdiutil
+            diskutil image create from --help *> $null
+            if ($LASTEXITCODE -eq 0) {
+                diskutil image create from --format UDZO --volumeName NextCommander $dmgDir "$dist/$name.dmg"
+                if ($LASTEXITCODE -ne 0) { throw "diskutil image create failed" }
+            } else {
+                hdiutil create -volname NextCommander -srcfolder $dmgDir -ov -format UDZO "$dist/$name.dmg"
+                if ($LASTEXITCODE -ne 0) { throw "hdiutil failed" }
+            }
             if ($env:MACOS_SIGN_IDENTITY) { codesign --force --timestamp -s $env:MACOS_SIGN_IDENTITY "$dist/$name.dmg" }
             if ($env:MACOS_NOTARY_PROFILE) {
                 xcrun notarytool submit "$dist/$name.dmg" --keychain-profile $env:MACOS_NOTARY_PROFILE --wait

@@ -157,6 +157,10 @@ public sealed class ThumbnailListControl : Control
         InvalidateVisual();
     }
 
+    /// <summary>A screen reader reads the file under the cursor (<see cref="FileListAutomationPeer"/>).</summary>
+    protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new FileListAutomationPeer(this, () => CursorItem, () => Items?.Count ?? 0);
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -170,6 +174,7 @@ public sealed class ThumbnailListControl : Control
         else if (change.Property == CursorItemProperty)
         {
             ScrollIntoView(CursorItem);
+            FileListAutomationPeer.CursorMoved(this);
         }
         else if (change.Property == BoundsProperty || change.Property == TileSizeProperty)
         {
@@ -251,7 +256,12 @@ public sealed class ThumbnailListControl : Control
                 var item = items[index];
                 var x = c * CellWidth;
                 var cell = new Rect(x, y, CellWidth, CellHeight).Deflate(2);
-                if (ReferenceEquals(item, CursorItem))
+                var highContrast = Services.ColorThemes.Current?.HighContrast == true;
+                if (ReferenceEquals(item, CursorItem) && highContrast && Resource(IsActivePanel ? "NcMwCursorBrush" : "NcMwCursorInactiveBrush", theme) is { } solid)
+                {
+                    context.FillRectangle(solid, cell, 4); // a high-contrast theme: solid, the text in the cursor text color
+                }
+                else if (ReferenceEquals(item, CursorItem))
                 {
                     using (context.PushOpacity(IsActivePanel ? 0.45 : 0.2))
                     {
@@ -265,7 +275,8 @@ public sealed class ThumbnailListControl : Control
                     context.DrawRectangle(null, markedPen, box.Inflate(2), 3, 3);
                 }
 
-                var brush = item.IsMarked ? marked : item.IsDimmed ? hidden : item.RuleBrush ?? foreground;
+                var brush = highContrast && IsActivePanel && ReferenceEquals(item, CursorItem) && Resource("FmCursorTextBrush", theme) is { } onCursor ? onCursor
+                    : item.IsMarked ? marked : item.IsDimmed ? hidden : item.RuleBrush ?? foreground;
                 var text = _rendered.Text(item, item.FullName, s_typeface, 12, brush, CellWidth - 6, TextAlignment.Center);
                 text.Draw(context, new Point(x + 3, y + Padding + tile + 2));
                 if (ShowCaptions && !string.IsNullOrEmpty(item.ThumbnailCaption))

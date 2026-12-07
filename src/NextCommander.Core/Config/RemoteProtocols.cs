@@ -49,7 +49,10 @@ public static class RemoteProtocols
         new(RemoteProtocol.S3, "s3", 443, ProtocolKind.ObjectStorage, Http: true),
         new(RemoteProtocol.AzureBlob, "azblob", 443, ProtocolKind.ObjectStorage, Http: true),
         new(RemoteProtocol.AzureFiles, "azfile", 443, ProtocolKind.ObjectStorage, Http: true),
+        new(RemoteProtocol.Swift, "swift", 443, ProtocolKind.ObjectStorage, Http: true),
         new(RemoteProtocol.Smb, "smb", 445, ProtocolKind.Server, Aliases: ["cifs"]),
+        // the port of the NFS service comes from the server's portmapper (111); 2049 is only what it usually is
+        new(RemoteProtocol.Nfs, "nfs", 2049, ProtocolKind.Server),
         new(RemoteProtocol.Link, "link", AppSettings.DefaultLinkPort, ProtocolKind.Server),
         new(RemoteProtocol.GoogleDrive, "gdrive", 443, ProtocolKind.CloudDrive, Http: true, CloudHost: "drive.google.com"),
         new(RemoteProtocol.OneDrive, "onedrive", 443, ProtocolKind.CloudDrive, Http: true, CloudHost: "onedrive.live.com"),

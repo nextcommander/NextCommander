@@ -82,6 +82,7 @@ Operation > Selection (with Num +)* > *Also select directories* makes them take 
 | Shift+Enter | Open with... |
 | Alt+Enter | Properties... |
 | Ctrl+L | Calculate occupied space... |
+| Alt+Insert | Add to pool... (a selection pool) |
 | Alt+Shift+Enter | Calculate folder sizes |
 | Ctrl+Z | Undo the last file operation (copy, move, rename, new folder, to the recycle bin) |
 | Ctrl+Alt+Z | Edit comment... |
@@ -151,6 +152,7 @@ Operation > Selection (with Num +)* > *Also select directories* makes them take 
 | Ctrl+Alt+D | Copy to clipboard with all details |
 | Ctrl+Alt+P | Copy folder path to the clipboard |
 | Ctrl+Shift+P | Command palette: find any command, folder, Hotlist entry or saved connection by typing |
+| F10 | Main menu (the arrow keys move in it, Esc leaves it) |
 
 ## Inside Lister (F3)
 
@@ -164,6 +166,11 @@ Operation > Selection (with Num +)* > *Also select directories* makes them take 
 | F7 | Find; F3 / Shift+F3 find next / previous |
 | F4 | Edit the file |
 | F2 | Reload |
+| Ctrl+E | Hex editor on / off: type over bytes, Tab switches between the hex and the text column |
+| Ctrl+S / Ctrl+Z / Ctrl+Y | In the hex editor: save, undo, redo |
+| Insert / Delete / Backspace | In the hex editor: insert mode on / off, delete the byte (or the selection), delete the byte before (insert mode) |
+| Shift+arrows, Ctrl+V | In the hex editor: select bytes, paste (hex digits or text) |
+| Ctrl+G | In the hex view: go to an offset (hex or decimal) |
 | Ctrl+mouse wheel | Font size |
 | Esc | Close the find bar, otherwise Lister |
 

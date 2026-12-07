@@ -29,9 +29,12 @@ public partial class App : Application
         NextCommander.App.Services.MacAppMenu.Prepare(this);
         // every window (and its subclasses): a style, since Window.Icon's default cannot be overridden once more
         Styles.Add(new Style(x => x.Is<Window>()) { Setters = { new Setter(Window.IconProperty, LoadAppIcon()) } });
+        // a button with only an icon is read out by its tool tip (accessibility, 7 December 2026)
+        Control.LoadedEvent.AddClassHandler<Avalonia.Controls.Button>((button, _) => NextCommander.App.Controls.AccessibleNames.Apply(button));
         // the class icon too: the taskbar's fallback when its WM_GETICON finds the UI thread busy
         Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) =>
         {
+            NextCommander.App.Services.ColorThemes.Track(window); // the class "highcontrast" of a high-contrast theme
             if (OperatingSystem.IsWindows())
             {
                 NextCommander.Platform.Windows.WindowClassIcon.Apply(window.TryGetPlatformHandle()?.Handle ?? 0);
@@ -138,6 +141,8 @@ public partial class App : Application
                 Services.GetRequiredService<NextCommander.Vfs.Remote.Cloud.DropboxFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
                 Services.GetRequiredService<NextCommander.Vfs.Remote.Cloud.BoxFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
                 Services.GetRequiredService<NextCommander.Vfs.Remote.SmbFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
+                Services.GetRequiredService<NextCommander.Vfs.Remote.NfsFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
+                Services.GetRequiredService<NextCommander.Vfs.Remote.SwiftFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
                 Services.GetRequiredService<NextCommander.Vfs.Remote.ScpFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
                 foreach (var disposable in vm.Plugins.SelectMany(p => p.FileSystems).OfType<IDisposable>())
                 {
@@ -146,6 +151,9 @@ public partial class App : Application
                 s_listen.Cancel();
                 Program.ReleasePrimary(); // a new start need not wait for the index to be saved
                 NextCommander.App.Services.FileIndexService.Stop();
+                vm.StopSemanticIndexing();
+                vm.StopCleanupSchedule();
+                vm.StopSettingsSync();
                 Log.CloseAndFlush();
             };
             _ = StartAsync(vm, window, desktop.Args ?? [], store, settings);
@@ -247,7 +255,15 @@ public partial class App : Application
         vm.StartDriveWatch();
         StartupTiming.Mark("drive watch");
         vm.StartRules();
+        vm.ApplySemanticIndexing(); // the search by meaning's background index, when it is on
+        vm.ApplyCleanupSchedule(); // the disk cleanup by itself and the full-disk strip, when they are on
+        vm.ApplySettingsSync(); // the settings kept in sync through a folder, when one is set
         StartupTiming.Finish("rules");
+        if (StartupTiming.CloseWhenMeasured)
+        {
+            // measuring the start again and again: the window closes as the user would close it
+            Avalonia.Threading.DispatcherTimer.RunOnce(window.Close, TimeSpan.FromSeconds(1));
+        }
         if (store.RestoredBackup is { } backup)
         {
             // the settings file was damaged: say which backup the settings came from
@@ -259,6 +275,7 @@ public partial class App : Application
             await vm.HandleArgumentsAsync(args);
         }
         ready.TrySetResult();
+        await vm.ShowWelcomeTourAtFirstStartAsync(); // the first start only (user's request, 6 December 2026)
     }
 
     /// <summary>Plugins from &lt;settings&gt;/plugins and &lt;program&gt;/plugins: file systems join the registry, columns the column list.</summary>
@@ -436,6 +453,10 @@ public partial class App : Application
         services.AddSingleton<IFileSystemProvider>(sp => sp.GetRequiredService<NextCommander.Vfs.Remote.AzureFilesFileSystemProvider>());
         services.AddSingleton(sp => new NextCommander.Vfs.Remote.SmbFileSystemProvider(sp.GetRequiredService<RemoteSession>().Hooks));
         services.AddSingleton<IFileSystemProvider>(sp => sp.GetRequiredService<NextCommander.Vfs.Remote.SmbFileSystemProvider>());
+        services.AddSingleton(sp => new NextCommander.Vfs.Remote.NfsFileSystemProvider(sp.GetRequiredService<RemoteSession>().Hooks));
+        services.AddSingleton<IFileSystemProvider>(sp => sp.GetRequiredService<NextCommander.Vfs.Remote.NfsFileSystemProvider>());
+        services.AddSingleton(sp => new NextCommander.Vfs.Remote.SwiftFileSystemProvider(sp.GetRequiredService<RemoteSession>().Hooks));
+        services.AddSingleton<IFileSystemProvider>(sp => sp.GetRequiredService<NextCommander.Vfs.Remote.SwiftFileSystemProvider>());
         services.AddSingleton(sp => new NextCommander.Vfs.Remote.Cloud.GoogleDriveFileSystemProvider(sp.GetRequiredService<RemoteSession>().Hooks));
         services.AddSingleton<IFileSystemProvider>(sp => sp.GetRequiredService<NextCommander.Vfs.Remote.Cloud.GoogleDriveFileSystemProvider>());
         services.AddSingleton(sp => new NextCommander.Vfs.Remote.Cloud.OneDriveFileSystemProvider(sp.GetRequiredService<RemoteSession>().Hooks));

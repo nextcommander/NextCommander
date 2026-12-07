@@ -240,6 +240,17 @@ Without a user name the connection is anonymous. File times are kept when copyin
 The user is `DOMAIN\user` or just `user`; leave it empty for a guest login. The root lists the machine's
 shares.
 
+### NFS
+NFSv3 exports of a Unix or Linux server or a NAS, opened without mounting them. Give the server's address;
+the port is asked from the server's portmapper (111). The root lists the exports; an export's path is one
+folder with its separators as `|` (`/srv/nfs` is `srv|nfs`), so `nfs://server/srv|nfs/docs` is the folder
+docs of that export. There is no password: the server trusts the user and group numbers sent with every
+request, by default this computer's own (`id -u` / `id -g`; on Windows 65534, "nobody"). Set other numbers
+in the connection when the files on the server belong to another user. Many servers accept only requests
+from ports below 1024, which a program without administrator rights cannot use: add the `insecure` option
+to the export on the server (`/srv/nfs 192.168.1.0/24(rw,insecure)` in /etc/exports). Moving between two
+exports is done by copying. Servers that offer only NFSv4 cannot be used.
+
 ### Amazon S3 and compatible
 - **Server:** the S3 endpoint, for example `s3.eu-central-1.amazonaws.com` or your MinIO server.
 - **User:** the access key id. The secret key is asked as the password and can be saved.
@@ -263,6 +274,20 @@ guide for an organization that allows no outside application.
 ### Azure Files
 The user is the storage account; the password is the account key or a SAS token. The root lists the file shares
 (F7 there creates a share). Moves inside a share are renames on the server; file times are kept.
+
+### OpenStack Swift
+The object storage of OpenStack clouds (OVHcloud, Infomaniak, a company's own cloud) and Rackspace Cloud Files.
+The server is the cloud's identity service, not the storage itself: the login there gives a token and the storage
+address of the connection's **Region** (empty: the first one the cloud lists). **Identity path** tells the kind of
+login: `/v3` for Keystone v3 (most clouds; the user, the project and the domain, `Default` when empty), `/v2.0` for
+Keystone v2 (Rackspace: turn on **The password is an API key**), `/auth/v1.0` for the v1 login of small
+installations. The **Service** list fills these in for OVHcloud, Infomaniak, Rackspace and a local test server.
+The root lists the containers (F7 there creates one); folders are name prefixes, as in S3. Files of 4 GB and more
+are uploaded in parts of 1 GB (a static large object, its parts in `<container>_segments`); deleting or replacing
+the file removes its parts too. Renames are copies on the server; file times are kept in the object's metadata.
+An application credential of the project can log in instead of the user (`/v3` only: **Log in with an application
+credential**; the user is its id, the password its secret). **Copy share link** makes a temporary URL signed with
+the account's Temp URL key, which the account's owner sets (`swift post -m "Temp-URL-Key:<secret>"`).
 
 ### Google Drive, OneDrive, Dropbox and Box
 - The first time you connect, your browser opens the service's own sign-in page. With

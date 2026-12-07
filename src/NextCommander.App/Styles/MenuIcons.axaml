@@ -72,6 +72,7 @@
   <StreamGeometry x:Key="MiLocation">F1 M4.02,9.54 L3.5,8.8 L3.11,7.98 L2.88,7.1 L2.8,6.2 L2.88,5.3 L3.11,4.42 L3.5,3.6 L4.02,2.86 L4.66,2.22 L5.4,1.7 L6.22,1.31 L7.1,1.08 L8,1 L8.9,1.08 L9.78,1.31 L10.6,1.7 L11.34,2.22 L11.98,2.86 L12.5,3.6 L12.89,4.42 L13.12,5.3 L13.2,6.2 L13.12,7.1 L12.89,7.98 L12.5,8.8 L11.98,9.54 L8,15.2 Z M6,6.2 A2,2 0 1 0 10,6.2 A2,2 0 1 0 6,6.2 Z</StreamGeometry>
   <StreamGeometry x:Key="OvPlus">F1 M11.3,8.4 L13.1,8.4 L13.1,15.6 L11.3,15.6 Z M8.6,11.1 L15.8,11.1 L15.8,12.9 L8.6,12.9 Z</StreamGeometry>
   <StreamGeometry x:Key="OvX">F1 M9.84,8.56 L15.64,14.36 L14.36,15.64 L8.56,9.84 Z M15.64,9.84 L9.84,15.64 L8.56,14.36 L14.36,8.56 Z</StreamGeometry>
+  <StreamGeometry x:Key="OvEject">F1 M12.2,8.4 L15.6,12.4 L8.8,12.4 Z M8.8,13.5 L15.6,13.5 L15.6,15.3 L8.8,15.3 Z</StreamGeometry>
   <StreamGeometry x:Key="OvArrowDown">F1 M11.3,8.2 L13.1,8.2 L13.1,12 L11.3,12 Z M9,11.6 L15.4,11.6 L12.2,15.6 Z</StreamGeometry>
   <StreamGeometry x:Key="OvArrowRight">F1 M8.4,11.3 L12.2,11.3 L12.2,13.1 L8.4,13.1 Z M11.6,9 L15.6,12.2 L11.6,15.4 Z</StreamGeometry>
   <StreamGeometry x:Key="OvArrowLeft">F1 M11.8,11.3 L15.6,11.3 L15.6,13.1 L11.8,13.1 Z M12.4,15.4 L8.4,12.2 L12.4,9 Z</StreamGeometry>

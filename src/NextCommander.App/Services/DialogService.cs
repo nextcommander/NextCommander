@@ -71,6 +71,13 @@ public sealed class DialogService : IDialogService
         return dialog.Result;
     }
 
+    public async Task<IReadOnlyList<(string Name, string Comment)>?> ChooseCommentsAsync(IReadOnlyList<CommentSuggestion> suggestions, NextCommander.Core.Ai.AiAnswer answer)
+    {
+        var dialog = new CommentSuggestionsDialog(suggestions, answer);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result;
+    }
+
     public async Task<bool> ConfirmAsync(string title, string message, string okText = "OK")
     {
         var dialog = new ChoiceDialog<bool>(title, message, [(okText, true), ("Cancel", false)], cancelValue: false);
@@ -308,6 +315,19 @@ public sealed class DialogService : IDialogService
     public void ShowCompare(VfsEntry left, VfsEntry right, ToolContext context) => ShowTool(new Views.Tools.CompareWindow(left, right, context));
 
     public void ShowVerifyChecksums(VerifyChecksumsRequest request) => ShowTool(new VerifyChecksumsWindow(request));
+
+    public async Task ShowWelcomeTourAsync(IReadOnlyList<WelcomeTourStep> steps) =>
+        await new WelcomeTourWindow(steps).ShowDialog(DialogOwner());
+
+    public async Task ShowInstallAppAsync(Views.Dialogs.InstallAppRequest request)
+    {
+        var window = new Views.Dialogs.InstallAppWindow(request);
+        await window.ShowDialog(DialogOwner());
+        if (window.Finished is { } finished)
+        {
+            await finished;
+        }
+    }
 
     public async Task<AttributeChange?> ShowAttributesDialogAsync(IReadOnlyList<VfsEntry> entries)
     {

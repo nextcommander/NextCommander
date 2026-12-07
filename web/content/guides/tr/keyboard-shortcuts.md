@@ -81,6 +81,7 @@ Tümünü seç, Num +, Num - ve Num * varsayılan olarak yalnızca dosyaları al
 | Shift+Enter | Birlikte aç... |
 | Alt+Enter | Özellikler... |
 | Ctrl+L | Kaplanan alanı hesapla... |
+| Alt+Insert | Havuza ekle... (bir seçim havuzu) |
 | Alt+Shift+Enter | Klasör boyutlarını hesapla |
 | Ctrl+Z | Son dosya işlemini geri al (kopyalama, taşıma, yeniden adlandırma, yeni klasör, Geri Dönüşüm Kutusu'na) |
 | Ctrl+Alt+Z | Açıklama düzenle... |
@@ -150,6 +151,7 @@ Tümünü seç, Num +, Num - ve Num * varsayılan olarak yalnızca dosyaları al
 | Ctrl+Alt+D | Tüm ayrıntılarla panoya kopyala |
 | Ctrl+Alt+P | Klasör yolunu panoya kopyala |
 | Ctrl+Shift+P | Komut paleti: yazarak herhangi bir komutu, klasörü, Hotlist girdisini ya da kayıtlı bağlantıyı bulun |
+| F10 | Ana menü (ok tuşları içinde gezer, Esc çıkar) |
 
 ## Lister içinde (F3)
 
@@ -163,6 +165,11 @@ Tümünü seç, Num +, Num - ve Num * varsayılan olarak yalnızca dosyaları al
 | F7 | Bul; F3 / Shift+F3 sonrakini / öncekini bul |
 | F4 | Dosyayı düzenle |
 | F2 | Yeniden yükle |
+| Ctrl+E | Hex düzenleyiciyi aç / kapat: baytların üzerine yaz, Tab hex ve metin sütunu arasında geçer |
+| Ctrl+S / Ctrl+Z / Ctrl+Y | Hex düzenleyicide: kaydet, geri al, yinele |
+| Insert / Delete / Backspace | Hex düzenleyicide: ekle kipini aç / kapat, baytı (ya da seçimi) sil, önceki baytı sil (ekle kipi) |
+| Shift+oklar, Ctrl+V | Hex düzenleyicide: bayt seç, yapıştır (onaltılık rakamlar ya da metin) |
+| Ctrl+G | Hex görünümünde: bir konuma git (onaltılık ya da ondalık) |
 | Ctrl+fare tekerleği | Yazı boyutu |
 | Esc | Bulma çubuğunu kapat, aksi halde Lister'ı |
 

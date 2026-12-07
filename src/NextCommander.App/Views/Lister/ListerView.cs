@@ -219,6 +219,7 @@ public sealed partial class ListerView : UserControl
         root.Children.Add(_host);
         Content = root;
         ContextMenu = BuildContextMenu();
+        WireEditDialogs();
         // Tunnel: the text editor would otherwise swallow keys like 1-4 before they bubble up.
         AddHandler(KeyDownEvent, (_, e) => HandleKey(e), Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
@@ -258,15 +259,15 @@ public sealed partial class ListerView : UserControl
         return Loading;
     }
 
-    /// <summary>Re-reads the file keeping the mode and scroll position (F2 / file changed).</summary>
-    public Task ReloadAsync()
+    /// <summary>Re-reads the file keeping the mode and scroll position (F2 / file changed); the hex editor asks first.</summary>
+    public async Task ReloadAsync()
     {
-        if (Entry is null)
+        if (Entry is null || !await StopEditingAsync())
         {
-            return Task.CompletedTask;
+            return;
         }
         Loading = LoadCoreAsync(Entry, Mode, keepPosition: true);
-        return Loading;
+        await Loading;
     }
 
     private async Task LoadCoreAsync(VfsEntry entry, ListerMode? mode, bool keepPosition)
@@ -373,7 +374,14 @@ public sealed partial class ListerView : UserControl
         return _binary ? ListerMode.Hex : ListerMode.Text;
     }
 
-    public Task SetModeAsync(ListerMode mode) => ShowModeAsync(mode, CancellationToken.None);
+    public async Task SetModeAsync(ListerMode mode)
+    {
+        if (mode != ListerMode.Hex && !await StopEditingAsync())
+        {
+            return;
+        }
+        await ShowModeAsync(mode, CancellationToken.None);
+    }
 
     private async Task ShowModeAsync(ListerMode mode, CancellationToken cancellationToken)
     {
@@ -1013,6 +1021,11 @@ public sealed partial class ListerView : UserControl
         {
             return;
         }
+        if (HandleEditKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
         var mods = e.KeyModifiers;
         if (Mode == ListerMode.Media && _mediaView is not null && _mediaView.HandleKey(e.Key, mods))
         {
@@ -1142,6 +1155,17 @@ public sealed partial class ListerView : UserControl
         ["Find next"] = "editor.findnext",
         ["Find previous"] = "lister.findprevious",
         ["Reload"] = "editor.reload",
+        ["Edit bytes"] = "nc_Edit",
+        ["Stop editing bytes"] = "nc_Edit",
+        ["Save changes"] = "editor.save",
+        ["Undo"] = "editor.undo",
+        ["Redo"] = "editor.redo",
+        ["Insert mode"] = "lister.insert",
+        ["Overwrite mode"] = "lister.insert",
+        ["Paste"] = "editor.paste",
+        ["Delete"] = "editor.deleteline",
+        ["Fill the selection..."] = "lister.fill",
+        ["Go to offset..."] = "editor.gotoline",
         ["Open with system application"] = "nc_OpenWith",
         ["Search the web"] = "lister.websearch",
         ["Summarize (AI)"] = "lister.ai.summarize",
@@ -1169,12 +1193,14 @@ public sealed partial class ListerView : UserControl
         var menu = new ContextMenu();
         menu.Opening += (_, _) =>
         {
+            UpdateEditMenu();
             UpdateAiMenu();
             UpdateWebSearchMenu();
             SetMenuIcons(menu);
         };
         menu.Opened += (_, _) =>
         {
+            UpdateEditMenu();
             UpdateAiMenu(); // a menu opened in code gets no Opening
             UpdateWebSearchMenu();
             SetMenuIcons(menu);
@@ -1211,6 +1237,11 @@ public sealed partial class ListerView : UserControl
         menu.Items.Add(Item("Find next", () => _ = FindAsync(true), "F3"));
         menu.Items.Add(Item("Find previous", () => _ = FindAsync(false), "Shift+F3"));
         menu.Items.Add(Item("Reload", () => _ = ReloadAsync(), "F2"));
+        foreach (var control in EditMenuItems(Item))
+        {
+            menu.Items.Add(control);
+        }
+        menu.Items.Add(new Separator());
         menu.Items.Add(Item("Open with system application", OpenExternally));
         menu.Items.Add(WebSearchMenu());
         foreach (var item in AiMenuItems())
@@ -1255,6 +1286,18 @@ public sealed partial class ListerView : UserControl
                     else
                     {
                         parts.Add(Percent());
+                    }
+                    break;
+                case ListerMode.Hex when IsEditingBytes:
+                    parts.Add("Editing");
+                    parts.Add(string.Format(CultureInfo.InvariantCulture, "0x{0:X8}", _bytes.Caret));
+                    parts.Add(_bytes.InsertMode ? "Insert" : "Overwrite");
+                    parts.Add(string.Format(CultureInfo.CurrentCulture, "{0} bytes changed", _edits?.Count ?? 0));
+                    if (_edits is { SizeChange: not 0 } sized)
+                    {
+                        parts.Add(sized.SizeChange > 0
+                            ? string.Format(CultureInfo.CurrentCulture, "{0} bytes longer", sized.SizeChange)
+                            : string.Format(CultureInfo.CurrentCulture, "{0} bytes shorter", -sized.SizeChange));
                     }
                     break;
                 case ListerMode.Hex:
@@ -1319,6 +1362,10 @@ public sealed partial class ListerView : UserControl
         _reloadTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Background, async (_, _) =>
         {
             _reloadTimer?.Stop();
+            if (IsEditingBytes)
+            {
+                return; // the hex editor's own saving, or a change it would lose: the editor's view stays
+            }
             if (Entry is { } entry && await _context.Registry.Resolve(entry.Path).GetEntryAsync(entry.Path, CancellationToken.None) is { } fresh)
             {
                 Entry = fresh;
@@ -1342,6 +1389,8 @@ public sealed partial class ListerView : UserControl
         _watcher = null;
         _reloadTimer?.Stop();
         _bytes.SetSource(null, Encoding.UTF8, 0, ByteViewMode.Text);
+        _edits = null;
+        _editSource = null;
         _source?.Dispose();
         _source = null;
         _officeBody = null;

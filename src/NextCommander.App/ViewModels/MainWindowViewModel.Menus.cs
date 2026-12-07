@@ -150,7 +150,26 @@ public sealed partial class MainWindowViewModel
         // Start, Help
         c.Register("nc_ConfigStartMenu", "Change start menu", _ => ShowSettingsAsync("Start menu"));
         c.Register("nc_Keyboard", "Keyboard shortcuts", _ => ExecuteAsync("nc_CommandBrowser"));
+        c.Register("nc_WelcomeTour", "Welcome tour: the main keys, page by page", _ => ShowWelcomeTourAsync());
         c.Register("nc_About", "About", _ => AboutAsync());
+    }
+
+    /// <summary>Help > Welcome tour: the main keys with the keys the commands have now.</summary>
+    public Task ShowWelcomeTourAsync() => _dialogs.ShowWelcomeTourAsync(Services.WelcomeTour.Steps(Hotkeys.GestureFor));
+
+    /// <summary>
+    /// The first start (no settings file yet): the welcome tour once. Marked as shown before it opens, so it is not
+    /// shown again whether it is finished or skipped; written with the settings.
+    /// </summary>
+    public async Task ShowWelcomeTourAtFirstStartAsync()
+    {
+        if (_settings.WelcomeTourShown)
+        {
+            return;
+        }
+        _settings.WelcomeTourShown = true;
+        await ShowWelcomeTourAsync();
+        SaveSettings();
     }
 
     /// <summary>Show > Comments: a column set with the descript.ion comments; again: back to the automatic columns.</summary>

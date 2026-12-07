@@ -139,7 +139,8 @@ Yapılandırma menüsü türe göre gruplanmıştır:
   kısayollarıyla; kısayol atama ve kaldırma, bkz. [Klavye kısayolları](keyboard-shortcuts.md#changing-shortcuts)),
   **Kullanıcı komutu ekle (uc_)...** ve **Hotlist'i düzenle...**
 - **Kaydetme ve yedekler:** **Konumu kaydet** ve **Ayarları kaydet** (pencere konumunu ve tüm ayarları şimdi
-  kaydeder), ardından *Ayarları dışa aktar...*, *Ayarları içe aktar...* ve *Ayarları bir yedekten geri yükle...*
+  kaydeder), ardından *Ayarları dışa aktar...*, *Ayarları içe aktar...*, *Ayarları bir yedekten geri yükle...* ve *Ayar eşitleme*
+  (ayarlar bir klasör üzerinden birden çok bilgisayarda aynı tutulur: [Ayarlar klasörü](settings-folder.md#keeping-computers-in-sync))
 
 **Başlat** menüsü programlar ve komutlar için kendi girdilerinizi tutar; *Başlat > Başlat menüsünü değiştir...* onları
 düzenler.

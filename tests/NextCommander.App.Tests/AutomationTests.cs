@@ -204,7 +204,7 @@ public sealed class AutomationTests : IDisposable
         Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("No script found: missing", StringComparison.Ordinal));
 
         w.FillScriptsMenu();
-        var menu = w.FindControl<MenuItem>("ScriptsMenu")!;
+        var menu = w.Menus.ScriptsMenu;
         Assert.Contains(menu.Items.OfType<MenuItem>(), m => m.Header as string == "report.js" && m.Classes.Contains("noloc"));
         // the commands at the top, the user's scripts below the line (user's request, 2 December 2026)
         var line = menu.Items.IndexOf(menu.Items.OfType<Separator>().Single());

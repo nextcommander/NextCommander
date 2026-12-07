@@ -83,7 +83,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Services.PathAutoComplete.Settings = settings;
         _store = store;
         _dialogs = dialogs;
-        Ai = new AiService(settings, dialogs) { LoadKey = LoadAiKeyAsync };
+        Ai = new AiService(settings, dialogs) { LoadKey = LoadAiKeyAsync, IndexFolder = store.Directory };
         AiService.Shared = Ai; // not a static of a window class: view models are made off the UI thread in plain tests
         _jobs = jobs;
         _frequent = new FrequentDirectories(settings.FrequentDirectories) { MaxEntries = settings.FrequentMaxSaved };
@@ -95,12 +95,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Hotkeys = new HotkeyMap(settings);
         Tags = new NextCommander.Core.Tags.TagStore(Path.Combine(store.Directory, "tags.json"));
         NextCommander.Core.Tags.TagStore.Current = Tags;
+        CreatePools(store.Directory, registry);
         _tagNames = [.. settings.Tags.Select(t => t.Name)];
         ColumnValues = new ColumnValueService(new NextCommander.Core.Columns.ColumnRegistry(
         [
             new NextCommander.Core.Columns.FileInfoColumns(), new NextCommander.Core.Columns.TextColumns(), new NextCommander.Core.Columns.CommentColumns(),
             new NextCommander.Columns.ImageColumns(), new NextCommander.Columns.MediaColumns(), new NextCommander.Platform.Trash.TrashColumns(),
-            new NextCommander.Core.Tags.TagColumns(),
+            new NextCommander.Core.Tags.TagColumns(), new NextCommander.Core.Pools.PoolColumns(),
             // the custom columns written in JavaScript (scripts/columns of the settings folder)
             .. NextCommander.Core.Scripting.ScriptColumnProvider.LoadAll(Path.Combine(store.Directory, "scripts", "columns"),
                 (file, error) => Log.Warning("Column script {File} not loaded: {Error}", file, error)),
@@ -335,11 +336,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// A panel's folder at the start: the one it was closed in, or when that is gone (no message) the nearest folder above
+    /// it, the system drive when its drive is gone (<see cref="StartFolder"/>); the home folder when nothing opens.
+    /// </summary>
     private async Task OpenInitialAsync(PanelViewModel panel, string? saved)
     {
-        if (saved is not null && VfsPath.TryParse(saved, out var path) && await panel.NavigateAsync(path!))
+        if (saved is not null && VfsPath.TryParse(saved, out var path) && path is not null)
         {
-            return;
+            // off the UI thread: a network drive that does not answer can take a while to say it is not there
+            var start = await Task.Run(() => StartFolder.For(path));
+            if (await panel.NavigateAsync(start))
+            {
+                return;
+            }
         }
         await panel.NavigateAsync(VfsPath.Local(_platform.HomeDirectory));
     }
@@ -482,6 +492,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         "nc_AssociateWith", "nc_MultiRenameFiles", "nc_EditComment", "nc_PrintFile", "nc_SplitFile", "nc_CombineFiles", "nc_UUEncode", "nc_UUDecode",
         "nc_CRCcreate", "nc_CRCcheck", "nc_CopyNamesToClip", "nc_CopyFullNamesToClip", "nc_CopyDetailsToClip", "nc_CopyFullDetailsToClip",
         "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink",
+        "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool", "nc_PhotoMap",
     };
 
     /// <summary>Whether the active panel has files or folders selected (marked ones, or the one under the cursor that is not [..]).</summary>
@@ -1399,6 +1410,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_Properties", "Properties (Alt+Enter)", _ => PropertiesAsync());
         c.Register("nc_GetFileSpace", "Calculate occupied space (Ctrl+L)", _ => FileSpaceAsync());
         c.Register("nc_EditComment", "Edit comment (descript.ion)", _ => EditCommentAsync());
+        c.Register("nc_SuggestComments", "Suggest comments for the selected files with the AI (descript.ion)", _ => SuggestCommentsAsync());
         c.Register("nc_AssociateWith", "Associate this file type with a program", _ => AssociateWithAsync());
         c.Register("nc_InternalAssociate", "Edit internal associations", _ => ShowSettingsAsync("associate"));
         c.Register("nc_PrintFileList", "Print file list", _ => PrintFileListAsync());
@@ -1448,6 +1460,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_TestArchive", "Test selected archives (Alt+Shift+F9)", _ => TestArchivesAsync());
         c.Register("nc_MountImage", "Mount the disc image under the cursor and open its drive", _ => MountImageAsync());
         c.Register("nc_UnmountImage", "Unmount the disc image under the cursor", _ => UnmountImageAsync());
+        c.Register("nc_Eject", "Eject the external disk or disk image under the cursor or of the panel", _ => EjectAsync());
+        c.Register("nc_InstallApp", "Install the app of the disk image under the cursor or of the mounted image (macOS)", _ => InstallAppAsync());
         c.Register("nc_OpenArchive", "Open file under cursor as archive (Ctrl+PgDn)", _ => ActivePanel.OpenAsArchiveAsync());
         c.Register("nc_SearchFor", "Find files (Alt+F7)", _ => FindFilesAsync(null, autoStart: false));
         c.Register("LOADSEARCH", "Open and start saved search (LOADSEARCH name)", p => LoadSearchAsync(p));
@@ -1456,8 +1470,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_RenameOnly", "Rename in place", p => RenameAsync(p));
         c.Register("nc_MkDir", "New folder", p => MakeDirectoryAsync(ActivePanel, p));
         c.Register("nc_MkDirInTarget", "New folder in target panel", p => MakeDirectoryAsync(OtherPanel, p));
-        c.Register("nc_Delete", "Delete (to Recycle Bin)", _ => DeleteAsync(permanent: !_settings.DeleteToTrash));
-        c.Register("nc_DeletePermanent", "Delete permanently", _ => DeleteAsync(permanent: true));
+        // in a selection pool F8 / Del take items out of it (the files stay), Shift+Del deletes the files
+        c.Register("nc_Delete", "Delete (to Recycle Bin)", _ => ShownPool is not null || ShowsPoolList ? RemoveFromPoolAsync() : DeleteAsync(permanent: !_settings.DeleteToTrash));
+        c.Register("nc_DeletePermanent", "Delete permanently", _ => ShowsPoolList ? RemoveFromPoolAsync() : DeletePoolFilesAsync(permanent: true));
         c.Register("nc_CopyToClipboard", "Copy files to the clipboard", _ => SetClipboardFilesAsync(cut: false));
         c.Register("nc_CutToClipboard", "Cut files to the clipboard", _ => SetClipboardFilesAsync(cut: true));
         c.Register("nc_PasteFromClipboard", "Paste files from clipboard", _ => PasteAsync());
@@ -1470,6 +1485,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterSavedSearchCommands(c);
         RegisterSplitCommands(c);
         RegisterMacroCommands(c);
+        RegisterPoolCommands(c);
+        RegisterPictureCommands(c);
+        RegisterDiskCleanupCommands(c);
+        RegisterSettingsSyncCommands(c);
         RegisterScriptCommands(c);
         RegisterPatchCommands(c);
         RegisterMergeCommands(c);
@@ -1677,6 +1696,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         // Misc
         c.Register("nc_ExecuteTerminal", "Open terminal here", OpenTerminal);
+        // the file list's own menu (user's request, 6 December 2026): a shell in the panel's folder in the internal terminal
+        c.Register("nc_InternalTerminalHere", "Open in the internal terminal: a shell in the panel's folder", () => TerminalHereRequested?.Invoke(this, EventArgs.Empty));
+        c.Register("nc_ShowMainMenu", "Main menu: its first menu selected, for the arrow keys (accessibility)", () => MainMenuRequested?.Invoke(this, EventArgs.Empty));
         c.Register("nc_RevealInExplorer", "Show in system file manager", RevealInSystem);
         c.Register("nc_SwitchPanel", "Switch to other panel", SwitchPanel);
         c.Register("nc_FocusButtonBar", "Focus button bar", () => ButtonBarFocusRequested?.Invoke(this, EventArgs.Empty));
@@ -2754,6 +2776,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task CompareDirectoriesAsync(bool hideSame)
     {
         var comparer = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+        if (Left.InPool || Right.InPool || Left.IsVirtual || Right.IsVirtual)
+        {
+            // a pool or a list holds files of many folders, a name may be there twice: not two folders to compare
+            await _dialogs.ShowMessageAsync("Compare folders", "Compare folders needs a folder in each panel; a selection pool or a list of files is not one.");
+            return;
+        }
         var left = Left.AllEntries.Where(e => !e.IsDirectory).ToDictionary(e => e.Name, comparer);
         var right = Right.AllEntries.Where(e => !e.IsDirectory).ToDictionary(e => e.Name, comparer);
         var same = new HashSet<string>(comparer);
@@ -2853,6 +2881,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Views.Dialogs.SettingsView.AiKeySaved = secretId => _remote?.Secrets?.Contains(secretId) == true;
         Views.Dialogs.SettingsView.ListAiModels = Ai.ListModelsAsync;
         Views.Dialogs.SettingsView.TestAi = Ai.TestAsync;
+        Views.Dialogs.SettingsView.PickSyncFolder = PickSyncFolderAsync;
+        Views.Dialogs.SettingsView.SemanticIndexSize = () => Ai.SemanticIndexSize;
+        Views.Dialogs.SettingsView.ClearSemanticIndex = Ai.ClearSemanticIndex;
+        Views.Dialogs.SettingsView.SemanticStatus = () => Ai.SemanticStatus;
+        Views.Dialogs.SettingsView.AskAiForSettings = AiOffered ? FindSettingsWithAiAsync : null;
+        Views.Dialogs.ThemeEditorDialog.AskAi = AiOffered ? ThemeFromDescriptionAsync : null;
         await _dialogs.ShowSettingsAsync(_settings, ApplySettings, extras, search);
         // OK / Apply have applied the changes already (the view's Apply calls ApplySettings); applying everything again
         // here kept the closed page on the screen for a while (the user's report, 24 November 2026). The settings are
@@ -2879,6 +2913,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ApplyPluginSettings();
         Hotkeys.Rebuild(); // the keys of the saved workspaces
         StartRules();
+        ApplySemanticIndexing();
+        ApplyCleanupSchedule();
+        ApplySettingsSync();
+        SyncSettingsSoon(); // a change of the Configuration window goes to the other computers
         ApplyTagSettings();
         if (Avalonia.Application.Current is { } app)
         {
@@ -2993,6 +3031,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>--terminal &lt;folder&gt;: the window opens a shell in the active panel's folder on the terminal's page.</summary>
     public event EventHandler? TerminalHereRequested;
 
+    /// <summary>nc_ShowMainMenu (F10): the main menu with its first menu selected.</summary>
+    public event EventHandler? MainMenuRequested;
+
     /// <summary>Overall progress of running jobs (0..1), or null when nothing runs.</summary>
     public double? JobsProgress
     {
@@ -3091,7 +3132,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var association = _settings.Associations.FirstOrDefault(a => WildcardMatcher.Parse(a.Mask).MatchesFile(entry.Name));
         if (association is null)
         {
-            return false;
+            return await MountAppleImageOnEnterAsync(entry); // macOS: a .dmg is mounted like Finder does
         }
         await RunAssociationAsync(association, entry);
         return true;
@@ -3844,7 +3885,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             .Select(p => p!.ToDisplayString())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
-        _dialogs.ShowDuplicates(new DuplicatesRequest(Tools, folders, FeedSearchResultsAsync, GoToFileAsync));
+        _dialogs.ShowDuplicates(new DuplicatesRequest(Tools, folders, FeedSearchResultsAsync, GoToFileAsync) { AddToPool = entries => AddToPoolAsync(null, entries) });
         return Task.CompletedTask;
     }
 
@@ -4348,7 +4389,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             return entry.Path.Path;
         }
-        await _dialogs.ShowMessageAsync(title, "Put the cursor on a disc image (.iso; on Windows also a virtual disk .vhd / .vhdx) on this computer.");
+        await _dialogs.ShowMessageAsync(title, "Put the cursor on a disc image (.iso; on Windows also a virtual disk .vhd / .vhdx, on macOS a .dmg) on this computer.");
         return null;
     }
 
@@ -4388,14 +4429,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             return;
         }
-        try
+        if (await MountWithQuestionsAsync(image, "Mount disc image") is { } folder)
         {
-            var folder = await NextCommander.Platform.DiskImages.MountAsync(image, CancellationToken.None);
-            await ActivePanel.NavigateAsync(VfsPath.Local(folder));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
-        {
-            await _dialogs.ShowMessageAsync("Mount disc image", ex.Message);
+            await OpenMountedAsync(folder);
         }
     }
 
@@ -4564,6 +4600,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (QuickViewSide is null)
         {
             CloseDiskUsage();
+            ClosePanelTool();
         }
         _shownPlacement = _settings.QuickViewPlacement;
         QuickViewSide = QuickViewSide is null ? (IsQuickViewInPanel ? ActiveSide : OtherSide) : null;
@@ -4610,6 +4647,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public void ShowDiskUsage(VfsPath start)
     {
         QuickViewSide = null;
+        ClosePanelTool();
         DiskUsageSide = OtherSide;
         DiskUsage = new DiskUsageRequest(Tools, start, GoToFileAsync) { PickFolder = PickScanFolderAsync };
     }
@@ -4648,7 +4686,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private Task FindFilesAsync(SearchOptions? preset, bool autoStart)
     {
         var start = ActivePanel.CurrentPath?.ToDisplayString() ?? _platform.HomeDirectory;
-        _dialogs.ShowFindFiles(new FindFilesRequest(Tools, start, preset, autoStart, FeedSearchResultsAsync, GoToFileAsync));
+        _dialogs.ShowFindFiles(new FindFilesRequest(Tools, start, preset, autoStart, FeedSearchResultsAsync, GoToFileAsync) { AddToPool = entries => AddToPoolAsync(null, entries) });
         return Task.CompletedTask;
     }
 
@@ -4851,6 +4889,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task StartCopyAsync(bool move, IReadOnlyList<VfsEntry> sources, PanelViewModel? sourcePanel, VfsPath sourceDir, VfsPath targetDir,
         VfsPath? relativeBase = null, bool ask = true, CopyDialogResult? given = null)
     {
+        if (await AddToPoolInsteadAsync(targetDir, sources))
+        {
+            return; // F5 / F6 or a drop onto a pool: added to it, nothing copied
+        }
         var sep = DisplaySeparator(targetDir);
         var targetText = targetDir.ToDisplayString().TrimEnd('/', '\\') + sep;
         if (sources.Count == 1 && relativeBase is null && (!sources[0].IsDirectory || (move && targetDir == sourceDir)))
@@ -5265,6 +5307,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             await provider.MoveAsync(entry.Path, destination, overwrite: false, CancellationToken.None);
             Tags.Moved(entry.Path, destination);
+            Pools.Moved(entry.Path, destination);
             Undo.Push(Services.FileUndo.ForRename(_registry, entry.Path, destination));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -5287,9 +5330,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             TryCarryComments(parent.Path, parent.Path, [(entry.Name, newName)], move: true);
         }
         panel.MarkWorkedHere();
-        if (panel.IsVirtual)
+        if (panel.IsVirtual || panel.InPool)
         {
-            await panel.RefreshAsync();
+            await panel.RefreshAsync(); // the list stays (its item under the new name)
             MacroStateChanged();
             return true;
         }
@@ -5388,11 +5431,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public void RecordUndo(FileJob job)
     {
         CarryTags(job); // the tags go along with what was copied, moved or renamed
+        CarryPools(job); // and moved or renamed items stay in their pools
         Undo.Push(job switch
         {
             CopyMoveJob copy => Services.FileUndo.ForCopyMove(_registry, copy, _platform),
             DeleteJob { UsesTrash: true } delete => Services.FileUndo.ForTrash(_platform.TrashStore, delete),
             Core.Rename.MultiRenameJob rename => Services.FileUndo.ForMultiRename(rename),
+            Services.Pictures.PictureJob pictures => Services.FileUndo.ForPictures(_registry, pictures, _platform.TrashStore, _platform.IsAvailable ? _platform : null),
             _ => null,
         });
     }
@@ -5477,7 +5522,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         await RunJobAsync(job, queue: false, panel, sources);
     }
 
-    private async Task DeleteAsync(bool permanent)
+    /// <param name="askAlways">Asked even when Configuration says not to (files deleted from a pool: they are elsewhere).</param>
+    private async Task DeleteAsync(bool permanent, bool askAlways = false)
     {
         var panel = ActivePanel;
         var sources = panel.GetSelectedEntries();
@@ -5487,12 +5533,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         var useTrash = !permanent && _platform.IsAvailable && sources.All(s => s.Path.IsLocal);
         var what = sources.Count == 1 ? $"\"{sources[0].Name}\"" : $"{sources.Count} items";
-        if (!_settings.ConfirmDelete && useTrash && _settings.ConfirmDeleteNonEmpty && await AnyNonEmptyFolderAsync(sources)
+        if (!_settings.ConfirmDelete && !askAlways && useTrash && _settings.ConfirmDeleteNonEmpty && await AnyNonEmptyFolderAsync(sources)
             && !await _dialogs.ConfirmAsync("Delete", $"{what} contains folders that are not empty. Delete them?", "Delete"))
         {
             return;
         }
-        if (_settings.ConfirmDelete || !useTrash)
+        if (_settings.ConfirmDelete || askAlways || !useTrash)
         {
             var message = useTrash
                 ? $"Move {what} to the Recycle Bin?"

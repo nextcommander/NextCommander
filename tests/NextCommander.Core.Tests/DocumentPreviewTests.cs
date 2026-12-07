@@ -189,6 +189,88 @@ public sealed class DocumentPreviewTests : IDisposable
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");
     }
 
+    private const string OdfNamespaces = """xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" """;
+
+    /// <summary>Runs the preview and measures what it allocated.</summary>
+    private static (string Html, long Allocated) Measure(string extension, byte[] file)
+    {
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var html = OfficeHtml.ToHtml(extension, new MemoryStream(file));
+        return (html, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void A_big_opendocument_spreadsheet_is_read_row_by_row()
+    {
+        // 6 December 2026: content.xml was loaded whole like the big Excel workbook (remaining work)
+        const int rows = 300_000;
+        var content = new StringBuilder($"<office:document-content {OdfNamespaces}><office:body><office:spreadsheet><table:table table:name=\"Big\"><table:table-column table:number-columns-repeated=\"3\"/><table:table-header-rows>");
+        content.Append("<table:table-row><table:table-cell><text:p>Head</text:p></table:table-cell></table:table-row></table:table-header-rows><table:table-row-group>");
+        for (var r = 1; r <= rows; r++)
+        {
+            content.Append(CultureInfo.InvariantCulture, $"<table:table-row><table:table-cell><text:p>row {r}</text:p></table:table-cell><table:table-cell><text:p>{r * 2}</text:p></table:table-cell></table:table-row>");
+        }
+        content.Append("</table:table-row-group></table:table>");
+        // a second sheet after the cut one, with a table inside a cell (its rows are not the sheet's)
+        content.Append("<table:table table:name=\"Small\"><table:table-row><table:table-cell><text:p>second</text:p></table:table-cell></table:table-row></table:table>");
+        content.Append("<table:named-expressions/></office:spreadsheet></office:body></office:document-content>");
+        var ods = Package(("content.xml", content.ToString()));
+        content.Clear();
+
+        var (html, allocated) = Measure("ods", ods);
+        Assert.Contains("<h3>Big</h3>", html, StringComparison.Ordinal);
+        Assert.Contains("<td>Head</td>", html, StringComparison.Ordinal);
+        Assert.Contains($"<td>row {OfficeHtml.MaxRows - 1}</td>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain($"<td>row {OfficeHtml.MaxRows}</td>", html, StringComparison.Ordinal); // the header row is one of them
+        Assert.Contains("<h3>Small</h3>", html, StringComparison.Ordinal);
+        Assert.Contains("<td>second</td>", html, StringComparison.Ordinal);
+        Assert.Contains("(…)", html, StringComparison.Ordinal);
+        Assert.True(allocated < 20L * 1024 * 1024, $"{allocated / (1024 * 1024)} MB allocated");
+    }
+
+    [Fact]
+    public void A_long_word_document_and_opendocument_text_are_read_only_as_far_as_shown()
+    {
+        const int paragraphs = 200_000;
+        var body = new StringBuilder("""<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>""");
+        for (var i = 1; i <= paragraphs; i++)
+        {
+            body.Append(CultureInfo.InvariantCulture, $"<w:p><w:r><w:t>Paragraph {i} with some words to make it longer than a few bytes.</w:t></w:r></w:p>");
+        }
+        var docx = Package(("word/document.xml", body.Append("<w:sectPr/></w:body></w:document>").ToString()));
+        body.Clear();
+        var (word, wordAllocated) = Measure("docx", docx);
+        Assert.StartsWith("<p>Paragraph 1 with", word, StringComparison.Ordinal);
+        Assert.DoesNotContain($"Paragraph {paragraphs} ", word, StringComparison.Ordinal);
+        Assert.EndsWith("(…)</i></p>", word, StringComparison.Ordinal);
+
+        var text = new StringBuilder($"<office:document-content {OdfNamespaces}><office:body><office:text><text:sequence-decls/>");
+        for (var i = 1; i <= paragraphs; i++)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"<text:p>Paragraph {i} with some words to make it longer than a few bytes.</text:p>");
+        }
+        var odt = Package(("content.xml", text.Append("</office:text></office:body></office:document-content>").ToString()));
+        text.Clear();
+        var (open, openAllocated) = Measure("odt", odt);
+        Assert.StartsWith("<p>Paragraph 1 with", open, StringComparison.Ordinal);
+        Assert.DoesNotContain($"Paragraph {paragraphs} ", open, StringComparison.Ordinal);
+
+        // what is shown is 4 MB of HTML (the builder doubling); the whole document as XML was several times that
+        Assert.True(wordAllocated < 70L * 1024 * 1024, $"docx: {wordAllocated / (1024 * 1024)} MB allocated");
+        Assert.True(openAllocated < 70L * 1024 * 1024, $"odt: {openAllocated / (1024 * 1024)} MB allocated");
+
+        // a presentation page by page
+        var odp = Package(("content.xml", $"""
+            <office:document-content {OdfNamespaces}><office:body><office:presentation>
+              <draw:page><draw:frame><draw:text-box><text:p>First slide</text:p></draw:text-box></draw:frame></draw:page>
+              <draw:page><draw:frame><draw:text-box><text:h text:outline-level="2">Second</text:h></draw:text-box></draw:frame></draw:page>
+            </office:presentation></office:body></office:document-content>
+            """));
+        var slides = OfficeHtml.ToHtml("odp", new MemoryStream(odp));
+        Assert.Contains("<h3>1</h3><p>First slide</p></div>", slides, StringComparison.Ordinal);
+        Assert.Contains("<h3>2</h3><h2>Second</h2></div>", slides, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Slides_and_opendocument_files_show_their_texts()
     {

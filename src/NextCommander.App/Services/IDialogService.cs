@@ -73,6 +73,9 @@ public interface IDialogService
     /// <summary>A suggested command, editable, with what it does; returns the command to use (put on the command line or typed), null: cancelled.</summary>
     Task<string?> ChooseAiCommandAsync(string command, string explanation, NextCommander.Core.Ai.AiAnswer answer, string useText);
 
+    /// <summary>The AI's comments for files, to check and change; the ones to save (name, comment), null when cancelled.</summary>
+    Task<IReadOnlyList<(string Name, string Comment)>?> ChooseCommentsAsync(IReadOnlyList<Views.Dialogs.CommentSuggestion> suggestions, NextCommander.Core.Ai.AiAnswer answer);
+
     /// <summary>Text input. <paramref name="selectBaseName"/> selects the name without extension.</summary>
     Task<string?> PromptAsync(string title, string message, string initialText, bool selectBaseName = false);
 
@@ -122,6 +125,12 @@ public interface IDialogService
     void ShowVerifyChecksums(Views.Dialogs.VerifyChecksumsRequest request);
 
     Task<AttributeChange?> ShowAttributesDialogAsync(IReadOnlyList<VfsEntry> entries);
+
+    /// <summary>macOS: the install window of a disk image's apps (like Finder's image window).</summary>
+    Task ShowInstallAppAsync(Views.Dialogs.InstallAppRequest request);
+
+    /// <summary>Help > Welcome tour (and the first start): the main keys, page by page.</summary>
+    Task ShowWelcomeTourAsync(IReadOnlyList<WelcomeTourStep> steps);
 
     /// <summary>Files > Permissions: the change of permissions chosen for the entries (null: cancelled).</summary>
     Task<PermissionChange?> ShowPermissionsDialogAsync(IReadOnlyList<VfsEntry> entries, IReadOnlyList<FilePermissions> current);

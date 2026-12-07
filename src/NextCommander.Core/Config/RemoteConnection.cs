@@ -44,6 +44,9 @@ public enum RemoteProtocol
     Rsh,
     /// <summary>A serial port (serial://COM3, serial://ttyUSB0): the console of a device in the built-in terminal; the host is the port's name.</summary>
     Serial,
+    /// <summary>NFS (nfs://host/export/...): the exports of a Unix server or NAS over NFSv3, logged in by user and group numbers.</summary>
+    Nfs,
+    Swift,
 }
 
 /// <summary>The parity of a serial port.</summary>
@@ -407,6 +410,30 @@ public sealed class RemoteConnection
     /// <summary>SMB: the hidden administrative shares (C$, ADMIN$, IPC$ ...) are listed too.</summary>
     public bool SmbShowHiddenShares { get; set; }
 
+    /// <summary>NFS: the user number (uid) the server sees; null: this computer's own user (nobody on Windows).</summary>
+    public int? NfsUid { get; set; }
+
+    /// <summary>NFS: the group number (gid) the server sees; null: this computer's own group (nobody on Windows).</summary>
+    public int? NfsGid { get; set; }
+
+    /// <summary>
+    /// Swift: the path of the identity service on the server: "/v3" (Keystone v3), "/v2.0" (Keystone v2, Rackspace) or
+    /// anything else for the v1 login (TempAuth, e.g. "/auth/v1.0").
+    /// </summary>
+    public string SwiftAuthPath { get; set; } = "/v3";
+
+    /// <summary>Swift (Keystone): the project (tenant) the token is for.</summary>
+    public string? SwiftProject { get; set; }
+
+    /// <summary>Swift (Keystone v3): the domain of the user and the project (empty: Default).</summary>
+    public string? SwiftDomain { get; set; }
+
+    /// <summary>Swift (Keystone v2): the password is an API key (Rackspace Cloud Files).</summary>
+    public bool SwiftApiKey { get; set; }
+
+    /// <summary>Swift (Keystone v3): an application credential logs in; the user is its id, the password its secret.</summary>
+    public bool SwiftAppCredential { get; set; }
+
     /// <summary>Google Drive, OneDrive, Box: deleted items are removed at once instead of going to the service's trash.</summary>
     public bool DeletePermanently { get; set; }
 
@@ -565,7 +592,7 @@ public sealed class RemoteConnection
     /// <summary>Own SSH proxy: the private key file (empty: the password logs in).</summary>
     public string? ProxyKeyFile { get; set; }
 
-    public int EffectivePort => Port > 0 ? Port : Protocol is RemoteProtocol.S3 or RemoteProtocol.AzureBlob or RemoteProtocol.AzureFiles && PlainHttp ? 80 : DefaultPort(Protocol);
+    public int EffectivePort => Port > 0 ? Port : Protocol is RemoteProtocol.S3 or RemoteProtocol.AzureBlob or RemoteProtocol.AzureFiles or RemoteProtocol.Swift && PlainHttp ? 80 : DefaultPort(Protocol);
 
     public static int DefaultPort(RemoteProtocol protocol) => RemoteProtocols.Of(protocol).DefaultPort;
 
@@ -583,7 +610,7 @@ public sealed class RemoteConnection
     public static string CloudHost(RemoteProtocol protocol) => RemoteProtocols.Of(protocol).CloudHost ?? string.Empty;
 
     /// <summary>WebDAV or S3 (HTTP based).</summary>
-    public bool IsHttp => Protocol is RemoteProtocol.WebDav or RemoteProtocol.WebDavs or RemoteProtocol.S3 or RemoteProtocol.AzureBlob or RemoteProtocol.AzureFiles;
+    public bool IsHttp => Protocol is RemoteProtocol.WebDav or RemoteProtocol.WebDavs or RemoteProtocol.S3 or RemoteProtocol.AzureBlob or RemoteProtocol.AzureFiles or RemoteProtocol.Swift;
 
     /// <summary>S3 and Azure: object storage with buckets / containers (Azure Files: shares) at the root.</summary>
     public bool IsObjectStorage => RemoteProtocols.Of(Protocol).IsObjectStorage;

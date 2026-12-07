@@ -242,6 +242,18 @@ Kullanıcı adı olmadan bağlantı anonimdir. Sunucu izin veriyorsa kopyalarken
 Kullanıcı `DOMAIN\user` ya da yalnızca `user`'dır; konuk girişi için boş bırakın. Kök, makinenin
 paylaşımlarını listeler.
 
+### NFS
+Bir Unix veya Linux sunucusunun ya da bir NAS'ın NFSv3 paylaşımları, bağlamadan açılır. Sunucunun
+adresini girin; port, sunucunun portmapper'ından (111) sorulur. Kök, paylaşımları listeler; bir paylaşımın
+yolu, ayraçları `|` olan tek bir klasördür (`/srv/nfs`, `srv|nfs` olur), yani `nfs://sunucu/srv|nfs/docs`
+o paylaşımın docs klasörüdür. Şifre yoktur: sunucu her istekle gönderilen kullanıcı ve grup numaralarına
+güvenir; bunlar varsayılan olarak bu bilgisayarınkilerdir (`id -u` / `id -g`; Windows'ta 65534, "nobody").
+Sunucudaki dosyalar başka bir kullanıcıya aitse bağlantıda başka numaralar girin. Birçok sunucu yalnızca
+1024'ün altındaki portlardan gelen istekleri kabul eder; yönetici hakları olmayan bir program bunları
+kullanamaz: sunucuda paylaşıma `insecure` seçeneğini ekleyin (/etc/exports içinde
+`/srv/nfs 192.168.1.0/24(rw,insecure)`). İki paylaşım arasında taşıma kopyalayarak yapılır. Yalnızca
+NFSv4 sunan sunucular kullanılamaz.
+
 ### Amazon S3 ve uyumlu hizmetler
 - **Sunucu:** S3 uç noktası, örneğin `s3.eu-central-1.amazonaws.com` ya da kendi MinIO sunucunuz.
 - **Kullanıcı:** erişim anahtarı kimliği. Gizli anahtar parola olarak sorulur ve kaydedilebilir.
@@ -262,6 +274,21 @@ boş kalabilir (kuruluşunuz; Azure CLI'nin uygulaması). Aynısı Azure Files i
 ### Azure Files
 Kullanıcı depolama hesabıdır; parola hesap anahtarı ya da bir SAS belirtecidir. Kök, dosya paylaşımlarını listeler
 (orada F7 bir paylaşım oluşturur). Bir paylaşım içindeki taşımalar sunucuda yeniden adlandırmadır; dosya zamanları korunur.
+
+### OpenStack Swift
+OpenStack bulutlarının (OVHcloud, Infomaniak, bir şirketin kendi bulutu) ve Rackspace Cloud Files'ın nesne
+depolaması. Sunucu, depolamanın kendisi değil, bulutun kimlik hizmetidir: oradaki giriş bir belirteç ve bağlantının
+**Bölge**'sinin depolama adresini verir (boş: bulutun listelediği ilki). **Kimlik yolu** giriş türünü söyler: Keystone
+v3 için `/v3` (çoğu bulut; kullanıcı, proje ve etki alanı, boşsa `Default`), Keystone v2 için `/v2.0` (Rackspace:
+**Şifre bir API anahtarıdır**'ı açın), küçük kurulumların v1 girişi için `/auth/v1.0`. **Hizmet** listesi bunları
+OVHcloud, Infomaniak, Rackspace ve yerel bir test sunucusu için doldurur. Kök, kapsayıcıları listeler (orada F7 bir
+kapsayıcı oluşturur); klasörler, S3'teki gibi ad önekleridir. 4 GB ve daha büyük dosyalar 1 GB'lık parçalar hâlinde
+yüklenir (statik büyük nesne; parçaları `<kapsayıcı>_segments` içindedir); dosyayı silmek ya da üzerine yazmak
+parçalarını da kaldırır. Yeniden adlandırma sunucuda kopyalamadır; dosya zamanları nesnenin üst verisinde korunur.
+Kullanıcının yerine projenin bir uygulama kimlik bilgisi de giriş yapabilir (yalnızca `/v3`: **Bir uygulama kimlik
+bilgisiyle giriş yap**; kullanıcı onun kimliği, şifre gizli anahtarıdır). **Paylaşım bağlantısını kopyala**, hesabın
+Temp URL anahtarıyla imzalanmış geçici bir URL üretir; bu anahtarı hesabın sahibi ayarlar
+(`swift post -m "Temp-URL-Key:<secret>"`).
 
 ### Google Drive, OneDrive, Dropbox ve Box
 - İlk bağlanışınızda tarayıcınız hizmetin kendi oturum açma sayfasını açar. **Girişi hatırla** açıkken yalnızca bir

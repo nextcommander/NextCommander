@@ -133,7 +133,7 @@ public sealed class WorkspaceTests : IDisposable
     {
         var (w, vm) = await _fx.OpenAsync();
         vm.Settings.Workspaces.Add(new Workspace { Name = "Photos", Hotkey = "Ctrl+Shift+D4" });
-        var menu = w.FindControl<MenuItem>("WorkspacesMenu")!;
+        var menu = w.Menus.WorkspacesMenu;
         w.FillWorkspacesMenu();
         var item = menu.Items.OfType<MenuItem>().Single(m => m.Header as string == "Photos");
         Assert.Contains("noloc", item.Classes);

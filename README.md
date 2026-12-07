@@ -26,17 +26,20 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
   rights through the system's own dialog.
 - On Windows, a right click can open Windows Explorer's own context menu.
 - Tags with color labels on files and folders, a Tags column and a filter by tag.
+- Selection pools: files and folders from any places (folders, servers, archives) gathered in one list and worked on
+  together; a pool holds only their paths.
 - Rules carried out while the program runs: arriving files moved or copied, folders synchronized every night.
 - Delete securely: files overwritten with random data before they are deleted.
 - Permissions: Unix mode, owner and group (also over SFTP, SCP and in Docker containers) and Windows access lists
   (also on SMB shares) in one dialog.
 - Copy share link (Files menu): a link others can open without your login. On S3 it is a presigned address and on
-  Azure a SAS (both signed with the account key, valid for 1 hour, 1 day or 7 days). On Google Drive, OneDrive,
+  Azure a SAS (both signed with the account key, valid for 1 hour, 1 day or 7 days), on OpenStack Swift a temporary
+  URL (signed with the account's Temp URL key). On Google Drive, OneDrive,
   Dropbox and Box it is the service's own view link, made for the organization only when the account allows no
   public links.
 
 ### Viewer and editor
-- Lister (F3) shows text with syntax colors, binary and hex views, images (including camera RAW previews),
+- Lister (F3) shows text with syntax colors, binary and hex views (with a hex editor, Ctrl+E), images (including camera RAW previews),
   audio and video (with VLC installed), and Markdown, HTML and RTF previews.
 - Quick View (Ctrl+Q) shows the file under the cursor in place of the other panel, or below / right of the file list.
 - Command palette (Ctrl+Shift+P): any command, folder, Hotlist entry or saved connection found by typing.
@@ -51,8 +54,9 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - Macros (the commands you run, recorded as a command of your own) and JavaScript scripts as commands, columns and
   file systems (a web service's files in a panel).
 - An optional file index makes searches and folder sizes nearly instant.
-- Multi-Rename Tool, Synchronize directories, Compare by content, Duplicate files, Folder sizes with a treemap,
-  checksums, split and combine, and a built-in terminal.
+- Multi-Rename Tool (also by the date a photo was taken), a picture tool (resize, convert, turn), a map of photos,
+  Synchronize directories, Compare by content, Duplicate files, Folder sizes with a treemap, checksums, split and
+  combine, and a built-in terminal.
 - Optional AI help (off by default; Claude, OpenAI, Gemini, DeepSeek, Mistral, Groq, xAI, OpenRouter, a local Ollama
   model or any OpenAI-compatible server): a Multi-Rename rule or a search
   described in words, *Explain* on a connection error and on the differences of two files, translations suggested in
@@ -75,7 +79,7 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
   state and last commit.
 
 ### Remote and cloud
-- FTP, FTPS, SFTP, SCP, WebDAV, SMB, Amazon S3 (and compatible stores), Azure Blob Storage, Azure Files,
+- FTP, FTPS, SFTP, SCP, WebDAV, SMB, NFS (v3), Amazon S3 (and compatible stores), Azure Blob Storage, Azure Files, OpenStack Swift (and Rackspace Cloud Files),
   Google Drive, OneDrive, Dropbox and Box, all in the same panels as local files; ready-made settings for
   well-known S3 and WebDAV services.
 - A guide for the application id that Google Drive, OneDrive, Dropbox and Box ask for (and an optional one for
@@ -138,7 +142,7 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - [Tools](docs/guide/tools.md): Lister, editor, find files, multi-rename, synchronize, compare, duplicates,
   folder sizes, checksums, terminal and more.
 - [Archives](docs/guide/archives.md): opening, packing and unpacking archives.
-- [Connections](docs/guide/connections.md): FTP, SFTP, SCP, WebDAV, SMB, S3, Azure, cloud drives, ADB, rclone, RDP, VNC, SSH, Telnet, rsh and serial ports.
+- [Connections](docs/guide/connections.md): FTP, SFTP, SCP, WebDAV, SMB, NFS, S3, Azure, OpenStack Swift, cloud drives, ADB, rclone, RDP, VNC, SSH, Telnet, rsh and serial ports.
 - [Configuration](docs/guide/configuration.md): a tour of the Configuration window.
 - [Color themes](docs/guide/themes.md): choosing a theme and making your own.
 - [Icon packs](docs/guide/icon-packs.md): choosing an icon pack and making your own.

@@ -9,19 +9,24 @@
 - [Düzenleyici (F4)](#editor-f4)
 - [Dosya bul (Alt+F7)](#find-files-altf7)
 - [Çoklu yeniden adlandırma (Ctrl+M)](#multi-rename-tool-ctrlm)
+- [Resim aracı](#picture-tool)
+- [Fotoğraf haritası](#map-of-photos)
 - [Klasörleri eşitle](#synchronize-directories)
 - [İçeriğe göre karşılaştır](#compare-by-content)
 - [Yinelenen dosyalar](#duplicate-files)
 - [Klasör boyutları](#folder-sizes)
+- [Disk temizliği](#disk-cleanup)
 - [Sağlama toplamları](#checksums)
 - [Böl ve birleştir](#split-and-combine)
 - [Diğer dosya araçları](#more-file-tools)
+- [Seçim havuzları](#selection-pools)
 - [Dahili terminal](#built-in-terminal)
 - [Dosya indeksi](#file-index)
 
 ## Lister (F3)
 
-Lister, bir dosyayı değiştirmeden gösterir. Sayı tuşları görünümler arasında geçiş yapar:
+Lister, bir dosyayı değiştirmeden gösterir (yalnızca hex düzenleyicisi, Ctrl+E, bayt değiştirir). Sayı tuşları
+görünümler arasında geçiş yapar:
 
 | Tuş | Görünüm |
 |---|---|
@@ -43,6 +48,20 @@ Lister, bir dosyayı değiştirmeden gösterir. Sayı tuşları görünümler ar
 - **N / P** panelin sonraki / önceki dosyasına geçer (seçili dosya varsa yalnızca seçili dosyalar arasında).
 - **W** sözcük kaydırmayı açar ve kapatır; Ctrl+fare tekerleği yazı boyutunu değiştirir.
 - **F4** dosyayı düzenler, **F2** yeniden yükler. Lister, dosya değiştiğinde kendiliğinden de yeniden yükler.
+- **Hex düzenleyici:** Ctrl+E (ya da sağ tık menüsündeki *Baytları düzenle*) hex görünümünü bir düzenleyiciye çevirir.
+  Hex sütununa onaltılık rakamlar (iki rakam bir bayt) ya da metin sütununa karakterler yazın (Tab ikisi arasında
+  geçer); ok tuşları, Page Up / Page Down ve Home / End imleci taşır. Değişen baytlar kırmızıyla işaretlenir ve yalnızca
+  **Ctrl+S** ile yazılır; Ctrl+Z / Ctrl+Y geri alır ve yineler. Yazılan baytlar mevcutların üzerine yazılır; **Insert**
+  ekle kipine geçer, bu kipte yazılan baytlar imlecin önüne girer (dosyanın sonunda son baytın arkasına; boş bir dosya
+  bu kipte başlar). **Delete** imleçteki baytı, ekle kipinde **Backspace** ondan öncekini çıkarır. Ok tuşlarıyla Shift
+  (ya da sürükleme) baytları seçer: Delete onları siler, yazmak ya da **Ctrl+V** onların yerine koyar, sağ tık
+  menüsündeki *Seçimi doldur...* bir baytı ya da bir deseni (`00`, `DE AD BE EF`) üzerlerinde yineler. Ctrl+V hex
+  sütununda onaltılık rakamları bayt olarak, başka metni dosyanın kodlamasıyla yapıştırır. **Ctrl+G** bir konuma gider
+  (`0x1F0`, `1F0h`, `496`, imleçten `+16`); düzenleyici kapalıyken hex görünümünde de çalışır. Yalnızca değişiklikler
+  tutulduğu için her boyutta dosya düzenlenebilir: boyu ve sırası aynı kaldıkça yalnızca değişen baytlar yazılır, yoksa
+  dosya baştan bütün olarak yazılır (sunucudaki ya da buluttaki bir dosya her zaman öyle yazılır). Durum satırı kipi ve
+  dosyanın ne kadar uzayıp kısaldığını gösterir. Değişikliklerle dosyadan çıkarken (kapatma, N / P, başka bir görünüm)
+  kaydedilip kaydedilmeyeceği sorulur. Hızlı görünüm panelinde yoktur.
 - **Yapay zekâ** (sağ tık menüsü, yapay zekâ özellikleri açıkken, Yapılandırma > İşlem > Yapay zekâ): *Özetle*, *Çevir*
   (programın diline) ve *Bu dosya hakkında sor...* dosyanın adını ve metnini gönderir (PDF ya da Office belgesinin
   baytlarını değil metnini; en çok 60.000 karakter, çeviri için 20.000); bir resim için *Resmi açıkla* resmi (uzun kenarı en
@@ -120,6 +139,8 @@ getirilemeyen dosyalar) ve sorar:
   üzerine yazdığı bir dosya geri getirilemez; kopyası saklanır ve size bildirilir.
 - **Taşıma**: her şey eski yerine döner (mümkün olan yerde adı geri değiştirilir, değilse geri kopyalanır).
 - **Yeniden adlandırma** ve **Çoklu yeniden adlandırma**: eski adlar geri gelir.
+- **Resim aracı**: oluşturduğu resimler silinir (yerel dosyalarda geri dönüşüm kutusuna); yerine geçtiği asıl
+  dosyalar geri dönüşüm kutusundan geri gelir.
 - **Yeni klasör**: klasörler, hâlâ boş oldukları sürece silinir.
 - **Geri dönüşüm kutusuna silme**: dosyalar oradan geri gelir (Windows ve Linux'ta; macOS'ta Çöp Sepeti'ni kullanın).
 
@@ -208,6 +229,9 @@ Birçok dosyayı bir seferde yeniden adlandırır. Liste, siz yazarken eski ve y
 - **Ad maskesi** ve **Uzantı:** yeni adı yer tutuculardan oluşturun. `[N]` eski addır (parçaları da:
   `[N2-5]` 2'den 5'e kadar karakterler), `[E]` uzantı, `[P]` üst klasör, `[C]` sayaç, `[YMD]` ve `[hms]`
   tarih ve saat, `[S]` boyut. `[...]` düğmeleri bunları ekler.
+- **Tarihler:** *Son değişiklik* ya da *Çekim tarihi (EXIF)*: çekim tarihiyle `[YMD]` ve `[hms]` fotoğrafın ne zaman
+  çekildiğini gösterir (`[YMD]_[hms]` → `20190701_090807.jpg`); çekim tarihi olmayan dosyalar son değişiklik
+  tarihini kullanır, kart kaç dosyada bulunduğunu söyler.
 - **Bul / Şununla değiştir:** adlardaki metni değiştirir; `|` ile ayrılmış birkaç terim, düzenli ifadeler,
   *Yalnızca ilki* ve *Uzantı dahil* seçenekleriyle.
 - **Büyük/küçük harf:** küçük harf, BÜYÜK HARF, İlk harf büyük, Her Sözcük Büyük.
@@ -219,6 +243,75 @@ Birçok dosyayı bir seferde yeniden adlandırır. Liste, siz yazarken eski ve y
   yazın ("önce tarih, boşluklar alt çizgi olsun, sayaç ekle") ve *Doldur*'a basın. Gönderilecek metin (kuralınız ve
   tarihleriyle ilk 20 ad) önce gösterilir; gönderebilir veya iptal edebilirsiniz. Yanıt yukarıdaki seçenekleri doldurur,
   önizleme de bir şey yeniden adlandırılmadan önce ne yapacaklarını gösterir.
+
+## Resim aracı
+
+Araçlar > Resim aracı seçili resimleri boyutlandırır, dönüştürür ve döndürür (JPEG, PNG, WebP, GIF, BMP, HEIC /
+HEIF / AVIF ve fotoğraf makinesi RAW: CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF, PEF, SRW ...; diğer dosyalar dışarıda
+kalır). HEIC ve RAW resimler sistemin bir programıyla okunur: macOS'un kendi `sips`'i (RAW için Apple'ın RAW
+çözücüsü), diğer sistemlerde HEIC için `heif-dec` (libheif) ya da ImageMagick, RAW için ImageMagick ya da
+`darktable-cli` (biri yoksa dışarıda kalırlar); verileri de aktarılır, biçim korunduğunda yeni resim JPEG olur. Bir
+RAW dosyası programın varsayılan ayarlarıyla (çekimdeki beyaz dengesiyle) işlenir, bir RAW düzenleyicisi gibi değil. Ayarlar bir sonraki kullanım için saklanır. Klasör boyutları gibi diğer panelin yerinde
+açılır; sağ üstteki düğme (*Büyüt*) onu resimleri ve süren işiyle birlikte sekmesi olan kendi sayfasına taşır, *Panele
+geri koy* onu yeniden diğer panelin yerine getirir. Dar ve uzun bir panelde ayarlar resmin altına geçer. ✕ ya da Esc kapatır.
+
+- **Soldaki resim** sonucu gösterir (*Önce* / *Sonra* ya da Boşluk) ve notlar düşer: yan çekilmiş, zaten küçük,
+  konum bilgisi var; altında önceki ve sonraki boyutu ile tahmini dosya boyutu yazar. ← / → ve şerit resimler arasında
+  gezer; bir resmin üzerindeki × onu listeden çıkarır. Rozetler hangilerinin düzeltileceğini, hangilerinin boyutunun
+  değişmeyeceğini söyler.
+- **Boyut:** Asıl, 4K, Full HD, HD, Web (uzun kenar) ya da Özel: uzun veya kısa kenar, genişlik, yükseklik, yüzde ya
+  da kutuya sığdırma. Oranlar hep korunur; *Küçük resimleri büyüt* açık değilse küçük resimler boyutunu korur.
+- **Biçim:** olduğu gibi, JPEG, PNG, WebP ya da AVIF; JPEG, WebP ve AVIF için kalite. GIF ve BMP, PNG olarak yazılır
+  (hareketli GIF'in ilk karesi). AVIF'i sistemin bir programı yazar: macOS'ta kendi aracı, başka sistemlerde avifenc
+  (libavif) ya da ImageMagick; hiçbiri yoksa AVIF seçeneği görünmez. Fotoğraf verisi de taşınır; macOS yazarı EXIF
+  yerine XMP'de tutar.
+- **Döndür:** iki yöne 90°, 180° ya da **herhangi bir açı**: dereceyi yazın (saat yönünde, eksi bir açı sola döndürür,
+  ondalık olabilir) ya da eğri bir ufuk için kaydırıcıyı sürükleyin. *Boş köşeleri kırp* (açık) döndürülmüş resmin
+  içindeki en büyük düz dikdörtgeni bırakır; kapalıyken resmin tamamı kalır, köşeler JPEG'de beyaz, diğerlerinde saydam
+  olur. *Yan çekilmiş fotoğrafları düzelt*, makinenin döndürülmüş olarak işaretlediği fotoğrafı (EXIF yönü) her yerde
+  doğru görünecek şekilde döndürür.
+- **Fotoğraf verileri:** sahnedeki resmin içerdikleri: kamera, objektif, çekim tarihi, pozlama, konum, program, yazar,
+  telif hakkı ve açıklama; *Tüm veriler* her etiketi grubuyla listeler (XMP özellikleri de). *Kopyala* bunları metin olarak panoya
+  koyar; *Dışa aktar…* seçtiğiniz uzantıya göre metin, CSV tablosu (File, Group, Name, Value) ya da JSON olarak bir
+  dosyaya yazar; *Tümünü dışa aktar…* listedeki her resmin verilerini tek bir dosyaya yazar. *Fotoğraf verilerini yeni görsele aktar*, EXIF
+  ve XMP verilerini biçim ne olursa olsun yeni resme koyar (JPEG, PNG ve WebP, her yönde); pikseller döndürüldüyse yön
+  düz olarak, piksel boyutu yenisi olarak yazılır. *Konum bilgisini sil* (varsayılan olarak açık) önce GPS konumunu
+  çıkarır.
+  *Yeni görsellerde değiştir*, her yeni görsele bir **yazar**, **telif hakkı** ve **açıklama** yazar (boş alanlar her
+  görselin kendi değerini korur; yazar ve telif hakkı bir dahaki sefere hatırlanır); **Çekim tarihini kaydır** çekim,
+  sayısallaştırma ve değişiklik tarihlerini saat ya da saat:dakika kadar kaydırır (`+2`, `-1:30`, `+1d 0:00`), saati
+  yanlış ayarlı bir fotoğraf makinesi için. XMP verisi olan bir görselde aynı değerler oraya da yazılır (dc:creator,
+  dc:rights, dc:description; tarihleri de aynı şekilde kaydırılır), böylece XMP'yi önce okuyan Lightroom ya da Bridge
+  gibi programlar da bunları gösterir. Verilerin geri kalanı olduğu gibi kalır; *Fotoğraf verilerini yeni görsele
+  aktar* kapalıyken yeni görsellere yalnızca bunlar yazılır. **Orijinallere yaz…** aynı değişiklikleri yeni görsel
+  yapmadan seçili JPEG, PNG ve WebP dosyalarının kendisine yazar: yalnızca veriler yazılır, görsel yeniden
+  kodlanmaz, böylece kalitesinden hiçbir şey kaybolmaz (başka biçimlerdeki görseller atlanır). Önce sorar; sonra
+  *Geri al* eski verileri geri koyar.
+- **Kaydedilecek yer:** diğer panelin klasörü, asıl dosyanın yanına bir ekle (`photo_edited.webp`) ya da asılların
+  yerine (asıllar geri dönüşüm kutusuna gider). Diğer panelde adlar doluysa pencere kaç tane olduğunu söyler ve yeni
+  ad verme (`… (2)`), üzerine yazma ya da atlama seçeneği sunar.
+
+Alt bilgi toplam boyutu önce ve sonra olarak (tahmini) gösterir. Ctrl+Enter başlatır; şerit her resmi kaydedildikçe
+işaretler, Durdur (ya da Esc) işi bitirir; aracı kapatmak da durdurur. Sonra *Klasörü aç* klasörü panelde gösterir, *Geri al* değiştirilen
+asılları geri getirir ve ana penceredeki Ctrl+Z bu işi geri alır.
+
+## Fotoğraf haritası
+
+Araçlar > Fotoğraf haritası, GPS konumu olan seçili fotoğrafları (JPEG, HEIC, PNG, WebP, TIFF, fotoğraf makinesi
+RAW) OpenStreetMap haritasında işaret olarak gösterir; kaçının konumu olmadığını söyler. Birbirine yakın
+fotoğraflar, yakınlaştırana kadar sayılarıyla tek bir işarettir. Resim aracı gibi diğer panelin yerinde açılır: sağ
+üstteki *Büyüt* onu sekmesi olan kendi sayfasına taşır, *Panele geri koy* yeniden panelin yerine getirir, ✕ ya da Esc
+kapatır. Bu araçlardan aynı anda biri açık olur: resim aracını açmak haritayı kapatır, haritayı açmak da resim aracını.
+
+- Haritayı fareyle sürükleyin; tekerlek, çift tıklama, + ve - yakınlaştırır; ok tuşları kaydırır. *Tümünü göster*
+  bütün işaretleri yeniden sığdırır.
+- Bir işarete tıklamak fotoğraflarını haritanın altında küçük resimleriyle, çekim tarihine göre listeler. Çift
+  tıklama ya da *Panelde göster*, haritanın yanındaki paneli fotoğrafın klasörüne götürür, imlecini fotoğrafın
+  üzerine getirir, odağı panele verir ve paneli bir an vurgular; büyütülmüş haritadan önce dosyalar sayfasına döner
+  (harita kendi sekmesinde kalır).
+- Harita karoları OpenStreetMap sunucularından gelir (haritanın hangi bölümüne baktığınızı bu yüzden öğrenirler) ve
+  ayarlar klasörünün `tiles` klasöründe 30 gün saklanır (en fazla 300 MB). Bağlantı yokken harita o ana kadar
+  saklanan karoları gösterir.
 
 ## Klasörleri eşitle
 
@@ -396,6 +489,78 @@ düğme) onu yeniden diğer panelin üstüne koyar; sekmesinin ×, ✕ veya Esc 
   klasörler eylem çubuğunun altında nedeniyle listelenir ve haritada vurgulanır; tıklamak birini seçer. Silmek size
   kalır (*Çöp kutusuna taşı*, önce sorulur).
 
+## Disk temizliği
+
+*Araçlar > Disk temizliği...* Windows, Linux ve macOS'ta önbelleklerin, geçici dosyaların, günlüklerin ve çöp
+kutusunun kapladığı yeri bulur ve boşaltır. Diğer panelin yerinde açılır (Büyüt ona ayrı bir sayfa verir) ve hemen
+aramaya başlar; *Yeniden tara* (F5) yeniden arar, Esc taramayı durdurur, sonra kapatır. Üst satır ne kadar yer
+boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler; altındaki satır son temizliğin ne zaman yapıldığını,
+ne kadar yer açtığını, nasıl başladığını (elle, kendiliğinden, program kapalıyken) ve son 30 günde ne kadar yer
+açıldığını söyler. *Geçmiş* son 30 temizliği listeler.
+
+- **Neleri bulur**, gruplar hâlinde: **çöp kutusu**; **NextCommander**'ın kendi artıkları (bir günden eski geçici
+  kopyaları, küçük resimler, harita parçaları, 30 gündür yazılmamış günlükler, eski adı FileManager'ın ayar klasörü);
+  **tarayıcıların** önbellekleri (Chrome, Edge, Brave, Firefox, Chromium, Safari: yalnızca önbellek; parolalar, geçmiş
+  ve çerezler kalır; açık bir tarayıcı kapatılana kadar bırakılır); **Windows**: bir günden eski geçici dosyalar,
+  İnternet önbelleği, küçük resim ve gölgelendirici önbellekleri, çökme dökümleri ve hata raporları; **macOS**:
+  uygulama önbellekleri (~/Library/Caches), günlükler ve tanılama raporları (~/Library/Logs), Mail'in açılmış eklerin
+  kopyaları; **Linux**: uygulama önbellekleri ve küçük resimler (~/.cache).
+- **Her biri için bir anahtar.** Güvenli olanlar baştan açıktır; çöp kutusu, eski ayar klasörü ve Mail ekleri (*Önce
+  bakın*) kapalıdır. Anahtarlar bir dahaki sefere saklanır. *Dosyaları göster* en büyük öğeleri listeler; birine
+  tıklamak onu panelde gösterir.
+- **Temizle** önce alt satırda sorar. Önbellekler ve geçici dosyalar kalıcı olarak silinir (çöp kutusu yer açmazdı;
+  programlar onları yeniden oluşturur); kullanıcının kendi dosyaları (*Çöpe*) çöp kutusuna gider ve Ctrl+Z onları geri
+  getirir. Kullanımdaki dosyalar sorulmadan bırakılır. Ardından kurallar yeniden ölçülür ve satır ne kadar yer
+  boşaldığını söyler.
+- **Sistemin kendi alanı** (*Yönetici* işaretli): **Windows**: sistemin geçici klasörü, Windows Update indirmeleri,
+  Teslim İyileştirme önbelleği, bellek dökümleri ve sistemin hata raporları, Windows.old ve bir yükseltmenin kurulum
+  klasörleri, bileşen deposu (DISM; boyutu önceden bilinmez) ve **eski sürücüler** (sürücü deposundaki bir sürücü
+  paketinin eski sürümleri; en yenisi kalır, kullanımdaki bir sürücü hiç kaldırılmaz); **Linux**: paket önbellekleri
+  (apt, dnf; pacman'in eski sürümleri, her paketin en yeni ikisi kalır), artık gerekmeyen paketler (`apt-get
+  autoremove`) ve eski çekirdekler (elle kurulmuş olanlar da, modülleri ve başlık dosyalarıyla; çalışan ve en yeni
+  çekirdek kalır), hiçbir uygulamanın kullanmadığı Flatpak çalışma ortamları (sistemin ve sizin;
+  boyutları ancak sonra bilinir), iki haftadan eski arşivlenmiş günlük (journal), devre dışı snap sürümleri, /var/crash, döndürülmüş günlükler ve /var/tmp'de 30 günden eski
+  dosyalar; **macOS**: /Library/Caches, döndürülmüş sistem günlükleri, indirilmiş güncellemeler ve Time Machine'in
+  yerel anlık görüntüleri. *Listeyi göster* bir programın kaldıracağı paketleri, sürücüleri ya da anlık görüntüleri
+  sayar. Temizlik hepsi için yönetici yetkisini bir kez ister; verilmezse kullanıcının kısmı yine temizlenir, sistemin
+  kısmı kalır.
+- **Eski aygıt desteği** (macOS): Xcode'un her aygıttan kopyaladığı iOS / watchOS / tvOS / visionOS DeviceSupport
+  klasörleri; her birinin en yeni ikisi kalır.
+- **Geliştirici dosyaları**: **eski projelerin derleme çıktıları** (package.json yanındaki node_modules ya da .next,
+  .csproj yanındaki bin / obj, Cargo.toml ya da pom.xml yanındaki target, Gradle ve Flutter projelerinin build /
+  .gradle klasörleri, pyproject.toml ya da requirements.txt yanındaki Python sanal ortamı (.venv / venv), Podfile
+  yanındaki Pods, Python dosyalarının yanındaki __pycache__; yalnızca hiçbir dosyası 30 gündür değişmemiş
+  projelerinkiler; projenin kendisi kalır); NuGet, npm, pnpm, Yarn, pip, Go (derlemeleri ve modülleri), Homebrew,
+  Gradle, Cargo ve CocoaPods önbellekleri; yerini daha yenisinin aldığı JetBrains IDE sürümlerinin önbellekleri,
+  Android'in derleme önbellekleri ve hiçbir sanal aygıtın kullanmadığı emülatör sistem görüntüleri; Xcode'un derleme verileri (DerivedData), arşivleri
+  (çöpe gider), simülatör önbellekleri ve kullanılamayan simülatörler; Docker'ın kullanılmayan verileri (durdurulmuş
+  kapsayıcılar, hiçbir kapsayıcının kullanmadığı imajlar, derleme önbelleği; birimler kalır). Projeler ev klasörünün
+  alışılmış klasörlerinde aranır (Projects, Developer, src, source/repos ...); *Yapılandırma > Seçenekler > İşlem > Disk
+  temizliği* başka klasörler ve gün sayısını belirler.
+- **Büyük ve eski dosyalar**: İndirilenler'de 30 gündür duran kurulum dosyaları ve disk görüntüleri, ev klasöründe 180
+  gündür değişmemiş 500 MB ve üzeri dosyalar (gizli klasörler, ~/Library / AppData, uygulamalar, fotoğraf arşivleri,
+  sanal makineler ve yalnızca bulutta olan dosyalar dışarıda kalır) ve aygıtının adı ve tarihiyle gösterilen iPhone /
+  iPad yedekleri. Bunlar çöpe gider ve baştan kapalıdır; listelerinde her dosyanın kendi anahtarı vardır, yalnızca
+  seçilenler gider ve kapatılan bir dosya bir dahaki sefere de kapalı kalır. Büyük dosyalar, ev klasörünü kapsıyorsa
+  programın dosya dizininden (hemen) gelir, yoksa klasörler okunur. *Kopyalarını ara*, Kopya dosyalar'ı ev klasörü
+  üzerinde bu boyuttaki ve daha büyük dosyalar için açar ve aramayı hemen başlatır. Gün sayıları ve boyut aynı ayar
+  sayfasında belirlenir.
+- **Kendiliğinden**: *Yapılandırma > Seçenekler > İşlem > Disk temizliği* program çalışırken her gün, hafta veya ay
+  temizlik yapabilir (program kapalıyken kaçırılan bir zaman, açılıştan birkaç dakika sonra yapılır). Böyle yalnızca
+  açık olan, güvenli ve kalıcı silinen kurallar temizlenir (önbellekler, geçici dosyalar): çöp kutusu, önce bakılacak
+  dosyalar, büyük dosyalar ve sistemin dosyaları asla. Komut satırının üstündeki bir şerit ne kadar yer açıldığını
+  söyler; düğmesi disk temizliğini açar, × kapatır. *Program kapalıyken de* sisteme bir görev ekler (macOS'ta bir
+  launchd aracısı, Linux'ta bir systemd kullanıcı zamanlayıcısı, Windows'ta bir Görev Zamanlayıcı görevi); bu görev
+  programı saatte bir penceresiz başlatır, zamanı geldiyse temizler ve program açıkken hiçbir şey yapmaz. Açtığı yeri
+  bir sonraki açılışta şerit söyler. Kapatıldığında (veya zamanlama *Hiçbir zaman* yapıldığında) görev kaldırılır.
+  Görev yerindeyken program silinirse görev bir sonraki saatinde kendini kaldırır (macOS, Linux); Windows'ta onu
+  kaldırma programı siler; geride kalan bir görev (elle silinen taşınabilir bir kopya) 30 gün içinde kendiliğinden
+  biter: program yerinde oldukça görevin kendi çalışmaları ve programın açılışları süresini uzatır.
+- **Dolmak üzere olan disk**: aynı şerit, ev klasörünün diski bir sınırdan (başta %90) daha doluyken bunu söyler;
+  sınırın altına inene kadar bir kez. Baştan açıktır; aynı ayar sayfasından kapatılır.
+- Bir kuralın klasörleri dışındaki hiçbir şey silinmez; ev klasörü, Belgeler, Resimler gibi klasörler ve bir sürücünün
+  kökü de silinmez; bağlantılar izlenmez.
+
 ## Sağlama toplamları
 
 *Dosya > Sağlama toplamı*:
@@ -463,12 +628,40 @@ düğme) onu yeniden diğer panelin üstüne koyar; sekmesinin ×, ✕ veya Esc 
 - **Dal görünümü** (Ctrl+B): tüm alt klasörlerin tüm dosyaları tek bir listede. Ctrl+Shift+B aynısını yalnızca seçili
   klasörler için yapar.
 
+## Seçim havuzları
+
+Seçim havuzu, her yerden (yerel klasörler, sunucular, arşivler, telefonlar) dosya ve klasörleri birlikte çalışmak
+için tek bir listede toplar. Havuz yalnızca yollarını tutar: hiçbir şey kopyalanmaz.
+
+- **Havuza ekle...** (Alt+Insert, *İşaretle* menüsü ve dosya listesinin sağ tık menüsü) seçili öğeleri ekler. Hangi
+  havuza ekleneceğini sorar: en son kullanılan en üsttedir, yani Alt+Insert, Enter yine oraya ekler; listenin sonundaki
+  **Yeni havuz...** bir havuz daha oluşturur. *Dosya bul* ve *Yinelenen
+  dosyalar* sonuçlar için bir **Havuza ekle** düğmesi sunar; havuz gösteren bir panele sürüklemek de, F5 ve F6 da
+  havuza ekler.
+- *Komutlar > Seçim havuzları* havuzları öğe sayılarıyla listeler, ardından **Havuzları göster** (havuzların
+  listesi) ve **Yeni havuz...** (adı sorar ve yeni havuzu açar) gelir. Havuz panelde açılır (`pool:///ad`) ve bir
+  **Konum** sütunu her öğenin geldiği klasörü gösterir. Farklı klasörlerden aynı adlı iki dosyanın ikisi de havuzda
+  olur.
+- Her komut gerçek dosyalar üzerinde çalışır: görüntüle, düzenle, başka yere kopyala ve taşı, paketle, çoklu
+  yeniden adlandırma, sağlama toplamları ... NextCommander içinde yapılan taşıma ya da yeniden adlandırma öğeyi
+  yeni yoluyla havuzda tutar. Aynı adlı iki dosya paketlenirken ikincisi arşivde `a (2).txt` adını alır.
+- Havuzda **Del** / F8 öğeleri yalnızca havuzdan çıkarır (dosyalar kalır; Ctrl+Z geri koyar). **Dosyaları
+  sil...** (sağ tık ya da Shift+Del) sorduktan sonra gerçek dosyaları siler. **Havuzu boşalt...** tüm öğeleri
+  çıkarır.
+- Havuzların listesinde (`pool:///`) F7 yeni havuz oluşturur, Shift+F6 yeniden adlandırır, Del havuzları siler
+  (dosyaları kalır). Başka bir programın sildiği öğe bir sonraki listelemede havuzdan çıkar; yanıt vermeyen bir
+  sunucudaki öğe havuzda kalır ve sonra yeniden görünür.
+- Havuzlar ayarlar klasöründeki `pools.json` dosyasında tutulur.
+
 ## Dahili terminal
 
 Terminali kendi başına bir sayfa olarak açmak için Ctrl+` tuşuna (veya *Komutlar > Dahili terminal* komutuna ya da düğme çubuğunun dahili terminal düğmesine) basın: dosyalar sekmesinin yanında bir **Terminal** sekmesi belirir. O sayfada Ctrl+` dosyalara geri döner (kabuklar çalışmaya devam eder) ve yeniden basınca terminale gider. Telnet, SSH, rsh ve seri oturumlar da orada açılır.
 
 **Komut satırının** sonundaki terminal düğmesi onu bunun yerine panellerin altında, **pencerenin altında** açar;
 orada odaktayken Ctrl+` onu gizler (kabuk çalışmaya devam eder).
+
+Dosya listesinin sağ tık menüsündeki *Dahili terminalde aç*, panelin klasöründe yeni bir terminal sekmesi açar
+(Ctrl+Alt+T orada yine sistemin terminalini açar).
 
 - Terminalin **sekmeleri** başlığının yanında durur; sığandan fazla olduğunda yana kayar (fare
   tekerleğiyle; etkin sekme görünüme getirilir) ve sağdaki düğmeler yerinde kalır.

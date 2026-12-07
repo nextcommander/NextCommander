@@ -227,6 +227,23 @@ public sealed class ArchiveTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task Same_names_from_different_folders_are_both_packed()
+    {
+        // a selection pool's files: one name from two folders, a folder name twice
+        var first = _dir.Write(Path.Combine("one", "a.txt"), "first");
+        var second = _dir.Write(Path.Combine("two", "a.txt"), "second");
+        _dir.Write(Path.Combine("one", "docs", "x.txt"), "x1");
+        _dir.Write(Path.Combine("two", "docs", "x.txt"), "x2");
+        async Task<VfsEntry> E(string path) => (await _registry.Resolve(VfsPath.Local(path)).GetEntryAsync(VfsPath.Local(path), CancellationToken.None))!;
+        var sources = new[] { await E(first), await E(second), await E(Path.Combine(_dir.Root, "one", "docs")), await E(Path.Combine(_dir.Root, "two", "docs")) };
+        var target = Path.Combine(_dir.Root, "pool.zip");
+        var job = new PackJob(_registry, sources, VfsPath.Local(target), new PackOptions { Format = PackFormat.Zip });
+        await job.RunAsync();
+        Assert.True(job.State == JobState.Completed, job.Failure?.ToString());
+        Assert.Equal(["a (2).txt", "a.txt", "docs (2)/", "docs/"], await Names(Root(target)));
+    }
+
     [Theory]
     [InlineData(PackFormat.Zip)]
     [InlineData(PackFormat.Tar)]
@@ -365,7 +382,8 @@ public sealed class ArchiveTests : IAsyncLifetime
         Directory.CreateDirectory(Path.Combine(_dir.Root, "out"));
         await new CopyMoveJob(_registry, [entry], VfsPath.Local(Path.Combine(_dir.Root, "out")), false).RunAsync();
         var extracted = Path.Combine(_dir.Root, "out", "run.cmd");
-        Assert.Contains("example.com", NextCommander.Core.Tools.MarkOfTheWeb.Read(extracted), StringComparison.Ordinal);
+        // Windows: the archive's Zone.Identifier with its address; macOS: its quarantine flags (no address in them)
+        Assert.Contains(OperatingSystem.IsWindows() ? "example.com" : "0081;", NextCommander.Core.Tools.MarkOfTheWeb.Read(extracted), StringComparison.Ordinal);
 
         // A plain local copy of an unmarked file stays unmarked
         await new CopyMoveJob(_registry, [data], VfsPath.Local(Path.Combine(_dir.Root, "out")), false).RunAsync();

@@ -1,3 +1,4 @@
+using NextCommander.Core.Help;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -458,9 +459,9 @@ public sealed class AiTests
               "renameKind": "none", "renameFind": "", "renameReplace": "" }
             """);
         Assert.Equal((AssistantIntent.Move, "Moving the old installers.", (string?)null, "D:\\Archive"), (plan.Intent, plan.Reply, plan.Source, plan.Destination));
-        Assert.Equal(["exe", "msi"], plan.Criteria.Extensions);
-        Assert.Equal(("Installers", 365), (plan.Criteria.KindName, plan.Criteria.OlderThanDays));
-        Assert.Null(plan.Criteria.MinSize);
+        Assert.Equal(["exe", "msi"], plan.Criteria.Groups[0].Extensions);
+        Assert.Equal(("Installers", 365), (plan.Criteria.Groups[0].KindName, plan.Criteria.Groups[0].OlderThanDays));
+        Assert.Null(plan.Criteria.Groups[0].MinSize);
         Assert.True(plan.ChangesFiles && plan.IsRisky);
         Assert.Equal(AssistantIntent.Unknown, AiTasks.ReadAssistantPlan("""{ "intent": "teleport" }""").Intent);
         Assert.Throws<AiException>(() => AiTasks.ReadAssistantPlan("no plan"));
@@ -485,6 +486,476 @@ public sealed class AiTests
         Assert.True(wider.Matches(Entry("setup.exe", 5 << 20, now.AddDays(-100)), now));
         Assert.True(new FileCriteria().IsEmpty);
         Assert.Equal("Older than 2 months", new FileCriteria { OlderThanDays = 60 }.Describe(b => "").Single().Text);
+    }
+
+    /// <summary>"The biggest file" and "that file" (5 December 2026): a pick and exact names; the selection is not meant then.</summary>
+    [Fact]
+    public void The_largest_newest_and_named_files_are_picked()
+    {
+        var now = new DateTime(2026, 12, 5);
+        VfsEntry[] entries =
+        [
+            Entry("app.dmg", 346 << 20, now.AddDays(-2)),
+            Entry("windows.iso", 1L << 33, now.AddDays(-20)),
+            Entry("notes.txt", 10, now.AddDays(-1)),
+            Entry("huge folder", 0, now, folder: true),
+        ];
+        Assert.Equal(["windows.iso"], new FileCriteria { Pick = FilePick.Largest }.Apply(entries, now).Select(e => e.Name));
+        Assert.Equal(["windows.iso", "app.dmg"], new FileCriteria { Pick = FilePick.Largest, PickCount = 2 }.Apply(entries, now).Select(e => e.Name));
+        Assert.Equal(["notes.txt"], new FileCriteria { Pick = FilePick.Newest }.Apply(entries, now).Select(e => e.Name));
+        Assert.Equal(["app.dmg"], new FileCriteria { Pick = FilePick.Largest, Extensions = ["dmg"] }.Apply(entries, now).Select(e => e.Name));
+        Assert.Equal(["windows.iso"], new FileCriteria { Names = ["WINDOWS.iso"] }.Apply(entries, now).Select(e => e.Name));
+        Assert.Equal(["huge folder"], new FileCriteria { Names = ["huge folder"] }.Apply(entries, now).Select(e => e.Name));
+        Assert.False(new FileCriteria { Pick = FilePick.Oldest }.IsEmpty);
+        Assert.Equal("The 2 largest", new FileCriteria { Pick = FilePick.Largest, PickCount = 2 }.Describe(b => "").Single().Text);
+        Assert.True(new FileCriteria { Names = ["a"] }.Without("names").IsEmpty);
+
+        var plan = AiTasks.ReadAssistantPlan("""
+            { "intent": "copy", "reply": "ok", "useSelection": true, "names": [], "pick": "largest", "pickCount": 0, "destination": "other" }
+            """);
+        Assert.Equal((FilePick.Largest, 1, false), (plan.Criteria.Groups[0].Pick, plan.Criteria.Groups[0].PickCount, plan.UseSelection));
+        var named = AiTasks.ReadAssistantPlan("""{ "intent": "copy", "names": [" windows.iso ", ""], "pick": "none", "destination": "same" }""");
+        Assert.Equal(["windows.iso"], named.Criteria.Groups[0].Names);
+        Assert.Equal((FilePick.None, "same"), (named.Criteria.Groups[0].Pick, named.Destination));
+
+        var request = AiTasks.Assistant("copy it", new AssistantContext("/d", "/e", "left", 0, entries, now,
+            ["User: which is the biggest?", "Assistant: windows.iso at 8 GB."]), "Turkish");
+        Assert.Contains("Earlier in this conversation:\nUser: which is the biggest?\nAssistant: windows.iso at 8 GB.\n\nRequest: copy it", request.User.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// "The pdf files created in the last 3 days and the dmg files over 15 MB" (5 December 2026): two groups, either of
+    /// which a file meets; the age by the creation time where the request says created.
+    /// </summary>
+    [Fact]
+    public void Groups_of_conditions_take_the_files_of_any_group()
+    {
+        var now = new DateTime(2026, 12, 5);
+        VfsEntry Made(string name, long size, int createdDaysAgo, int changedDaysAgo) =>
+            Entry(name, size, now.AddDays(-changedDaysAgo)) with { CreationTime = now.AddDays(-createdDaysAgo) };
+        VfsEntry[] entries =
+        [
+            Made("new.pdf", 100, createdDaysAgo: 1, changedDaysAgo: 1),
+            Made("copied.pdf", 100, createdDaysAgo: 1, changedDaysAgo: 40), // copied here yesterday, written long ago
+            Made("old.pdf", 100, createdDaysAgo: 30, changedDaysAgo: 2), // made long ago, changed lately
+            Made("big.dmg", 20 << 20, createdDaysAgo: 90, changedDaysAgo: 90),
+            Made("small.dmg", 1 << 20, createdDaysAgo: 1, changedDaysAgo: 1),
+            Made("notes.txt", 100, createdDaysAgo: 1, changedDaysAgo: 1),
+        ];
+        var plan = AiTasks.ReadAssistantPlan("""
+            { "intent": "select", "reply": "ok", "useSelection": false, "source": "", "destination": "",
+              "groups": [
+                { "names": [], "pick": "none", "pickCount": 0, "dateField": "created", "extensions": ["pdf"], "kindName": "", "nameContains": "",
+                  "minSizeBytes": 0, "maxSizeBytes": 0, "olderThanDays": 0, "newerThanDays": 3, "beforeYear": 0, "inYear": 0 },
+                { "names": [], "pick": "none", "pickCount": 0, "dateField": "modified", "extensions": ["dmg"], "kindName": "", "nameContains": "",
+                  "minSizeBytes": 15728640, "maxSizeBytes": 0, "olderThanDays": 0, "newerThanDays": 0, "beforeYear": 0, "inYear": 0 } ],
+              "sortBy": "none", "view": "none", "name": "", "renameKind": "none", "renameFind": "", "renameReplace": "" }
+            """);
+        Assert.Equal(2, plan.Criteria.Groups.Count);
+        Assert.Equal(["new.pdf", "copied.pdf", "big.dmg"], plan.Criteria.Apply(entries, now).Select(e => e.Name));
+        Assert.True(plan.Criteria.UsesCreationTime);
+
+        // the chips: one list per group; a × takes a condition of its own group only
+        var described = plan.Criteria.Describe(b => b == 15 << 20 ? "15 MB" : "?");
+        Assert.Equal(["Type: pdf", "Last 3 days", "By creation date"], described[0].Select(d => d.Text));
+        Assert.Equal(["Type: dmg", "Larger than 15 MB"], described[1].Select(d => d.Text));
+        var byChange = plan.Criteria.Without(described[0].Single(d => d.Text == "By creation date").Key);
+        Assert.Equal(["new.pdf", "old.pdf", "big.dmg"], byChange.Apply(entries, now).Select(e => e.Name));
+        var anySize = plan.Criteria.Without("1:min");
+        Assert.Equal(["new.pdf", "copied.pdf", "big.dmg", "small.dmg"], anySize.Apply(entries, now).Select(e => e.Name));
+        Assert.Single(plan.Criteria.Without("1:ext").Without("1:min").Groups); // a group without conditions goes
+
+        // no creation time (a server): the last change counts
+        var noBirth = Entry("server.pdf", 100, now.AddDays(-1)) with { CreationTime = null };
+        Assert.True(plan.Criteria.Matches(noBirth, now));
+
+        // the earlier form, one group's fields at the top, still reads
+        var flat = AiTasks.ReadAssistantPlan("""{ "intent": "select", "extensions": ["exe"], "olderThanDays": 365 }""");
+        Assert.Equal(["exe"], flat.Criteria.Groups.Single().Extensions);
+        Assert.Equal(365, flat.Criteria.Groups[0].OlderThanDays);
+        Assert.True(AiTasks.ReadAssistantPlan("""{ "intent": "copy", "useSelection": true, "groups": [] }""").Criteria.IsEmpty);
+    }
+
+    private const string SampleGuide = """
+        # Tools
+
+        [Back to the README](../../README.md)
+
+        - [Find files (Alt+F7)](#find-files-altf7)
+
+        ## Find files (Alt+F7)
+
+        Searches by name and content. Press Alt+F7.
+
+        ![Find files](../screenshots/find.png)
+
+        ### Saved searches
+
+        Keep a search under a name.
+
+        ```sh
+        ## not a heading
+        ```
+
+        ## Synchronize directories
+
+        *Tools > Synchronize directories...* compares two folders and makes them equal.
+        """;
+
+    /// <summary>The user guides cut into sections and searched by words (5 December 2026).</summary>
+    [Fact]
+    public void Guide_sections_are_found_by_their_words()
+    {
+        var sections = GuideIndex.Parse("tools", SampleGuide);
+        Assert.Equal(["Find files (Alt+F7)", "Saved searches", "Synchronize directories"], sections.Select(s => s.Title));
+        Assert.Equal("find-files-altf7", sections[0].Anchor);
+        Assert.DoesNotContain("screenshots", sections[0].Text, StringComparison.Ordinal);
+        Assert.Contains("## not a heading", sections[1].Text, StringComparison.Ordinal); // inside code
+        Assert.Equal("Tools › Find files (Alt+F7) › Saved searches", sections[1].Place);
+        Assert.Equal([0, 1, 2], sections.Select(s => s.Index));
+
+        var index = new GuideIndex();
+        index.Add("tools", SampleGuide);
+        Assert.Equal("Synchronize directories", index.Search("how do I sync two folders")[0].Title); // "sync" starts "synchronize"
+        Assert.Equal("Find files (Alt+F7)", index.Search("by content")[0].Title);
+        Assert.Empty(index.Search("the and how"));
+        Assert.Single(index.Search("folders", count: 1));
+    }
+
+    /// <summary>The real user guides: the topics the assistant gives find their sections.</summary>
+    [Theory]
+    [InlineData("synchronize directories compare two folders", "tools", "Synchronize directories")]
+    [InlineData("find files search content", "tools", "Find files (Alt+F7)")]
+    [InlineData("rename many files at once multi-rename", "tools", "Multi-Rename Tool (Ctrl+M)")]
+    [InlineData("duplicate files find same", "tools", "Duplicate files")]
+    [InlineData("folder sizes disk usage", "tools", "Folder sizes")]
+    public void The_user_guides_answer_common_topics(string topic, string guide, string title)
+    {
+        var root = AppContext.BaseDirectory;
+        while (!System.IO.File.Exists(Path.Combine(root, "Directory.Packages.props")))
+        {
+            root = Path.GetDirectoryName(root)!;
+        }
+        var index = new GuideIndex();
+        foreach (var file in Directory.GetFiles(Path.Combine(root, "docs", "guide"), "*.md"))
+        {
+            index.Add(Path.GetFileNameWithoutExtension(file), System.IO.File.ReadAllText(file));
+        }
+        var found = index.Search(topic);
+        Assert.Contains(found.Take(3), s => s.Guide == guide && s.Title == title);
+    }
+
+    /// <summary>A how-to question goes with the sections and the commands they mention; the answer is checked.</summary>
+    [Fact]
+    public void How_to_questions_go_with_the_guide_and_its_commands()
+    {
+        var sections = GuideIndex.Parse("tools", SampleGuide);
+        GuideCommand[] commands =
+        [
+            new("nc_SearchFor", "Find files...", "Alt+F7"),
+            new("nc_SyncDirs", "Synchronize directories", null),
+            new("nc_Copy", "Copy", "F5"),
+            new("nc_SearchAlt", "Search", "Alt+F"), // "Alt+F" is not "Alt+F7"
+            new("uc_Mine", "Synchronize directories", null),
+        ];
+        var offered = AiTasks.CommandsIn(sections, commands);
+        Assert.Equal(["nc_SearchFor", "nc_SyncDirs"], offered.Select(c => c.Name));
+
+        var request = AiTasks.HowTo("iki klasörü nasıl karşılaştırırım?", sections, offered, "Turkish");
+        var user = request.User.ReplaceLineEndings("\n");
+        Assert.StartsWith("Question: iki klasörü nasıl karşılaştırırım?\n", user, StringComparison.Ordinal);
+        Assert.Contains("[3] Tools › Synchronize directories\n", user, StringComparison.Ordinal);
+        Assert.Contains("nc_SearchFor: Find files... (Alt+F7)", user, StringComparison.Ordinal);
+        Assert.Contains("Turkish", request.System, StringComparison.Ordinal);
+
+        var answer = AiTasks.ReadHowTo("""{ "answer": " Use Tools > Synchronize directories. ", "sections": [3, 3, 7, 1], "command": "NC_SYNCDIRS" }""", sections.Count, ["nc_SearchFor", "nc_SyncDirs"]);
+        Assert.Equal("Use Tools > Synchronize directories.", answer.Answer);
+        Assert.Equal([2, 0], answer.Sections);
+        Assert.Equal("nc_SyncDirs", answer.Command);
+        Assert.Null(AiTasks.ReadHowTo("""{ "answer": "x", "sections": [], "command": "nc_Format" }""", 3, ["nc_SyncDirs"]).Command); // not offered
+
+        // the assistant's plan carries the topic
+        var plan = AiTasks.ReadAssistantPlan("""{ "intent": "howTo", "topic": "synchronize directories", "reply": "" }""");
+        Assert.Equal(AssistantIntent.HowTo, plan.Intent);
+        Assert.Equal("synchronize directories", plan.Topic);
+    }
+
+    /// <summary>whisper-cli and mlx_whisper on a temporary WAV (5 December 2026): their arguments, the text read back, the folder removed.</summary>
+    [Fact]
+    public async Task A_local_whisper_runs_the_program_and_reads_its_text()
+    {
+        var model = Path.Combine(Path.GetTempPath(), $"ggml-test-{Guid.NewGuid():N}.bin");
+        await System.IO.File.WriteAllTextAsync(model, "m");
+        try
+        {
+            string? folder = null;
+            var cli = new LocalWhisper(AiSpeechEngine.WhisperCli, "/x/whisper-cli", model, (program, args, _) =>
+            {
+                Assert.Equal("/x/whisper-cli", program);
+                var input = args[args.ToList().IndexOf("-f") + 1];
+                Assert.Equal([1, 2], System.IO.File.ReadAllBytes(input));
+                folder = Path.GetDirectoryName(input);
+                Assert.Contains("-otxt", args);
+                Assert.Equal(["-l", "auto"], args.TakeLast(2));
+                System.IO.File.WriteAllText(args[args.ToList().IndexOf("-of") + 1] + ".txt", "\n Hello\n world \n");
+                return Task.FromResult((0, string.Empty));
+            });
+            Assert.True(cli.CanTranscribe);
+            Assert.Equal("Hello world", await cli.TranscribeAsync([1, 2], null, CancellationToken.None));
+            Assert.False(Directory.Exists(folder)); // cleaned up
+
+            var mlx = new LocalWhisper(AiSpeechEngine.MlxWhisper, "/x/mlx_whisper", null, (_, args, _) =>
+            {
+                Assert.Equal(["--model", LocalWhisper.DefaultMlxModel], args.Skip(1).Take(2));
+                Assert.Equal(["--language", "tr"], args.TakeLast(2));
+                System.IO.File.WriteAllText(Path.Combine(args[args.ToList().IndexOf("--output-dir") + 1], "speech.txt"), "Merhaba");
+                return Task.FromResult((0, string.Empty));
+            });
+            Assert.Equal("Merhaba", await mlx.TranscribeAsync([1], "tr", CancellationToken.None));
+
+            // nothing written: the program's own words in the error
+            var silent = new LocalWhisper(AiSpeechEngine.MlxWhisper, "/x/mlx_whisper", null, (_, _, _) => Task.FromResult((1, "ffmpeg not found")));
+            var error = await Assert.ThrowsAsync<AiException>(() => silent.TranscribeAsync([1], null, CancellationToken.None));
+            Assert.Contains("exit code 1", error.Message, StringComparison.Ordinal);
+            Assert.Contains("ffmpeg not found", error.Message, StringComparison.Ordinal);
+            await Assert.ThrowsAsync<AiException>(() => new LocalWhisper(AiSpeechEngine.WhisperCli, "/x/whisper-cli", "/no/such/model.bin").TranscribeAsync([1], null, CancellationToken.None));
+            Assert.False(new LocalWhisper(AiSpeechEngine.Service, null, null).CanTranscribe);
+        }
+        finally
+        {
+            System.IO.File.Delete(model);
+        }
+    }
+
+    /// <summary>A theme from a description (5 December 2026): the keys go; unknown keys and bad colors are dropped.</summary>
+    [Fact]
+    public void A_theme_is_made_from_a_description()
+    {
+        (string, string)[] keys = [("Accent", "Accent color"), ("Window.Background", "Window background"), ("FileList.Text", "File names")];
+        var request = AiTasks.DescribeTheme(" navy, high-contrast dark theme ", keys, "Turkish");
+        var user = request.User.ReplaceLineEndings("\n");
+        Assert.StartsWith("Description: navy, high-contrast dark theme\nKeys (key: what it colors):\nAccent: Accent color\n", user, StringComparison.Ordinal);
+        Assert.Contains("Turkish", request.System, StringComparison.Ordinal);
+
+        var theme = AiTasks.ReadTheme("""
+            { "name": " Gece ", "dark": true, "reply": "Navy.",
+              "colors": [ { "key": "accent", "color": "#4da3ff" }, { "key": "Window.Background", "color": "navy" },
+                          { "key": "Nope", "color": "#000000" }, { "key": "FileList.Text", "color": "#CCE8EEF8" } ] }
+            """, [.. keys.Select(k => k.Item1)]);
+        Assert.Equal("Gece", theme.Name);
+        Assert.True(theme.Dark);
+        Assert.Equal("Navy.", theme.Reply);
+        Assert.Equal(2, theme.Colors.Count);
+        Assert.Equal("#4DA3FF", theme.Colors["Accent"]); // the key's own spelling
+        Assert.Equal("#CCE8EEF8", theme.Colors["FileList.Text"]);
+        Assert.Throws<AiException>(() => AiTasks.ReadTheme("""{ "name": "x", "dark": false, "colors": [ { "key": "Nope", "color": "#000000" } ] }""", ["Accent"]));
+    }
+
+    /// <summary>Organizing a folder (5 December 2026): the files go with their kinds; the folders of the answer are checked.</summary>
+    [Fact]
+    public void A_folder_is_organized_into_checked_subfolders()
+    {
+        VfsEntryInfo[] files =
+        [
+            new("7z2602-x64.exe", 1_600_000, new DateTime(2026, 2, 1)),
+            new("IMG_0001.HEIC", 2_000_000, new DateTime(2026, 7, 1)),
+            new("invoice-10.pdf", 80_000, new DateTime(2026, 10, 3)),
+            new("notes", 10, new DateTime(2026, 10, 3)),
+        ];
+        Assert.Equal(["installer", "picture", "document", "other"], files.Select(f => AiTasks.KindOf(f.Name)));
+        var request = AiTasks.OrganizeFolder("organize my downloads, pictures by year", "/Users/me/Downloads", files, ["Installers"], "Turkish");
+        var user = request.User.ReplaceLineEndings("\n");
+        Assert.Contains("Request: organize my downloads, pictures by year\n", user, StringComparison.Ordinal);
+        Assert.Contains("Subfolders already there: Installers\n", user, StringComparison.Ordinal);
+        Assert.Contains("2. IMG_0001.HEIC | picture | 1.9 MB | 2026-07-01", user, StringComparison.Ordinal);
+        Assert.Contains("Turkish", request.System, StringComparison.Ordinal);
+
+        var plan = AiTasks.ReadOrganizePlan("""
+            { "folders": [
+                { "name": "installers", "files": [1] },
+                { "name": "Photos 2026", "files": [2, 2, 9] },
+                { "name": "../Escape", "files": [3] },
+                { "name": "Empty", "files": [] },
+                { "name": "photos 2026", "files": [3, 1] },
+                { "name": "Docs.", "files": [4] } ],
+              "reply": " By kind. " }
+            """, files.Length, ["Installers"]);
+        Assert.Equal(["Installers", "Photos 2026", "Docs"], plan.Groups.Select(g => g.Folder)); // the folder's own spelling; a path refused; the same name once
+        Assert.Equal([0], plan.Groups[0].Files);
+        Assert.Equal([1, 2], plan.Groups[1].Files); // a file in one folder only, numbers outside dropped
+        Assert.Equal([3], plan.Groups[2].Files);
+        Assert.Equal("By kind.", plan.Reply);
+        Assert.Throws<AiException>(() => AiTasks.ReadOrganizePlan("""{ "reply": "x" }""", 3, []));
+        Assert.Equal(AssistantIntent.Organize, AiTasks.ReadAssistantPlan("""{ "intent": "organize", "reply": "" }""").Intent);
+        Assert.True(AiTasks.ReadAssistantPlan("""{ "intent": "organize", "reply": "" }""").IsRisky); // always asked
+    }
+
+    /// <summary>Comments for files (5 December 2026): names, sizes, the comment now and the start of a text go; the answer is checked.</summary>
+    [Fact]
+    public void Comments_are_suggested_from_names_and_the_start_of_texts()
+    {
+        CommentFile[] files =
+        [
+            new("invoice-2026-10.txt", 2048, new DateTime(2026, 11, 2), false, null, "ACME Ltd\nInvoice no. 4711\n\nTotal: 1,200 EUR"),
+            new("7z2602-x64.exe", 1_600_000, new DateTime(2026, 2, 1), false, "7-Zip", null),
+            new("Photos", 0, new DateTime(2026, 1, 1), true, null, null),
+        ];
+        var request = AiTasks.SuggestComments(files, "Turkish");
+        var user = request.User.ReplaceLineEndings("\n");
+        Assert.Contains("1. invoice-2026-10.txt | 2.0 KB | 2026-11-02\n   text begins:\n   | ACME Ltd\n   | Invoice no. 4711\n   | Total: 1,200 EUR\n", user, StringComparison.Ordinal);
+        Assert.Contains("2. 7z2602-x64.exe | ", user, StringComparison.Ordinal);
+        Assert.Contains("   comment now: 7-Zip", user, StringComparison.Ordinal);
+        Assert.Contains("3. Photos/ | folder | 2026-01-01", user, StringComparison.Ordinal);
+        Assert.Contains("Turkish", request.System, StringComparison.Ordinal);
+        Assert.Null(request.Image);
+        var withPicture = AiTasks.SuggestComments([files[0]], "English", [1, 2, 3]);
+        Assert.Equal([1, 2, 3], withPicture.Image);
+        Assert.Contains("The picture is the file's contents.", withPicture.User, StringComparison.Ordinal);
+
+        var comments = AiTasks.ReadComments("""
+            { "comments": [ { "id": 1, "comment": " “ACME invoice for October.” " }, { "id": 1, "comment": "again" },
+              { "id": 2, "comment": "" }, { "id": 9, "comment": "no such file" }, { "id": 3, "comment": "Holiday\nphotos" } ] }
+            """, files.Length);
+        Assert.Equal("ACME invoice for October", comments[0]);
+        Assert.False(comments.ContainsKey(1));
+        Assert.Equal("Holiday photos", comments[2]);
+        Assert.Equal(2, comments.Count);
+        Assert.Throws<AiException>(() => AiTasks.ReadComments("""{ "ids": [] }""", 3));
+    }
+
+    /// <summary>The settings search in plain words (5 December 2026): the list numbered, the answer's numbers checked.</summary>
+    [Fact]
+    public void Settings_are_found_by_what_they_do()
+    {
+        SettingEntry[] settings =
+        [
+            new("Layout", "Screen", "Show hidden files", "Files and folders marked hidden are listed."),
+            new("Operation/Copy and delete", "Deleting", "Delete to Recycle Bin", "F8 / Del moves to the Recycle Bin.\nShift+Del deletes permanently."),
+            new("Display", "Fonts", "Panel font", null),
+        ];
+        var request = AiTasks.FindSettings(" silinen dosyalar çöpe gitmesin ", settings, "Turkish");
+        Assert.Contains("Request: silinen dosyalar çöpe gitmesin\n", request.User.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("2. Operation › Copy and delete › Deleting › Delete to Recycle Bin: F8 / Del moves to the Recycle Bin. Shift+Del deletes permanently.", request.User, StringComparison.Ordinal);
+        Assert.Contains("3. Display › Fonts › Panel font\n", request.User.ReplaceLineEndings("\n") + "\n", StringComparison.Ordinal);
+        Assert.Contains("Turkish", request.System, StringComparison.Ordinal);
+        Assert.NotNull(request.Schema);
+
+        var matches = AiTasks.ReadSettingMatches("""{ "ids": [2, 2, 9, 0, 1, 3], "reply": " Turn off Delete to Recycle Bin. " }""", settings.Length);
+        Assert.Equal([1, 0, 2], matches.Indexes); // repeats and numbers outside the list dropped, at most three
+        Assert.Equal("Turn off Delete to Recycle Bin.", matches.Reply);
+        Assert.Empty(AiTasks.ReadSettingMatches("""{ "ids": [], "reply": "There is no such setting." }""", 3).Indexes);
+        Assert.Throws<AiException>(() => AiTasks.ReadSettingMatches("not json", 3));
+    }
+
+    /// <summary>The same two requests to the real LM Studio (FM_TEST_LMSTUDIO=1, FM_TEST_LMSTUDIO_MODEL).</summary>
+    [Fact]
+    public async Task A_local_model_picks_the_biggest_file_and_duplicates_the_named_one()
+    {
+        if (Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO") != "1" || Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO_MODEL") is not { } model)
+        {
+            return;
+        }
+        var now = new DateTime(2026, 12, 5);
+        VfsEntry[] entries =
+        [
+            Entry("OpenWhispr-1.12.2-arm64.dmg", 346 << 20, now.AddDays(-2)),
+            Entry("en-us_windows_11_x64_dvd.iso", 9_300_000_000, now.AddDays(-20)),
+            Entry("notes.txt", 10, now.AddDays(-1)),
+        ];
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        var client = new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, model, http);
+        var first = AiTasks.ReadAssistantPlan((await client.AskAsync(AiTasks.Assistant("Downloads dizinindeki en büyük dosyayı diğer panele kopyala",
+            new AssistantContext("/Users/me/Downloads", "/Users/me/Projects", "left", 0, entries, now), "Turkish"), CancellationToken.None)).Text);
+        Assert.Equal(AssistantIntent.Copy, first.Intent);
+        Assert.Equal(["en-us_windows_11_x64_dvd.iso"], first.Criteria.Apply(entries, now).Select(e => e.Name));
+
+        var second = AiTasks.ReadAssistantPlan((await client.AskAsync(AiTasks.Assistant("Dosyanın aynı dizinde kopyasını oluştur",
+            new AssistantContext("/Users/me/Downloads", "/Users/me/Projects", "left", 0, entries, now,
+                ["User: Downloads dizinindeki en büyük dosya hangisi?", "Assistant: The largest file in Downloads is en-us_windows_11_x64_dvd.iso at 8.7 GB."]),
+            "Turkish"), CancellationToken.None)).Text);
+        Assert.Equal((AssistantIntent.Copy, "same"), (second.Intent, second.Destination));
+        Assert.Equal(["en-us_windows_11_x64_dvd.iso"], second.Criteria.Apply(entries, now).Select(e => e.Name));
+
+        // two groups and the creation date
+        VfsEntry Made(string name, long size, int createdDaysAgo, int changedDaysAgo) =>
+            Entry(name, size, now.AddDays(-changedDaysAgo)) with { CreationTime = now.AddDays(-createdDaysAgo) };
+        VfsEntry[] mixed =
+        [
+            Made("new.pdf", 100_000, 1, 1), Made("copied.pdf", 100_000, 1, 40), Made("old.pdf", 100_000, 30, 2),
+            Made("big.dmg", 20 << 20, 90, 90), Made("small.dmg", 1 << 20, 1, 1), Made("notes.txt", 100, 1, 1),
+        ];
+        var third = AiTasks.ReadAssistantPlan((await client.AskAsync(AiTasks.Assistant(
+            "dizinde son 3 gün içerisinde oluşturulan pdf dosyalarını ve 15 mb üzerindeki dmg dosyalarını seç",
+            new AssistantContext("/Users/me/Downloads", "/Users/me/Projects", "left", 0, mixed, now), "Turkish"), CancellationToken.None)).Text);
+        Assert.Equal(AssistantIntent.Select, third.Intent);
+        Assert.Equal(["new.pdf", "copied.pdf", "big.dmg"], third.Criteria.Apply(mixed, now).Select(e => e.Name));
+    }
+
+    /// <summary>A how-to question to the real LM Studio: the intent, the topic, the answer from the guide (FM_TEST_LMSTUDIO=1).</summary>
+    [Fact]
+    public async Task A_local_model_answers_how_to_questions_from_the_guide()
+    {
+        if (Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO") != "1" || Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO_MODEL") is not { } model)
+        {
+            return;
+        }
+        var root = AppContext.BaseDirectory;
+        while (!System.IO.File.Exists(Path.Combine(root, "Directory.Packages.props")))
+        {
+            root = Path.GetDirectoryName(root)!;
+        }
+        var index = new GuideIndex();
+        foreach (var file in Directory.GetFiles(Path.Combine(root, "docs", "guide"), "*.md"))
+        {
+            index.Add(Path.GetFileNameWithoutExtension(file), System.IO.File.ReadAllText(file));
+        }
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        var client = new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, model, http);
+        const string question = "iki klasörün içeriğini nasıl karşılaştırıp eşitlerim?";
+        var plan = AiTasks.ReadAssistantPlan((await client.AskAsync(AiTasks.Assistant(question,
+            new AssistantContext("/Users/me/Downloads", "/Users/me/Projects", "left", 0, [], new DateTime(2026, 12, 5)), "Turkish"), CancellationToken.None)).Text);
+        Assert.Equal(AssistantIntent.HowTo, plan.Intent);
+        var sections = index.Search($"{plan.Topic} {question}");
+        Assert.Contains(sections, s => s.Title == "Synchronize directories");
+        GuideCommand[] commands = [new("nc_SyncDirs", "Synchronize directories", null), new("nc_CompareDirs", "Compare folders (Shift+F2)", "Shift+F2")];
+        var answer = AiTasks.ReadHowTo((await client.AskAsync(AiTasks.HowTo(question, sections, commands, "Turkish"), CancellationToken.None)).Text,
+            sections.Count, [.. commands.Select(c => c.Name)]);
+        Assert.NotEmpty(answer.Answer);
+        Assert.Equal("nc_SyncDirs", answer.Command);
+        Assert.Contains(answer.Sections, i => sections[i].Title == "Synchronize directories");
+    }
+
+    /// <summary>Organizing Downloads with the real LM Studio (FM_TEST_LMSTUDIO=1): the intent, then folders for every kind.</summary>
+    [Fact]
+    public async Task A_local_model_organizes_the_downloads_folder()
+    {
+        if (Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO") != "1" || Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO_MODEL") is not { } model)
+        {
+            return;
+        }
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        var client = new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, model, http);
+        const string request = "İndirilenler klasörünü düzenle";
+        var plan = AiTasks.ReadAssistantPlan((await client.AskAsync(AiTasks.Assistant(request,
+            new AssistantContext("/Users/me/Downloads", "/Users/me/Projects", "left", 0, [], new DateTime(2026, 12, 5)), "Turkish"), CancellationToken.None)).Text);
+        Assert.Equal(AssistantIntent.Organize, plan.Intent);
+        VfsEntryInfo[] files =
+        [
+            new("7z2602-x64.exe", 1_600_000, new DateTime(2026, 2, 1)), new("VSCode-darwin-arm64.zip", 150_000_000, new DateTime(2026, 11, 1)),
+            new("IMG_0001.jpg", 2_000_000, new DateTime(2026, 7, 1)), new("IMG_0002.jpg", 2_100_000, new DateTime(2026, 7, 1)),
+            new("Fatura-Ekim-2026.pdf", 80_000, new DateTime(2026, 10, 3)), new("Fatura-Kasim-2026.pdf", 81_000, new DateTime(2026, 11, 3)),
+            new("song.mp3", 5_000_000, new DateTime(2026, 5, 3)),
+        ];
+        var organize = AiTasks.ReadOrganizePlan((await client.AskAsync(AiTasks.OrganizeFolder(request, "/Users/me/Downloads", files, [], "Turkish"), CancellationToken.None)).Text,
+            files.Length, []);
+        Assert.InRange(organize.Groups.Count, 2, 7);
+        Assert.True(organize.Groups.Sum(g => g.Files.Count) >= 6);
+        var pictures = organize.Groups.Single(g => g.Files.Contains(2));
+        Assert.Contains(3, pictures.Files); // the two pictures together
+        Assert.Contains(organize.Groups, g => g.Files.Contains(4) && g.Files.Contains(5)); // the invoices together
     }
 
     [Fact]
@@ -614,8 +1085,8 @@ public sealed class AiTests
     [Fact]
     public void The_service_table_and_the_settings_give_each_service_its_model_key_and_address()
     {
-        Assert.Equal(10, AiProviders.All.Count);
-        Assert.All(AiProviders.All.Where(p => p.Provider is not (AiProvider.Ollama or AiProvider.Custom)), p => Assert.True(p.NeedsKey && p.EnvVar is not null && p.KeyUrl is not null));
+        Assert.Equal(12, AiProviders.All.Count); // with LM Studio and MLX (5 December 2026)
+        Assert.All(AiProviders.All.Where(p => !p.HasAddress), p => Assert.True(p.NeedsKey && p.EnvVar is not null && p.KeyUrl is not null));
         Assert.Equal("ai:claude", AiProviders.Of(AiProvider.Claude).SecretId); // the key saved before stays
         Assert.Equal(AiProvider.XAi, AiProviders.ById("XAI")!.Provider);
         var settings = new Config.AppSettings();
@@ -694,5 +1165,102 @@ public sealed class AiTests
         var fixedWav = Platform.Audio.Wav.FixSizes(wav);
         Assert.Equal((wav.Length - 8, 16000), (BitConverter.ToInt32(fixedWav, 4), BitConverter.ToInt32(fixedWav, 40)));
         Assert.Equal(new byte[] { 1, 2 }, Platform.Audio.Wav.FixSizes([1, 2])); // not a WAV: left alone
+    }
+
+    // ---------------------------------------------------------------- local servers: LM Studio, MLX (user's request, 5 December 2026)
+
+    [Fact]
+    public void Lm_studio_and_mlx_are_local_services_without_a_key_with_their_own_addresses()
+    {
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        var mlx = AiProviders.Of(AiProvider.Mlx);
+        Assert.Equal(("lmstudio", "http://localhost:1234/v1", false, true, AiJsonMode.Schema), (lmStudio.Id, lmStudio.BaseUrl, lmStudio.NeedsKey, lmStudio.IsLocal, lmStudio.JsonMode));
+        Assert.Equal(("mlx", "http://localhost:8080/v1", false, true, AiJsonMode.SchemaAndInstructions), (mlx.Id, mlx.BaseUrl, mlx.NeedsKey, mlx.IsLocal, mlx.JsonMode));
+        Assert.True(lmStudio.IsOpenAiCompatible && mlx.IsOpenAiCompatible);
+        Assert.True(lmStudio.HasAddress && mlx.HasAddress && AiProviders.Of(AiProvider.Ollama).HasAddress && AiProviders.Of(AiProvider.Custom).HasAddress);
+        Assert.False(AiProviders.Of(AiProvider.OpenAI).HasAddress);
+        // listed with the local ones: after Ollama, before Other
+        var ids = AiProviders.All.Select(p => p.Id).ToList();
+        Assert.Equal(["ollama", "lmstudio", "mlx", "custom"], ids[ids.IndexOf("ollama")..]);
+
+        // each keeps its own address and model; none set: the table's
+        var s = new NextCommander.Core.Config.AppSettings();
+        Assert.Equal("http://localhost:1234/v1", s.AiUrlFor(AiProvider.LmStudio));
+        s.SetAiUrl(AiProvider.Mlx, " http://studio.local:9000/v1 ");
+        s.SetAiModel(AiProvider.Mlx, "mlx-community/Qwen3-4B-4bit");
+        Assert.Equal("http://studio.local:9000/v1", s.AiUrlFor(AiProvider.Mlx));
+        Assert.Equal("http://localhost:1234/v1", s.AiUrlFor(AiProvider.LmStudio));
+        Assert.Equal("mlx-community/Qwen3-4B-4bit", s.AiModelFor(AiProvider.Mlx));
+        s.SetAiUrl(AiProvider.Mlx, "");
+        Assert.Equal("http://localhost:8080/v1", s.AiUrlFor(AiProvider.Mlx));
+    }
+
+    [Fact]
+    public async Task Lm_studio_gets_the_strict_schema_and_mlx_the_schema_also_in_the_instructions()
+    {
+        const string reply = """{ "choices": [ { "message": { "content": "{\"a\":\"b\"}" } } ], "usage": { "prompt_tokens": 9, "completion_tokens": 3 } }""";
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        var lmServer = new FakeServer(HttpStatusCode.OK, reply);
+        var answer = await new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, "qwen/qwen3.8-27b", new HttpClient(lmServer))
+            .AskAsync(new AiRequest("sys", "usr", s_schema), CancellationToken.None);
+        Assert.Equal("""{"a":"b"}""", answer.Text);
+        var (request, body) = lmServer.Requests.Single();
+        Assert.Equal("http://localhost:1234/v1/chat/completions", request.RequestUri!.ToString());
+        Assert.Null(request.Headers.Authorization);
+        Assert.Equal("json_schema", JsonElement.Parse(body).GetProperty("response_format").GetProperty("type").GetString());
+
+        var mlx = AiProviders.Of(AiProvider.Mlx);
+        var mlxServer = new FakeServer(HttpStatusCode.OK, reply);
+        await new OpenAiCompatibleClient(mlx, mlx.BaseUrl, null, "mlx-community/Qwen3-4B-4bit", new HttpClient(mlxServer))
+            .AskAsync(new AiRequest("sys", "usr", s_schema), CancellationToken.None);
+        var mlxBody = JsonElement.Parse(mlxServer.Requests.Single().Body);
+        Assert.Equal("http://localhost:8080/v1/chat/completions", mlxServer.Requests.Single().Request.RequestUri!.ToString());
+        Assert.Contains("\"additionalProperties\"", mlxBody.GetProperty("messages")[0].GetProperty("content").GetString(), StringComparison.Ordinal);
+        // mlx_lm.server refuses json_object: "'response_format.type' must be 'json_schema' or 'text'" (5 December 2026)
+        Assert.Equal("json_schema", mlxBody.GetProperty("response_format").GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task A_local_server_that_is_not_running_says_how_to_start_it()
+    {
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        var down = new HttpClient(new FakeServer(HttpStatusCode.OK, "") { Unreachable = true });
+        var error = await Assert.ThrowsAsync<AiException>(() => new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, "m", down)
+            .AskAsync(new AiRequest("s", "u"), CancellationToken.None));
+        Assert.Equal("LM Studio (a model on this computer) does not answer at http://localhost:1234/v1: start its server (Developer › Start Server, or lms server start) and load a model, or correct the address in Configuration > Operation > AI.", error.Message);
+
+        var mlx = AiProviders.Of(AiProvider.Mlx);
+        var mlxError = await Assert.ThrowsAsync<AiException>(() => new OpenAiCompatibleClient(mlx, mlx.BaseUrl, null, "m", down)
+            .ListModelsAsync(CancellationToken.None));
+        Assert.Contains("mlx_lm.server --model", mlxError.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_reasoning_model_that_answers_in_reasoning_content_is_read()
+    {
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        var server = new FakeServer(HttpStatusCode.OK,
+            """{"choices":[{"message":{"role":"assistant","content":"","reasoning_content":"{\"a\": \"hello\"}"},"finish_reason":"stop"}]}""");
+        var answer = await new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, "qwen", new HttpClient(server))
+            .AskAsync(new AiRequest("s", "u", s_schema, 100), CancellationToken.None);
+        Assert.Equal("""{"a": "hello"}""", answer.Text);
+    }
+
+    /// <summary>The real LM Studio of this computer (FM_TEST_LMSTUDIO=1, its server running with a model loaded).</summary>
+    [Fact]
+    public async Task A_running_lm_studio_lists_its_models_and_answers()
+    {
+        if (Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO") != "1")
+        {
+            return;
+        }
+        var lmStudio = AiProviders.Of(AiProvider.LmStudio);
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        var models = await new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, string.Empty, http).ListModelsAsync(CancellationToken.None);
+        Assert.NotEmpty(models);
+        var model = Environment.GetEnvironmentVariable("FM_TEST_LMSTUDIO_MODEL") ?? models.First(m => !m.Contains("embed", StringComparison.OrdinalIgnoreCase));
+        var answer = await new OpenAiCompatibleClient(lmStudio, lmStudio.BaseUrl, null, model, http)
+            .AskAsync(new AiRequest("Answer as data.", "Put the word hello into a.", s_schema, 2000), CancellationToken.None);
+        Assert.Equal(JsonValueKind.String, JsonElement.Parse(answer.Text).GetProperty("a").ValueKind);
     }
 }
