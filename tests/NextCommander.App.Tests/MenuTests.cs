@@ -241,7 +241,7 @@ public sealed class MenuTests : IDisposable
         Assert.Equal(["Settings...", "Plugins...", "Color theme", "Dark <-> Normal", "Edit column sets...",
             "Button bar...", "Button bar 2 (vertical)...", "Add button to button bar...",
             "Commands and shortcuts...", "Add user command (uc_)...", "Edit Hotlist...",
-            "Save position", "Save settings", "Export settings...", "Import settings...", "Restore settings from a backup..."], Headers(w, "C_onfiguration"));
+            "Save position", "Save settings", "Export settings...", "Import settings...", "Restore settings from a backup...", "Sync settings"], Headers(w, "C_onfiguration"));
         Assert.Equal(4, w.FindControl<Menu>("MainMenu")!.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "C_onfiguration").Items.OfType<Separator>().Count());
 
         File.WriteAllText(_fx.L("run.exe"), "x");

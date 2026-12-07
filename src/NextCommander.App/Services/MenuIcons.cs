@@ -445,6 +445,11 @@ public static class MenuIcons
         ["nc_ExportSettings"] = new("MiSave", Blue, "OvArrowRight", Green),
         ["nc_ImportSettings"] = new("MiFolderOpen", Yellow, "OvArrowDown", Green),
         ["nc_RestoreSettings"] = new("MiHistory", Blue, "OvArrowLeft", Green),
+        ["nc_SyncSettingsHere"] = new("MiRefresh", Blue, "OvPlus", Green),
+        ["nc_SyncSettingsNow"] = new("MiRefresh", Blue),
+        ["nc_StopSettingsSync"] = new("MiRefresh", Blue, "OvX", Red),
+        ["nc_TakeSyncedSettings"] = new("MiRefresh", Blue, "OvArrowDown", Green),
+        ["nc_KeepMySettings"] = new("MiRefresh", Blue, "OvArrowRight", Green),
         ["nc_AddUserCommand"] = new("MiTerminal", Blue, "OvPlus", Green),
 
         // the right click menu of the folder tree (panel tree, folder tree window)

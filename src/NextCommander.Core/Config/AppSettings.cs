@@ -1562,6 +1562,9 @@ public sealed class AppSettings
     /// <summary>The disk cleanup's switches (Tools > Disk cleanup).</summary>
     public Cleanup.CleanupOptions DiskCleanup { get; set; } = new();
 
+    /// <summary>The settings kept in sync between computers through a folder (Configuration > Sync settings ...).</summary>
+    public SettingsSyncOptions SettingsSync { get; set; } = new();
+
     /// <summary>Folder compares kept under a name (two folders and their options).</summary>
     public List<Compare.SyncPreset> SyncPresets { get; set; } = [];
 

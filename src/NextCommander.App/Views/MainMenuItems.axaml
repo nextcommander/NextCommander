@@ -301,6 +301,11 @@
       <MenuItem Header="Export settings..." Command="{Binding RunCommandCommand}" CommandParameter="nc_ExportSettings" />
       <MenuItem Header="Import settings..." Command="{Binding RunCommandCommand}" CommandParameter="nc_ImportSettings" />
       <MenuItem Header="Restore settings from a backup..." Command="{Binding RunCommandCommand}" CommandParameter="nc_RestoreSettings" />
+      <MenuItem Header="Sync settings" Tag="nc_SyncSettingsNow">
+        <MenuItem Header="Sync settings through this folder..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SyncSettingsHere" />
+        <MenuItem Header="Sync settings now" Command="{Binding RunCommandCommand}" CommandParameter="nc_SyncSettingsNow" />
+        <MenuItem Header="Stop syncing settings..." Command="{Binding RunCommandCommand}" CommandParameter="nc_StopSettingsSync" />
+      </MenuItem>
     </MenuItem>
     <!-- Tools (user's request, 24 November 2026): the tool windows, then rules, macros and scripts -->
     <MenuItem Header="_Tools">

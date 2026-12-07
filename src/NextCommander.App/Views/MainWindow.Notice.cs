@@ -60,6 +60,20 @@ public partial class MainWindow
         };
         DockPanel.SetDock(close, Dock.Right);
         row.Children.Add(close);
+        if (notice.SecondText is { } secondText)
+        {
+            var second = new Button { Content = secondText, Margin = new Avalonia.Thickness(4, 0), VerticalAlignment = VerticalAlignment.Center };
+            second.Classes.Add("noloc"); // already translated
+            second.Click += async (_, _) =>
+            {
+                if (_vm is not null)
+                {
+                    await _vm.RunNoticeAsync(second: true);
+                }
+            };
+            DockPanel.SetDock(second, Dock.Right);
+            row.Children.Add(second);
+        }
         if (notice.ActionText is { } actionText)
         {
             var action = new Button { Content = actionText, Margin = new Avalonia.Thickness(8, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };

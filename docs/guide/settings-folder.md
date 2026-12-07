@@ -82,6 +82,30 @@ You can also do it by hand: close NextCommander and copy the whole folder. To mo
 same place there. On Windows, saved passwords that are not protected by a master password are tied to your user
 account on the first computer and need to be entered again on the new one.
 
+## Keeping computers in sync
+
+NextCommander can keep the settings of several computers the same through a folder of your own: a folder of a cloud
+connection (Google Drive, OneDrive, Dropbox, S3, WebDAV ...) or a local folder a sync client keeps (Dropbox, iCloud
+Drive, OneDrive ...).
+
+1. Open the folder in the active panel.
+2. *Configuration > Sync settings > Sync settings through this folder...* asks once and sends the settings there: an
+   export (`nextcommander-settings.zip`, as *Export settings* writes it, without passwords) and a small note
+   (`nextcommander-settings.json`: the computer, the time and a fingerprint of the settings).
+3. Do the same with the same folder on the other computers.
+
+From then on NextCommander looks at the folder half a minute after the start, every 15 minutes and after the
+Configuration window: settings changed only here are sent; settings changed only on another computer are offered by a
+strip above the command line (*Use them* takes them and starts again, the settings as they were are kept as a backup);
+when they changed on both sides the strip offers *Use theirs* or *Keep mine*. *Sync settings now* looks at once,
+*Stop syncing settings...* stops it (the files in the folder stay).
+
+- What travels: the options, connections, Hotlist, shortcuts, button bars, color theme, and your own themes, icon
+  packs and languages.
+- What stays on each computer: the window, the panels and their tabs, the histories, the disk cleanup's task and its
+  history, and the saved passwords (enter them once on each computer, or move them with *Export settings*).
+- A connection that needs a password asks for it when the folder is first read, as when the panel opens it.
+
 ## Former name
 
 NextCommander used to be called FileManager. On the first start, if there is no `NextCommander` settings folder
