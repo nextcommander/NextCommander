@@ -60,7 +60,12 @@ public static class JpegMetadata
     /// </summary>
     public static byte[] CopySegments(byte[] source, byte[] target, bool resetOrientation, bool removeLocation = false)
     {
-        var segments = Prepared(source, resetOrientation, removeLocation);
+        return Insert(target, Prepared(source, resetOrientation, removeLocation));
+    }
+
+    /// <summary><paramref name="target"/> with <paramref name="segments"/> (marker and length included) after its start and its JFIF segment.</summary>
+    public static byte[] Insert(byte[] target, IReadOnlyList<byte[]> segments)
+    {
         if (segments.Count == 0 || !IsJpeg(target))
         {
             return target;
@@ -108,10 +113,10 @@ public static class JpegMetadata
         return segments;
     }
 
-    private static bool IsExif(byte[] segment) =>
+    internal static bool IsExif(byte[] segment) =>
         segment.Length > 18 && segment[4] == 'E' && segment[5] == 'x' && segment[6] == 'i' && segment[7] == 'f' && segment[8] == 0;
 
-    private static bool IsXmp(byte[] segment) =>
+    internal static bool IsXmp(byte[] segment) =>
         segment.Length > 33 && segment.AsSpan(4).StartsWith("http://ns.adobe.com/xap/1.0/"u8);
 
     /// <summary>Whether an EXIF segment still has a GPS place (its GPS directory has entries).</summary>
@@ -121,7 +126,7 @@ public static class JpegMetadata
     /// Takes the GPS place out of an EXIF segment in place: every value of its GPS directory is zeroed and the directory
     /// says it has no entries (the offsets of the rest stay valid, nothing moves).
     /// </summary>
-    private static void RemoveGps(byte[] segment)
+    internal static void RemoveGps(byte[] segment)
     {
         if (GpsDirectory(segment) is not { } gps)
         {
@@ -146,6 +151,85 @@ public static class JpegMetadata
             segment.AsSpan(entry, 12).Clear();
         }
         segment.AsSpan(at, 2).Clear(); // no entries
+    }
+
+    /// <summary>
+    /// Writes the picture's size into the Exif directory of an EXIF segment (PixelXDimension / PixelYDimension, where
+    /// they are), so the data says the size the new picture has; a SHORT field too small for it is left.
+    /// </summary>
+    internal static void SetPixelSize(byte[] segment, int width, int height)
+    {
+        const int tiff = 10;
+        if (!IsExif(segment))
+        {
+            return;
+        }
+        var bigEndian = segment[tiff] == 'M' && segment[tiff + 1] == 'M';
+        if (!bigEndian && !(segment[tiff] == 'I' && segment[tiff + 1] == 'I'))
+        {
+            return;
+        }
+        uint U32(long i) => bigEndian ? BinaryPrimitives.ReadUInt32BigEndian(segment.AsSpan((int)i)) : BinaryPrimitives.ReadUInt32LittleEndian(segment.AsSpan((int)i));
+        ushort U16(long i) => bigEndian ? BinaryPrimitives.ReadUInt16BigEndian(segment.AsSpan((int)i)) : BinaryPrimitives.ReadUInt16LittleEndian(segment.AsSpan((int)i));
+        long Find(long ifd, ushort tag)
+        {
+            if (ifd + 2 > segment.Length)
+            {
+                return -1;
+            }
+            var count = U16(ifd);
+            for (var i = 0; i < count; i++)
+            {
+                var entry = ifd + 2 + (i * 12);
+                if (entry + 12 > segment.Length)
+                {
+                    break;
+                }
+                if (U16(entry) == tag)
+                {
+                    return entry;
+                }
+            }
+            return -1;
+        }
+        var pointer = Find(tiff + (long)U32(tiff + 4), 0x8769);
+        if (pointer < 0)
+        {
+            return;
+        }
+        var exifIfd = tiff + (long)U32(pointer + 8);
+        foreach (var (tag, value) in new[] { ((ushort)0xA002, width), ((ushort)0xA003, height) })
+        {
+            var entry = Find(exifIfd, tag);
+            if (entry < 0 || U32(entry + 4) != 1)
+            {
+                continue;
+            }
+            var span = segment.AsSpan((int)entry + 8);
+            switch (U16(entry + 2))
+            {
+                case 3 when value <= ushort.MaxValue:
+                    if (bigEndian)
+                    {
+                        BinaryPrimitives.WriteUInt16BigEndian(span, (ushort)value);
+                    }
+                    else
+                    {
+                        BinaryPrimitives.WriteUInt16LittleEndian(span, (ushort)value);
+                    }
+                    break;
+                case 4:
+                    if (bigEndian)
+                    {
+                        BinaryPrimitives.WriteUInt32BigEndian(span, (uint)value);
+                    }
+                    else
+                    {
+                        BinaryPrimitives.WriteUInt32LittleEndian(span, (uint)value);
+                    }
+                    break;
+            }
+        }
     }
 
     private static int TypeSize(ushort type) => type switch
@@ -203,7 +287,7 @@ public static class JpegMetadata
             : BinaryPrimitives.ReadUInt16LittleEndian(segment.AsSpan(at));
     }
 
-    private static void SetOrientation(byte[] segment, ushort value)
+    internal static void SetOrientation(byte[] segment, ushort value)
     {
         var (at, bigEndian) = FindOrientation(segment);
         if (at <= 0)

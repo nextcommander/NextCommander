@@ -201,6 +201,99 @@ public sealed class PictureToolTests : IDisposable
         Assert.False(JpegMetadata.HasGps(Assert.Single(JpegMetadata.App1Segments(PictureProcessor.Process(photo, "jpg", new PictureOptions { RemoveLocation = true }).Data))));
     }
 
+    [AvaloniaFact]
+    public void Any_angle_turns_the_picture_and_fills_or_cuts_the_corners()
+    {
+        var photo = Photo(width: 200, height: 100);
+        var options = new PictureOptions { Resize = PictureResize.None, Format = PictureFormat.Png, Rotation = PictureRotation.Custom, Angle = 20, CropAngle = false };
+        var whole = PictureProcessor.Process(photo, "jpg", options);
+        Assert.Equal(PictureOptions.AngleSize(200, 100, 20, crop: false), (whole.Width, whole.Height));
+        using (var bitmap = Decode(whole.Data))
+        {
+            Assert.Equal(0, bitmap.GetPixel(0, 0).Alpha); // a corner outside the picture: transparent in a PNG
+            Assert.True(IsBlue(bitmap.GetPixel(whole.Width / 2, whole.Height / 2)));
+        }
+
+        // cut to the rectangle inside: no empty corners
+        options.CropAngle = true;
+        var cut = PictureProcessor.Process(photo, "jpg", options);
+        Assert.Equal(PictureOptions.AngleSize(200, 100, 20, crop: true), (cut.Width, cut.Height));
+        using (var bitmap = Decode(cut.Data))
+        {
+            foreach (var (x, y) in new[] { (1, 1), (cut.Width - 2, 1), (1, cut.Height - 2), (cut.Width - 2, cut.Height - 2) })
+            {
+                Assert.Equal(255, bitmap.GetPixel(x, y).Alpha);
+            }
+        }
+
+        // a JPEG of the whole picture: white corners
+        options.CropAngle = false;
+        options.Format = PictureFormat.Jpeg;
+        using (var bitmap = Decode(PictureProcessor.Process(photo, "jpg", options).Data))
+        {
+            var corner = bitmap.GetPixel(0, 0);
+            Assert.True(corner.Red > 230 && corner.Green > 230 && corner.Blue > 230);
+        }
+    }
+
+    [AvaloniaFact]
+    public void The_photo_data_goes_into_png_and_webp_and_back_with_the_new_size()
+    {
+        var taken = new DateTime(2022, 3, 4, 5, 6, 7);
+        var photo = Photo(width: 40, height: 20, orientation: 1, taken: taken);
+        DateTime? TakenOf(byte[] data)
+        {
+            using var stream = new MemoryStream(data);
+            return NextCommander.Columns.PhotoDates.Read(stream);
+        }
+
+        // JPEG → PNG: the EXIF goes into an eXIf chunk the PNG readers find
+        var png = PictureProcessor.Process(photo, "jpg", new PictureOptions { Resize = PictureResize.None, Format = PictureFormat.Png });
+        Assert.NotNull(PngMetadata.ExifOf(png.Data));
+        Assert.Equal(taken, TakenOf(png.Data));
+        using (var codec = SKCodec.Create(new SKMemoryStream(png.Data)))
+        {
+            Assert.Equal((40, 20), (codec.Info.Width, codec.Info.Height)); // still a PNG SkiaSharp reads (chunk CRCs right)
+        }
+
+        // PNG → JPEG and → WebP: carried on
+        var back = PictureProcessor.Process(png.Data, "png", new PictureOptions { Resize = PictureResize.None, Format = PictureFormat.Jpeg });
+        Assert.Equal(taken, TakenOf(back.Data));
+        var webp = PictureProcessor.Process(png.Data, "png", new PictureOptions { Resize = PictureResize.None, Format = PictureFormat.Webp });
+        Assert.Equal(taken, TakenOf(webp.Data));
+        // WebP → PNG
+        Assert.Equal(taken, TakenOf(PictureProcessor.Process(webp.Data, "webp", new PictureOptions { Resize = PictureResize.None, Format = PictureFormat.Png }).Data));
+        // not asked: nothing goes along
+        Assert.Null(PngMetadata.ExifOf(PictureProcessor.Process(photo, "jpg", new PictureOptions { Resize = PictureResize.None, Format = PictureFormat.Png, KeepMetadata = false }).Data));
+
+        // an XMP packet goes along too, its orientation upright and its size the new one
+        var xmp = "<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:Description tiff:Orientation=\"6\" exif:PixelXDimension=\"40\" exif:PixelYDimension=\"20\"/></x:xmpmeta>";
+        var withXmp = new PhotoMetadata(null, System.Text.Encoding.UTF8.GetBytes(xmp)).WriteInto(png.Data, PictureFormat.Png);
+        Assert.Equal(xmp, System.Text.Encoding.UTF8.GetString(PngMetadata.XmpOf(withXmp)!));
+        var prepared = PhotoMetadata.Read(withXmp)!.Prepared(resetOrientation: true, removeLocation: false, 10, 5);
+        var text = System.Text.Encoding.UTF8.GetString(prepared.Xmp!);
+        Assert.Contains("tiff:Orientation=\"1\"", text);
+        Assert.Contains("exif:PixelXDimension=\"10\"", text);
+        Assert.Contains("exif:PixelYDimension=\"5\"", text);
+        var jpegWithXmp = prepared.WriteInto(PictureProcessor.Process(photo, "jpg", new PictureOptions { KeepMetadata = false }).Data, PictureFormat.Jpeg);
+        Assert.Contains(JpegMetadata.App1Segments(jpegWithXmp), s => System.Text.Encoding.UTF8.GetString(s).Contains("tiff:Orientation=\"1\"", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public void The_photo_data_is_read_for_the_window()
+    {
+        using var stream = new MemoryStream(PhotoMapTests.PhotoAt(41.0256, 28.9741));
+        var details = NextCommander.Columns.PhotoDetails.Read(stream);
+        Assert.True(details.HasExif);
+        Assert.Contains(details.Summary, f => f.Label == "Location" && f.Value.StartsWith("41.02560", StringComparison.Ordinal));
+        using var dated = new MemoryStream(Photo(taken: new DateTime(2022, 3, 4, 5, 6, 7)));
+        Assert.Contains(NextCommander.Columns.PhotoDetails.Read(dated).Summary, f => f.Label == "Date taken");
+        Assert.NotEmpty(details.Tags);
+        Assert.DoesNotContain(details.Tags, t => t.Group == "File"); // the file's own name and size are not the picture's data
+        using var plain = new MemoryStream(Photo());
+        Assert.Empty(NextCommander.Columns.PhotoDetails.Read(plain).Summary);
+    }
+
     private sealed class FolderTrash(string folder) : ITrashService
     {
         public bool IsAvailable => true;
@@ -435,6 +528,56 @@ public sealed class PictureToolTests : IDisposable
         host.KeyPressQwerty(Avalonia.Input.PhysicalKey.Space, Avalonia.Input.RawInputModifiers.None);
         await SettleAsync();
         Assert.DoesNotContain("→", window.DimsText, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task The_window_takes_any_angle_and_shows_the_photo_data()
+    {
+        var folder = Path.Combine(_fx.Root, "angle");
+        Directory.CreateDirectory(folder);
+        File.WriteAllBytes(Path.Combine(folder, "gps.jpg"), PhotoMapTests.PhotoAt(41.0256, 28.9741));
+        var registry = new ProviderRegistry([new LocalFileSystemProvider()]);
+        var entries = await registry.Resolve(VfsPath.Local(folder)).ListAsync(VfsPath.Local(folder), CancellationToken.None);
+        var window = new PictureToolView(new PictureToolRequest(entries, 0, new PictureOptions { Resize = PictureResize.None, Output = PictureOutput.SameFolder }, null, registry));
+        var host = Host(window);
+        await window.PicturesRead;
+        await SettleAsync();
+        string[] Texts() => [.. window.GetLogicalDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text ?? string.Empty)];
+
+        // the photo data of the picture on the stage
+        Assert.Contains("41.02560, 28.97410", Texts());
+        var all = window.GetLogicalDescendants().OfType<Expander>().Single();
+        Assert.StartsWith("All data (", all.Header as string, StringComparison.Ordinal);
+        all.IsExpanded = true;
+        await SettleAsync();
+        Assert.Contains(window.GetLogicalDescendants().OfType<SelectableTextBlock>(), t => !string.IsNullOrEmpty(t.Text));
+
+        // any angle: the box shows up, a typed angle is used, one out of range stops Save
+        var angle = window.GetLogicalDescendants().OfType<TextBox>().Single(t => Avalonia.Automation.AutomationProperties.GetName(t) == "Angle");
+        Assert.False(angle.IsEffectivelyVisible);
+        var any = window.GetLogicalDescendants().OfType<ToggleButton>().Single(b => ToolTip.GetTip(b) as string == "Any angle");
+        any.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await SettleAsync();
+        Assert.Equal(PictureRotation.Custom, window.Options.Rotation);
+        Assert.True(angle.IsEffectivelyVisible);
+        angle.Text = "-7.5";
+        await SettleAsync();
+        Assert.Equal(-7.5, window.Options.Angle, 6);
+        Assert.Contains(Texts(), t => t.StartsWith("All -7", StringComparison.Ordinal));
+        Assert.True(window.StartButton.IsEnabled);
+        angle.Text = "500";
+        await SettleAsync();
+        Assert.False(window.StartButton.IsEnabled);
+        Assert.Contains("Enter an angle from -360° to 360°.", Texts());
+        angle.Text = "12";
+        await SettleAsync();
+        Assert.True(window.StartButton.IsEnabled);
+        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } dir)
+        {
+            Directory.CreateDirectory(dir);
+            host.CaptureRenderedFrame()!.SavePng(Path.Combine(dir, "picture-tool-angle-data.png"));
+        }
+        host.Close();
     }
 
     [AvaloniaFact]

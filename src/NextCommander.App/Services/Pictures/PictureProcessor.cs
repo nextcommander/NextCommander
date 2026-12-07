@@ -19,8 +19,8 @@ public sealed record PictureInfo(int Width, int Height, SKEncodedOrigin Origin)
 /// <summary>
 /// The picture tool's work on one picture (user's request, 6 December 2026), through SkiaSharp: decoded (an animated
 /// GIF: its first frame), turned the way the camera's orientation says, turned as asked, resized with a Mitchell
-/// filter, written as JPEG / PNG / WebP. A JPEG or WebP written from a JPEG keeps its EXIF (and for a JPEG its XMP),
-/// without the GPS place when asked.
+/// filter, written as JPEG / PNG / WebP. The photo data (EXIF and XMP of a JPEG, PNG or WebP) goes into the new picture
+/// whatever its format (<see cref="PhotoMetadata"/>), without the GPS place when asked.
 /// </summary>
 public static class PictureProcessor
 {
@@ -64,16 +64,10 @@ public static class PictureProcessor
 
             var format = options.FormatFor(extension);
             var output = Encode(bitmap, format, options.Quality);
-            if (options.KeepMetadata && JpegMetadata.IsJpeg(data))
+            if (options.KeepMetadata && PhotoMetadata.Read(data) is { } metadata)
             {
-                // the EXIF says "upright" once the pixels were turned by it
-                output = format switch
-                {
-                    PictureFormat.Jpeg => JpegMetadata.CopySegments(data, output, resetOrientation: turned, removeLocation: options.RemoveLocation),
-                    PictureFormat.Webp when JpegMetadata.ExifOf(data, resetOrientation: turned, removeLocation: options.RemoveLocation) is { } exif
-                        => WebpMetadata.AddExif(output, exif),
-                    _ => output,
-                };
+                // the EXIF says "upright" once the pixels were turned by it, and the new size
+                output = metadata.Prepared(resetOrientation: turned, options.RemoveLocation, bitmap.Width, bitmap.Height).WriteInto(output, format);
             }
             return new PictureResult(output, format, bitmap.Width, bitmap.Height);
         }
@@ -160,16 +154,18 @@ public static class PictureProcessor
             Replace(ref bitmap, Transform(bitmap, degrees, flip));
             turned = true;
         }
-        var extra = options.Rotation switch
+        var extra = options.TurnDegrees;
+        if (PictureOptions.IsRightAngle(extra))
         {
-            PictureRotation.Right => 90,
-            PictureRotation.Half => 180,
-            PictureRotation.Left => 270,
-            _ => 0,
-        };
-        if (extra != 0)
+            var right = (int)Math.Round(extra) % 360;
+            if (right != 0)
+            {
+                Replace(ref bitmap, Transform(bitmap, right, false));
+            }
+        }
+        else
         {
-            Replace(ref bitmap, Transform(bitmap, extra, false));
+            Replace(ref bitmap, Rotate(bitmap, extra, options.CropAngle));
         }
         return turned;
     }
@@ -219,6 +215,27 @@ public static class PictureProcessor
         SKEncodedOrigin.LeftBottom => (270, false),
         _ => (0, false),
     };
+
+    /// <summary>
+    /// The picture turned by any angle (clockwise), resampled: the whole picture in the box around it with transparent
+    /// corners, or with <paramref name="crop"/> the largest upright rectangle inside it (the size
+    /// <see cref="PictureOptions.AngleSize"/> gives).
+    /// </summary>
+    public static SKBitmap Rotate(SKBitmap source, double degrees, bool crop)
+    {
+        var (width, height) = PictureOptions.AngleSize(source.Width, source.Height, degrees, crop);
+        var alpha = crop && source.AlphaType == SKAlphaType.Opaque ? SKAlphaType.Opaque : SKAlphaType.Premul;
+        var result = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, alpha));
+        using var canvas = new SKCanvas(result);
+        canvas.Clear(crop ? SKColors.White : SKColors.Transparent);
+        canvas.Translate(width / 2f, height / 2f);
+        canvas.RotateDegrees((float)degrees);
+        canvas.Translate(-source.Width / 2f, -source.Height / 2f);
+        using var image = SKImage.FromBitmap(source);
+        using var paint = new SKPaint { IsAntialias = true };
+        canvas.DrawImage(image, 0, 0, new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
+        return result;
+    }
 
     /// <summary>The picture turned <paramref name="degrees"/> clockwise (a multiple of 90), then mirrored left to right.</summary>
     public static SKBitmap Transform(SKBitmap source, int degrees, bool flip)

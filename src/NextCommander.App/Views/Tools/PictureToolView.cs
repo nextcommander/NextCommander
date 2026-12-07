@@ -52,6 +52,9 @@ public sealed class PictureItem(VfsEntry entry)
 
     public bool HasGps { get; set; }
 
+    /// <summary>What the picture's data says (camera, date taken ..., every tag); null until it is read.</summary>
+    public NextCommander.Columns.PhotoDetails? Details { get; set; }
+
     /// <summary>The small picture as the camera stored it.</summary>
     public SKBitmap? Stored { get; set; }
 
@@ -72,6 +75,7 @@ public sealed class PictureToolView : UserControl, IPanelTool
     private const string IconTurn = "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7";
     private const string IconTurnLeft = "M4 11a8 8 0 1 1 2.3 5.7M4 4v7h7";
     private const string IconHalf = "M12 4a8 8 0 1 1-8 8M4 4v8h8";
+    private const string IconAngle = "M4 20h16M4 20 17 7M10 20a6 6 0 0 0-1.8-4.2";
     private const string IconNone = "M20 12a8 8 0 1 1-16 0a8 8 0 1 1 16 0zM6.5 6.5l11 11";
     private const string IconTag = "M20 12 12 20 4 12V4h8zM9.5 8a1.5 1.5 0 1 1-3 0a1.5 1.5 0 1 1 3 0z";
     private const string IconFolder = "M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
@@ -97,6 +101,7 @@ public sealed class PictureToolView : UserControl, IPanelTool
     [
         (PictureRotation.None, IconNone, "No turn"), (PictureRotation.Left, IconTurnLeft, "90° left"),
         (PictureRotation.Half, IconHalf, "180°"), (PictureRotation.Right, IconTurn, "90° right"),
+        (PictureRotation.Custom, IconAngle, "Any angle"),
     ];
 
     private enum RunState
@@ -154,11 +159,21 @@ public sealed class PictureToolView : UserControl, IPanelTool
     private readonly Border _pngNote = Note(IconAlert, "warn", "Photos usually grow when they become PNG.");
     private readonly List<(PictureRotation Rotation, ToggleButton Button)> _turnButtons = [];
     private readonly TextBlock _turnLabel = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0), FontSize = 12.5 };
+    private readonly TextBox _angle = new() { Width = 76, TextAlignment = TextAlignment.Right, Classes = { "noloc" } };
+    private readonly Slider _angleSlider = new() { Minimum = -45, Maximum = 45, SmallChange = 0.5, LargeChange = 5, TickFrequency = 0.5, IsSnapToTickEnabled = true };
+    private readonly Border _angleNote = Note(IconAlert, "bad");
+    private readonly CheckBox _cropAngle = new();
+    private readonly StackPanel _angleRows = new() { Margin = new Thickness(0, 10, 0, 0) };
     private readonly CheckBox _autoOrient = new();
     private readonly TextBlock _autoOrientHint = Small();
     private readonly CheckBox _keepExif = new();
     private readonly CheckBox _removeGps = new();
     private readonly TextBlock _gpsHint = Small();
+    private readonly StackPanel _facts = new() { Spacing = 3, Margin = new Thickness(0, 0, 0, 2) };
+    private readonly TextBlock _factsTitle = Small();
+    private readonly Expander _allData = new() { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(8, 6) };
+    private readonly StackPanel _allDataList = new() { Spacing = 2 };
+    private PictureItem? _detailsShown;
     private readonly RadioButton _toOther = new() { GroupName = "pictureDest" };
     private readonly RadioButton _toSame = new() { GroupName = "pictureDest" };
     private readonly RadioButton _toPlace = new() { GroupName = "pictureDest" };
@@ -462,16 +477,32 @@ public sealed class PictureToolView : UserControl, IPanelTool
             row.Children.Add(button);
         }
         row.Children.Add(_turnLabel);
-        _settingsInputs.Add(_autoOrient);
-        return Card(IconTurn, "Turn", null, row, Toggle(_autoOrient, "Straighten photos taken sideways", _autoOrientHint));
+        // any angle (user's request, 7 December 2026): typed, or with the slider for a few degrees of a crooked horizon
+        var angleLabel = new TextBlock { Text = "Angle", FontSize = 12.5, MinWidth = 52, VerticalAlignment = VerticalAlignment.Center };
+        angleLabel[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("NcMutedBrush");
+        var angleBox = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Children = { _angle, Unit("°") } };
+        var angleRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 10 };
+        Grid.SetColumn(_angleSlider, 1);
+        Grid.SetColumn(angleBox, 2);
+        angleRow.Children.AddRange([angleLabel, _angleSlider, angleBox]);
+        Avalonia.Automation.AutomationProperties.SetName(_angle, "Angle");
+        var angleHint = Small("Clockwise; a negative angle turns to the left.");
+        angleHint.Margin = new Thickness(62, 0, 0, 0);
+        _angleRows.Children.AddRange([angleRow, angleHint, _angleNote,
+            Toggle(_cropAngle, "Cut off the empty corners", Small("Off: the whole picture is kept; the corners are white in a JPEG, transparent otherwise."))]);
+        _settingsInputs.AddRange([_angle, _angleSlider, _cropAngle, _autoOrient]);
+        return Card(IconTurn, "Turn", null, row, _angleRows, Toggle(_autoOrient, "Straighten photos taken sideways", _autoOrientHint));
     }
 
     private Border ExifCard()
     {
-        var keep = Toggle(_keepExif, "Keep the date, camera and settings", Small("Kept in JPEG and WebP; PNG does not keep them."));
-        keep.Margin = new Thickness(0);
+        // the data of the picture on the stage (user's request, 7 December 2026), then what goes into the new one
+        _allData.Header = "All data";
+        _allData.Content = new ScrollViewer { MaxHeight = 280, Content = _allDataList };
+        _allData.Expanding += (_, _) => FillAllData();
+        var keep = Toggle(_keepExif, "Carry the photo data into the new picture", Small("Date taken, camera, settings, author (EXIF and XMP); kept in JPEG, PNG and WebP."));
         _settingsInputs.AddRange([_keepExif, _removeGps]);
-        return Card(IconTag, "Photo data (EXIF)", null, keep, Toggle(_removeGps, "Remove the location", _gpsHint));
+        return Card(IconTag, "Photo data", _factsTitle, _facts, _allData, keep, Toggle(_removeGps, "Remove the location", _gpsHint));
     }
 
     private Border DestinationCard()
@@ -760,6 +791,32 @@ public sealed class PictureToolView : UserControl, IPanelTool
         {
             button.Click += (_, _) => Changed(() => _o.Rotation = rotation, options: true, pictures: true);
         }
+        _angle.TextChanged += (_, _) =>
+        {
+            if (_updating)
+            {
+                return;
+            }
+            var text = (_angle.Text ?? string.Empty).Trim().Replace("°", string.Empty, StringComparison.Ordinal);
+            _o.Angle = double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out var value)
+                || double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value) ? value : double.NaN;
+            if (!double.IsNaN(_o.Angle))
+            {
+                _updating = true;
+                _angleSlider.Value = Math.Clamp(_o.Angle, _angleSlider.Minimum, _angleSlider.Maximum);
+                _updating = false;
+            }
+            RefreshPictures();
+            Update();
+        };
+        _angleSlider.ValueChanged += (_, _) => Changed(() =>
+        {
+            _o.Angle = Math.Round(_angleSlider.Value, 1);
+            _updating = true;
+            SetText(_angle, AngleText(_o.Angle));
+            _updating = false;
+        }, pictures: true);
+        _cropAngle.IsCheckedChanged += (_, _) => Changed(() => _o.CropAngle = _cropAngle.IsChecked == true, pictures: true);
         _autoOrient.IsCheckedChanged += (_, _) => Changed(() => _o.AutoOrient = _autoOrient.IsChecked == true, pictures: true);
         _keepExif.IsCheckedChanged += (_, _) => Changed(() =>
         {
@@ -864,6 +921,13 @@ public sealed class PictureToolView : UserControl, IPanelTool
         {
             button.IsChecked = _o.Rotation == rotation;
         }
+        _angleRows.IsVisible = _o.Rotation == PictureRotation.Custom;
+        if (!double.IsNaN(_o.Angle))
+        {
+            SetText(_angle, AngleText(_o.Angle));
+            _angleSlider.Value = Math.Clamp(_o.Angle, _angleSlider.Minimum, _angleSlider.Maximum);
+        }
+        _cropAngle.IsChecked = _o.CropAngle;
         _autoOrient.IsChecked = _o.AutoOrient;
         _keepExif.IsChecked = _o.KeepMetadata;
         _removeGps.IsChecked = _o.RemoveLocation || !_o.KeepMetadata;
@@ -878,6 +942,8 @@ public sealed class PictureToolView : UserControl, IPanelTool
         _conflict.SelectedIndex = (int)_o.Conflict;
         _updating = false;
     }
+
+    private static string AngleText(double angle) => angle.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture);
 
     private void ShowChips()
     {
@@ -958,7 +1024,7 @@ public sealed class PictureToolView : UserControl, IPanelTool
             PictureResize.Percent => $"{Core.Localization.Localizer.T(modeName).ToLower(System.Globalization.CultureInfo.CurrentCulture)} {_o.Percent} %",
             _ => $"{Core.Localization.Localizer.T(modeName).ToLower(System.Globalization.CultureInfo.CurrentCulture)} {_o.Pixels:N0} {unit}",
         };
-        var sizeProblem = _o.Resize == PictureResize.None ? null : _o.Problem is { } p && p != _o.SuffixProblem ? p : null;
+        var sizeProblem = _o.Resize == PictureResize.None ? null : _o.Problem is { } p && p != _o.SuffixProblem && p != _o.AngleProblem ? p : null;
         SetNote(_sizeNote, sizeProblem);
         _pixels.Classes.Set("error", sizeProblem is not null && _o.Resize != PictureResize.Fit);
         _boxWidth.Classes.Set("error", sizeProblem is not null && _o.Resize == PictureResize.Fit && _o.BoxWidth is < PictureOptions.MinPixels or > PictureOptions.MaxPixelsValue);
@@ -984,8 +1050,11 @@ public sealed class PictureToolView : UserControl, IPanelTool
             PictureRotation.Left => "All 90° left",
             PictureRotation.Half => "All 180°",
             PictureRotation.Right => "All 90° right",
+            PictureRotation.Custom => $"All {AngleText(_o.Angle)}°",
             _ => "No turn",
         };
+        SetNote(_angleNote, _o.AngleProblem);
+        _angle.Classes.Set("error", _o.AngleProblem is not null);
         var sideways = Read.Count(i => i.Info!.Turned);
         _autoOrientHint.Text = sideways switch
         {
@@ -1239,7 +1308,7 @@ public sealed class PictureToolView : UserControl, IPanelTool
     // ---------- the stage ----------
 
     private readonly Dictionary<PictureItem, Bitmap> _thumbs = [];
-    private (PictureItem Item, bool After, PictureRotation Rotation, bool Orient)? _shownKey;
+    private (PictureItem Item, bool After, double Turn, bool Crop, bool Orient)? _shownKey;
 
     private void ShowStage()
     {
@@ -1273,6 +1342,11 @@ public sealed class PictureToolView : UserControl, IPanelTool
                 _tags.Children.Add(StageTag(IconPin, _o.KeepMetadata && !_o.RemoveLocation ? "Holds a location" : "The location will be removed", _o.KeepMetadata && !_o.RemoveLocation ? "" : "ok"));
             }
             var position = $"{_current + 1}/{_items.Count}";
+            if (_o.Rotation == PictureRotation.Custom && !PictureOptions.IsRightAngle(_o.TurnDegrees))
+            {
+                // a typed angle changes the size itself: from the picture as it stands
+                (uw, uh) = info.Sideways && _o.AutoOrient ? (info.Height, info.Width) : (info.Width, info.Height);
+            }
             _dims.Text = _after
                 ? (w == uw && h == uh ? $"{item.Entry.Name} · {w:N0}×{h:N0} ({Core.Localization.Localizer.T("same")}) · {FileSize(item.Entry.Size)} → ~{FileSize(EstimateOf(item))} · {position}"
                     : $"{item.Entry.Name} · {uw:N0}×{uh:N0} → {w:N0}×{h:N0} · {FileSize(item.Entry.Size)} → ~{FileSize(EstimateOf(item))} · {position}")
@@ -1282,11 +1356,85 @@ public sealed class PictureToolView : UserControl, IPanelTool
         {
             _dims.Text = item.Entry.Name;
         }
-        var key = (item, _after, _o.Rotation, _o.AutoOrient);
+        ShowDetails(item);
+        var key = (item, _after, _o.AngleProblem is null ? _o.TurnDegrees : 0, _o.CropAngle, _o.AutoOrient);
         if (_shownKey != key)
         {
             _shownKey = key;
             _ = ShowPreviewAsync(item, _after);
+        }
+    }
+
+    /// <summary>The data of the picture on the stage in the Photo data card (built again only for another picture).</summary>
+    private void ShowDetails(PictureItem item)
+    {
+        if (ReferenceEquals(_detailsShown, item) && item.Details is not null)
+        {
+            return;
+        }
+        _detailsShown = item.Details is null ? null : item;
+        _facts.Children.Clear();
+        _allDataList.Children.Clear();
+        _allData.IsExpanded = false;
+        var details = item.Details;
+        var kinds = new List<string>();
+        if (details?.HasExif == true)
+        {
+            kinds.Add("EXIF");
+        }
+        if (details?.HasXmp == true)
+        {
+            kinds.Add("XMP");
+        }
+        _factsTitle.Text = string.Join(" · ", kinds);
+        _factsTitle.Classes.Set("noloc", true);
+        if (details is null)
+        {
+            _facts.Children.Add(Small("Reading…"));
+            _allData.IsVisible = false;
+            return;
+        }
+        if (details.Summary.Count == 0)
+        {
+            _facts.Children.Add(Small(details.Tags.Count == 0 ? "This picture holds no photo data." : "No camera data; see all data below."));
+        }
+        foreach (var fact in details.Summary)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("96,*"), ColumnSpacing = 8 };
+            var label = new TextBlock { Text = fact.Label, FontSize = 12.5 };
+            label[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("NcMutedBrush");
+            var value = new TextBlock { Text = fact.Value, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Classes = { "noloc" } };
+            Grid.SetColumn(value, 1);
+            row.Children.AddRange([label, value]);
+            _facts.Children.Add(row);
+        }
+        _allData.IsVisible = details.Tags.Count > 0;
+        _allData.Header = $"All data ({details.Tags.Count})";
+    }
+
+    /// <summary>Every tag of the picture on the stage, by group (built when the list is opened).</summary>
+    private void FillAllData()
+    {
+        if (_allDataList.Children.Count > 0 || _detailsShown?.Details is not { } details)
+        {
+            return;
+        }
+        string? group = null;
+        foreach (var tag in details.Tags)
+        {
+            if (tag.Group != group)
+            {
+                group = tag.Group;
+                _allDataList.Children.Add(new TextBlock { Text = group, FontSize = 12, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, group == details.Tags[0].Group ? 0 : 6, 0, 1), Classes = { "noloc" } });
+            }
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("140,*"), ColumnSpacing = 8 };
+            var name = new TextBlock { Text = tag.Name, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Classes = { "noloc" } };
+            name[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("NcMutedBrush");
+            ToolTip.SetTip(name, tag.Name);
+            var value = new SelectableTextBlock { Text = tag.Value, FontSize = 12, TextWrapping = TextWrapping.Wrap, Classes = { "noloc" } };
+            Grid.SetColumn(value, 1);
+            row.Children.AddRange([name, value]);
+            _allDataList.Children.Add(row);
         }
     }
 
@@ -1424,16 +1572,18 @@ public sealed class PictureToolView : UserControl, IPanelTool
                 try
                 {
                     var data = await ReadAsync(item.Entry);
-                    var (info, gps, small) = await Task.Run(() =>
+                    var (info, gps, small, details) = await Task.Run(() =>
                     {
                         var info = PictureProcessor.Info(data);
                         using var memory = new MemoryStream(data, writable: false);
-                        var gps = NextCommander.Columns.PhotoLocations.Read(memory)?.Location is not null;
+                        var details = NextCommander.Columns.PhotoDetails.Read(memory);
+                        var gps = details.Summary.Any(f => f.Label == "Location");
                         var small = info is null ? null : PictureProcessor.Preview(data, 184, _o, applied: false);
-                        return (info, gps, small);
+                        return (info, gps, small, details);
                     }, _cts.Token);
                     item.Info = info;
                     item.HasGps = gps;
+                    item.Details = details;
                     item.Stored = small;
                     if (small is not null)
                     {
