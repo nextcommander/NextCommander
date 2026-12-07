@@ -28,6 +28,34 @@ public sealed partial class MainWindowViewModel
     /// <summary>The computer's name in the note (tests give their own).</summary>
     public string SyncMachineName { get; set; } = Environment.MachineName;
 
+    /// <summary>
+    /// The local folders other computers may see: the sync clients' (iCloud Drive, OneDrive, Dropbox ...) and, while
+    /// iCloud keeps the desktop and documents, those two (tests give their own).
+    /// </summary>
+    public static Func<IReadOnlyList<string>> SyncClientFolders { get; set; } = () =>
+    {
+        var found = NextCommander.Platform.SyncFolders.Find().Select(f => f.Path).ToList();
+        if (OperatingSystem.IsMacOS() && found.FirstOrDefault(f => f.EndsWith("com~apple~CloudDocs", StringComparison.Ordinal)) is { } icloud)
+        {
+            foreach (var name in new[] { "Desktop", "Documents" })
+            {
+                if (Directory.Exists(Path.Combine(icloud, name)))
+                {
+                    found.Add(Path.Combine(NextCommander.Platform.KnownFolders.Home, name)); // Desktop & Documents in iCloud
+                }
+            }
+        }
+        return found;
+    };
+
+    /// <summary>Whether other computers can see the folder (<see cref="SettingsSync.SeenElsewhere"/>).</summary>
+    public static bool SyncFolderSeenElsewhere(string folder) =>
+        !VfsPath.TryParse(folder, out var path) || path is null || SettingsSync.SeenElsewhere(path, SyncClientFolders());
+
+    /// <summary>The warning of a folder only this computer sees (the confirmation and the settings page).</summary>
+    public const string OnlyThisComputerSees =
+        "Only this computer sees this folder: no other computer can take the settings from it unless a sync client (iCloud Drive, OneDrive, Dropbox, Google Drive ...) keeps it. Pick a folder of a cloud connection or of a sync client instead.";
+
     /// <summary>The last look's outcome (tests; the strip says what matters).</summary>
     public SettingsSyncStep? LastSyncStep { get; private set; }
 
@@ -129,7 +157,11 @@ public sealed partial class MainWindowViewModel
             await _dialogs.ShowMessageAsync("Sync settings", "Open the folder to keep the settings in (a cloud connection's folder or a synced local one) in the active panel first.");
             return;
         }
-        var text = Format("The settings of this computer are kept in sync through {0}: changes are sent there, and the changes of other computers syncing through it are offered here. Passwords are not sent.", folder.ToString());
+        var text = Format("The settings of this computer are kept in sync through {0}: changes are sent there, and the changes of other computers syncing through it are offered here. Passwords are not sent.", folder.ToDisplayString());
+        if (!SettingsSync.SeenElsewhere(folder, SyncClientFolders()))
+        {
+            text += "\n\n" + L.T(OnlyThisComputerSees);
+        }
         if (!await _dialogs.ConfirmAsync("Sync settings", text, L.T("Sync through this folder")))
         {
             return;
@@ -138,6 +170,22 @@ public sealed partial class MainWindowViewModel
         SaveSettings();
         ApplySettingsSync();
         await SyncSettingsAsync(interactive: true);
+    }
+
+    /// <summary>The settings page's Change...: the folder tree from the sync folder (else the active panel's).</summary>
+    private async Task<string?> PickSyncFolderAsync(Avalonia.Controls.Window owner, string? current)
+    {
+        var panel = ActivePanel;
+        var start = VfsPath.TryParse(current, out var path) && path is not null ? path : panel.CurrentPath;
+        if (start is null)
+        {
+            return null;
+        }
+        var dialog = new Views.Dialogs.TreeDialog("Folder to keep the settings in sync through") { Commands = TreeCommandAsync, Drives = FixedDriveRoots };
+        var shown = dialog.ShowDialog(owner);
+        await dialog.InitializeAsync(start, p => panel.ListSubdirectoriesAsync(p, max: 5000));
+        await shown;
+        return dialog.Result?.ToString();
     }
 
     private async Task StopSettingsSyncAsync()

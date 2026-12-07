@@ -782,6 +782,9 @@ Connections and cloud
     on the UI thread (`StreamWriter`); `LeaseStream.Dispose` now closes on the pool.
   - [x] The parts chosen per computer (7 December 2026): Configuration > Operation > Sync settings
     (`SettingsSyncOptions.KeptHere`; fingerprints per part in the note, `SettingsSync.Fingerprint` / `Outgoing`).
+  - [x] The folder on that page (user's report, 7 December 2026: the desktop had been chosen unnoticed): shown with
+    Change... (the folder tree) and Stop syncing; a local folder no sync client keeps is warned about there and in
+    the confirmation (`SettingsSync.SeenElsewhere`, `MainWindowViewModel.SyncClientFolders`).
 
 Automation and extending
 - [x] Macro recording (Commands > Record macro; 24 November 2026): the commands run from menus, keys, buttons and the

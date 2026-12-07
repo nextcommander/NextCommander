@@ -98,6 +98,11 @@ klasör (Dropbox, iCloud Drive, OneDrive ...).
    (`nextcommander-settings.json`: bilgisayar, zaman ve ayarların bir parmak izi).
 3. Diğer bilgisayarlarda aynı klasörle aynısını yapın.
 
+Klasör, Yapılandırma > İşlem > Ayar eşitleme sayfasında da görülebilir, değiştirilebilir ve bırakılabilir
+(*Değiştir...* klasör ağacını açar, *Eşitlemeyi durdur* oradaki dosyaları bırakır). Hiçbir eşitleme istemcisinin tutmadığı
+yerel bir klasörü (masaüstü, indirilenler ...) yalnızca bu bilgisayar görür: başka hiçbir bilgisayar ayarları oradan
+alamayacağı için onay penceresi ve sayfa bunu söyler.
+
 Bundan sonra NextCommander klasöre açılıştan yarım dakika sonra, 15 dakikada bir ve Yapılandırma penceresinden sonra
 bakar: yalnızca burada değişen ayarlar gönderilir; yalnızca başka bir bilgisayarda değişen ayarları komut satırının
 üstündeki bir şerit önerir (*Onları kullan* onları alır ve yeniden başlatır, ayarların önceki hâli yedek olarak saklanır);

@@ -97,6 +97,17 @@ public sealed class SettingsSyncTests
         SettingsSync.Decide(SettingsSync.Fingerprint(settings, kept), null, note, kept);
 
     [Fact]
+    public void AFolderOtherComputersSeeIsAConnectionsOrASyncClients()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "nc-sync-seen");
+        var client = Path.Combine(root, "Dropbox");
+        Assert.True(SettingsSync.SeenElsewhere(Vfs.VfsPath.Parse("sftp://me@host/home/me/sync"), []));
+        Assert.True(SettingsSync.SeenElsewhere(Vfs.VfsPath.Local(Path.Combine(client, "NextCommander")), [client]));
+        Assert.True(SettingsSync.SeenElsewhere(Vfs.VfsPath.Local(client), [client]));
+        Assert.False(SettingsSync.SeenElsewhere(Vfs.VfsPath.Local(Path.Combine(root, "Desktop")), [client]));
+    }
+
+    [Fact]
     public void ANoteThatIsNotOneIsNotRead()
     {
         var note = Note("abc");
