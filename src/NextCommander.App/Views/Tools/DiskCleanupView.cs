@@ -36,6 +36,9 @@ public sealed record DiskCleanupRequest(ProviderRegistry Registry, CleanupEnviro
     /// </summary>
     public Func<IReadOnlyList<string>, Task<IReadOnlyList<string>?>>? Elevate { get; init; }
 
+    /// <summary>Opens Duplicate files over these folders for files of at least this size, searching at once; null: no button.</summary>
+    public Action<IReadOnlyList<string>, long>? FindCopies { get; init; }
+
     /// <summary>The rules (tests give their own; null: <see cref="CleanupCatalog.For"/>).</summary>
     public IReadOnlyList<CleanupRule>? Rules { get; init; }
 }
@@ -74,6 +77,7 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
     public DiskCleanupView(DiskCleanupRequest request)
     {
         _request = request;
+        _left.UnionWith(request.Options.LeftItems);
         _rules = [.. (request.Rules ?? CleanupCatalog.For(request.Environment)).Where(r => r.Scope == CleanupScope.User || request.Elevate is not null)];
         Focusable = true;
         this[!BackgroundProperty] = new DynamicResourceExtension("NcSurfaceBrush");
@@ -141,9 +145,24 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
     {
         if (left ? _left.Add(path) : _left.Remove(path))
         {
+            // kept for the next time, the newest last
+            var kept = _request.Options.LeftItems;
+            kept.Remove(path);
+            if (left)
+            {
+                kept.Add(path);
+                if (kept.Count > CleanupOptions.MaxLeftItems)
+                {
+                    kept.RemoveRange(0, kept.Count - CleanupOptions.MaxLeftItems);
+                }
+            }
+            _request.Save?.Invoke(_request.Options.Clone());
             Update();
         }
     }
+
+    /// <summary>Whether an item was switched off (tests).</summary>
+    public bool IsLeft(string path) => _left.Contains(path);
 
     public bool IsChosen(string ruleId) =>
         _switches.TryGetValue(ruleId, out var check) ? check.IsChecked == true : _request.Options.IsChosen(_rules.First(r => r.Id == ruleId));
@@ -319,7 +338,18 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
                 }
                 Render();
             };
-            texts.Children.Add(more);
+            if (rule.Category == CleanupCategory.LargeFiles && rule.FindsFiles && _request.FindCopies is { } findCopies)
+            {
+                // copies of large files are found by their size first: fast
+                var copies = Nc.Button("Look for copies", "ghost sm");
+                ToolTip.SetTip(copies, L.T("Duplicate files over the home folder, the files of this size and up."));
+                copies.Click += (_, _) => findCopies([_request.Environment.Home], _request.Environment.LargeFileSize);
+                texts.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { more, copies } });
+            }
+            else
+            {
+                texts.Children.Add(more);
+            }
             if (_open.Contains(rule.Id))
             {
                 texts.Children.Add(Items(finding));
@@ -338,7 +368,8 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
     /// <summary>The largest items of a finding; a click shows one in the panel.</summary>
     private StackPanel Items(CleanupFinding finding)
     {
-        const int shown = 30;
+        // every item of a list picked one by one has its switch (up to a bound)
+        var shown = finding.Rule.PicksItems ? 500 : 30;
         var stack = new StackPanel { Spacing = 1, Margin = new Thickness(0, 4, 0, 0) };
         foreach (var item in finding.Items.OrderByDescending(i => i.Size).Take(shown))
         {

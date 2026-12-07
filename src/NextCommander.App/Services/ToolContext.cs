@@ -61,6 +61,12 @@ public sealed record DuplicatesRequest(
 {
     /// <summary>Puts the files into a selection pool (chosen there); null: no such button.</summary>
     public Func<IReadOnlyList<VfsEntry>, Task>? AddToPool { get; init; }
+
+    /// <summary>The minimum size to start with ("500M"); null: none.</summary>
+    public string? MinSize { get; init; }
+
+    /// <summary>The search starts as soon as the view is shown (the disk cleanup's Look for copies).</summary>
+    public bool StartAtOnce { get; init; }
 }
 
 /// <summary>Folder sizes window: the folder to scan and how a file is shown in the panel.</summary>

@@ -49,7 +49,7 @@ public static partial class CleanupCatalog
             _ => local,
         };
         rules.Add(new ProjectRule("dev.projects", "Build output of old projects",
-            "node_modules, bin / obj, target, build and .gradle folders of projects not changed for a while; made again by the next build or install.")
+            "node_modules, bin / obj, target, build, .gradle and .venv folders of projects not changed for a while; made again by the next build or install.")
         {
             Risk = CleanupRisk.Review,
         });
@@ -82,6 +82,16 @@ public static partial class CleanupCatalog
         rules.Add(Cache("dev.pip", "pip cache", "Python packages pip downloaded and built; downloaded again when needed.",
             os == CleanupOs.Windows ? Path.Combine(local, "pip", "Cache") : Path.Combine(caches, "pip")));
         rules.Add(Cache("dev.go", "Go build cache", "What the Go compiler keeps of earlier builds; built again when needed.", Path.Combine(caches, "go-build")));
+        if (environment.FindProgram("go") is not null)
+        {
+            rules.Add(new CommandRule("dev.gomod", CleanupCategory.Developer, "Go module cache", "Modules Go downloaded for builds; downloaded again by the next build.")
+            {
+                Measure = MeasureGoModulesAsync,
+                // its files are read-only: Go removes them itself
+                Clean = async (env, _, ct) => await CleanupPrograms.CleanWithAsync(env, "go", ["clean", "-modcache"], ct).ConfigureAwait(false) is { } error ? [error] : [],
+                Risk = CleanupRisk.Review,
+            });
+        }
         if (os != CleanupOs.Windows)
         {
             rules.Add(Cache("dev.homebrew", "Homebrew downloads", "Packages Homebrew downloaded to install or upgrade; the installed ones stay.", Path.Combine(caches, "Homebrew")));
@@ -131,6 +141,19 @@ public static partial class CleanupCatalog
                 Risk = CleanupRisk.Review,
             });
         }
+    }
+
+    private static async Task<CleanupFinding> MeasureGoModulesAsync(CleanupEnvironment environment, CancellationToken ct)
+    {
+        var result = await CleanupPrograms.TryRunAsync(environment, "go", ["env", "GOMODCACHE"], ct).ConfigureAwait(false);
+        var folder = result is { ExitCode: 0 } done ? CleanupPrograms.Lines(done.Output).FirstOrDefault() : null;
+        if (folder is null || !Path.IsPathRooted(folder) || !Directory.Exists(folder))
+        {
+            return new CleanupFinding(Pending, []);
+        }
+        var (size, files, newest, unreadable) = await Task.Run(() => CleanupPaths.Measure(new DirectoryInfo(folder), ct), ct).ConfigureAwait(false);
+        IReadOnlyList<CleanupItem> items = files > 0 ? [new CleanupItem(string.Empty, true, size, files, newest.ToLocalTime(), folder)] : [];
+        return new CleanupFinding(Pending, items) { Incomplete = unreadable };
     }
 
     /// <summary>A part of <c>docker system df</c>: its type and what pruning frees.</summary>

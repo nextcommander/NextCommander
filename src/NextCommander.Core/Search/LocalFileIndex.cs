@@ -1297,6 +1297,69 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         }
     }
 
+    /// <summary>
+    /// The files under <paramref name="root"/> at least <paramref name="minSize"/> big and last changed before
+    /// <paramref name="beforeUtc"/>, the folders <paramref name="skipFolder"/> takes (name, depth below the root: 1 =
+    /// right inside) not looked into; null: the root is not in the index or a folder under it was never read.
+    /// </summary>
+    public IReadOnlyList<string>? LargeFiles(string root, long minSize, DateTime beforeUtc, Func<string, int, bool> skipFolder, CancellationToken cancellationToken = default)
+    {
+        if (!IsReady || !Covers(root))
+        {
+            return null;
+        }
+        var before = beforeUtc.Ticks;
+        var result = new List<string>();
+        var buffer = new char[NodeStore.MaxNameBytes];
+        _lock.EnterReadLock();
+        try
+        {
+            var top = FindDirectoryLocked(root);
+            if (top < 0 || !_nodes.IsListed(top))
+            {
+                return null;
+            }
+            var stack = new Stack<(int Node, int Depth)>();
+            stack.Push((top, 0));
+            var seen = 0;
+            while (stack.Count > 0)
+            {
+                var (folder, depth) = stack.Pop();
+                if ((++seen & 0x3FF) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+                if (!_nodes.IsListed(folder))
+                {
+                    return null; // not read yet: the disk is asked instead
+                }
+                for (var child = _nodes.FirstChild(folder); child >= 0; child = _nodes.NextSibling(child))
+                {
+                    if (_nodes.IsRemoved(child))
+                    {
+                        continue;
+                    }
+                    if (_nodes.IsDirectory(child))
+                    {
+                        if (!skipFolder(new string(buffer.AsSpan(0, _nodes.Name(child, buffer))), depth + 1))
+                        {
+                            stack.Push((child, depth + 1));
+                        }
+                    }
+                    else if (_nodes.Size(child) >= minSize && _nodes.Modified(child) is >= 0 and var modified && modified < before)
+                    {
+                        result.Add(PathOfLocked(child));
+                    }
+                }
+            }
+        }
+        finally
+        {
+            _lock.ExitReadLock();
+        }
+        return result;
+    }
+
     /// <summary>Total size of the files under a folder from the index (null: not indexed or not ready).</summary>
     public long? FolderSize(string folder)
     {

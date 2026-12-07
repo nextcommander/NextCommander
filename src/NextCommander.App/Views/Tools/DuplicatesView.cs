@@ -166,6 +166,11 @@ public sealed partial class DuplicatesView : UserControl
             Folders.Add(folder);
         }
         Folders.CollectionChanged += (_, _) => RenderFolders();
+        _minSize.Text = request.MinSize;
+        if (request.StartAtOnce)
+        {
+            AttachedToVisualTree += StartOnce;
+        }
 
         _results.ItemTemplate = new FuncDataTemplate<DuplicateRow>((row, _) => RowTemplate(row));
         // the files of a folded group are not shown
@@ -675,6 +680,12 @@ public sealed partial class DuplicatesView : UserControl
     }
 
     // ---------------------------------------------------------------- searching
+
+    private void StartOnce(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        AttachedToVisualTree -= StartOnce;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = StartAsync());
+    }
 
     public Task StartAsync()
     {

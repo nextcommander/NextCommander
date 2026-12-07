@@ -82,4 +82,20 @@ public sealed class DuplicatesViewTests : IDisposable
         Assert.True(File.Exists(_fx.L("a.bin")));
         Assert.Empty(view.Groups);
     }
+
+    [AvaloniaFact]
+    public async Task The_disk_cleanup_opens_it_with_a_minimum_size_searching_at_once()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        File.WriteAllText(_fx.L("big.bin"), new string('x', 5000));
+        File.WriteAllText(_fx.L("big copy.bin"), new string('x', 5000));
+        File.WriteAllText(_fx.L("small.txt"), "same");
+        File.WriteAllText(_fx.L("small copy.txt"), "same");
+        var view = new DuplicatesView(new DuplicatesRequest(vm.Tools, [_fx.L()], (_, _) => Task.CompletedTask, _ => Task.CompletedTask) { MinSize = "1k", StartAtOnce = true }) { Confirm = false };
+        _fx.Track(new Avalonia.Controls.Window { Content = view, Width = 1060, Height = 820 }).Show();
+        await WaitUntilAsync(() => view.Running is not null);
+        await view.Running!;
+        var group = Assert.Single(view.Groups); // the small copies are under the minimum size
+        Assert.All(group, e => Assert.StartsWith("big", e.Name, StringComparison.Ordinal));
+    }
 }

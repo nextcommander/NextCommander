@@ -9,7 +9,10 @@ namespace NextCommander.Core.Cleanup;
 public sealed class ProjectRule(string id, string name, string description) : CleanupRule(id, CleanupCategory.Developer, name, description)
 {
     /// <summary>An output folder and what beside it makes it a project's (a file name, or "*.ext").</summary>
-    public sealed record Output(string Folder, string[] Markers);
+    public sealed record Output(string Folder, string[] Markers, string? Inside = null);
+
+    // a Python project's files (the virtual environment beside them, its pyvenv.cfg inside); before Outputs, which uses it
+    private static readonly string[] s_python = ["pyproject.toml", "requirements.txt", "setup.py", "setup.cfg", "Pipfile"];
 
     public static readonly IReadOnlyList<Output> Outputs =
     [
@@ -20,6 +23,8 @@ public sealed class ProjectRule(string id, string name, string description) : Cl
         new("target", ["Cargo.toml", "pom.xml"]),
         new("build", ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "pubspec.yaml"]),
         new(".gradle", ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"]),
+        new(".venv", s_python, "pyvenv.cfg"),
+        new("venv", s_python, "pyvenv.cfg"),
     ];
 
     /// <summary>How deep below a project folder projects are looked for.</summary>
@@ -52,7 +57,8 @@ public sealed class ProjectRule(string id, string name, string description) : Cl
         {
             if (entryNames.Contains(output.Folder) && output.Markers.Any(m => m.StartsWith('*')
                 ? entryNames.Any(n => n.EndsWith(m[1..], StringComparison.OrdinalIgnoreCase))
-                : entryNames.Contains(m)))
+                : entryNames.Contains(m))
+                && (output.Inside is null || File.Exists(Path.Combine(project.FullName, output.Folder, output.Inside))))
             {
                 yield return Path.Combine(project.FullName, output.Folder);
             }

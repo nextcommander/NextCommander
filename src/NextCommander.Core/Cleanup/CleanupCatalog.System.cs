@@ -236,11 +236,43 @@ public static partial class CleanupCatalog
         }
         if (environment.FindProgram("pacman") is not null)
         {
-            rules.Add(new CommandRule("linux.pacman", CleanupCategory.SystemCache, "Package cache", "Packages pacman downloaded that are not installed any more.")
+            // like paccache -rk2: the two newest versions of each package stay (a downgrade stays possible)
+            rules.Add(new CommandRule("linux.pacman", CleanupCategory.SystemCache, "Package cache", "Older versions of the packages pacman downloaded; the two newest of each stay.")
             {
-                Measure = (env, ct) => MeasureFilesAsync(env, "linux.pacman", [env.System("var/cache/pacman/pkg")], n => n.Contains(".pkg.tar", StringComparison.Ordinal), null, ct),
-                Clean = async (env, _, ct) => Errors(await CleanupPrograms.CleanWithAsync(env, "pacman", ["-Sc", "--noconfirm"], ct).ConfigureAwait(false)),
+                Measure = (env, ct) => Task.Run(() => new CleanupFinding(Pending, OldPacmanPackages(env.System("var/cache/pacman/pkg"), 2)), ct),
+                Clean = (env, finding, ct) => Task.Run<IReadOnlyList<string>>(() =>
+                {
+                    var root = env.System("var/cache/pacman/pkg");
+                    var errors = new List<string>();
+                    foreach (var item in finding.Items.Where(i => CleanupSafety.IsSafe(i.Path, root, env)))
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        CleanupPaths.Delete(item.Path, errors);
+                        if (File.Exists(item.Path + ".sig"))
+                        {
+                            CleanupPaths.Delete(item.Path + ".sig", errors);
+                        }
+                    }
+                    return errors;
+                }, ct),
                 Scope = CleanupScope.System,
+            });
+        }
+        if (environment.FindProgram("flatpak") is not null)
+        {
+            // flatpak tells what it would remove only by asking: the size is known after
+            rules.Add(new CommandRule("linux.flatpak.user", CleanupCategory.OsUpdates, "Unused Flatpak runtimes (yours)", "Runtimes and extensions of your own Flatpak installation no app uses any more.")
+            {
+                Measure = (env, ct) => MeasureFlatpakAsync(env, "--user", ct),
+                Clean = async (env, _, ct) => Errors(await CleanupPrograms.CleanWithAsync(env, "flatpak", ["uninstall", "--user", "--unused", "--noninteractive"], ct).ConfigureAwait(false)),
+                Risk = CleanupRisk.Review,
+            });
+            rules.Add(new CommandRule("linux.flatpak", CleanupCategory.OsUpdates, "Unused Flatpak runtimes", "Runtimes and extensions of the system's Flatpak installation no app uses any more.")
+            {
+                Measure = (env, ct) => MeasureFlatpakAsync(env, "--system", ct),
+                Clean = async (env, _, ct) => Errors(await CleanupPrograms.CleanWithAsync(env, "flatpak", ["uninstall", "--system", "--unused", "--noninteractive"], ct).ConfigureAwait(false)),
+                Scope = CleanupScope.System,
+                Risk = CleanupRisk.Review,
             });
         }
         if (environment.FindProgram("journalctl") is not null)
@@ -302,6 +334,47 @@ public static partial class CleanupCatalog
                 .MeasureAsync(environment, ct).ConfigureAwait(false);
             return new CleanupFinding(Pending, measured.Items) { Incomplete = measured.Incomplete };
         }, ct);
+
+    /// <summary>A package file of pacman's cache: "name-version-release-arch.pkg.tar.zst" → name.</summary>
+    internal static string? PacmanPackageName(string file)
+    {
+        var at = file.IndexOf(".pkg.tar", StringComparison.Ordinal);
+        if (at < 0 || file.EndsWith(".sig", StringComparison.Ordinal) || file.EndsWith(".part", StringComparison.Ordinal))
+        {
+            return null;
+        }
+        var parts = file[..at].Split('-');
+        return parts.Length >= 4 ? string.Join('-', parts[..^3]) : null;
+    }
+
+    /// <summary>The package files of the cache but the newest <paramref name="keep"/> of each package (and architecture).</summary>
+    internal static IReadOnlyList<CleanupItem> OldPacmanPackages(string folder, int keep)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return [];
+        }
+        try
+        {
+            return [.. new DirectoryInfo(folder).EnumerateFiles()
+                .Where(f => !f.Attributes.HasFlag(FileAttributes.ReparsePoint) && PacmanPackageName(f.Name) is not null)
+                .GroupBy(f => PacmanPackageName(f.Name) + "|" + f.Name[..f.Name.IndexOf(".pkg.tar", StringComparison.Ordinal)].Split('-')[^1], StringComparer.Ordinal)
+                .SelectMany(g => g.OrderByDescending(f => f.LastWriteTimeUtc).Skip(keep))
+                .Select(f => new CleanupItem(f.FullName, false, f.Length + (File.Exists(f.FullName + ".sig") ? new FileInfo(f.FullName + ".sig").Length : 0), 1, f.LastWriteTime))];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    private static async Task<CleanupFinding> MeasureFlatpakAsync(CleanupEnvironment environment, string installation, CancellationToken ct)
+    {
+        var result = await CleanupPrograms.TryRunAsync(environment, "flatpak", ["list", installation, "--runtime", "--columns=application"], ct).ConfigureAwait(false);
+        var runtimes = result is { ExitCode: 0 } done ? CleanupPrograms.Lines(done.Output).Count() : 0;
+        IReadOnlyList<CleanupItem> items = runtimes > 0 ? [new CleanupItem(string.Empty, false, 0, 0, environment.Now, "Runtimes no installed app uses")] : [];
+        return new CleanupFinding(Pending, items) { SizeUnknown = runtimes > 0 };
+    }
 
     /// <summary>The packages of <c>apt-get -s autoremove</c> ("Remv name [version]" / "Purg name [version]").</summary>
     internal static IReadOnlyList<string> ParseAutoremove(string output) =>

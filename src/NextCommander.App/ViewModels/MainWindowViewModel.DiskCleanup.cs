@@ -34,7 +34,18 @@ public partial class MainWindowViewModel
         {
             Trash = _platform.IsAvailable ? _platform : null,
             EmptyTrash = () => Task.Run(store.Empty),
-            Save = options => _settings.DiskCleanup.Choices = options.Choices, // the project folders are the settings page's
+            Save = options =>
+            {
+                // the folders, days and sizes are the settings page's
+                _settings.DiskCleanup.Choices = options.Choices;
+                _settings.DiskCleanup.LeftItems = options.LeftItems;
+            },
+            FindCopies = (folders, minSize) => _dialogs.ShowDuplicates(new Services.DuplicatesRequest(Tools, folders, FeedSearchResultsAsync, GoToFileAsync)
+            {
+                AddToPool = entries => AddToPoolAsync(null, entries),
+                MinSize = minSize % (1024 * 1024) == 0 ? (minSize / (1024 * 1024)).ToString(System.Globalization.CultureInfo.InvariantCulture) + "M" : minSize.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                StartAtOnce = true,
+            }),
             JobDone = CleanupJobDone,
             Elevate = ids => CleanSystemAsync(environment, ids),
         });

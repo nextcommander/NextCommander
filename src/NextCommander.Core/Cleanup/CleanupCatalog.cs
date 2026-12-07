@@ -221,10 +221,16 @@ public sealed class CleanupOptions
     /// <summary>... and not changed for this many days.</summary>
     public int LargeFileDays { get; set; } = 180;
 
+    /// <summary>Items the user switched off in a list (large files, installers, backups), by path; kept for the next time.</summary>
+    public List<string> LeftItems { get; set; } = [];
+
+    /// <summary>How many switched-off items are kept at most (the oldest go first).</summary>
+    public const int MaxLeftItems = 2000;
+
     public bool IsChosen(CleanupRule rule) => Choices.TryGetValue(rule.Id, out var on) ? on : rule.Risk == CleanupRisk.Safe;
 
     public CleanupOptions Clone() => new() { Choices = new Dictionary<string, bool>(Choices), ProjectFolders = [.. ProjectFolders], ProjectDays = ProjectDays,
-        OldDownloadDays = OldDownloadDays, LargeFileMegabytes = LargeFileMegabytes, LargeFileDays = LargeFileDays };
+        OldDownloadDays = OldDownloadDays, LargeFileMegabytes = LargeFileMegabytes, LargeFileDays = LargeFileDays, LeftItems = [.. LeftItems] };
 }
 
 /// <summary>Measures every rule, a few at a time.</summary>

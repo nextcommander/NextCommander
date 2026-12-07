@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using NextCommander.App.Views;
 using NextCommander.App.Views.Tools;
 using NextCommander.Core.Cleanup;
@@ -178,10 +179,15 @@ public sealed class DiskCleanupTests : IDisposable
             PicksItems = true,
         };
         var options = new CleanupOptions { Choices = { ["large"] = true } };
-        var view = new DiskCleanupView(new DiskCleanupRequest(new ProviderRegistry([new LocalFileSystemProvider()]), Environment(), options, _ => Task.CompletedTask)
+        CleanupOptions? saved = null;
+        (IReadOnlyList<string> Folders, long Size)? copies = null;
+        var environment = Environment() with { LargeFileSize = 1500 };
+        var view = new DiskCleanupView(new DiskCleanupRequest(new ProviderRegistry([new LocalFileSystemProvider()]), environment, options, _ => Task.CompletedTask)
         {
             Rules = [rule],
             Trash = new FolderTrash(Path.Combine(_fx.Root, "trash")),
+            Save = o => saved = o,
+            FindCopies = (folders, size) => copies = (folders, size),
         })
         { Confirm = false };
         var host = _fx.Track(new Window { Content = view, Width = 900, Height = 700 });
@@ -190,6 +196,20 @@ public sealed class DiskCleanupTests : IDisposable
         await WaitUntilAsync(() => view.Findings.Count == 1 && !view.Busy);
 
         view.Leave(keep, true);
+        Assert.Equal([keep], saved?.LeftItems); // kept for the next time
+        var again = new DiskCleanupView(new DiskCleanupRequest(new ProviderRegistry([new LocalFileSystemProvider()]), environment, saved!, _ => Task.CompletedTask) { Rules = [rule] });
+        Assert.True(again.IsLeft(keep));
+
+        // the large files' copies: Duplicate files over the home folder from their size
+        view.Choose("large", true);
+        var open = view.GetLogicalDescendants().OfType<Button>().First(b => b.Content is "Show the files");
+        open.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        var look = view.GetLogicalDescendants().OfType<Button>().First(b => b.Content is "Look for copies");
+        look.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.NotNull(copies);
+        Assert.Equal([Home], copies.Value.Folders);
+        Assert.Equal(1500, copies.Value.Size);
+
         await view.CleanAsync();
         Assert.True(File.Exists(keep));
         Assert.False(File.Exists(drop));

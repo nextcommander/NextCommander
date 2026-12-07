@@ -115,17 +115,12 @@ public sealed class LargeFileRule(string id, string name, string description) : 
 
     protected override bool IsSafe(CleanupItem item, CleanupEnvironment environment) => CleanupSafety.IsSafe(item.Path, environment.Home, environment);
 
-    private bool Skipped(DirectoryInfo folder, CleanupEnvironment environment)
-    {
-        if (folder.Name.StartsWith('.') || folder.Attributes.HasFlag(FileAttributes.ReparsePoint)
-            || PackageExtensions.Any(e => folder.Name.EndsWith(e, StringComparison.OrdinalIgnoreCase))
-            || ProjectRule.Outputs.Any(o => string.Equals(o.Folder, folder.Name, StringComparison.OrdinalIgnoreCase)))
-        {
-            return true;
-        }
-        var atHome = string.Equals(folder.Parent?.FullName.TrimEnd(Path.DirectorySeparatorChar), environment.Home.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase);
-        return atHome && folder.Name.Equals(environment.Os switch { CleanupOs.MacOS => "Library", CleanupOs.Windows => "AppData", _ => "snap" }, StringComparison.OrdinalIgnoreCase);
-    }
+    /// <summary>A folder not looked into, by its name and depth below the home folder (1: right inside).</summary>
+    internal static bool Skipped(string name, int depth, CleanupOs os) =>
+        name.StartsWith('.')
+        || PackageExtensions.Any(e => name.EndsWith(e, StringComparison.OrdinalIgnoreCase))
+        || ProjectRule.Outputs.Any(o => string.Equals(o.Folder, name, StringComparison.OrdinalIgnoreCase))
+        || (depth == 1 && name.Equals(os switch { CleanupOs.MacOS => "Library", CleanupOs.Windows => "AppData", _ => "snap" }, StringComparison.OrdinalIgnoreCase));
 
     private CleanupFinding Measure(CleanupEnvironment environment, CancellationToken ct)
     {
@@ -137,8 +132,20 @@ public sealed class LargeFileRule(string id, string name, string description) : 
         {
             return new CleanupFinding(this, items);
         }
-        var pending = new Stack<DirectoryInfo>();
-        pending.Push(new DirectoryInfo(environment.Home));
+        // the program's file index answers at once when it covers the home folder; its files are checked on the disk
+        if (environment.IndexedLargeFiles?.Invoke(environment.Home, environment.LargeFileSize, before, (name, depth) => Skipped(name, depth, environment.Os), ct) is { } indexed)
+        {
+            foreach (var path in indexed)
+            {
+                if (Taken(new FileInfo(path), environment, before, downloads) is { } item)
+                {
+                    items.Add(item);
+                }
+            }
+            return new CleanupFinding(this, items);
+        }
+        var pending = new Stack<(DirectoryInfo Folder, int Depth)>();
+        pending.Push((new DirectoryInfo(environment.Home), 0));
         var folders = 0;
         while (pending.Count > 0)
         {
@@ -148,7 +155,7 @@ public sealed class LargeFileRule(string id, string name, string description) : 
                 incomplete = true;
                 break;
             }
-            var folder = pending.Pop();
+            var (folder, depth) = pending.Pop();
             List<FileSystemInfo> entries;
             try
             {
@@ -163,36 +170,40 @@ public sealed class LargeFileRule(string id, string name, string description) : 
             {
                 if (entry is DirectoryInfo sub)
                 {
-                    if (!Skipped(sub, environment))
+                    if (!sub.Attributes.HasFlag(FileAttributes.ReparsePoint) && !Skipped(sub.Name, depth + 1, environment.Os))
                     {
-                        pending.Push(sub);
+                        pending.Push((sub, depth + 1));
                     }
                     continue;
                 }
-                if (entry is not FileInfo file || file.Attributes.HasFlag(FileAttributes.ReparsePoint) || file.Attributes.HasFlag(FileAttributes.Offline)
-                    || (file.Attributes & (RecallOnOpen | RecallOnDataAccess)) != 0)
+                if (entry is FileInfo file && Taken(file, environment, before, downloads) is { } item)
                 {
-                    continue;
+                    items.Add(item);
                 }
-                long length;
-                try
-                {
-                    length = file.Length;
-                }
-                catch (IOException)
-                {
-                    continue;
-                }
-                if (length < environment.LargeFileSize || file.LastWriteTimeUtc > before
-                    // the installers' own rule takes these
-                    || (CleanupCatalog.IsInstaller(file.Name) && string.Equals(file.DirectoryName, downloads, StringComparison.OrdinalIgnoreCase))
-                    || !CleanupSafety.IsSafe(file.FullName, environment.Home, environment))
-                {
-                    continue;
-                }
-                items.Add(new CleanupItem(file.FullName, false, length, 1, file.LastWriteTime));
             }
         }
         return new CleanupFinding(this, items) { Incomplete = incomplete };
+    }
+
+    /// <summary>A file as an item when it is large, old, on the disk (not only in the cloud) and not another rule's.</summary>
+    private static CleanupItem? Taken(FileInfo file, CleanupEnvironment environment, DateTime before, string downloads)
+    {
+        try
+        {
+            if (!file.Exists || file.Attributes.HasFlag(FileAttributes.ReparsePoint) || file.Attributes.HasFlag(FileAttributes.Offline)
+                || (file.Attributes & (RecallOnOpen | RecallOnDataAccess)) != 0
+                || file.Length < environment.LargeFileSize || file.LastWriteTimeUtc > before
+                // the installers' own rule takes these
+                || (CleanupCatalog.IsInstaller(file.Name) && string.Equals(file.DirectoryName, downloads, StringComparison.OrdinalIgnoreCase))
+                || !CleanupSafety.IsSafe(file.FullName, environment.Home, environment))
+            {
+                return null;
+            }
+            return new CleanupItem(file.FullName, false, file.Length, 1, file.LastWriteTime);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 }
