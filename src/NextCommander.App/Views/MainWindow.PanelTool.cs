@@ -69,12 +69,28 @@ public partial class MainWindow
         Grid.SetRow(PanelToolHost, vertical ? (onLeft ? 0 : 2) : 0);
     }
 
+    /// <summary>
+    /// A file a tool shows in the panel (the map of photos): the files page first when the tool is maximized, then the
+    /// panel gets the focus with its cursor on the file and is marked for a moment (7 December 2026: on the files page
+    /// nothing seemed to happen when the photo was already in the panel's folder).
+    /// </summary>
+    private async Task ShowFoundFileAsync(Func<Core.Vfs.VfsEntry, Task> goToFile, Core.Vfs.VfsEntry entry)
+    {
+        if (_page != WorkspacePage.Files)
+        {
+            SelectPage(WorkspacePage.Files);
+        }
+        await goToFile(entry);
+        ActiveView.FocusList();
+        ActiveView.Flash();
+    }
+
     private Tools.IPanelTool NewPanelTool(object request)
     {
         Tools.IPanelTool view = request switch
         {
             Tools.PictureToolRequest pictures => new Tools.PictureToolView(pictures),
-            Tools.PhotoMapRequest photos => new Tools.PhotoMapView(photos),
+            Tools.PhotoMapRequest photos => new Tools.PhotoMapView(photos with { GoToFile = entry => ShowFoundFileAsync(photos.GoToFile, entry) }),
             _ => throw new ArgumentException("Not a tool of the panel: " + request.GetType().Name, nameof(request)),
         };
         view.CloseRequested += (_, _) => CloseTool(view);

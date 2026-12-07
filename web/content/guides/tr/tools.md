@@ -301,7 +301,9 @@ kapatır. Bu araçlardan aynı anda biri açık olur: resim aracını açmak har
 - Haritayı fareyle sürükleyin; tekerlek, çift tıklama, + ve - yakınlaştırır; ok tuşları kaydırır. *Tümünü göster*
   bütün işaretleri yeniden sığdırır.
 - Bir işarete tıklamak fotoğraflarını haritanın altında küçük resimleriyle, çekim tarihine göre listeler. Çift
-  tıklama ya da *Panelde göster*, panelin imlecini o fotoğrafa götürür.
+  tıklama ya da *Panelde göster*, haritanın yanındaki paneli fotoğrafın klasörüne götürür, imlecini fotoğrafın
+  üzerine getirir, odağı panele verir ve paneli bir an vurgular; büyütülmüş haritadan önce dosyalar sayfasına döner
+  (harita kendi sekmesinde kalır).
 - Harita karoları OpenStreetMap sunucularından gelir (haritanın hangi bölümüne baktığınızı bu yüzden öğrenirler) ve
   ayarlar klasörünün `tiles` klasöründe 30 gün saklanır (en fazla 300 MB). Bağlantı yokken harita o ana kadar
   saklanan karoları gösterir.

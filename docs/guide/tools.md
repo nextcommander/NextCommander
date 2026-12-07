@@ -302,7 +302,9 @@ a time: opening the picture tool closes the map, and the other way round.
 - Drag the map with the mouse; the wheel, a double click, + and - zoom; the arrow keys move it. *Show all* fits
   every pin again.
 - A click on a pin lists its photos below the map with small pictures, by the date taken. A double click, or
-  *Show in the panel*, puts the panel's cursor on the photo.
+  *Show in the panel*, takes the panel beside the map to the photo's folder, puts its cursor on the photo, gives it
+  the focus and marks the panel for a moment; from a maximized map it goes back to the files page first (the map
+  stays on its tab).
 - The map tiles come from OpenStreetMap's servers (so they learn which part of the map you look at), and are kept
   for 30 days in `tiles` of the settings folder (at most 300 MB). Without a connection the map shows the tiles kept
   so far.
