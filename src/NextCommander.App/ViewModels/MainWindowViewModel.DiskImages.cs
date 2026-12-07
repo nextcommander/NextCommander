@@ -28,7 +28,9 @@ public sealed partial class MainWindowViewModel
     private DiskImages.MountQuestions MountQuestions(string image) => new()
     {
         AgreeToLicense = async text => await _dialogs.ChooseAsync("License agreement", text, ["Agree", "Disagree"]) == 0,
-        AskPassword = () => _dialogs.PromptPasswordAsync("Disk image password", Translated("{0} is encrypted. Type its password:", Path.GetFileName(image))),
+        AskPassword = again => _dialogs.PromptPasswordAsync("Disk image password", again
+            ? Translated("Wrong password. Type the password of {0} again:", Path.GetFileName(image))
+            : Translated("{0} is encrypted. Type its password:", Path.GetFileName(image))),
     };
 
     /// <summary>Mounts the image and gives its folder; null when the user said no (license, password) or it failed (said).</summary>

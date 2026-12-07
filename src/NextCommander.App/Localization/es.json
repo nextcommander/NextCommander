@@ -3603,6 +3603,7 @@
   "DiskUsageView.ProbablyBuildOutputOrCaches": "Probablemente salidas de compilación o cachés: {0} carpetas, {1}. Seleccione una para verla; borrar depende de usted.",
   "DiskUsageView.TheLargestFoldersNamesSizes": "Las carpetas más grandes (nombres, tamaños, fechas) se muestran primero y se envían a la IA; las carpetas que considera salidas de compilación, cachés y similares se listan aquí. No se borra nada.",
   "MainWindowViewModel.FolderToScan": "Carpeta a analizar",
+  "MainWindowViewModel.WrongPasswordTypeThePasswordOf": "Contraseña incorrecta. Escriba de nuevo la contraseña de {0}:",
   "MainWindow.BackIntoThePanel": "Volver al panel",
   "MainWindow.BackTo": "{0}: vuelve a «{1}»",
   "MainWindow.CannotBeAFileName": "\"{0}\" no puede ser un nombre de archivo.",

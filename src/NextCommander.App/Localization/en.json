@@ -3603,6 +3603,7 @@
   "DiskUsageView.ProbablyBuildOutputOrCaches": "Probably build output or caches: {0} folders, {1}. Select one to see it; deleting is up to you.",
   "DiskUsageView.TheLargestFoldersNamesSizes": "The largest folders (names, sizes, dates) are sent to the AI, shown first; the folders it takes for build output, caches and the like are listed here. Nothing is deleted.",
   "MainWindowViewModel.FolderToScan": "Folder to scan",
+  "MainWindowViewModel.WrongPasswordTypeThePasswordOf": "Wrong password. Type the password of {0} again:",
   "MainWindow.BackIntoThePanel": "Back into the panel",
   "MainWindow.BackTo": "{0}: back to “{1}”",
   "MainWindow.CannotBeAFileName": "\"{0}\" cannot be a file name.",

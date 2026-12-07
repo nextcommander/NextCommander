@@ -3603,6 +3603,7 @@
   "DiskUsageView.ProbablyBuildOutputOrCaches": "可能是构建输出或缓存：{0} 个文件夹，{1}。选择一个即可查看；是否删除由您决定。",
   "DiskUsageView.TheLargestFoldersNamesSizes": "最大的文件夹（名称、大小、日期）会先显示再发送给 AI；它认为是构建输出、缓存等的文件夹会列在这里。不会删除任何内容。",
   "MainWindowViewModel.FolderToScan": "要扫描的文件夹",
+  "MainWindowViewModel.WrongPasswordTypeThePasswordOf": "密码错误。请重新输入 {0} 的密码：",
   "MainWindow.BackIntoThePanel": "放回面板",
   "MainWindow.BackTo": "{0}：恢复为“{1}”",
   "MainWindow.CannotBeAFileName": "“{0}”不能作为文件名。",
