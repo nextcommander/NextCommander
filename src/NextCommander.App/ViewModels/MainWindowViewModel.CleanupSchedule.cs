@@ -39,6 +39,14 @@ public sealed partial class MainWindowViewModel
     public void ApplyCleanupSchedule()
     {
         var options = _settings.DiskCleanup;
+        if (options.FreedWhileClosed > 0)
+        {
+            Notice = new NoticeMessage(Format("While the program was closed, disk cleanup freed {0}.", SizeFormatter.Human(options.FreedWhileClosed)),
+                L.T("Disk cleanup..."), "nc_DiskCleanup");
+            options.FreedWhileClosed = 0;
+            SaveSettings();
+        }
+        ApplyCleanupTask(options);
         var configuration = options.Schedule != CleanupSchedule.Off || options.WarnWhenFull
             ? $"{options.Schedule}#{options.WarnWhenFull}#{options.WarnPercent}"
             : null;
@@ -57,6 +65,36 @@ public sealed partial class MainWindowViewModel
         var cts = new CancellationTokenSource();
         _cleanupCts = cts;
         CleanupScheduling = CleanupLoopAsync(cts.Token);
+    }
+
+    /// <summary>Tests: puts the system task in place or takes it away instead of <see cref="Services.CleanupWhileClosed.Register"/>.</summary>
+    internal Func<bool, bool>? CleanupTaskOverride { get; set; }
+
+    /// <summary>The running change of the system task (tests wait for it).</summary>
+    public Task? CleanupTaskChange { get; private set; }
+
+    /// <summary>The system task of the cleaning while the program is closed, as the settings say (in the background).</summary>
+    private void ApplyCleanupTask(CleanupOptions options)
+    {
+        var on = options.WhileClosed && options.Schedule != CleanupSchedule.Off;
+        var command = on ? Services.CleanupWhileClosed.Command() is { } parts ? string.Join(' ', parts) : null : null;
+        if (command == options.TaskCommand || (on && command is null))
+        {
+            return;
+        }
+        var register = CleanupTaskOverride ?? Services.CleanupWhileClosed.Register;
+        CleanupTaskChange = Task.Run(() => register(on)).ContinueWith(t =>
+        {
+            if (t.Result)
+            {
+                options.TaskCommand = command;
+                SaveSettings();
+            }
+            else
+            {
+                Notice = new NoticeMessage(L.T("The system task of the disk cleanup could not be set up: it cleans only while the program runs."));
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     /// <summary>Stops the loop (on exit).</summary>

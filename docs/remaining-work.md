@@ -240,7 +240,9 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
 - [x] By itself (7 December 2026): the safe rules switched on cleaned every day / week / month while the program runs
   (`CleanupAuto`, `MainWindowViewModel.CleanupSchedule.cs`), a strip above the command line with what was freed and
   when the home folder's disk is fuller than a limit (90%).
-  - [ ] Not done: cleaning while the program is closed (a system task: launchd / Task Scheduler / systemd timer).
+  - [x] Also while the program is closed (7 December 2026): a launchd agent / systemd user timer / Task Scheduler task
+    runs `NextCommander --cleanup` every hour (`CleanupTask`, `Services/CleanupWhileClosed`).
+    - [ ] To be tried by the user: the task on each system (only fakes in the tests).
 - [ ] To be tried by the user: the cleanup on Windows and Linux (only macOS and tests so far).
 
 ## Compare and merge (user's request, 25 November 2026)

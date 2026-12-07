@@ -274,6 +274,20 @@ public sealed class SettingsStore
         return new AppSettings();
     }
 
+    /// <summary>The settings file as it is, or null when it is missing or does not load (nothing written: a process that
+    /// saves what it read must not write defaults over a file it could not read).</summary>
+    public AppSettings? TryRead()
+    {
+        try
+        {
+            return File.Exists(FilePath) ? Read(FilePath) : null;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// <see cref="AppSettings.SingleInstance"/> of the settings file without reading the rest: the check before the
     /// window starts (the whole file is read once the program starts). The default when the file is missing, or damaged

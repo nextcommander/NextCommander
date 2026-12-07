@@ -1,0 +1,144 @@
+using Avalonia.Headless.XUnit;
+using NextCommander.App.Services;
+using NextCommander.Core.Cleanup;
+using NextCommander.Core.Config;
+
+namespace NextCommander.App.Tests;
+
+/// <summary>The disk cleanup while the program is closed (user's request, 7 December 2026): the task's run and its files.</summary>
+public sealed class CleanupWhileClosedTests : IDisposable
+{
+    private readonly UiFixture _fx = new();
+
+    public void Dispose()
+    {
+        CleanupWhileClosed.RunOverride = null;
+        CleanupWhileClosed.HomeOverride = null;
+        _fx.Dispose();
+    }
+
+    private string Home => Path.Combine(_fx.Root, "home");
+
+    private CleanupEnvironment Environment() => new()
+    {
+        Os = CleanupOs.Linux,
+        Home = Home,
+        Temp = Path.Combine(_fx.Root, "temp"),
+        CacheHome = Path.Combine(Home, ".cache"),
+        Protected = [Home],
+        IsRunning = _ => false,
+        SystemRoot = Path.Combine(_fx.Root, "system"),
+        FindProgram = _ => null,
+    };
+
+    private string Cache(string name, int bytes)
+    {
+        var path = Path.Combine(Home, ".cache", "x", name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, new byte[bytes]);
+        return path;
+    }
+
+    [AvaloniaFact]
+    public void The_task_cleans_when_due_and_only_while_the_program_is_closed()
+    {
+        var store = new SettingsStore(Path.Combine(_fx.Root, "task-settings"));
+        Assert.Equal(0, CleanupWhileClosed.Run(store, Environment, programOpen: false));
+        Assert.False(File.Exists(store.FilePath)); // no settings: nothing written
+
+        var settings = new AppSettings();
+        settings.DiskCleanup.Schedule = CleanupSchedule.Weekly;
+        settings.DiskCleanup.WhileClosed = true;
+        store.Save(settings);
+        var cache = Cache("a.bin", 3000);
+
+        CleanupWhileClosed.Run(store, Environment, programOpen: true);
+        Assert.True(File.Exists(cache)); // the open program cleans itself
+
+        Assert.Equal(0, CleanupWhileClosed.Run(store, Environment, programOpen: false));
+        Assert.False(File.Exists(cache));
+        var after = store.TryRead()!.DiskCleanup;
+        Assert.NotNull(after.LastAutoClean);
+        Assert.Equal(3000, after.FreedWhileClosed);
+
+        var later = Cache("b.bin", 10);
+        CleanupWhileClosed.Run(store, Environment, programOpen: false);
+        Assert.True(File.Exists(later)); // not due again this week
+
+        settings = store.TryRead()!;
+        settings.DiskCleanup.WhileClosed = false;
+        settings.DiskCleanup.LastAutoClean = null;
+        store.Save(settings);
+        CleanupWhileClosed.Run(store, Environment, programOpen: false);
+        Assert.True(File.Exists(later)); // switched off
+    }
+
+    [AvaloniaFact]
+    public void The_task_is_put_in_place_and_taken_away()
+    {
+        var calls = new List<string>();
+        CleanupWhileClosed.RunOverride = (program, arguments) =>
+        {
+            calls.Add(program + " " + string.Join(' ', arguments));
+            return 0;
+        };
+        CleanupWhileClosed.HomeOverride = Home;
+        Assert.True(CleanupWhileClosed.Register(true));
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Contains(calls, c => c.StartsWith("schtasks /Create", StringComparison.Ordinal) && c.Contains(CleanupTask.Switch, StringComparison.Ordinal));
+        }
+        else
+        {
+            var file = OperatingSystem.IsMacOS() ? CleanupTask.LaunchAgentPath(Home)
+                : Path.Combine(CleanupTask.SystemdFolder(Home, null), CleanupTask.SystemdName + ".timer");
+            Assert.True(File.Exists(file));
+            Assert.Contains(calls, c => c.Contains("load -w", StringComparison.Ordinal) || c.Contains("enable --now", StringComparison.Ordinal));
+        }
+        calls.Clear();
+        Assert.True(CleanupWhileClosed.Register(false));
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Contains(calls, c => c.StartsWith("schtasks /Delete", StringComparison.Ordinal));
+        }
+        else
+        {
+            Assert.False(File.Exists(OperatingSystem.IsMacOS() ? CleanupTask.LaunchAgentPath(Home)
+                : Path.Combine(CleanupTask.SystemdFolder(Home, null), CleanupTask.SystemdName + ".timer")));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task The_main_window_sets_the_task_and_tells_what_was_freed_while_closed()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        var asked = new List<bool>();
+        vm.CleanupTaskOverride = on =>
+        {
+            asked.Add(on);
+            return true;
+        };
+        var options = vm.Settings.DiskCleanup;
+        options.FreedWhileClosed = 5 * 1024 * 1024;
+        options.Schedule = CleanupSchedule.Daily;
+        options.WhileClosed = true;
+        options.LastAutoClean = DateTime.Now; // not due: the loop does nothing
+        vm.CleanupStartDelay = TimeSpan.FromHours(1);
+        vm.ApplyCleanupSchedule();
+        Assert.Contains("While the program was closed, disk cleanup freed", vm.Notice?.Text, StringComparison.Ordinal);
+        Assert.Equal(0, options.FreedWhileClosed);
+        await vm.CleanupTaskChange!;
+        Assert.Equal([true], asked);
+        Assert.NotNull(options.TaskCommand);
+
+        vm.ApplyCleanupSchedule();
+        Assert.Single(asked); // in place already
+
+        options.WhileClosed = false;
+        vm.ApplyCleanupSchedule();
+        await vm.CleanupTaskChange!;
+        Assert.Equal([true, false], asked);
+        Assert.Null(options.TaskCommand);
+        vm.StopCleanupSchedule();
+    }
+}

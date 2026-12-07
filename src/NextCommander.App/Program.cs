@@ -14,6 +14,12 @@ internal static class Program
     public static void Main(string[] args)
     {
         AppDomain.CurrentDomain.UnhandledException += (_, e) => WriteCrashLog(e.ExceptionObject as Exception);
+        if (args.Length == 1 && args[0] == Core.Cleanup.CleanupTask.Switch)
+        {
+            // the system task of the disk cleanup while the program is closed: no window, no single-instance lock
+            Environment.ExitCode = Services.CleanupWhileClosed.Run();
+            return;
+        }
         if (args.Length == 3 && args[0] == Services.Elevation.Switch)
         {
             // started with administrator rights for one operation: no window, no single-instance lock

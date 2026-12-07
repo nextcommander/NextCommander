@@ -238,11 +238,31 @@ public sealed class CleanupOptions
 
     public int WarnPercent { get; set; } = 90;
 
+    /// <summary>The schedule kept also while the program is closed (a system task: <see cref="CleanupTask"/>).</summary>
+    public bool WhileClosed { get; set; }
+
+    /// <summary>The bytes freed while the program was closed, told by a strip at the next start (then zero).</summary>
+    public long FreedWhileClosed { get; set; }
+
+    /// <summary>The command of the system task put in place (null: none), so it is made again when the program moved.</summary>
+    public string? TaskCommand { get; set; }
+
+    /// <summary>The environment with the folders, days and sizes of these options.</summary>
+    public CleanupEnvironment ApplyTo(CleanupEnvironment environment) => environment with
+    {
+        ProjectFolders = ProjectFolders.Count > 0 ? [.. ProjectFolders] : environment.ProjectFolders,
+        ProjectAge = TimeSpan.FromDays(Math.Max(1, ProjectDays)),
+        DownloadAge = TimeSpan.FromDays(Math.Max(1, OldDownloadDays)),
+        LargeFileSize = Math.Max(1, LargeFileMegabytes) * 1024L * 1024,
+        LargeFileAge = TimeSpan.FromDays(Math.Max(1, LargeFileDays)),
+    };
+
     public bool IsChosen(CleanupRule rule) => Choices.TryGetValue(rule.Id, out var on) ? on : rule.Risk == CleanupRisk.Safe;
 
     public CleanupOptions Clone() => new() { Choices = new Dictionary<string, bool>(Choices), ProjectFolders = [.. ProjectFolders], ProjectDays = ProjectDays,
         OldDownloadDays = OldDownloadDays, LargeFileMegabytes = LargeFileMegabytes, LargeFileDays = LargeFileDays, LeftItems = [.. LeftItems],
-        Schedule = Schedule, LastAutoClean = LastAutoClean, WarnWhenFull = WarnWhenFull, WarnPercent = WarnPercent };
+        Schedule = Schedule, LastAutoClean = LastAutoClean, WarnWhenFull = WarnWhenFull, WarnPercent = WarnPercent,
+        WhileClosed = WhileClosed, FreedWhileClosed = FreedWhileClosed, TaskCommand = TaskCommand };
 }
 
 /// <summary>Measures every rule, a few at a time.</summary>

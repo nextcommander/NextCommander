@@ -48,16 +48,7 @@ public partial class MainWindowViewModel
         var legacy = Path.Combine(Path.GetDirectoryName(_store.Directory.TrimEnd(Path.DirectorySeparatorChar)) ?? string.Empty, SettingsStore.LegacyAppFolderName);
         var environment = CleanupEnvironmentOverride?.Invoke() ?? CleanupEnvironment.Current(_store.Directory, Directory.Exists(legacy) ? legacy : null,
             _platform.IsAvailable ? () => TrashContents(store) : null);
-        var options = _settings.DiskCleanup;
-        environment = environment with
-        {
-            ProjectFolders = options.ProjectFolders.Count > 0 ? [.. options.ProjectFolders] : environment.ProjectFolders,
-            ProjectAge = TimeSpan.FromDays(Math.Max(1, options.ProjectDays)),
-            DownloadAge = TimeSpan.FromDays(Math.Max(1, options.OldDownloadDays)),
-            LargeFileSize = Math.Max(1, options.LargeFileMegabytes) * 1024L * 1024,
-            LargeFileAge = TimeSpan.FromDays(Math.Max(1, options.LargeFileDays)),
-        };
-        return environment;
+        return _settings.DiskCleanup.ApplyTo(environment);
     }
 
     /// <summary>
