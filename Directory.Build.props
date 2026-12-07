@@ -46,22 +46,14 @@
       <Output TaskParameter="ConsoleOutput" PropertyName="_NcCommitMonth" />
       <Output TaskParameter="ExitCode" PropertyName="_NcGitDateExitCode" />
     </Exec>
-    <!-- the commit's time (seconds since 1970): main's commits up to it count too (below) -->
-    <Exec Command="git log -1 --format=$(_NcPercent)ct" WorkingDirectory="$(MSBuildThisFileDirectory)" ConsoleToMSBuild="true"
-          IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" EchoOff="true"
-          StandardOutputImportance="low" StandardErrorImportance="low" ContinueOnError="true">
-      <Output TaskParameter="ConsoleOutput" PropertyName="_NcCommitTime" />
-    </Exec>
     <!--
-      the month of every commit of the history ("26.11;26.11;26.10;..."): the commits of the same month are counted.
-      The releases' merge commits are on main only, so development counted fewer and came back to a version already
-      released (26.12.335 twice, 7 December 2026): main's commits made up to this commit count too (missing branches
-      are ignored; the later ones do not, so a commit's version stays the same when it is built again).
+      the month of every commit of this commit's own history ("26.11;26.11;26.10;..."): the commits of the same month
+      are counted. Only HEAD's history, so a commit gets the same number on every machine (user's report, 7 December
+      2026: counting the local main / origin/main too gave each machine its own number, as their refs differ). The
+      releases' merge commits reach development's history because development is fast-forwarded to main after each
+      release (docs/working-notes.md), so development never comes back to a released number (26.12.335 twice before).
     -->
-    <PropertyGroup>
-      <_NcUntil Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(_NcCommitTime)', '^\d+$'))">--until=@$(_NcCommitTime)</_NcUntil>
-    </PropertyGroup>
-    <Exec Command="git log --ignore-missing --format=$(_NcPercent)cd --date=format:$(_NcPercent)y.$(_NcPercent)m $(_NcUntil) HEAD main origin/main" WorkingDirectory="$(MSBuildThisFileDirectory)" ConsoleToMSBuild="true"
+    <Exec Command="git log --format=$(_NcPercent)cd --date=format:$(_NcPercent)y.$(_NcPercent)m HEAD" WorkingDirectory="$(MSBuildThisFileDirectory)" ConsoleToMSBuild="true"
           IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" EchoOff="true"
           StandardOutputImportance="low" StandardErrorImportance="low" ContinueOnError="true">
       <Output TaskParameter="ConsoleOutput" PropertyName="_NcMonths" />
