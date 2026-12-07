@@ -65,7 +65,7 @@ public sealed class TagUiTests : IDisposable
 
         vm.Left.CursorItem = Item(vm.Left, "a.txt");
         w.FillTagsMenu();
-        var menu = w.FindControl<MenuItem>("TagsMenu")!;
+        var menu = w.Menus.TagsMenu;
         var clients = menu.Items.OfType<MenuItem>().Single(m => m.Header as string == "Clients");
         Assert.True(clients.IsChecked);
         Assert.Contains("noloc", clients.Classes);

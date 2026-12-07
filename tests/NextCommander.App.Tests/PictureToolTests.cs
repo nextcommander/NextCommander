@@ -368,6 +368,134 @@ public sealed class PictureToolTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void The_photo_data_is_changed_in_place_without_touching_the_picture()
+    {
+        var taken = new DateTime(2021, 8, 15, 10, 20, 30);
+        var jpeg = Photo(orientation: 6, taken: taken);
+        var options = new PictureOptions { Author = "Ayşe", Copyright = "© Ayşe", DateShiftMinutes = 60 };
+        foreach (var format in new[] { PictureFormat.Jpeg, PictureFormat.Png, PictureFormat.Webp })
+        {
+            var original = format == PictureFormat.Jpeg ? jpeg
+                : PictureProcessor.Process(jpeg, "jpg", new PictureOptions { Resize = PictureResize.None, Format = format, Rotation = PictureRotation.None }).Data;
+            var changed = PhotoMetadata.ChangeInPlace(original, options)!;
+            byte[] Bare(byte[] data) => format switch
+            {
+                PictureFormat.Jpeg => JpegMetadata.WithoutPhotoData(data),
+                PictureFormat.Png => PngMetadata.WithoutPhotoData(data),
+                _ => WebpMetadata.WithoutPhotoData(data),
+            };
+            Assert.Equal(Bare(original), Bare(changed)); // the picture itself is byte for byte the same
+            using var stream = new MemoryStream(changed);
+            var details = NextCommander.Columns.PhotoDetails.Read(stream);
+            Assert.Equal("Ayşe", details.Summary.FirstOrDefault(f => f.Label == "Author")?.Value);
+            using var dates = new MemoryStream(changed);
+            Assert.Equal(taken.AddHours(1), NextCommander.Columns.PhotoDates.Read(dates));
+            if (format == PictureFormat.Jpeg)
+            {
+                Assert.Equal(6, JpegMetadata.OrientationOf(JpegMetadata.App1Segments(changed).First(JpegMetadata.IsExif))); // not turned
+            }
+        }
+        Assert.Null(PhotoMetadata.ChangeInPlace(jpeg, new PictureOptions())); // nothing to change
+        Assert.Null(PhotoMetadata.ChangeInPlace([1, 2, 3], options)); // not a picture it knows
+    }
+
+    [AvaloniaFact]
+    public async Task Heic_pictures_are_read_through_a_jpeg_and_kept_as_jpeg()
+    {
+        var options = new PictureOptions();
+        Assert.Equal(PictureFormat.Jpeg, options.FormatFor("HEIC"));
+        Assert.Equal("IMG_0001.jpg", options.TargetName("IMG_0001.heic"));
+        Assert.Equal(PictureFormat.Png, options.FormatFor("gif"));
+
+        var taken = new DateTime(2023, 5, 6, 7, 8, 9);
+        var jpeg = Photo(orientation: 6, taken: taken);
+        try
+        {
+            // the converter the system has is replaced: the tool reads what it writes
+            HeicConverter.Override = async (input, output, ct) => await File.WriteAllBytesAsync(output, jpeg, ct);
+            Assert.True(PictureProcessor.CanRead("heic"));
+            Assert.Equal(jpeg, await HeicConverter.ToJpegAsync([0, 1, 2], "heic", CancellationToken.None));
+            HeicConverter.Override = (_, _, _) => Task.CompletedTask; // writes nothing
+            await Assert.ThrowsAsync<InvalidDataException>(() => HeicConverter.ToJpegAsync([0], "heic", CancellationToken.None));
+        }
+        finally
+        {
+            HeicConverter.Override = null;
+        }
+
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+        // macOS's own sips: the orientation and the date taken go along
+        var folder = Path.Combine(_fx.Root, "heic");
+        Directory.CreateDirectory(folder);
+        var source = Path.Combine(folder, "photo.jpg");
+        var heic = Path.Combine(folder, "photo.heic");
+        File.WriteAllBytes(source, jpeg);
+        using (var sips = System.Diagnostics.Process.Start("/usr/bin/sips", ["-s", "format", "heic", source, "--out", heic]))
+        {
+            await sips.WaitForExitAsync();
+        }
+        var converted = await HeicConverter.ToJpegAsync(File.ReadAllBytes(heic), "heic", CancellationToken.None);
+        var info = PictureProcessor.Info(converted)!;
+        Assert.True(info.Sideways);
+        using (var stream = new MemoryStream(converted))
+        {
+            Assert.Equal(taken, NextCommander.Columns.PhotoDates.Read(stream));
+        }
+        var made = PictureProcessor.Process(converted, "heic", new PictureOptions { Resize = PictureResize.None });
+        Assert.Equal(PictureFormat.Jpeg, made.Format);
+        Assert.Equal((20, 40), (made.Width, made.Height)); // turned upright
+    }
+
+    [AvaloniaFact]
+    public async Task The_window_writes_the_data_into_the_originals_and_puts_it_back()
+    {
+        var folder = Path.Combine(_fx.Root, "inplace");
+        Directory.CreateDirectory(folder);
+        var jpegPath = Path.Combine(folder, "a.jpg");
+        var gifPath = Path.Combine(folder, "b.gif");
+        File.WriteAllBytes(jpegPath, Photo(taken: new DateTime(2020, 1, 2, 3, 4, 5)));
+        File.WriteAllBytes(gifPath, PictureProcessor.Process(Photo(), "jpg", new PictureOptions { Resize = PictureResize.None, Format = PictureFormat.Png }).Data);
+        var before = File.ReadAllBytes(jpegPath);
+        var registry = new ProviderRegistry([new LocalFileSystemProvider()]);
+        var entries = await registry.Resolve(VfsPath.Local(folder)).ListAsync(VfsPath.Local(folder), CancellationToken.None);
+        var window = new PictureToolView(new PictureToolRequest(entries, 0, new PictureOptions { Resize = PictureResize.None }, null, registry));
+        var host = Host(window);
+        await window.PicturesRead;
+        await SettleAsync();
+        Button ButtonOf(string text) => window.GetLogicalDescendants().OfType<Button>().Single(b => Nc.TextOf(b) == text);
+        string[] Texts() => [.. window.GetLogicalDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text ?? string.Empty)];
+
+        var write = ButtonOf("Write into the originals…");
+        Assert.False(write.IsEnabled); // nothing to change yet
+        window.GetLogicalDescendants().OfType<TextBox>().Single(t => Avalonia.Automation.AutomationProperties.GetName(t) == "Author").Text = "Ali";
+        await SettleAsync();
+        Assert.True(write.IsEnabled);
+        write.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await SettleAsync();
+        Assert.Contains(Texts(), t => t.StartsWith("Change the data of 1 original?", StringComparison.Ordinal) && t.Contains("1 picture of another format is left.", StringComparison.Ordinal));
+        Assert.Equal(before, File.ReadAllBytes(jpegPath)); // asked first
+
+        ButtonOf("Write").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await WaitUntilAsync(() => Texts().Contains("The data of 1 original was changed."));
+        var after = File.ReadAllBytes(jpegPath);
+        Assert.NotEqual(before, after);
+        Assert.Equal(JpegMetadata.WithoutPhotoData(before), JpegMetadata.WithoutPhotoData(after));
+        Assert.Empty(Directory.GetFiles(folder, "*.tmp")); // no temp file left
+        using (var stream = new MemoryStream(after))
+        {
+            Assert.Equal("Ali", NextCommander.Columns.PhotoDetails.Read(stream).Summary.FirstOrDefault(f => f.Label == "Author")?.Value);
+        }
+
+        ButtonOf("Undo").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await WaitUntilAsync(() => Texts().Contains("The data of 1 original was put back."));
+        Assert.Equal(before, File.ReadAllBytes(jpegPath));
+        host.Close();
+    }
+
+    [AvaloniaFact]
     public void The_photo_data_is_read_for_the_window()
     {
         using var stream = new MemoryStream(PhotoMapTests.PhotoAt(41.0256, 28.9741));

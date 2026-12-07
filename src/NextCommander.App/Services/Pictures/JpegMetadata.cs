@@ -63,6 +63,45 @@ public static class JpegMetadata
         return Insert(target, Prepared(source, resetOrientation, removeLocation));
     }
 
+    /// <summary><paramref name="jpeg"/> without its EXIF and XMP APP1 segments (everything else byte for byte).</summary>
+    public static byte[] WithoutPhotoData(byte[] jpeg)
+    {
+        if (!IsJpeg(jpeg))
+        {
+            return jpeg;
+        }
+        using var result = new MemoryStream(jpeg.Length);
+        result.Write(jpeg, 0, 2);
+        var at = 2;
+        while (at + 4 <= jpeg.Length && jpeg[at] == Marker)
+        {
+            var marker = jpeg[at + 1];
+            if (marker == Marker)
+            {
+                result.WriteByte(Marker);
+                at++;
+                continue;
+            }
+            if (marker == Sos || marker is >= 0xD0 and <= 0xD9)
+            {
+                break;
+            }
+            var length = BinaryPrimitives.ReadUInt16BigEndian(jpeg.AsSpan(at + 2));
+            if (length < 2 || at + 2 + length > jpeg.Length)
+            {
+                break;
+            }
+            var segment = jpeg[at..(at + 2 + length)];
+            if (!(marker == App1 && (IsExif(segment) || IsXmp(segment))))
+            {
+                result.Write(segment);
+            }
+            at += 2 + length;
+        }
+        result.Write(jpeg, at, jpeg.Length - at); // the picture data and the rest as they are
+        return result.ToArray();
+    }
+
     /// <summary><paramref name="target"/> with <paramref name="segments"/> (marker and length included) after its start and its JFIF segment.</summary>
     public static byte[] Insert(byte[] target, IReadOnlyList<byte[]> segments)
     {

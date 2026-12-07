@@ -48,14 +48,13 @@ public partial class MainWindow : Window
         Opened += (_, _) =>
         {
             taskbarTimer.Start();
+            // the menus' items once the first frame is drawn (a menu opened before makes them at once)
+            Dispatcher.UIThread.Post(EnsureMenus, DispatcherPriority.Background);
             if (DataContext is MainWindowViewModel model)
             {
                 model.WindowHandle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
             }
         };
-        ColumnSetsMenu.SubmenuOpened += (_, _) => FillColumnSetsMenu();
-        ColorThemeMenu.SubmenuOpened += (_, _) => FillColorThemeMenu();
-        SavedConnectionsMenu.SubmenuOpened += (_, _) => FillSavedConnectionsMenu();
         Activated += (_, _) =>
         {
             _ = _vm?.OnWindowActivatedAsync();
@@ -524,7 +523,7 @@ public partial class MainWindow : Window
             return;
         }
         var panel = _vm.ActivePanel;
-        var items = ColumnSetsMenu.Items;
+        var items = Menus.ColumnSetsMenu.Items;
         items.Clear();
         MenuItem Item(string header, Action action, bool isChecked = false)
         {
@@ -553,7 +552,7 @@ public partial class MainWindow : Window
         {
             return;
         }
-        var items = SavedConnectionsMenu.Items;
+        var items = Menus.SavedConnectionsMenu.Items;
         items.Clear();
         foreach (var item in Services.ConnectionMenus.Items(_vm))
         {
@@ -572,7 +571,7 @@ public partial class MainWindow : Window
         {
             return;
         }
-        var items = ColorThemeMenu.Items;
+        var items = Menus.ColorThemeMenu.Items;
         items.Clear();
         var current = _vm.Settings.ColorThemeFile;
         MenuItem Item(string header, string parameter, bool isChecked, bool noloc)
@@ -635,6 +634,62 @@ public partial class MainWindow : Window
         _vm?.Dispose();
     }
 
+    private MainMenuItems? _menus;
+
+    /// <summary>The main menu's items (made now when they are not yet).</summary>
+    internal MainMenuItems Menus
+    {
+        get
+        {
+            EnsureMenus();
+            return _menus!;
+        }
+    }
+
+    /// <summary>
+    /// Makes the main menu's items (all but Start) and moves them into the top menus, which hold a placeholder until
+    /// then (7 December 2026: ~12 ms less before the first frame). Called when the window has drawn its first frame,
+    /// when a top menu opens, and by everything that walks the menu.
+    /// </summary>
+    internal void EnsureMenus()
+    {
+        if (_menus is not null)
+        {
+            return;
+        }
+        var made = new MainMenuItems();
+        _menus = made;
+        var tops = MainMenu.Items.OfType<MenuItem>().ToList();
+        foreach (var source in made.Items.OfType<MenuItem>().ToList())
+        {
+            var target = tops.First(t => Equals(t.Header, source.Header));
+            var children = source.Items.Cast<object>().ToList();
+            source.Items.Clear();
+            target.Items.Clear();
+            foreach (var child in children)
+            {
+                target.Items.Add(child);
+            }
+        }
+        made.ColumnSetsMenu.SubmenuOpened += (_, _) => FillColumnSetsMenu();
+        made.ColorThemeMenu.SubmenuOpened += (_, _) => FillColorThemeMenu();
+        made.SavedConnectionsMenu.SubmenuOpened += (_, _) => FillSavedConnectionsMenu();
+        made.WorkspacesMenu.SubmenuOpened += (_, _) => FillWorkspacesMenu();
+        made.TagsMenu.SubmenuOpened += (_, _) => FillTagsMenu();
+        made.SavedSearchesMenu.SubmenuOpened += (_, _) => FillSavedSearchesMenu();
+        made.ScriptsMenu.SubmenuOpened += (_, _) => FillScriptsMenu();
+        made.MacrosMenu.SubmenuOpened += (_, _) => FillMacrosMenu();
+        made.PoolsMenu.SubmenuOpened += (_, _) => FillPoolsMenu();
+        if (_vm is { ShowMenuIcons: false })
+        {
+            Services.MenuIcons.Clear(MainMenu.Items);
+        }
+        if (_page != WorkspacePage.Files)
+        {
+            ApplyPageAvailability();
+        }
+    }
+
     /// <summary>The top menus whose icons are set; the rest get theirs when they first open (55-75 ms less at the start).</summary>
     private readonly HashSet<MenuItem> _menusWithIcons = new();
 
@@ -642,12 +697,17 @@ public partial class MainWindow : Window
     {
         foreach (var top in MainMenu.Items.OfType<MenuItem>())
         {
-            top.SubmenuOpened += (_, _) => EnsureMenuIcons(top);
+            top.SubmenuOpened += (_, _) =>
+            {
+                EnsureMenus();
+                EnsureMenuIcons(top);
+            };
         }
     }
 
     private void EnsureMenuIcons(MenuItem top)
     {
+        EnsureMenus();
         if (_vm?.ShowMenuIcons != false && _menusWithIcons.Add(top))
         {
             Services.MenuIcons.Apply([top]);

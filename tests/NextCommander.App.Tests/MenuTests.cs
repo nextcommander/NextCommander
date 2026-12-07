@@ -303,7 +303,7 @@ public sealed class MenuTests : IDisposable
 
         await vm.ExecuteAsync("nc_OpenConnection yok");
         Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("yok", StringComparison.Ordinal));
-        var saved = w.FindControl<MenuItem>("SavedConnectionsMenu")!;
+        var saved = w.Menus.SavedConnectionsMenu;
         saved.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.SubmenuOpenedEvent));
         await SettleAsync();
         // grouped by type: a Dropbox submenu holding the connection

@@ -1,0 +1,341 @@
+<!-- The main menu's items (all but Start), made when a menu first opens or when the window is idle after the start
+     (7 December 2026: ~12 ms less before the first frame); MainWindow moves them into its top menus. -->
+<Menu xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:vm="using:NextCommander.App.ViewModels"
+      x:Class="NextCommander.App.Views.MainMenuItems"
+      x:DataType="vm:MainWindowViewModel">
+    <MenuItem Header="_Files">
+      <MenuItem Header="Change attributes..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SetAttrib" />
+      <MenuItem Header="Archive" Tag="nc_PackFiles">
+        <MenuItem Header="Pack..." InputGesture="Alt+F5" Command="{Binding RunCommandCommand}" CommandParameter="nc_PackFiles" />
+        <MenuItem Header="Unpack files..." InputGesture="Alt+F9" Command="{Binding RunCommandCommand}" CommandParameter="nc_UnpackFiles" />
+        <MenuItem Header="Test archives" InputGesture="Alt+Shift+F9" Command="{Binding RunCommandCommand}" CommandParameter="nc_TestArchive" />
+        <Separator />
+        <MenuItem Header="Mount disc image" Command="{Binding RunCommandCommand}" CommandParameter="nc_MountImage" />
+        <MenuItem Header="Unmount disc image" Command="{Binding RunCommandCommand}" CommandParameter="nc_UnmountImage" />
+        <MenuItem Header="Install..." Command="{Binding RunCommandCommand}" CommandParameter="nc_InstallApp" IsVisible="{OnPlatform False, macOS=True}" />
+        <MenuItem Header="Eject" Command="{Binding RunCommandCommand}" CommandParameter="nc_Eject" IsVisible="{OnPlatform False, macOS=True}" />
+      </MenuItem>
+      <MenuItem Header="Compare by content..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CompareFilesByContent" />
+      <MenuItem Header="Associations" Tag="nc_AssociateWith">
+        <MenuItem Header="Associate..." Command="{Binding RunCommandCommand}" CommandParameter="nc_AssociateWith" />
+        <MenuItem Header="Internal associations..." Command="{Binding RunCommandCommand}" CommandParameter="nc_InternalAssociate" />
+      </MenuItem>
+      <MenuItem Header="Properties..." InputGesture="Alt+Enter" Command="{Binding RunCommandCommand}" CommandParameter="nc_Properties" />
+      <MenuItem Header="Calculate occupied space..." InputGesture="Ctrl+L" Command="{Binding RunCommandCommand}" CommandParameter="nc_GetFileSpace" />
+      <MenuItem Header="Edit comment..." InputGesture="Ctrl+Alt+Z" Command="{Binding RunCommandCommand}" CommandParameter="nc_EditComment" />
+      <MenuItem Header="Suggest comments (AI)..." IsVisible="{Binding AiOffered}" Command="{Binding RunCommandCommand}" CommandParameter="nc_SuggestComments" />
+      <MenuItem Header="Print" Tag="nc_PrintFile">
+        <MenuItem Header="File list..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PrintFileList" />
+        <MenuItem Header="Selected files" Command="{Binding RunCommandCommand}" CommandParameter="nc_PrintFile" />
+      </MenuItem>
+      <Separator />
+      <MenuItem Header="Split / combine" Tag="nc_SplitFile">
+        <MenuItem Header="Split file..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SplitFile" />
+        <MenuItem Header="Combine files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CombineFiles" />
+      </MenuItem>
+      <MenuItem Header="Encode / decode" Tag="nc_UUEncode">
+        <MenuItem Header="Encode (MIME, UUE, XXE)..." Command="{Binding RunCommandCommand}" CommandParameter="nc_UUEncode" />
+        <MenuItem Header="Decode (MIME, UUE, XXE)..." Command="{Binding RunCommandCommand}" CommandParameter="nc_UUDecode" />
+      </MenuItem>
+      <MenuItem Header="Checksum" Tag="nc_CRCcreate">
+        <MenuItem Header="Create checksums (MD5/SHA)..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CRCcreate" />
+        <MenuItem Header="Verify checksums" Command="{Binding RunCommandCommand}" CommandParameter="nc_CRCcheck" />
+      </MenuItem>
+      <MenuItem Header="Permissions..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Permissions" />
+      <MenuItem Header="Copy share link..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyShareLink" />
+      <Separator />
+      <MenuItem Header="Exit" InputGesture="Alt+F4" Command="{Binding RunCommandCommand}" CommandParameter="nc_Exit" />
+    </MenuItem>
+    <!-- At the user's request: the everyday file commands in their own menu after Files (also on the F keys) -->
+    <MenuItem Header="_Edit">
+      <MenuItem Header="View" InputGesture="F3" Command="{Binding RunCommandCommand}" CommandParameter="nc_List" />
+      <MenuItem Header="Edit" InputGesture="F4" Command="{Binding RunCommandCommand}" CommandParameter="nc_Edit" />
+      <MenuItem Header="New file" InputGesture="Shift+F4" Command="{Binding RunCommandCommand}" CommandParameter="nc_EditNewFile" />
+      <MenuItem Header="Open with..." InputGesture="Shift+Enter" Command="{Binding RunCommandCommand}" CommandParameter="nc_OpenWith" />
+      <MenuItem Header="Open as archive" InputGesture="Ctrl+PageDown" Command="{Binding RunCommandCommand}" CommandParameter="nc_OpenArchive" />
+      <Separator />
+      <MenuItem Header="Copy" InputGesture="F5" Command="{Binding RunCommandCommand}" CommandParameter="nc_Copy" />
+      <MenuItem Header="Move / rename" InputGesture="F6" Command="{Binding RunCommandCommand}" CommandParameter="nc_RenMov" />
+      <MenuItem Header="Rename in place" InputGesture="Shift+F6" Command="{Binding RunCommandCommand}" CommandParameter="nc_RenameOnly" />
+      <MenuItem Header="New folder" InputGesture="F7" Command="{Binding RunCommandCommand}" CommandParameter="nc_MkDir" />
+      <MenuItem Header="New folder in target panel" InputGesture="Shift+F7" Command="{Binding RunCommandCommand}" CommandParameter="nc_MkDirInTarget" />
+      <MenuItem Header="Delete" InputGesture="F8" Command="{Binding RunCommandCommand}" CommandParameter="nc_Delete" />
+      <MenuItem Header="Delete permanently" InputGesture="Shift+Delete" Command="{Binding RunCommandCommand}" CommandParameter="nc_DeletePermanent" />
+      <MenuItem Header="Delete securely..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SecureDelete" />
+      <Separator />
+      <MenuItem Header="Copy to clipboard" InputGesture="Ctrl+C" Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyToClipboard" />
+      <MenuItem Header="Cut to clipboard" InputGesture="Ctrl+X" Command="{Binding RunCommandCommand}" CommandParameter="nc_CutToClipboard" />
+      <MenuItem Header="Paste from clipboard" InputGesture="Ctrl+V" Command="{Binding RunCommandCommand}" CommandParameter="nc_PasteFromClipboard" />
+      <Separator />
+      <MenuItem Header="Show list file in panel..." Command="{Binding RunCommandCommand}" CommandParameter="LOADLIST" />
+      <Separator />
+      <MenuItem Header="Undo" InputGesture="Ctrl+Z" Command="{Binding RunCommandCommand}" CommandParameter="nc_Undo" />
+    </MenuItem>
+    <MenuItem Header="_Mark">
+      <MenuItem Header="Select group..." InputGesture="Add" Command="{Binding RunCommandCommand}" CommandParameter="nc_SpreadSelection" />
+      <MenuItem Header="Unselect group..." InputGesture="Subtract" Command="{Binding RunCommandCommand}" CommandParameter="nc_ShrinkSelection" />
+      <MenuItem Header="Select all" InputGesture="Ctrl+Add" Command="{Binding RunCommandCommand}" CommandParameter="nc_SelectAll" />
+      <MenuItem Header="Unselect all" InputGesture="Ctrl+Subtract" Command="{Binding RunCommandCommand}" CommandParameter="nc_ClearAll" />
+      <MenuItem Header="Invert selection" InputGesture="Multiply" Command="{Binding RunCommandCommand}" CommandParameter="nc_ExchangeSelection" />
+      <MenuItem Header="Select all with the same extension" InputGesture="Alt+Add" Command="{Binding RunCommandCommand}" CommandParameter="nc_SelectCurrentExtension" />
+      <Separator />
+      <MenuItem Header="Save selection" Command="{Binding RunCommandCommand}" CommandParameter="nc_SaveSelection" />
+      <MenuItem Header="Restore selection" InputGesture="Divide" Command="{Binding RunCommandCommand}" CommandParameter="nc_RestoreSelection" />
+      <MenuItem Header="Save selection to file..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SaveSelectionToFile" />
+      <MenuItem Header="Load selection from file..." Command="{Binding RunCommandCommand}" CommandParameter="nc_LoadSelectionFromFile" />
+      <MenuItem Header="Load selection from clipboard names" Command="{Binding RunCommandCommand}" CommandParameter="nc_LoadSelectionFromClip" />
+      <Separator />
+      <MenuItem Header="Copy selected names to clipboard" InputGesture="Ctrl+Alt+C" Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyNamesToClip" />
+      <MenuItem Header="Copy names with paths to the clipboard" InputGesture="Ctrl+Shift+C" Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyFullNamesToClip" />
+      <MenuItem Header="Copy to clipboard with all details" InputGesture="Ctrl+Alt+D" Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyDetailsToClip" />
+      <MenuItem Header="Copy to the clipboard with path and details" Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyFullDetailsToClip" />
+      <MenuItem Header="Copy folder path to the clipboard" InputGesture="Ctrl+Alt+P" Command="{Binding RunCommandCommand}" CommandParameter="nc_CopySrcPathToClip" />
+      <Separator />
+      <MenuItem Header="Compare folders" InputGesture="Shift+F2" Command="{Binding RunCommandCommand}" CommandParameter="nc_CompareDirs" />
+      <MenuItem Header="Mark newer, hide identical" Command="{Binding RunCommandCommand}" CommandParameter="nc_CompareDirsHideSame" />
+      <Separator />
+      <MenuItem Header="Add to pool..." InputGesture="Alt+Insert" Command="{Binding RunCommandCommand}" CommandParameter="nc_AddToPool" />
+      <Separator />
+      <MenuItem x:Name="TagsMenu" Header="Tags" Tag="nc_Tags">
+        <MenuItem Header="Tags..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Tags" />
+      </MenuItem>
+    </MenuItem>
+    <MenuItem Header="_Commands">
+      <MenuItem Header="Command palette..." InputGesture="Ctrl+Shift+P" Command="{Binding RunCommandCommand}" CommandParameter="nc_CommandPalette" />
+      <Separator />
+      <MenuItem Header="Folder tree..." InputGesture="Alt+F10" Command="{Binding RunCommandCommand}" CommandParameter="nc_DirTree" />
+      <MenuItem Header="Find files..." InputGesture="Alt+F7" Command="{Binding RunCommandCommand}" CommandParameter="nc_SearchFor" />
+      <MenuItem Header="Find files in separate process..." InputGesture="Alt+Shift+F7" Command="{Binding RunCommandCommand}" CommandParameter="nc_SearchStandalone" />
+      <MenuItem x:Name="SavedSearchesMenu" Header="Saved searches" Tag="nc_OpenSavedSearch">
+        <MenuItem Header="Open saved search..." Command="{Binding RunCommandCommand}" CommandParameter="nc_OpenSavedSearch" />
+      </MenuItem>
+      <MenuItem Header="Volume label..." Command="{Binding RunCommandCommand}" CommandParameter="nc_VolumeLabel" />
+      <MenuItem Header="System information..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SysInfo" />
+      <MenuItem Header="Hotlist" InputGesture="Ctrl+D" Command="{Binding RunCommandCommand}" CommandParameter="nc_DirectoryHotlist" />
+      <MenuItem Header="Back" InputGesture="Alt+Left" Command="{Binding RunCommandCommand}" CommandParameter="nc_GoBack" />
+      <Separator />
+      <MenuItem Header="Open command prompt window" InputGesture="Ctrl+Alt+T" Command="{Binding RunCommandCommand}" CommandParameter="nc_ExecuteTerminal" />
+      <MenuItem Header="Internal terminal" InputGesture="Ctrl+OemTilde" Command="{Binding RunCommandCommand}" CommandParameter="nc_ToggleTerminal" />
+      <MenuItem Header="Suggest a command (AI)..." IsVisible="{Binding AiOffered}" Command="{Binding RunCommandCommand}" CommandParameter="nc_SuggestCommand" />
+      <MenuItem Header="Assistant (AI)" InputGesture="Ctrl+Shift+I" IsVisible="{Binding AssistantAvailable}" Command="{Binding RunCommandCommand}" CommandParameter="nc_ToggleAssistant" />
+      <Separator />
+      <MenuItem Header="Branch View (with subfolders)" InputGesture="Ctrl+B" Command="{Binding RunCommandCommand}" CommandParameter="nc_DirBranch" />
+      <MenuItem Header="Open Desktop folder" Command="{Binding RunCommandCommand}" CommandParameter="nc_OpenDesktop" />
+      <MenuItem Header="Background transfer manager..." Command="{Binding RunCommandCommand}" CommandParameter="nc_BackgroundTransfers" />
+      <Separator />
+      <MenuItem Header="Source &lt;-&gt; Target" InputGesture="Ctrl+U" Command="{Binding RunCommandCommand}" CommandParameter="nc_Exchange" />
+      <MenuItem Header="Target = Source" Command="{Binding RunCommandCommand}" CommandParameter="nc_MatchSrc" />
+      <Separator />
+      <MenuItem Header="Calculate folder sizes" InputGesture="Alt+Shift+Enter" Command="{Binding RunCommandCommand}" CommandParameter="nc_CountDirContent" />
+      <MenuItem Header="Show in system file manager" InputGesture="Ctrl+Shift+E" Command="{Binding RunCommandCommand}" CommandParameter="nc_RevealInExplorer" />
+      <Separator />
+      <MenuItem x:Name="PoolsMenu" Header="Selection pools" Tag="nc_ShowPool">
+        <MenuItem Header="Show the pools" Command="{Binding RunCommandCommand}" CommandParameter="nc_ShowPool" />
+      </MenuItem>
+    </MenuItem>
+    <!-- Connection (was Net; user's request, 22 November 2026): the PC link, tunnels and network tools right below Disconnect -->
+    <MenuItem Header="Co_nnection">
+      <MenuItem Header="Connection manager..." InputGesture="Ctrl+F" Command="{Binding RunCommandCommand}" CommandParameter="nc_RemoteConnection" />
+      <MenuItem x:Name="SavedConnectionsMenu" Header="Saved connections">
+        <MenuItem Header="(none)" IsEnabled="False" />
+      </MenuItem>
+      <MenuItem Header="Connect by address..." InputGesture="Ctrl+N" Command="{Binding RunCommandCommand}" CommandParameter="nc_FtpNewConnection" />
+      <MenuItem Header="Disconnect" InputGesture="Ctrl+Shift+F" Command="{Binding RunCommandCommand}" CommandParameter="nc_FtpDisconnect" />
+      <Separator />
+      <MenuItem Header="PC link..." Command="{Binding RunCommandCommand}" CommandParameter="nc_LinkConnect" />
+      <MenuItem Header="Share with PC link" ToggleType="CheckBox" IsChecked="{Binding LinkSharing, Mode=OneWay}"
+                Command="{Binding RunCommandCommand}" CommandParameter="nc_LinkShare" />
+      <Separator />
+      <MenuItem Header="SSH tunnels..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SshTunnels" />
+      <MenuItem Header="Network tools..." Command="{Binding RunCommandCommand}" CommandParameter="nc_NetworkTools" />
+      <Separator />
+      <MenuItem Header="Network (machines of the local network)" Command="{Binding RunCommandCommand}" CommandParameter="nc_OpenNetwork" />
+      <MenuItem Header="Map network drive..." Command="{Binding RunCommandCommand}" CommandParameter="nc_NetConnect" />
+      <MenuItem Header="Disconnect network drives..." Command="{Binding RunCommandCommand}" CommandParameter="nc_NetDisconnect" />
+      <MenuItem Header="Share current directory..." Command="{Binding RunCommandCommand}" CommandParameter="nc_NetShareDir" />
+      <MenuItem Header="Unshare directory..." Command="{Binding RunCommandCommand}" CommandParameter="nc_NetUnshareDir" />
+      <MenuItem Header="Show admin shares" ToggleType="CheckBox" IsChecked="{Binding ShowAdminShares, Mode=OneWay}"
+                Command="{Binding RunCommandCommand}" CommandParameter="nc_SwitchAdminShares" />
+      <Separator />
+      <MenuItem Header="Download from URL..." Command="{Binding RunCommandCommand}" CommandParameter="nc_DownloadUrl" />
+      <MenuItem Header="Download the addresses of a list..." Command="{Binding RunCommandCommand}" CommandParameter="nc_FtpDownloadList" />
+      <Separator />
+      <MenuItem Header="Master password..." Command="{Binding RunCommandCommand}" CommandParameter="nc_MasterPassword" />
+    </MenuItem>
+    <MenuItem Header="_Show">
+      <MenuItem Header="Display" Tag="nc_SrcLong">
+        <MenuItem Header="Brief" InputGesture="Ctrl+F1" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcShort" />
+        <MenuItem Header="Full" InputGesture="Ctrl+F2" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcLong" />
+        <MenuItem Header="Comments" InputGesture="Ctrl+Shift+F2" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcComments" />
+        <MenuItem Header="Thumbnails view" InputGesture="Ctrl+Shift+F1" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcThumbs" />
+        <Separator />
+        <MenuItem x:Name="ColumnSetsMenu" Header="Custom columns mode" InputGesture="Shift+F1" Tag="nc_SrcCustomViewMenu">
+          <MenuItem Header="Standard columns" />
+        </MenuItem>
+        <MenuItem Header="Custom view modes" Tag="nc_EditColumnSets">
+          <MenuItem Header="Automatic (by folder)" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcAutoColumns" />
+          <MenuItem Header="Edit view modes..." Command="{Binding RunCommandCommand}" CommandParameter="nc_EditColumnSets" />
+        </MenuItem>
+        <MenuItem Header="Choose column set..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcCustomViewMenu" />
+      </MenuItem>
+      <MenuItem Header="Tree" Tag="nc_ShowTreePane">
+        <MenuItem Header="Show / hide tree panel" InputGesture="Ctrl+F8" Command="{Binding RunCommandCommand}" CommandParameter="nc_ShowTreePane" />
+        <MenuItem Header="Folder tree window..." InputGesture="Alt+F10" Command="{Binding RunCommandCommand}" CommandParameter="nc_DirTree" />
+      </MenuItem>
+      <MenuItem Header="Panels" Tag="nc_VerticalPanels">
+        <MenuItem Header="Vertical arrangement" ToggleType="CheckBox" IsChecked="{Binding VerticalPanels, Mode=OneWay}"
+                  Command="{Binding RunCommandCommand}" CommandParameter="nc_VerticalPanels" />
+        <MenuItem Header="Active panel full width" Command="{Binding RunCommandCommand}" CommandParameter="nc_100Percent" />
+        <MenuItem Header="Panels 50% / 50%" Command="{Binding RunCommandCommand}" CommandParameter="nc_PanelsSplitPercent 50" />
+        <Separator />
+        <MenuItem Header="Split side by side" Command="{Binding RunCommandCommand}" CommandParameter="nc_SplitSideBySide" />
+        <MenuItem Header="Split one above the other" Command="{Binding RunCommandCommand}" CommandParameter="nc_SplitStacked" />
+        <MenuItem Header="One panel on this side" Command="{Binding RunCommandCommand}" CommandParameter="nc_Unsplit" />
+        <MenuItem Header="Four panels" Command="{Binding RunCommandCommand}" CommandParameter="nc_FourPanels" />
+        <MenuItem Header="Other panel of this side" Command="{Binding RunCommandCommand}" CommandParameter="nc_FocusOtherPane" />
+      </MenuItem>
+      <Separator />
+      <MenuItem Header="File filter" Tag="nc_SrcUserSpec">
+        <MenuItem Header="All files" InputGesture="Ctrl+F10" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcAllFiles" />
+        <MenuItem Header="Programs" InputGesture="Ctrl+F11" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcExecs" />
+        <MenuItem Header="*.*" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcLastFilter" />
+        <MenuItem Header="Custom..." InputGesture="Ctrl+F12" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcUserSpec" />
+        <MenuItem Header="Only selected files" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcOnlySelected" />
+      </MenuItem>
+      <MenuItem Header="Sort" Tag="nc_SrcByName">
+        <MenuItem Header="Name" InputGesture="Ctrl+F3" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcByName" />
+        <MenuItem Header="Extension" InputGesture="Ctrl+F4" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcByExt" />
+        <MenuItem Header="Time" InputGesture="Ctrl+F5" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcByDateTime" />
+        <MenuItem Header="Size" InputGesture="Ctrl+F6" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcBySize" />
+        <MenuItem Header="Unsorted" InputGesture="Ctrl+F7" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcUnsorted" />
+        <Separator />
+        <MenuItem Header="Reversed order" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcNegOrder" />
+      </MenuItem>
+      <MenuItem Header="Group by" Tag="nc_GroupByType">
+        <MenuItem Header="No groups" Command="{Binding RunCommandCommand}" CommandParameter="nc_GroupByNone" />
+        <Separator />
+        <MenuItem Header="Type" Command="{Binding RunCommandCommand}" CommandParameter="nc_GroupByType" />
+        <MenuItem Header="Date" Command="{Binding RunCommandCommand}" CommandParameter="nc_GroupByDate" />
+        <MenuItem Header="First letter of the name" Command="{Binding RunCommandCommand}" CommandParameter="nc_GroupByName" />
+      </MenuItem>
+      <MenuItem Header="What is shown" Tag="nc_SwitchHidSys">
+        <MenuItem Header="Hidden and system files" InputGesture="Ctrl+H" Command="{Binding RunCommandCommand}" CommandParameter="nc_SwitchHidSys" />
+        <MenuItem Header="Hidden files only" Command="{Binding RunCommandCommand}" CommandParameter="nc_SwitchHidden" />
+        <MenuItem Header="System files only" Command="{Binding RunCommandCommand}" CommandParameter="nc_SwitchSystem" />
+        <Separator />
+        <MenuItem Header="File type colors" Command="{Binding RunCommandCommand}" CommandParameter="nc_SwitchColors" />
+        <MenuItem Header="Size format: bytes / k-M-G" Command="{Binding RunCommandCommand}" CommandParameter="nc_SwitchSizeDisplay" />
+        <MenuItem Header="Calculate folder sizes automatically" Command="{Binding RunCommandCommand}" CommandParameter="nc_SwitchAutoDirSizes" />
+        <Separator />
+        <MenuItem Header="Button bar" Command="{Binding RunCommandCommand}" CommandParameter="nc_SwitchButtonBar" />
+        <MenuItem Header="Vertical button bar" Command="{Binding RunCommandCommand}" CommandParameter="nc_SwitchVertButtonBar" />
+      </MenuItem>
+      <Separator />
+      <MenuItem Header="Navigation">
+        <MenuItem Header="Folder history..." InputGesture="Alt+Down" Command="{Binding RunCommandCommand}" CommandParameter="nc_DirectoryHistory" />
+        <MenuItem Header="Most frequently used folders..." InputGesture="Alt+Shift+Down" Command="{Binding RunCommandCommand}" CommandParameter="nc_FrequentDirectories" />
+        <MenuItem Header="Add this folder to the Hotlist..." Command="{Binding RunCommandCommand}" CommandParameter="nc_AddToHotlist" />
+        <Separator />
+        <MenuItem Header="Quick search (Ctrl+Alt+letter)" Command="{Binding RunCommandCommand}" CommandParameter="nc_ShowQuickSearch" />
+        <MenuItem Header="Quick filter" InputGesture="Ctrl+S" Command="{Binding RunCommandCommand}" CommandParameter="nc_ShowQuickFilter" />
+        <MenuItem Header="Clear quick filter" InputGesture="Ctrl+Y" Command="{Binding RunCommandCommand}" CommandParameter="nc_ClearQuickFilter" />
+        <Separator />
+        <MenuItem Header="Branch View of selected folders" InputGesture="Ctrl+Shift+B" Command="{Binding RunCommandCommand}" CommandParameter="nc_DirBranchSel" />
+        <MenuItem Header="Synchronous directory changing" Command="{Binding RunCommandCommand}" CommandParameter="nc_SyncChangeDir" />
+        <Separator />
+        <MenuItem Header="Forward" InputGesture="Alt+Right" Command="{Binding RunCommandCommand}" CommandParameter="nc_GoForward" />
+        <MenuItem Header="Parent folder" InputGesture="Ctrl+PageUp" Command="{Binding RunCommandCommand}" CommandParameter="nc_GoToParent" />
+        <MenuItem Header="Root folder" InputGesture="Ctrl+Back" Command="{Binding RunCommandCommand}" CommandParameter="nc_GoToRoot" />
+        <MenuItem Header="Edit path" InputGesture="Alt+D" Command="{Binding RunCommandCommand}" CommandParameter="nc_EditPath" />
+      </MenuItem>
+      <MenuItem Header="Tabs">
+        <MenuItem Header="New folder tab" InputGesture="Ctrl+T" Command="{Binding RunCommandCommand}" CommandParameter="nc_OpenNewTab" />
+        <MenuItem Header="Open folder under cursor in new tab" InputGesture="Ctrl+Up" Command="{Binding RunCommandCommand}" CommandParameter="nc_OpenDirInNewTab" />
+        <MenuItem Header="... open in new tab in other panel" InputGesture="Ctrl+Shift+Up" Command="{Binding RunCommandCommand}" CommandParameter="nc_OpenDirInNewTabOther" />
+        <MenuItem Header="Close tab" InputGesture="Ctrl+W" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloseCurrentTab" />
+        <MenuItem Header="Close other tabs" InputGesture="Ctrl+Shift+W" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloseAllTabs" />
+        <MenuItem Header="Close duplicate tabs" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloseDuplicateTabs" />
+        <MenuItem Header="Reopen last closed" InputGesture="Ctrl+Shift+T" Command="{Binding RunCommandCommand}" CommandParameter="nc_RestoreLastClosedTab" />
+        <MenuItem Header="Closed tabs..." Command="{Binding RunCommandCommand}" CommandParameter="nc_ShowClosedTabs" />
+        <MenuItem Header="Tab list..." InputGesture="Ctrl+Shift+A" Command="{Binding RunCommandCommand}" CommandParameter="nc_ShowTabList" />
+        <Separator />
+        <MenuItem Header="Lock / unlock" Command="{Binding RunCommandCommand}" CommandParameter="nc_LockTab" />
+        <MenuItem Header="Locked (resets on return)" Command="{Binding RunCommandCommand}" CommandParameter="nc_LockTabResettable" />
+        <MenuItem Header="Rename..." Command="{Binding RunCommandCommand}" CommandParameter="nc_RenameTab" />
+        <Separator />
+        <MenuItem Header="Save tabs..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SaveTabs" />
+        <MenuItem Header="Load tabs..." Command="{Binding RunCommandCommand}" CommandParameter="nc_LoadTabs" />
+      </MenuItem>
+      <MenuItem x:Name="WorkspacesMenu" Header="Workspaces" Tag="nc_OpenWorkspace">
+        <MenuItem Header="Save workspace..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SaveWorkspace" />
+      </MenuItem>
+      <Separator />
+      <MenuItem Header="Quick view panel" InputGesture="Ctrl+Q" Command="{Binding RunCommandCommand}" CommandParameter="nc_QuickView" />
+      <MenuItem Header="Reread source" InputGesture="Ctrl+R" Command="{Binding RunCommandCommand}" CommandParameter="nc_RereadSource" />
+    </MenuItem>
+    <MenuItem Header="C_onfiguration">
+      <!-- grouped by type (user's request, 19 November 2026): main settings, look, button bars, commands and lists,
+           saving / moving / backups -->
+      <MenuItem Header="Settings..." InputGesture="Ctrl+Alt+S" Command="{Binding RunCommandCommand}" CommandParameter="nc_Config" />
+      <MenuItem Header="Plugins..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Plugins" />
+      <Separator />
+      <MenuItem x:Name="ColorThemeMenu" Header="Color theme" Tag="nc_SetColorScheme">
+        <MenuItem Header="System colors" Command="{Binding RunCommandCommand}" CommandParameter="nc_SetColorScheme" />
+      </MenuItem>
+      <MenuItem Header="Dark &lt;-&gt; Normal" ToggleType="CheckBox" IsChecked="{Binding IsDarkTheme, Mode=OneWay}" InputGesture="Ctrl+Shift+D"
+                Command="{Binding RunCommandCommand}" CommandParameter="nc_SwitchDarkNormal" />
+      <MenuItem Header="Edit column sets..." Command="{Binding RunCommandCommand}" CommandParameter="nc_EditColumnSets" />
+      <Separator />
+      <MenuItem Header="Button bar..." Command="{Binding RunCommandCommand}" CommandParameter="nc_ButtonConfig" />
+      <MenuItem Header="Button bar 2 (vertical)..." Command="{Binding RunCommandCommand}" CommandParameter="nc_VertButtonConfig" />
+      <MenuItem Header="Add button to button bar..." Command="{Binding RunCommandCommand}" CommandParameter="nc_AddButton" />
+      <Separator />
+      <MenuItem Header="Commands and shortcuts..." InputGesture="Ctrl+Shift+F12" Command="{Binding RunCommandCommand}" CommandParameter="nc_CommandBrowser" />
+      <MenuItem Header="Add user command (uc_)..." Command="{Binding RunCommandCommand}" CommandParameter="nc_AddUserCommand" />
+      <MenuItem Header="Edit Hotlist..." Command="{Binding RunCommandCommand}" CommandParameter="nc_ConfigDirHotlist" />
+      <Separator />
+      <MenuItem Header="Save position" Command="{Binding RunCommandCommand}" CommandParameter="nc_SavePosition" />
+      <MenuItem Header="Save settings" Command="{Binding RunCommandCommand}" CommandParameter="nc_SaveSettings" />
+      <MenuItem Header="Export settings..." Command="{Binding RunCommandCommand}" CommandParameter="nc_ExportSettings" />
+      <MenuItem Header="Import settings..." Command="{Binding RunCommandCommand}" CommandParameter="nc_ImportSettings" />
+      <MenuItem Header="Restore settings from a backup..." Command="{Binding RunCommandCommand}" CommandParameter="nc_RestoreSettings" />
+    </MenuItem>
+    <!-- Tools (user's request, 24 November 2026): the tool windows, then rules, macros and scripts -->
+    <MenuItem Header="_Tools">
+      <MenuItem Header="Multi-Rename Tool..." InputGesture="Ctrl+M" Command="{Binding RunCommandCommand}" CommandParameter="nc_MultiRenameFiles" />
+      <MenuItem Header="Duplicate files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_FindDuplicates" />
+      <MenuItem Header="Synchronize directories..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SyncDirs" />
+      <MenuItem Header="Folder sizes..." Command="{Binding RunCommandCommand}" CommandParameter="nc_DiskUsage" />
+      <Separator />
+      <MenuItem Header="Picture tool..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PictureTool" />
+      <MenuItem Header="Map of photos..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PhotoMap" />
+      <Separator />
+      <MenuItem Header="Apply patch..." Command="{Binding RunCommandCommand}" CommandParameter="nc_ApplyPatch" />
+      <MenuItem Header="Merge files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_MergeFiles" />
+      <Separator />
+      <MenuItem Header="Rules" Tag="nc_Rules">
+        <MenuItem Header="Rules..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Rules" />
+        <MenuItem Header="Carry out the rules now" Command="{Binding RunCommandCommand}" CommandParameter="nc_RunRules" />
+        <MenuItem Header="Rules log..." Command="{Binding RunCommandCommand}" CommandParameter="nc_RuleLog" />
+      </MenuItem>
+      <!-- Macros... and Record macro, then the user's macros (user's request, 2 December 2026) -->
+      <MenuItem x:Name="MacrosMenu" Header="Macros" Tag="nc_Macros">
+        <MenuItem Header="Macros..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Macros" />
+        <MenuItem Header="Record macro" ToggleType="CheckBox" IsChecked="{Binding IsRecordingMacro, Mode=OneWay}"
+                  Command="{Binding RunCommandCommand}" CommandParameter="nc_RecordMacro" />
+        <Separator />
+      </MenuItem>
+      <MenuItem x:Name="ScriptsMenu" Header="Scripts" Tag="nc_RunScript">
+        <MenuItem Header="Run script..." Command="{Binding RunCommandCommand}" CommandParameter="nc_RunScript" />
+      </MenuItem>
+    </MenuItem>
+    <MenuItem Header="_Help" DockPanel.Dock="Right">
+      <MenuItem Header="Keyboard shortcuts" Command="{Binding RunCommandCommand}" CommandParameter="nc_Keyboard" />
+      <MenuItem Header="Welcome tour" Command="{Binding RunCommandCommand}" CommandParameter="nc_WelcomeTour" />
+      <MenuItem Header="Check for updates..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CheckForUpdates" />
+      <Separator />
+      <MenuItem Header="About..." Command="{Binding RunCommandCommand}" CommandParameter="nc_About" />
+    </MenuItem>
+</Menu>

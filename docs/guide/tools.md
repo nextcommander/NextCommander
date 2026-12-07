@@ -244,8 +244,10 @@ Renames many files at once. The list shows the old and new names live as you typ
 
 ## Picture tool
 
-Tools > Picture tool resizes, converts and turns the selected pictures (JPEG, PNG, WebP, GIF, BMP; other files are
-left out). The settings are kept for the next time. It opens in place of the other panel, like the folder sizes;
+Tools > Picture tool resizes, converts and turns the selected pictures (JPEG, PNG, WebP, GIF, BMP, and HEIC / HEIF /
+AVIF; other files are left out). HEIC pictures are read through a program of the system: macOS's own `sips`, elsewhere
+`heif-dec` (libheif) or ImageMagick (without one they are left out); their data goes along, and with the format kept
+the new picture is a JPEG. The settings are kept for the next time. It opens in place of the other panel, like the folder sizes;
 the button at the top right (*Maximize*) moves it to a page of its own with a tab, with the pictures and a run going
 on, and *Back into the panel* puts it there again. In a narrow, tall panel the settings go under the picture. ✕ or
 Esc closes it.
@@ -277,7 +279,10 @@ Esc closes it.
   camera whose clock was wrong. A picture with XMP data gets the same values there too (dc:creator, dc:rights,
   dc:description; its dates shifted the same way), so programs that read XMP first, such as Lightroom or Bridge, show
   them. The rest of the data stays as it was; with *Carry the photo data* off, only these go
-  into the new pictures.
+  into the new pictures. **Write into the originals…** puts the same changes into the selected JPEG, PNG and WebP
+  files themselves, without making new pictures: only the data is written, the picture is not encoded again, so
+  nothing of its quality is lost (pictures of other formats are left out). It asks first; afterwards *Undo* puts
+  the old data back.
 - **Save to:** the other panel's folder, next to the original with a suffix (`photo_edited.webp`), or in place of
   the originals (they go to the recycle bin). When names are taken in the other panel the window says how many and
   offers a new name (`… (2)`), overwriting or skipping.

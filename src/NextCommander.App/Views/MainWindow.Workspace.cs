@@ -279,6 +279,7 @@ public partial class MainWindow
         static bool In(MenuItem item, string command) =>
             item.CommandParameter is string c ? c.Equals(command, StringComparison.OrdinalIgnoreCase)
                 : item.Items.OfType<MenuItem>().Any(child => In(child, command));
+        EnsureMenus();
         return MainMenu.Items.OfType<MenuItem>().Where(IsAnyPageMenu).Any(top => In(top, command));
     }
 
@@ -294,7 +295,7 @@ public partial class MainWindow
             item.IsEnabled = true;
         }
         _pageDisabledItems.Clear();
-        if (!files)
+        if (!files && _menus is not null) // else when they are made
         {
             foreach (var top in MainMenu.Items.OfType<MenuItem>().Where(t => !IsAnyPageMenu(t)))
             {
@@ -323,6 +324,7 @@ public partial class MainWindow
                 Walk(child, category);
             }
         }
+        EnsureMenus();
         foreach (var top in MainMenu.Items.OfType<MenuItem>())
         {
             var name = (top.Header as string ?? string.Empty).Replace("_", string.Empty, StringComparison.Ordinal);

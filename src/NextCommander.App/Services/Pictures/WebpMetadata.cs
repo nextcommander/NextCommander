@@ -84,6 +84,40 @@ public static class WebpMetadata
         return result;
     }
 
+    /// <summary><paramref name="webp"/> without its EXIF and XMP chunks, their flags cleared (everything else byte for byte).</summary>
+    public static byte[] WithoutPhotoData(byte[] webp)
+    {
+        if (!IsWebp(webp))
+        {
+            return webp;
+        }
+        var chunks = Chunks(webp);
+        if (!chunks.Any(c => c.FourCc is "EXIF" or "XMP "))
+        {
+            return webp;
+        }
+        using var body = new MemoryStream(webp.Length);
+        body.Write("WEBP"u8);
+        foreach (var chunk in chunks.Where(c => c.FourCc is not ("EXIF" or "XMP ")))
+        {
+            if (chunk.FourCc == "VP8X")
+            {
+                var header = webp[chunk.Offset..(chunk.Offset + 8 + chunk.Size)];
+                header[8] &= unchecked((byte)~(ExifFlag | XmpFlag));
+                body.Write(header);
+            }
+            else
+            {
+                Write(body, webp, chunk);
+            }
+        }
+        var result = new byte[8 + body.Length];
+        "RIFF"u8.CopyTo(result);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)body.Length);
+        body.ToArray().CopyTo(result, 8);
+        return result;
+    }
+
     /// <summary>The TIFF block of a WebP's EXIF chunk (null: none; an "Exif" header some writers put first is left out).</summary>
     public static byte[]? ExifOf(byte[] webp)
     {

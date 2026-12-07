@@ -245,7 +245,10 @@ public sealed class PictureOptions
 
     /// <summary>The format a picture of <paramref name="extension"/> is written in.</summary>
     public PictureFormat FormatFor(string extension) => Format != PictureFormat.Keep ? Format
-        : FormatOf(extension) ?? PictureFormat.Png;
+        : FormatOf(extension) ?? (ReadAsJpeg(extension) ? PictureFormat.Jpeg : PictureFormat.Png);
+
+    /// <summary>HEIC / HEIF / AVIF: read through a JPEG a program of the system makes, so kept as JPEG.</summary>
+    public static bool ReadAsJpeg(string extension) => extension.ToLowerInvariant() is "heic" or "heif" or "hif" or "avif";
 
     /// <summary>Whether the pictures are written with a quality (JPEG / WebP; PNG is lossless).</summary>
     public bool IsLossy(string extension) => FormatFor(extension) != PictureFormat.Png;

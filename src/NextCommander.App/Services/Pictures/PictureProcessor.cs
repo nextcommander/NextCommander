@@ -36,7 +36,8 @@ public static class PictureProcessor
     /// <summary>The most pixels a picture may have (a bigger one would need gigabytes to decode).</summary>
     public const long MaxPixels = 300L * 1000 * 1000;
 
-    public static bool CanRead(string extension) => Extensions.Contains(extension);
+    /// <summary>Whether the tool reads a file of <paramref name="extension"/> (HEIC only with a converter on this computer).</summary>
+    public static bool CanRead(string extension) => Extensions.Contains(extension) || (HeicConverter.Handles(extension) && HeicConverter.Available);
 
     /// <summary>The stored size and the camera's orientation (null: not a picture SkiaSharp reads).</summary>
     public static PictureInfo? Info(byte[] data)

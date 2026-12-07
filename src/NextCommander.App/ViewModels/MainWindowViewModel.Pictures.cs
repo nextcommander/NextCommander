@@ -38,7 +38,7 @@ public partial class MainWindowViewModel
         var pictures = selected.Where(e => !e.IsDirectory && PictureProcessor.CanRead(e.Extension)).ToList();
         if (pictures.Count == 0)
         {
-            await _dialogs.ShowMessageAsync("Picture tool", "Select pictures first (JPEG, PNG, WebP, GIF or BMP).");
+            await _dialogs.ShowMessageAsync("Picture tool", "Select pictures first (JPEG, PNG, WebP, HEIC, GIF or BMP).");
             return;
         }
         var other = OtherPanel.CurrentPath is { } path && path != ActivePanel.CurrentPath ? path : null;
