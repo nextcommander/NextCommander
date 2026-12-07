@@ -547,7 +547,10 @@ boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler.
   temizlik yapabilir (program kapalıyken kaçırılan bir zaman, açılıştan birkaç dakika sonra yapılır). Böyle yalnızca
   açık olan, güvenli ve kalıcı silinen kurallar temizlenir (önbellekler, geçici dosyalar): çöp kutusu, önce bakılacak
   dosyalar, büyük dosyalar ve sistemin dosyaları asla. Komut satırının üstündeki bir şerit ne kadar yer açıldığını
-  söyler; düğmesi disk temizliğini açar, × kapatır.
+  söyler; düğmesi disk temizliğini açar, × kapatır. *Program kapalıyken de* sisteme bir görev ekler (macOS'ta bir
+  launchd aracısı, Linux'ta bir systemd kullanıcı zamanlayıcısı, Windows'ta bir Görev Zamanlayıcı görevi); bu görev
+  programı saatte bir penceresiz başlatır, zamanı geldiyse temizler ve program açıkken hiçbir şey yapmaz. Açtığı yeri
+  bir sonraki açılışta şerit söyler. Kapatıldığında (veya zamanlama *Hiçbir zaman* yapıldığında) görev kaldırılır.
 - **Dolmak üzere olan disk**: aynı şerit, ev klasörünün diski bir sınırdan (başta %90) daha doluyken bunu söyler;
   sınırın altına inene kadar bir kez. Baştan açıktır; aynı ayar sayfasından kapatılır.
 - Bir kuralın klasörleri dışındaki hiçbir şey silinmez; ev klasörü, Belgeler, Resimler gibi klasörler ve bir sürücünün

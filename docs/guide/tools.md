@@ -546,7 +546,10 @@ much space the disk has free.
   program runs (a time missed while it was closed is caught up a few minutes after the start). Only the safe rules
   that are switched on and deleted for good are cleaned so (caches, temp files): never the trash, the files to check
   first, the large files or the system's. A strip above the command line says how much was freed; its button opens
-  the disk cleanup, × closes it.
+  the disk cleanup, × closes it. *Also while the program is closed* adds a task of the system (a launchd agent on
+  macOS, a systemd user timer on Linux, a Task Scheduler task on Windows) that starts the program without a window
+  every hour; it cleans when the schedule says so and does nothing while the program is open. What it freed is told
+  by the strip at the next start. Switching it off (or the schedule to *Never*) removes the task.
 - **A nearly full disk**: the same strip says when the home folder's disk is fuller than a limit (90% at first),
   once until it is under the limit again. On by default; switched off on the same settings page.
 - Nothing outside the folders of a rule is deleted, nor the home folder, Documents, Pictures and the like, nor a

@@ -714,4 +714,34 @@ public sealed class CleanupTests : IDisposable
         Assert.True(Directory.Exists(Path.Combine(_root, "temp", "cache"))); // the root stays
         Assert.Equal(0, await CleanupAuto.RunAsync([rule], env, CancellationToken.None)); // nothing left
     }
+
+    [Fact]
+    public void TheSystemTaskRunsTheProgramEveryHour()
+    {
+        string[] command = ["/Applications/A & B.app/Contents/MacOS/NextCommander", CleanupTask.Switch];
+        var plist = CleanupTask.LaunchAgent(command);
+        Assert.Contains("<string>/Applications/A &amp; B.app/Contents/MacOS/NextCommander</string>", plist, StringComparison.Ordinal);
+        Assert.Contains("<string>--cleanup</string>", plist, StringComparison.Ordinal);
+        Assert.Contains("<integer>3600</integer>", plist, StringComparison.Ordinal);
+        Assert.Contains($"<string>{CleanupTask.LaunchAgentLabel}</string>", plist, StringComparison.Ordinal);
+        System.Xml.Linq.XDocument.Parse(plist, System.Xml.Linq.LoadOptions.None); // well formed (no DTD read)
+
+        var service = CleanupTask.SystemdService(["/opt/Next Commander/NextCommander", "--cleanup"]);
+        Assert.Contains("ExecStart=\"/opt/Next Commander/NextCommander\" --cleanup\n", service, StringComparison.Ordinal);
+        Assert.Contains("OnCalendar=hourly", CleanupTask.SystemdTimer(), StringComparison.Ordinal);
+        Assert.Contains("Persistent=true", CleanupTask.SystemdTimer(), StringComparison.Ordinal);
+
+        var create = CleanupTask.TaskSchedulerCreate([@"C:\Program Files\NextCommander\NextCommander.exe", "--cleanup"]);
+        Assert.Equal(["/Create", "/F", "/SC", "HOURLY", "/TN", CleanupTask.TaskName, "/TR", "\"C:\\Program Files\\NextCommander\\NextCommander.exe\" --cleanup"], create);
+        Assert.Equal(Path.Combine("/h", ".config", "systemd", "user"), CleanupTask.SystemdFolder("/h", null));
+    }
+
+    [Fact]
+    public void TheOptionsGiveTheEnvironmentTheirDaysAndSizes()
+    {
+        var env = new CleanupOptions { ProjectDays = 10, LargeFileMegabytes = 2, ProjectFolders = ["/p"] }.ApplyTo(Environment(CleanupOs.Linux));
+        Assert.Equal(TimeSpan.FromDays(10), env.ProjectAge);
+        Assert.Equal(2L * 1024 * 1024, env.LargeFileSize);
+        Assert.Equal(["/p"], env.ProjectFolders);
+    }
 }
