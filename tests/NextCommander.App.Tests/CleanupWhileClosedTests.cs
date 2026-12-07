@@ -93,6 +93,13 @@ public sealed class CleanupWhileClosedTests : IDisposable
             var file = OperatingSystem.IsMacOS() ? CleanupTask.LaunchAgentPath(Home)
                 : Path.Combine(CleanupTask.SystemdFolder(Home, null), CleanupTask.SystemdName + ".timer");
             Assert.True(File.Exists(file));
+            if (OperatingSystem.IsMacOS())
+            {
+                // launchd reads it: the system's own check of the property list
+                using var lint = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("plutil", ["-lint", file]) { RedirectStandardOutput = true })!;
+                lint.WaitForExit();
+                Assert.Equal(0, lint.ExitCode);
+            }
             Assert.Contains(calls, c => c.Contains("load -w", StringComparison.Ordinal) || c.Contains("enable --now", StringComparison.Ordinal));
         }
         calls.Clear();

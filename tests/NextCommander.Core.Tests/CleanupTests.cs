@@ -719,15 +719,19 @@ public sealed class CleanupTests : IDisposable
     public void TheSystemTaskRunsTheProgramEveryHour()
     {
         string[] command = ["/Applications/A & B.app/Contents/MacOS/NextCommander", CleanupTask.Switch];
-        var plist = CleanupTask.LaunchAgent(command);
-        Assert.Contains("<string>/Applications/A &amp; B.app/Contents/MacOS/NextCommander</string>", plist, StringComparison.Ordinal);
-        Assert.Contains("<string>--cleanup</string>", plist, StringComparison.Ordinal);
+        var plist = CleanupTask.LaunchAgent(command, "/Users/u/Library/LaunchAgents/com.nextcommander.cleanup.plist");
+        Assert.Contains("<string>/bin/sh</string>", plist, StringComparison.Ordinal);
+        Assert.Contains("exec '/Applications/A &amp; B.app/Contents/MacOS/NextCommander' '--cleanup'", plist, StringComparison.Ordinal);
+        Assert.Contains("rm -f '/Users/u/Library/LaunchAgents/com.nextcommander.cleanup.plist'; launchctl remove com.nextcommander.cleanup", plist, StringComparison.Ordinal);
         Assert.Contains("<integer>3600</integer>", plist, StringComparison.Ordinal);
         Assert.Contains($"<string>{CleanupTask.LaunchAgentLabel}</string>", plist, StringComparison.Ordinal);
         System.Xml.Linq.XDocument.Parse(plist, System.Xml.Linq.LoadOptions.None); // well formed (no DTD read)
 
-        var service = CleanupTask.SystemdService(["/opt/Next Commander/NextCommander", "--cleanup"]);
-        Assert.Contains("ExecStart=\"/opt/Next Commander/NextCommander\" --cleanup\n", service, StringComparison.Ordinal);
+        var service = CleanupTask.SystemdService(["/opt/Next Commander/NextCommander", "--cleanup"], "/h/.config/systemd/user");
+        Assert.Contains("ExecStart=/bin/sh -c \"if [ -e '/opt/Next Commander/NextCommander' ]; then exec '/opt/Next Commander/NextCommander' '--cleanup'; fi; "
+            + "systemctl --user disable nextcommander-cleanup.timer; rm -f ", service, StringComparison.Ordinal);
+        Assert.Contains("'/h/.config/systemd/user/nextcommander-cleanup.timer'; systemctl --user daemon-reload\"\n", service, StringComparison.Ordinal);
+        Assert.Contains("$$HOME", CleanupTask.SystemdService(["/opt/$HOME/n", "--cleanup"], "/f"), StringComparison.Ordinal); // systemd's own $ doubled
         Assert.Contains("OnCalendar=hourly", CleanupTask.SystemdTimer(), StringComparison.Ordinal);
         Assert.Contains("Persistent=true", CleanupTask.SystemdTimer(), StringComparison.Ordinal);
 
@@ -743,5 +747,42 @@ public sealed class CleanupTests : IDisposable
         Assert.Equal(TimeSpan.FromDays(10), env.ProjectAge);
         Assert.Equal(2L * 1024 * 1024, env.LargeFileSize);
         Assert.Equal(["/p"], env.ProjectFolders);
+    }
+
+    [Fact]
+    public async Task TheTaskRunsTheProgramOrTakesItselfAway()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return; // the shell line is for macOS and Linux
+        }
+        var folder = Path.Combine(_root, "it's task");
+        Directory.CreateDirectory(folder);
+        var marker = Path.Combine(folder, "ran");
+        var program = Path.Combine(folder, "program");
+        File.WriteAllText(program, $"#!/bin/sh\necho \"$1\" > {CleanupTask.ShellQuote(marker)}\n");
+        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var taskFile = Path.Combine(folder, "task.plist");
+        File.WriteAllText(taskFile, "x");
+        var line = CleanupTask.SelfRemoving([program, CleanupTask.Switch], $"rm -f {CleanupTask.ShellQuote(taskFile)}");
+
+        async Task Run()
+        {
+            var info = new System.Diagnostics.ProcessStartInfo("/bin/sh") { UseShellExecute = false };
+            info.ArgumentList.Add("-c");
+            info.ArgumentList.Add(line);
+            using var process = System.Diagnostics.Process.Start(info)!;
+            await process.WaitForExitAsync();
+        }
+
+        await Run();
+        Assert.Equal("--cleanup", File.ReadAllText(marker).Trim()); // the program ran with the switch
+        Assert.True(File.Exists(taskFile));
+
+        File.Delete(program); // the program was deleted
+        File.Delete(marker);
+        await Run();
+        Assert.False(File.Exists(marker));
+        Assert.False(File.Exists(taskFile)); // the task took itself away
     }
 }

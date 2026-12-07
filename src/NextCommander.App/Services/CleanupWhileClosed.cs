@@ -142,7 +142,7 @@ public static class CleanupWhileClosed
             return true;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, CleanupTask.LaunchAgent(command));
+        File.WriteAllText(path, CleanupTask.LaunchAgent(command, path));
         return RunProgram("launchctl", ["load", "-w", path]) == 0;
     }
 
@@ -163,7 +163,7 @@ public static class CleanupWhileClosed
             return true;
         }
         Directory.CreateDirectory(folder);
-        File.WriteAllText(service, CleanupTask.SystemdService(command));
+        File.WriteAllText(service, CleanupTask.SystemdService(command, folder));
         File.WriteAllText(timer, CleanupTask.SystemdTimer());
         RunProgram("systemctl", ["--user", "daemon-reload"]);
         return RunProgram("systemctl", ["--user", "enable", "--now", CleanupTask.SystemdName + ".timer"]) == 0;

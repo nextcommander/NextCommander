@@ -1,4 +1,3 @@
-using System.Security;
 using System.Text;
 
 namespace NextCommander.Core.Cleanup;
@@ -20,6 +19,19 @@ public static class CleanupTask
 
     public const string TaskName = "NextCommander disk cleanup";
 
+    /// <summary>The form of the task's files: a task of an earlier form is made again.</summary>
+    public const int Format = 2;
+
+    /// <summary>
+    /// The shell line the task runs on macOS and Linux: the program when it is still there, else the task takes itself
+    /// away (the program was deleted without switching the cleaning off; user's request, 7 December 2026).
+    /// </summary>
+    public static string SelfRemoving(IReadOnlyList<string> command, string removal) =>
+        $"if [ -e {ShellQuote(command[^2])} ]; then exec {string.Join(' ', command.Select(ShellQuote))}; fi; {removal}";
+
+    /// <summary>A word for the POSIX shell, in single quotes.</summary>
+    public static string ShellQuote(string part) => "'" + part.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+
     /// <summary>The launchd agent's file (~/Library/LaunchAgents).</summary>
     public static string LaunchAgentPath(string home) => Path.Combine(home, "Library", "LaunchAgents", LaunchAgentLabel + ".plist");
 
@@ -27,9 +39,13 @@ public static class CleanupTask
     public static string SystemdFolder(string home, string? configHome) =>
         Path.Combine(string.IsNullOrEmpty(configHome) ? Path.Combine(home, ".config") : configHome, "systemd", "user");
 
-    /// <summary>The launchd agent: the command every hour, in the background, at a low priority.</summary>
-    public static string LaunchAgent(IReadOnlyList<string> command)
+    /// <summary>
+    /// The launchd agent: the command every hour, in the background, at a low priority; without the program it removes
+    /// its file and itself.
+    /// </summary>
+    public static string LaunchAgent(IReadOnlyList<string> command, string plistPath)
     {
+        string[] arguments = ["/bin/sh", "-c", SelfRemoving(command, $"rm -f {ShellQuote(plistPath)}; launchctl remove {LaunchAgentLabel}")];
         var text = new StringBuilder();
         text.Append("""
             <?xml version="1.0" encoding="UTF-8"?>
@@ -42,9 +58,9 @@ public static class CleanupTask
               <array>
 
             """);
-        foreach (var part in command)
+        foreach (var part in arguments)
         {
-            text.Append("    <string>").Append(SecurityElement.Escape(part)).Append("</string>\n");
+            text.Append("    <string>").Append(XmlText(part)).Append("</string>\n");
         }
         text.Append("""
               </array>
@@ -63,10 +79,16 @@ public static class CleanupTask
         return text.ToString();
     }
 
-    /// <summary>The systemd service running the command once.</summary>
-    public static string SystemdService(IReadOnlyList<string> command) =>
-        "[Unit]\nDescription=NextCommander disk cleanup\n\n[Service]\nType=oneshot\nNice=10\nIOSchedulingClass=idle\nExecStart="
-        + string.Join(' ', command.Select(SystemdQuote)) + "\n";
+    /// <summary>The systemd service running the command once; without the program it removes the timer and itself.</summary>
+    public static string SystemdService(IReadOnlyList<string> command, string folder)
+    {
+        var service = Path.Combine(folder, SystemdName + ".service");
+        var timer = Path.Combine(folder, SystemdName + ".timer");
+        var line = SelfRemoving(command,
+            $"systemctl --user disable {SystemdName}.timer; rm -f {ShellQuote(service)} {ShellQuote(timer)}; systemctl --user daemon-reload");
+        return "[Unit]\nDescription=NextCommander disk cleanup\n\n[Service]\nType=oneshot\nNice=10\nIOSchedulingClass=idle\nExecStart=/bin/sh -c "
+            + SystemdQuote(line) + "\n";
+    }
 
     /// <summary>The systemd timer: every hour, a time missed while the computer was off taken after the start.</summary>
     public static string SystemdTimer() =>
@@ -79,10 +101,14 @@ public static class CleanupTask
     /// <summary>The schtasks arguments removing the task.</summary>
     public static IReadOnlyList<string> TaskSchedulerDelete() => ["/Delete", "/F", "/TN", TaskName];
 
+    /// <summary>A plist string's text: only &amp;, &lt; and &gt; escaped (the shell line's quotes stay as they are).</summary>
+    private static string XmlText(string text) =>
+        text.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal);
+
+    /// <summary>One word of ExecStart: in double quotes, with systemd's own % and $ doubled.</summary>
     private static string SystemdQuote(string part) =>
-        part.Length > 0 && part.All(c => char.IsLetterOrDigit(c) || c is '/' or '.' or '-' or '_' or '+' or ':' or '@')
-            ? part.Replace("%", "%%", StringComparison.Ordinal)
-            : "\"" + part.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal).Replace("%", "%%", StringComparison.Ordinal) + "\"";
+        "\"" + part.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)
+            .Replace("%", "%%", StringComparison.Ordinal).Replace("$", "$$", StringComparison.Ordinal) + "\"";
 
     private static string WindowsQuote(string part) =>
         part.Length > 0 && !part.Any(c => c is ' ' or '\t' or '"') ? part : "\"" + part.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
