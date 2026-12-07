@@ -4,14 +4,19 @@ using NextCommander.Platform;
 namespace NextCommander.App.Services.Pictures;
 
 /// <summary>
-/// HEIC / HEIF / AVIF pictures for the picture tool (7 December 2026): SkiaSharp has no decoder for them here, so a
-/// program of the system turns them into a JPEG at the highest quality, its EXIF data (orientation, date taken, place)
-/// kept: macOS's own sips, else libheif's heif-dec / heif-convert, else ImageMagick. The tool then reads that JPEG;
-/// with *Keep the format* the new picture is a JPEG.
+/// Pictures SkiaSharp has no decoder for here, read by the picture tool through a program of the system that turns them
+/// into a JPEG at the highest quality, its EXIF data (orientation, date taken, place) kept; the tool then reads that
+/// JPEG, and with *Keep the format* the new picture is a JPEG:
+/// <list type="bullet">
+/// <item>HEIC / HEIF / AVIF (7 December 2026): macOS's own sips, else libheif's heif-dec / heif-convert, else ImageMagick.</item>
+/// <item>Camera RAW (CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF ...; user's request, 7 December 2026): sips (Apple's RAW
+/// decoder), else ImageMagick (with its libraw delegate), else darktable-cli.</item>
+/// </list>
 /// </summary>
-public static class HeicConverter
+public static class SystemPictureConverter
 {
-    private static readonly Lazy<(string Program, Func<string, string, string[]> Arguments)?> s_program = new(FindProgram);
+    private static readonly Lazy<(string Program, Func<string, string, string[]> Arguments)?> s_heic = new(() => FindProgram(raw: false));
+    private static readonly Lazy<(string Program, Func<string, string, string[]> Arguments)?> s_raw = new(() => FindProgram(raw: true));
 
     /// <summary>Whether a file of <paramref name="extension"/> goes through a converter.</summary>
     public static bool Handles(string extension) => Core.Imaging.PictureOptions.ReadAsJpeg(extension);
@@ -20,34 +25,43 @@ public static class HeicConverter
     internal static Func<string, string, CancellationToken, Task>? Override { get; set; }
 
     /// <summary>The program and its arguments for <c>input</c> → <c>output</c> (null: none is installed).</summary>
-    internal static (string Program, Func<string, string, string[]> Arguments)? FindProgram()
+    internal static (string Program, Func<string, string, string[]> Arguments)? FindProgram(bool raw)
     {
         if (OperatingSystem.IsMacOS() && File.Exists("/usr/bin/sips"))
         {
             return ("/usr/bin/sips", (input, output) => ["-s", "format", "jpeg", "-s", "formatOptions", "100", input, "--out", output]);
         }
-        foreach (var name in new[] { "heif-dec", "heif-convert" })
+        if (!raw)
         {
-            if (Find(name) is { } path)
+            foreach (var name in new[] { "heif-dec", "heif-convert" })
             {
-                return (path, (input, output) => ["-q", "100", input, output]);
+                if (Find(name) is { } path)
+                {
+                    return (path, (input, output) => ["-q", "100", input, output]);
+                }
             }
         }
         if (Find("magick") is { } magick)
         {
-            return (magick, (input, output) => [input, "-quality", "100", output]);
+            // -auto-orient: the pixels upright and the orientation tag reset, whatever the delegate did
+            return (magick, (input, output) => [input, "-auto-orient", "-quality", "100", output]);
+        }
+        if (raw && Find("darktable-cli") is { } darktable)
+        {
+            return (darktable, (input, output) => [input, output, "--core", "--conf", "plugins/imageio/format/jpeg/quality=100"]);
         }
         return null;
     }
 
-    /// <summary>Whether HEIC pictures can be read on this computer.</summary>
-    public static bool Available => Override is not null || s_program.Value is not null;
+    /// <summary>Whether a file of <paramref name="extension"/> goes through a converter and one is there.</summary>
+    public static bool Available(string extension) => Handles(extension)
+        && (Override is not null || (Core.Imaging.PictureOptions.IsRaw(extension) ? s_raw : s_heic).Value is not null);
 
     /// <summary>The picture <paramref name="data"/> as a JPEG.</summary>
     /// <exception cref="InvalidDataException">No converter is installed, or it could not read the picture.</exception>
     public static async Task<byte[]> ToJpegAsync(byte[] data, string extension, CancellationToken cancellationToken)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "NextCommander-heic-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Combine(Path.GetTempPath(), "NextCommander-picture-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {
@@ -60,8 +74,11 @@ public static class HeicConverter
             }
             else
             {
-                var (program, arguments) = s_program.Value
-                    ?? throw new InvalidDataException("HEIC pictures need heif-dec (libheif) or ImageMagick on this system.");
+                var raw = Core.Imaging.PictureOptions.IsRaw(extension);
+                var (program, arguments) = (raw ? s_raw : s_heic).Value
+                    ?? throw new InvalidDataException(raw
+                        ? "Camera RAW pictures need ImageMagick or darktable on this system."
+                        : "HEIC pictures need heif-dec (libheif) or ImageMagick on this system.");
                 await RunAsync(program, arguments(input, output), cancellationToken).ConfigureAwait(false);
             }
             return File.Exists(output) && new FileInfo(output).Length > 0

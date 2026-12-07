@@ -1791,8 +1791,8 @@ public sealed class PictureToolView : UserControl, IPanelTool
         {
             data = await LimitedRead.ReadAllAsync(stream, PictureProcessor.MaxFileBytes, entry.Name, _cts.Token);
         }
-        // HEIC: read as the JPEG a program of the system makes of it
-        return HeicConverter.Handles(entry.Extension) ? await HeicConverter.ToJpegAsync(data, entry.Extension, _cts.Token) : data;
+        // HEIC and RAW: read as the JPEG a program of the system makes of it
+        return SystemPictureConverter.Handles(entry.Extension) ? await SystemPictureConverter.ToJpegAsync(data, entry.Extension, _cts.Token) : data;
     }
 
     /// <summary>An Avalonia picture of a SkiaSharp one (pixels copied row by row).</summary>

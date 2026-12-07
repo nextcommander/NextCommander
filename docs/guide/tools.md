@@ -244,10 +244,12 @@ Renames many files at once. The list shows the old and new names live as you typ
 
 ## Picture tool
 
-Tools > Picture tool resizes, converts and turns the selected pictures (JPEG, PNG, WebP, GIF, BMP, and HEIC / HEIF /
-AVIF; other files are left out). HEIC pictures are read through a program of the system: macOS's own `sips`, elsewhere
-`heif-dec` (libheif) or ImageMagick (without one they are left out); their data goes along, and with the format kept
-the new picture is a JPEG. The settings are kept for the next time. It opens in place of the other panel, like the folder sizes;
+Tools > Picture tool resizes, converts and turns the selected pictures (JPEG, PNG, WebP, GIF, BMP, HEIC / HEIF /
+AVIF and camera RAW: CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF, PEF, SRW ...; other files are left out). HEIC and RAW
+pictures are read through a program of the system: macOS's own `sips` (Apple's RAW decoder for RAW), elsewhere
+`heif-dec` (libheif) or ImageMagick for HEIC, ImageMagick or `darktable-cli` for RAW (without one they are left out);
+their data goes along, and with the format kept the new picture is a JPEG. A RAW file is developed with the
+program's default settings (white balance as shot), not as a RAW editor would. The settings are kept for the next time. It opens in place of the other panel, like the folder sizes;
 the button at the top right (*Maximize*) moves it to a page of its own with a tab, with the pictures and a run going
 on, and *Back into the panel* puts it there again. In a narrow, tall panel the settings go under the picture. ✕ or
 Esc closes it.

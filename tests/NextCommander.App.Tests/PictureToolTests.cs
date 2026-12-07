@@ -412,15 +412,30 @@ public sealed class PictureToolTests : IDisposable
         try
         {
             // the converter the system has is replaced: the tool reads what it writes
-            HeicConverter.Override = async (input, output, ct) => await File.WriteAllBytesAsync(output, jpeg, ct);
+            SystemPictureConverter.Override = async (input, output, ct) => await File.WriteAllBytesAsync(output, jpeg, ct);
             Assert.True(PictureProcessor.CanRead("heic"));
-            Assert.Equal(jpeg, await HeicConverter.ToJpegAsync([0, 1, 2], "heic", CancellationToken.None));
-            HeicConverter.Override = (_, _, _) => Task.CompletedTask; // writes nothing
-            await Assert.ThrowsAsync<InvalidDataException>(() => HeicConverter.ToJpegAsync([0], "heic", CancellationToken.None));
+            // camera RAW the same way, kept as JPEG
+            Assert.True(PictureProcessor.CanRead("NEF"));
+            Assert.Equal("DSC_0001.jpg", options.TargetName("DSC_0001.NEF"));
+            Assert.Equal(PictureFormat.Jpeg, options.FormatFor("dng"));
+            Assert.Equal(jpeg, await SystemPictureConverter.ToJpegAsync([0, 1, 2], "cr3", CancellationToken.None));
+            Assert.Equal(jpeg, await SystemPictureConverter.ToJpegAsync([0, 1, 2], "heic", CancellationToken.None));
+            SystemPictureConverter.Override = (_, _, _) => Task.CompletedTask; // writes nothing
+            await Assert.ThrowsAsync<InvalidDataException>(() => SystemPictureConverter.ToJpegAsync([0], "heic", CancellationToken.None));
         }
         finally
         {
-            HeicConverter.Override = null;
+            SystemPictureConverter.Override = null;
+        }
+
+        // a real camera RAW file through the system's converter (FM_TEST_RAW=<file>; none is made here)
+        if (Environment.GetEnvironmentVariable("FM_TEST_RAW") is { Length: > 0 } rawFile && File.Exists(rawFile))
+        {
+            var fromRaw = await SystemPictureConverter.ToJpegAsync(File.ReadAllBytes(rawFile), Path.GetExtension(rawFile).TrimStart('.'), CancellationToken.None);
+            Assert.NotNull(PictureProcessor.Info(fromRaw));
+            var madeFromRaw = PictureProcessor.Process(fromRaw, Path.GetExtension(rawFile).TrimStart('.'), new PictureOptions { Resize = PictureResize.LongestSide, Pixels = 800 });
+            Assert.Equal(PictureFormat.Jpeg, madeFromRaw.Format);
+            Assert.Equal(800, Math.Max(madeFromRaw.Width, madeFromRaw.Height));
         }
 
         if (!OperatingSystem.IsMacOS())
@@ -437,7 +452,7 @@ public sealed class PictureToolTests : IDisposable
         {
             await sips.WaitForExitAsync();
         }
-        var converted = await HeicConverter.ToJpegAsync(File.ReadAllBytes(heic), "heic", CancellationToken.None);
+        var converted = await SystemPictureConverter.ToJpegAsync(File.ReadAllBytes(heic), "heic", CancellationToken.None);
         var info = PictureProcessor.Info(converted)!;
         Assert.True(info.Sideways);
         using (var stream = new MemoryStream(converted))
