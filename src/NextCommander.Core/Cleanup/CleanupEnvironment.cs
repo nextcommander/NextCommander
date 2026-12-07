@@ -70,6 +70,18 @@ public sealed record CleanupEnvironment
     /// <summary>A project's build output is offered when nothing of the project changed for this long.</summary>
     public TimeSpan ProjectAge { get; init; } = TimeSpan.FromDays(30);
 
+    /// <summary>Installers in Downloads older than this are offered.</summary>
+    public TimeSpan DownloadAge { get; init; } = TimeSpan.FromDays(30);
+
+    /// <summary>Large files: at least this many bytes ...</summary>
+    public long LargeFileSize { get; init; } = 500L * 1024 * 1024;
+
+    /// <summary>... not changed for this long.</summary>
+    public TimeSpan LargeFileAge { get; init; } = TimeSpan.FromDays(180);
+
+    /// <summary>Windows: %APPDATA%; elsewhere empty.</summary>
+    public string RoamingAppData { get; init; } = string.Empty;
+
     /// <summary>A path below <see cref="SystemRoot"/> ("var/log").</summary>
     public string System(string relative) => Path.Combine(SystemRoot, relative);
 
@@ -93,6 +105,7 @@ public sealed record CleanupEnvironment
             WindowsFolder = os == CleanupOs.Windows ? Environment.GetFolderPath(Environment.SpecialFolder.Windows) : string.Empty,
             SystemDrive = os == CleanupOs.Windows ? Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? "C:\\" : string.Empty,
             ProgramData = os == CleanupOs.Windows ? Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData) : string.Empty,
+            RoamingAppData = os == CleanupOs.Windows ? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) : string.Empty,
         };
     }
 

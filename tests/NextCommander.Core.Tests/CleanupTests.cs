@@ -462,4 +462,57 @@ public sealed class CleanupTests : IDisposable
         var stopped = env with { Run = (_, _, _) => Task.FromResult((1, "Cannot connect to the Docker daemon")) };
         Assert.True((await CleanupCatalog.For(stopped).Single(r => r.Id == "dev.docker").MeasureAsync(stopped, CancellationToken.None)).IsEmpty);
     }
+
+    [Fact]
+    public async Task Old_installers_and_large_old_files_are_picked_from_the_home_folder()
+    {
+        var env = Environment(CleanupOs.MacOS) with { DownloadAge = TimeSpan.FromDays(3), LargeFileSize = 1000, LargeFileAge = TimeSpan.FromDays(3) };
+        Write("home/Downloads/Setup.DMG", 5000);
+        Write("home/Downloads/tool.msi", 50);
+        Write("home/Downloads/fresh.pkg", 50, env.Now.AddHours(-1));
+        Write("home/Downloads/photo.jpg", 50);
+        Write("home/Downloads/video.mov", 2000);
+        Write("home/Movies/old.mp4", 3000);
+        Write("home/Movies/new.mp4", 3000, env.Now.AddDays(-1));
+        Write("home/Movies/small.mp4", 999);
+        Write("home/Library/Caches/big.bin", 9000);         // the system's folder
+        Write("home/.vagrant/box.img", 9000);                // hidden
+        Write("home/Pictures/Photos Library.photoslibrary/originals/a.heic", 9000); // a package
+        Write("home/Projects/web/node_modules/big.bin", 9000); // build output: its own rule
+
+        var rules = CleanupCatalog.For(env);
+        var installers = await rules.Single(r => r.Id == "large.installers").MeasureAsync(env, CancellationToken.None);
+        Assert.Equal(["Setup.DMG", "tool.msi"], installers.Items.Select(i => Path.GetFileName(i.Path)).Order());
+        var large = rules.Single(r => r.Id == "large.files");
+        Assert.True(large.PicksItems && large.FindsFiles);
+        Assert.Equal(CleanupDelete.Trash, large.Delete);
+        Assert.Equal(CleanupRisk.Review, large.Risk);
+        var found = await large.MeasureAsync(env, CancellationToken.None);
+        // the installer is the other rule's
+        Assert.Equal(["old.mp4", "video.mov"], found.Items.Select(i => Path.GetFileName(i.Path)).Order());
+        Assert.Equal(5000, found.Size);
+    }
+
+    [Fact]
+    public async Task Device_backups_are_named_by_their_device()
+    {
+        var env = Environment(CleanupOs.MacOS);
+        var backup = Path.Combine(Home, "Library", "Application Support", "MobileSync", "Backup", "00008110-001A");
+        Write(Path.Combine(backup, "Manifest.db"), 4000);
+        Write(Path.Combine(backup, "Info.plist"), 0, text: """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <plist version="1.0"><dict>
+              <key>Build Version</key><string>22A3354</string>
+              <key>Device Name</key><string>Ayşe&apos;s iPhone</string>
+              <key>Last Backup Date</key><date>2026-11-02T09:15:00Z</date>
+            </dict></plist>
+            """);
+        Write("home/Library/Application Support/MobileSync/Backup/.DS_Store", 10);
+        var found = await CleanupCatalog.For(env).Single(r => r.Id == "large.iosbackups").MeasureAsync(env, CancellationToken.None);
+        var item = Assert.Single(found.Items);
+        Assert.Equal("Ayşe's iPhone · 2026-11-02", item.Label);
+        Assert.True(item.IsDirectory);
+        Assert.Null(CleanupCatalog.BackupDevice(Path.Combine(_root, "nothing")));
+        Assert.DoesNotContain(CleanupCatalog.For(Environment(CleanupOs.Linux)), r => r.Id == "large.iosbackups");
+    }
 }

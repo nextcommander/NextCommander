@@ -35,6 +35,7 @@ public static partial class CleanupCatalog
                 break;
         }
         AddDeveloper(environment, rules);
+        AddLarge(environment, rules);
         return rules;
     }
 
@@ -211,9 +212,19 @@ public sealed class CleanupOptions
     /// <summary>A project's build output is offered when the project was not changed for this many days.</summary>
     public int ProjectDays { get; set; } = 30;
 
+    /// <summary>Installers in Downloads are offered when older than this many days.</summary>
+    public int OldDownloadDays { get; set; } = 30;
+
+    /// <summary>Large files: at least this many megabytes ...</summary>
+    public int LargeFileMegabytes { get; set; } = 500;
+
+    /// <summary>... and not changed for this many days.</summary>
+    public int LargeFileDays { get; set; } = 180;
+
     public bool IsChosen(CleanupRule rule) => Choices.TryGetValue(rule.Id, out var on) ? on : rule.Risk == CleanupRisk.Safe;
 
-    public CleanupOptions Clone() => new() { Choices = new Dictionary<string, bool>(Choices), ProjectFolders = [.. ProjectFolders], ProjectDays = ProjectDays };
+    public CleanupOptions Clone() => new() { Choices = new Dictionary<string, bool>(Choices), ProjectFolders = [.. ProjectFolders], ProjectDays = ProjectDays,
+        OldDownloadDays = OldDownloadDays, LargeFileMegabytes = LargeFileMegabytes, LargeFileDays = LargeFileDays };
 }
 
 /// <summary>Measures every rule, a few at a time.</summary>
