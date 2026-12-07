@@ -516,25 +516,29 @@ much space the disk has free.
   downloads, the Delivery Optimization cache, memory dumps and the system's error reports, Windows.old and the setup
   folders of an upgrade, the component store (DISM; its size is not known beforehand) and **old drivers** (the older
   versions of a driver package in the driver store; the newest stays and a driver in use is never removed);
-  **Linux**: the package caches (apt, dnf, pacman), packages no longer needed (`apt-get autoremove`) and old kernels,
-  the archived journal older than two weeks, disabled snap revisions, /var/crash, rotated logs and /var/tmp files
-  older than 30 days; **macOS**: /Library/Caches, rotated system logs, downloaded updates and Time Machine's local
+  **Linux**: the package caches (apt, dnf; pacman's older versions, the two newest of each package stay), packages no
+  longer needed (`apt-get autoremove`) and old kernels, Flatpak runtimes no app uses (the system's and your own; their
+  size is known only after), the archived journal older than two weeks, disabled snap revisions, /var/crash, rotated
+  logs and /var/tmp files older than 30 days; **macOS**: /Library/Caches, rotated system logs, downloaded updates and Time Machine's local
   snapshots. *Show the list* names the packages, drivers or snapshots a program would remove. Cleaning asks for the
   administrator's rights once for all of them; refused, the user's part is still cleaned and the system's stays.
 - **Old device support** (macOS): the iOS / watchOS / tvOS / visionOS DeviceSupport folders Xcode copies from every
   device; the two newest of each are kept.
 - **Developer files**: the **build output of old projects** (node_modules or .next beside a package.json, bin / obj
-  beside a .csproj, target beside a Cargo.toml or pom.xml, build / .gradle of Gradle and Flutter projects; only of
-  projects none of whose files changed for 30 days; the project itself stays), the caches of NuGet, npm, pnpm, Yarn,
-  pip, Go, Homebrew, Gradle and Cargo, Xcode's build data (DerivedData), archives (to the trash), simulator caches and
+  beside a .csproj, target beside a Cargo.toml or pom.xml, build / .gradle of Gradle and Flutter projects, a Python
+  virtual environment (.venv / venv) beside a pyproject.toml or requirements.txt; only of projects none of whose files
+  changed for 30 days; the project itself stays), the caches of NuGet, npm, pnpm, Yarn, pip, Go (its builds and its
+  modules), Homebrew, Gradle and Cargo, Xcode's build data (DerivedData), archives (to the trash), simulator caches and
   unavailable simulators, and Docker's unused data (stopped containers, images no container uses, the build cache;
   volumes stay). The projects are looked for in the usual folders of the home folder (Projects, Developer, src,
   source/repos ...); *Configuration > Options > Operation > Disk cleanup* sets other folders and the number of days.
 - **Large and old files**: installers and disk images left in Downloads for 30 days, files of the home folder of
   500 MB or more not changed for 180 days (hidden folders, ~/Library / AppData, apps, photo libraries, virtual machines
   and files only in the cloud are left out), and iPhone / iPad backups, named by their device and date. They go to the
-  trash and are off at first; in their list each file has its own switch, so only the ones picked go. The days and
-  the size are set on the same settings page.
+  trash and are off at first; in their list each file has its own switch, so only the ones picked go, and a file
+  switched off stays off the next time. The large files come from the program's file index when it covers the home
+  folder (at once), else the folders are read. *Look for copies* opens Duplicate files over the home folder for files
+  of that size and up, searching at once. The days and the size are set on the same settings page.
 - Nothing outside the folders of a rule is deleted, nor the home folder, Documents, Pictures and the like, nor a
   drive's root; links are not followed.
 

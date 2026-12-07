@@ -515,4 +515,94 @@ public sealed class CleanupTests : IDisposable
         Assert.Null(CleanupCatalog.BackupDevice(Path.Combine(_root, "nothing")));
         Assert.DoesNotContain(CleanupCatalog.For(Environment(CleanupOs.Linux)), r => r.Id == "large.iosbackups");
     }
+
+    [Fact]
+    public void Pacmans_cache_keeps_the_two_newest_versions_of_each_package()
+    {
+        var day = new DateTime(2026, 11, 1);
+        Write("system/var/cache/pacman/pkg/foo-1.0-1-x86_64.pkg.tar.zst", 100, day);
+        Write("system/var/cache/pacman/pkg/foo-1.0-1-x86_64.pkg.tar.zst.sig", 5, day);
+        Write("system/var/cache/pacman/pkg/foo-1.1-1-x86_64.pkg.tar.zst", 100, day.AddDays(1));
+        Write("system/var/cache/pacman/pkg/foo-1.2-1-x86_64.pkg.tar.zst", 100, day.AddDays(2));
+        Write("system/var/cache/pacman/pkg/foo-1.0-1-any.pkg.tar.zst", 100, day); // another architecture
+        Write("system/var/cache/pacman/pkg/lib32-gcc-libs-14.1-1-x86_64.pkg.tar.zst", 100, day);
+        Write("system/var/cache/pacman/pkg/download-abc.part", 100, day);
+
+        Assert.Equal("lib32-gcc-libs", CleanupCatalog.PacmanPackageName("lib32-gcc-libs-14.1-1-x86_64.pkg.tar.zst"));
+        Assert.Null(CleanupCatalog.PacmanPackageName("foo-1.0-1-x86_64.pkg.tar.zst.sig"));
+        var old = CleanupCatalog.OldPacmanPackages(Path.Combine(_root, "system", "var", "cache", "pacman", "pkg"), 2);
+        var item = Assert.Single(old);
+        Assert.Equal("foo-1.0-1-x86_64.pkg.tar.zst", Path.GetFileName(item.Path));
+        Assert.Equal(105, item.Size); // with its signature
+    }
+
+    [Fact]
+    public async Task Go_modules_flatpak_and_python_environments()
+    {
+        Write("gomod/cache/download/x.zip", 700);
+        var env = Environment(CleanupOs.Linux) with
+        {
+            ProjectAge = TimeSpan.FromDays(3),
+            FindProgram = name => name is "go" or "flatpak" ? "/usr/bin/" + name : null,
+            Run = (program, arguments, _) => Task.FromResult(program.EndsWith("go", StringComparison.Ordinal)
+                ? (0, Path.Combine(_root, "gomod") + "\n")
+                : (0, arguments.Contains("--user") ? "" : "org.gnome.Platform\norg.freedesktop.Platform.GL.default\n")),
+        };
+        var rules = CleanupCatalog.For(env);
+        var go = await rules.Single(r => r.Id == "dev.gomod").MeasureAsync(env, CancellationToken.None);
+        Assert.Equal(700, go.Size);
+        Assert.Equal(CleanupScope.User, go.Rule.Scope);
+        Assert.True((await rules.Single(r => r.Id == "linux.flatpak.user").MeasureAsync(env, CancellationToken.None)).IsEmpty);
+        var system = await rules.Single(r => r.Id == "linux.flatpak").MeasureAsync(env, CancellationToken.None);
+        Assert.True(system.SizeUnknown);
+        Assert.Equal(CleanupScope.System, system.Rule.Scope);
+
+        Write("home/Projects/tool/requirements.txt", 10);
+        Write("home/Projects/tool/.venv/pyvenv.cfg", 10);
+        Write("home/Projects/tool/.venv/lib/site.py", 300);
+        Write("home/Projects/notes/requirements.txt", 10);
+        Write("home/Projects/notes/venv/readme.md", 300); // not a virtual environment: no pyvenv.cfg
+        var projects = await rules.Single(r => r.Id == "dev.projects").MeasureAsync(env, CancellationToken.None);
+        Assert.Equal([Path.Combine(Home, "Projects", "tool", ".venv")], projects.Items.Select(i => i.Path));
+    }
+
+    [Fact]
+    public async Task Large_files_come_from_the_file_index_when_it_covers_the_home_folder()
+    {
+        var env = Environment(CleanupOs.Windows) with { LargeFileSize = 1000, LargeFileAge = TimeSpan.FromDays(3) };
+        var big = Write("home/Videos/old.mkv", 3000);
+        var asked = new List<(string Name, int Depth)>();
+        var indexed = env with
+        {
+            IndexedLargeFiles = (root, size, before, skip, _) =>
+            {
+                Assert.Equal(Home, root);
+                Assert.Equal(1000, size);
+                asked.AddRange(new[] { ("AppData", 1), ("AppData", 2), (".git", 3), ("Photos.photoslibrary", 2) }.Where(f => skip(f.Item1, f.Item2)));
+                // the index may be behind: a deleted file and one that is no longer large are checked on the disk
+                return [big, Path.Combine(Home, "gone.iso"), Write("home/small.bin", 10)];
+            },
+        };
+        var found = await CleanupCatalog.For(indexed).Single(r => r.Id == "large.files").MeasureAsync(indexed, CancellationToken.None);
+        Assert.Equal([big], found.Items.Select(i => i.Path));
+        Assert.Equal([("AppData", 1), (".git", 3), ("Photos.photoslibrary", 2)], asked);
+    }
+
+    [Fact]
+    public async Task The_file_index_lists_large_old_files_without_the_skipped_folders()
+    {
+        var root = Path.Combine(_root, "indexed");
+        var old = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        Write("indexed/a/big.bin", 5000, old.ToLocalTime());
+        Write("indexed/a/new.bin", 5000);
+        Write("indexed/a/small.bin", 10, old.ToLocalTime());
+        Write("indexed/Library/big.bin", 5000, old.ToLocalTime());
+        // the index file in a folder of its own: the index leaves its folder out
+        using var index = new NextCommander.Core.Search.LocalFileIndex([root], Path.Combine(_root, "index", "index.bin")) { WatchDelay = TimeSpan.FromHours(1), UsesWatchers = false };
+        Assert.Null(index.LargeFiles(root, 1000, DateTime.UtcNow, (_, _) => false)); // not ready
+        await index.StartAsync();
+        var found = index.LargeFiles(root, 1000, new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc), (name, depth) => depth == 1 && name == "Library");
+        Assert.Equal([Path.Combine(root, "a", "big.bin")], found);
+        Assert.Null(index.LargeFiles(Path.Combine(_root, "elsewhere"), 1000, DateTime.UtcNow, (_, _) => false));
+    }
 }

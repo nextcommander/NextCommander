@@ -514,8 +514,9 @@ boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler.
   Teslim İyileştirme önbelleği, bellek dökümleri ve sistemin hata raporları, Windows.old ve bir yükseltmenin kurulum
   klasörleri, bileşen deposu (DISM; boyutu önceden bilinmez) ve **eski sürücüler** (sürücü deposundaki bir sürücü
   paketinin eski sürümleri; en yenisi kalır, kullanımdaki bir sürücü hiç kaldırılmaz); **Linux**: paket önbellekleri
-  (apt, dnf, pacman), artık gerekmeyen paketler (`apt-get autoremove`) ve eski çekirdekler, iki haftadan eski arşivlenmiş
-  günlük (journal), devre dışı snap sürümleri, /var/crash, döndürülmüş günlükler ve /var/tmp'de 30 günden eski
+  (apt, dnf; pacman'in eski sürümleri, her paketin en yeni ikisi kalır), artık gerekmeyen paketler (`apt-get
+  autoremove`) ve eski çekirdekler, hiçbir uygulamanın kullanmadığı Flatpak çalışma ortamları (sistemin ve sizin;
+  boyutları ancak sonra bilinir), iki haftadan eski arşivlenmiş günlük (journal), devre dışı snap sürümleri, /var/crash, döndürülmüş günlükler ve /var/tmp'de 30 günden eski
   dosyalar; **macOS**: /Library/Caches, döndürülmüş sistem günlükleri, indirilmiş güncellemeler ve Time Machine'in
   yerel anlık görüntüleri. *Listeyi göster* bir programın kaldıracağı paketleri, sürücüleri ya da anlık görüntüleri
   sayar. Temizlik hepsi için yönetici yetkisini bir kez ister; verilmezse kullanıcının kısmı yine temizlenir, sistemin
@@ -524,8 +525,9 @@ boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler.
   klasörleri; her birinin en yeni ikisi kalır.
 - **Geliştirici dosyaları**: **eski projelerin derleme çıktıları** (package.json yanındaki node_modules ya da .next,
   .csproj yanındaki bin / obj, Cargo.toml ya da pom.xml yanındaki target, Gradle ve Flutter projelerinin build /
-  .gradle klasörleri; yalnızca hiçbir dosyası 30 gündür değişmemiş projelerinkiler; projenin kendisi kalır); NuGet,
-  npm, pnpm, Yarn, pip, Go, Homebrew, Gradle ve Cargo önbellekleri; Xcode'un derleme verileri (DerivedData), arşivleri
+  .gradle klasörleri, pyproject.toml ya da requirements.txt yanındaki Python sanal ortamı (.venv / venv); yalnızca
+  hiçbir dosyası 30 gündür değişmemiş projelerinkiler; projenin kendisi kalır); NuGet, npm, pnpm, Yarn, pip, Go
+  (derlemeleri ve modülleri), Homebrew, Gradle ve Cargo önbellekleri; Xcode'un derleme verileri (DerivedData), arşivleri
   (çöpe gider), simülatör önbellekleri ve kullanılamayan simülatörler; Docker'ın kullanılmayan verileri (durdurulmuş
   kapsayıcılar, hiçbir kapsayıcının kullanmadığı imajlar, derleme önbelleği; birimler kalır). Projeler ev klasörünün
   alışılmış klasörlerinde aranır (Projects, Developer, src, source/repos ...); *Yapılandırma > Seçenekler > İşlem > Disk
@@ -534,7 +536,10 @@ boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler.
   gündür değişmemiş 500 MB ve üzeri dosyalar (gizli klasörler, ~/Library / AppData, uygulamalar, fotoğraf arşivleri,
   sanal makineler ve yalnızca bulutta olan dosyalar dışarıda kalır) ve aygıtının adı ve tarihiyle gösterilen iPhone /
   iPad yedekleri. Bunlar çöpe gider ve baştan kapalıdır; listelerinde her dosyanın kendi anahtarı vardır, yalnızca
-  seçilenler gider. Gün sayıları ve boyut aynı ayar sayfasında belirlenir.
+  seçilenler gider ve kapatılan bir dosya bir dahaki sefere de kapalı kalır. Büyük dosyalar, ev klasörünü kapsıyorsa
+  programın dosya dizininden (hemen) gelir, yoksa klasörler okunur. *Kopyalarını ara*, Kopya dosyalar'ı ev klasörü
+  üzerinde bu boyuttaki ve daha büyük dosyalar için açar ve aramayı hemen başlatır. Gün sayıları ve boyut aynı ayar
+  sayfasında belirlenir.
 - Bir kuralın klasörleri dışındaki hiçbir şey silinmez; ev klasörü, Belgeler, Resimler gibi klasörler ve bir sürücünün
   kökü de silinmez; bağlantılar izlenmez.
 

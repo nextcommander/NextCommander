@@ -79,6 +79,12 @@ public sealed record CleanupEnvironment
     /// <summary>... not changed for this long.</summary>
     public TimeSpan LargeFileAge { get; init; } = TimeSpan.FromDays(180);
 
+    /// <summary>
+    /// The program's file index asked for large files (root, size, changed before (UTC), folders to skip by name and
+    /// depth); null or a null answer: the folders are walked.
+    /// </summary>
+    public Func<string, long, DateTime, Func<string, int, bool>, CancellationToken, IReadOnlyList<string>?>? IndexedLargeFiles { get; init; }
+
     /// <summary>Windows: %APPDATA%; elsewhere empty.</summary>
     public string RoamingAppData { get; init; } = string.Empty;
 
@@ -105,6 +111,7 @@ public sealed record CleanupEnvironment
             WindowsFolder = os == CleanupOs.Windows ? Environment.GetFolderPath(Environment.SpecialFolder.Windows) : string.Empty,
             SystemDrive = os == CleanupOs.Windows ? Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? "C:\\" : string.Empty,
             ProgramData = os == CleanupOs.Windows ? Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData) : string.Empty,
+            IndexedLargeFiles = (root, size, before, skip, ct) => Search.FileIndexes.Local?.LargeFiles(root, size, before, skip, ct),
             RoamingAppData = os == CleanupOs.Windows ? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) : string.Empty,
         };
     }
