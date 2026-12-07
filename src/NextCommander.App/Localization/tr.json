@@ -3603,6 +3603,7 @@
   "DiskUsageView.ProbablyBuildOutputOrCaches": "Büyük olasılıkla derleme çıktısı veya önbellek: {0} klasör, {1}. Görmek için birini seçin; silmek size kalmış.",
   "DiskUsageView.TheLargestFoldersNamesSizes": "En büyük klasörler (adlar, boyutlar, tarihler) önce gösterilip yapay zekâya gönderilir; derleme çıktısı, önbellek ve benzeri saydığı klasörler burada listelenir. Hiçbir şey silinmez.",
   "MainWindowViewModel.FolderToScan": "Taranacak klasör",
+  "MainWindowViewModel.WrongPasswordTypeThePasswordOf": "Parola yanlış. {0} parolasını yeniden yazın:",
   "MainWindow.BackIntoThePanel": "Panele geri koy",
   "MainWindow.BackTo": "{0}: yeniden “{1}”",
   "MainWindow.CannotBeAFileName": "\"{0}\" bir dosya adı olamaz.",

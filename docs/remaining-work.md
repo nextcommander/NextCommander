@@ -486,8 +486,11 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [ ] Mounting at run time still uses hdiutil (attach / info / detach / imageinfo / isencrypted, the license answer
   on its input): `diskutil image` has no list of attached images and no license step. Move over when Apple removes
   hdiutil or `diskutil image` gains them.
-- [ ] macOS .dmg: a license agreement (the text read from hdiutil answered "N" with `PAGER=cat`, then "Y") and an
-  encrypted image (`-stdinpass`) are tested with a fake hdiutil only: to be tried with real images.
+- [x] macOS .dmg: a license agreement and an encrypted image tried with real images (7 December 2026,
+  `DmgMountTests.Real_encrypted_and_licensed_images_mount` with `FM_TEST_MOUNT=1`: hdiutil create + udifrez). It found
+  two faults: `imageinfo` of an encrypted image waited for the password (now `-stdinpass` there too), and the password
+  ended by a new line before the license's answer was refused (hdiutil reads it up to a NUL); a wrong password is
+  asked again (three times).
 
 ## Shipped plugins (22 November 2026)
 - [x] Plugin settings drawn by the program (`IConfigurablePlugin`): **Configure...** in the plugins window tried by

@@ -40,7 +40,8 @@ en üstünde, Shift+sağ tıkta ve Linux / macOS'ta programın kendi menüsünde
 aracılığıyla salt okunur bağlar ve sürücüsünü panelde açar; bağlı bir kalıpta o sürücüye gider. *Disk kalıbının bağlantısını kaldır*
 onu kaldırır. Bağlı bir kalıp sıradan bir sürücüdür: her program dosyalarını açabilir ve içindeki bir yükleyici
 çalışır. Windows Mount-DiskImage ile (yönetici hakları gerekmez), Linux udisks ile (/media ya da /run/media altında bir
-loop aygıtı), macOS hdiutil ile (/Volumes altında) bağlar.
+loop aygıtı), macOS hdiutil ile (/Volumes altında) bağlar. Bir macOS `.dmg` dosyası Finder'daki gibi bağlanır:
+önce lisans sözleşmesi gösterilir, şifreli olan parolasını sorar (yanlışsa en çok üç kez yeniden).
 
 Windows'ta aynı komutlar bir sanal diski (`.vhd`, `.vhdx`) salt okunur olarak, Windows'un okuyabildiği her birimi için
 bir sürücü harfiyle bağlar. Windows bunu yalnızca yönetici için yapar: yönetici hakları yoksa önce

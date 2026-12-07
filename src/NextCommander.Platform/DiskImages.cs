@@ -27,13 +27,19 @@ public static class DiskImages
     /// <summary>Runs a program with a text on its input and extra environment variables (tests replace it).</summary>
     public static Func<string, IReadOnlyList<string>, string?, IReadOnlyDictionary<string, string>?, CancellationToken, Task<(int Exit, string Output, string Error)>> RunWithInput { get; set; } = RunProcessAsync;
 
-    /// <summary>What mounting a .dmg may have to ask: agreeing to its license (its text), its password (null: cancelled).</summary>
+    /// <summary>
+    /// What mounting a .dmg may have to ask: agreeing to its license (its text), its password (true: the one before was
+    /// wrong; null: cancelled).
+    /// </summary>
     public sealed class MountQuestions
     {
         public Func<string, Task<bool>>? AgreeToLicense { get; init; }
 
-        public Func<Task<string?>>? AskPassword { get; init; }
+        public Func<bool, Task<string?>>? AskPassword { get; init; }
     }
+
+    /// <summary>How many times a wrong password is asked again.</summary>
+    private const int PasswordTries = 3;
 
     /// <summary>A Hyper-V virtual disk (.vhd, .vhdx), which Windows mounts like an ISO.</summary>
     public static bool IsVirtualDisk(string fileName) =>
@@ -97,40 +103,64 @@ public static class DiskImages
     }
 
     /// <summary>
-    /// macOS: a .dmg as Finder attaches it. A license agreement (hdiutil asks on its input after printing the text) is
-    /// read with a run answered "N" and shown; an encrypted image gets its password on the input (-stdinpass).
+    /// macOS: a .dmg as Finder attaches it. An encrypted image gets its password on the input (-stdinpass, ended by a
+    /// NUL: anything after it is the license's answer) for every call, imageinfo too (without it hdiutil waits for the
+    /// password: tried with real images, 7 December 2026); a wrong one is asked again. A license agreement (hdiutil asks
+    /// on its input after printing the text) is read with a run answered "N" and shown.
     /// </summary>
     private static async Task<string> MacAttachAppleImageAsync(string image, MountQuestions? questions, CancellationToken cancellationToken)
     {
-        var info = (await Run("hdiutil", ["imageinfo", image], cancellationToken).ConfigureAwait(false)).Output;
-        string? input = null;
+        var encrypted = (await Run("hdiutil", ["isencrypted", image], cancellationToken).ConfigureAwait(false)).Output
+            .Contains("YES", StringComparison.OrdinalIgnoreCase);
+        var password = string.Empty; // the input's start: the password and its NUL
+        string info;
+        if (encrypted)
+        {
+            for (var tries = 0; ; tries++)
+            {
+                if (questions?.AskPassword is not { } ask || await ask(tries > 0).ConfigureAwait(false) is not { } typed)
+                {
+                    throw new OperationCanceledException();
+                }
+                password = typed + "\0";
+                var (exit, output, error) = await RunWithInput("hdiutil", ["imageinfo", "-stdinpass", image], password, null, cancellationToken).ConfigureAwait(false);
+                if (exit == 0)
+                {
+                    info = output;
+                    break;
+                }
+                if (!IsWrongPassword(error + output) || tries + 1 >= PasswordTries)
+                {
+                    throw Failed(image, exit, error.Length > 0 ? error : output);
+                }
+            }
+        }
+        else
+        {
+            info = (await Run("hdiutil", ["imageinfo", image], cancellationToken).ConfigureAwait(false)).Output;
+        }
+        List<string> arguments = encrypted ? ["attach", "-stdinpass", image] : ["attach", image];
+        string? answer = null;
         IReadOnlyDictionary<string, string>? environment = null;
         if (Regex.IsMatch(info, @"Software License Agreement:\s*true", RegexOptions.IgnoreCase))
         {
             environment = new Dictionary<string, string> { ["PAGER"] = "cat" };
-            var (_, text, _) = await RunWithInput("hdiutil", ["attach", image], "N\n", environment, cancellationToken).ConfigureAwait(false);
+            var (_, text, _) = await RunWithInput("hdiutil", arguments, password + "N\n", environment, cancellationToken).ConfigureAwait(false);
             if (questions?.AgreeToLicense is not { } agree || !await agree(LicenseText(text)).ConfigureAwait(false))
             {
                 throw new OperationCanceledException();
             }
-            input = "Y\n";
+            answer = "Y\n";
         }
-        var encrypted = (await Run("hdiutil", ["isencrypted", image], cancellationToken).ConfigureAwait(false)).Output
-            .Contains("YES", StringComparison.OrdinalIgnoreCase);
-        List<string> arguments = encrypted ? ["attach", "-stdinpass", image] : ["attach", image];
-        if (encrypted)
-        {
-            if (questions?.AskPassword is not { } ask || await ask().ConfigureAwait(false) is not { } password)
-            {
-                throw new OperationCanceledException();
-            }
-            input = password + (input is null ? string.Empty : "\n" + input); // the password first, then the license's answer
-        }
-        var (exit, output, error) = input is null && environment is null
+        var input = encrypted || answer is not null ? password + answer : null;
+        var (attachExit, attached, attachError) = input is null
             ? await Run("hdiutil", arguments, cancellationToken).ConfigureAwait(false)
             : await RunWithInput("hdiutil", arguments, input, environment, cancellationToken).ConfigureAwait(false);
-        return MacMountPoint(output) ?? throw Failed(image, exit, error.Length > 0 ? error : output);
+        return MacMountPoint(attached) ?? throw Failed(image, attachExit, attachError.Length > 0 ? attachError : attached);
     }
+
+    /// <summary>hdiutil's answer to a wrong password.</summary>
+    private static bool IsWrongPassword(string text) => text.Contains("Authentication error", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The license hdiutil printed, without its question.</summary>
     public static string LicenseText(string output) =>

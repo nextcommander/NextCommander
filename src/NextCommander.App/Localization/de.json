@@ -3603,6 +3603,7 @@
   "DiskUsageView.ProbablyBuildOutputOrCaches": "Wahrscheinlich Build-Ausgaben oder Caches: {0} Ordner, {1}. Wählen Sie einen aus, um ihn zu sehen; das Löschen liegt bei Ihnen.",
   "DiskUsageView.TheLargestFoldersNamesSizes": "Die größten Ordner (Namen, Größen, Daten) werden zuerst angezeigt und an die KI gesendet; die Ordner, die sie für Build-Ausgaben, Caches und Ähnliches hält, werden hier aufgelistet. Nichts wird gelöscht.",
   "MainWindowViewModel.FolderToScan": "Einzulesender Ordner",
+  "MainWindowViewModel.WrongPasswordTypeThePasswordOf": "Falsches Passwort. Geben Sie das Passwort von {0} erneut ein:",
   "MainWindow.BackIntoThePanel": "Zurück in das Panel",
   "MainWindow.BackTo": "{0}: wieder „{1}“",
   "MainWindow.CannotBeAFileName": "\"{0}\" kann kein Dateiname sein.",

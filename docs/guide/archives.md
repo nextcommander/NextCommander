@@ -40,7 +40,8 @@ Windows, in the program's own menu with Shift+right click and on Linux / macOS) 
 and opens its drive in the panel; on a mounted image it goes to its drive. *Unmount disc image* takes it away. A
 mounted image is an ordinary drive: every program can open its files and an installer on it runs. Windows mounts with
 Mount-DiskImage (no administrator rights needed), Linux with udisks (a loop device under /media or /run/media),
-macOS with hdiutil (under /Volumes).
+macOS with hdiutil (under /Volumes). A macOS `.dmg` is attached like Finder does: its license agreement is shown
+first, an encrypted one asks for its password (again when it is wrong, three times at most).
 
 On Windows the same commands mount a virtual disk (`.vhd`, `.vhdx`), read-only, with a drive letter for each of
 its volumes Windows can read. Windows does that only for an administrator: without administrator rights the

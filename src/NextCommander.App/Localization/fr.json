@@ -3603,6 +3603,7 @@
   "DiskUsageView.ProbablyBuildOutputOrCaches": "Probablement des sorties de compilation ou des caches : {0} dossiers, {1}. Sélectionnez-en un pour le voir ; la suppression vous revient.",
   "DiskUsageView.TheLargestFoldersNamesSizes": "Les plus grands dossiers (noms, tailles, dates) sont affichés d'abord puis envoyés à l'IA ; les dossiers qu'elle prend pour des sorties de compilation, des caches et autres sont listés ici. Rien n'est supprimé.",
   "MainWindowViewModel.FolderToScan": "Dossier à analyser",
+  "MainWindowViewModel.WrongPasswordTypeThePasswordOf": "Mot de passe incorrect. Saisissez de nouveau le mot de passe de {0} :",
   "MainWindow.BackIntoThePanel": "Remettre dans le panneau",
   "MainWindow.BackTo": "{0} : de nouveau « {1} »",
   "MainWindow.CannotBeAFileName": "« {0} » ne peut pas être un nom de fichier.",
