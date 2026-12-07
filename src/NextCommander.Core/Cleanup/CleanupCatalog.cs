@@ -34,6 +34,7 @@ public static partial class CleanupCatalog
                 AddLinuxSystem(environment, rules);
                 break;
         }
+        AddDeveloper(environment, rules);
         return rules;
     }
 
@@ -175,7 +176,7 @@ public static partial class CleanupCatalog
         rules.Add(new PathRule("mac.caches", CleanupCategory.AppCache, "App caches", "Files apps keep to start and work faster (~/Library/Caches); made again when needed.")
         {
             Roots = [Path.Combine(library, "Caches")],
-            Exclude = s_macBrowserCaches,
+            Exclude = [.. s_macBrowserCaches, .. s_macDeveloperCaches],
         });
         rules.Add(new PathRule("mac.logs", CleanupCategory.Logs, "Logs and crash reports", "Logs and diagnostic reports of apps (~/Library/Logs).")
         {
@@ -193,7 +194,7 @@ public static partial class CleanupCatalog
         rules.Add(new PathRule("linux.cache", CleanupCategory.AppCache, "App caches", "Files apps keep to start and work faster (~/.cache), thumbnails too; made again when needed.")
         {
             Roots = [environment.CacheHome],
-            Exclude = s_linuxBrowserCaches,
+            Exclude = [.. s_linuxBrowserCaches, .. s_linuxDeveloperCaches],
         });
     }
 }
@@ -204,9 +205,15 @@ public sealed class CleanupOptions
     /// <summary>The switches the user turned (rule id → on); the others follow the rule's risk.</summary>
     public Dictionary<string, bool> Choices { get; set; } = [];
 
+    /// <summary>The folders searched for projects' build output (empty: the usual ones in the home folder).</summary>
+    public List<string> ProjectFolders { get; set; } = [];
+
+    /// <summary>A project's build output is offered when the project was not changed for this many days.</summary>
+    public int ProjectDays { get; set; } = 30;
+
     public bool IsChosen(CleanupRule rule) => Choices.TryGetValue(rule.Id, out var on) ? on : rule.Risk == CleanupRisk.Safe;
 
-    public CleanupOptions Clone() => new() { Choices = new Dictionary<string, bool>(Choices) };
+    public CleanupOptions Clone() => new() { Choices = new Dictionary<string, bool>(Choices), ProjectFolders = [.. ProjectFolders], ProjectDays = ProjectDays };
 }
 
 /// <summary>Measures every rule, a few at a time.</summary>

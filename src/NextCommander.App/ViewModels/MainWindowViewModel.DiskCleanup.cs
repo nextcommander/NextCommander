@@ -21,11 +21,17 @@ public partial class MainWindowViewModel
         var legacy = Path.Combine(Path.GetDirectoryName(_store.Directory.TrimEnd(Path.DirectorySeparatorChar)) ?? string.Empty, SettingsStore.LegacyAppFolderName);
         var environment = CleanupEnvironmentOverride?.Invoke() ?? CleanupEnvironment.Current(_store.Directory, Directory.Exists(legacy) ? legacy : null,
             _platform.IsAvailable ? () => TrashContents(store) : null);
+        var options = _settings.DiskCleanup;
+        environment = environment with
+        {
+            ProjectFolders = options.ProjectFolders.Count > 0 ? [.. options.ProjectFolders] : environment.ProjectFolders,
+            ProjectAge = TimeSpan.FromDays(Math.Max(1, options.ProjectDays)),
+        };
         ShowPanelTool(new Views.Tools.DiskCleanupRequest(_registry, environment, _settings.DiskCleanup.Clone(), GoToFileAsync)
         {
             Trash = _platform.IsAvailable ? _platform : null,
             EmptyTrash = () => Task.Run(store.Empty),
-            Save = options => _settings.DiskCleanup = options,
+            Save = options => _settings.DiskCleanup.Choices = options.Choices, // the project folders are the settings page's
             JobDone = CleanupJobDone,
             Elevate = ids => CleanSystemAsync(environment, ids),
         });

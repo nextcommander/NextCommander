@@ -64,6 +64,12 @@ public sealed record CleanupEnvironment
     /// <summary>The full path of a program of the system (null: not installed).</summary>
     public Func<string, string?> FindProgram { get; init; } = CleanupPrograms.Find;
 
+    /// <summary>The folders searched for projects' build output; empty: <see cref="CleanupCatalog.DefaultProjectFolders"/>.</summary>
+    public IReadOnlyList<string> ProjectFolders { get; init; } = [];
+
+    /// <summary>A project's build output is offered when nothing of the project changed for this long.</summary>
+    public TimeSpan ProjectAge { get; init; } = TimeSpan.FromDays(30);
+
     /// <summary>A path below <see cref="SystemRoot"/> ("var/log").</summary>
     public string System(string relative) => Path.Combine(SystemRoot, relative);
 

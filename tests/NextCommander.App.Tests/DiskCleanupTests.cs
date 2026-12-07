@@ -128,6 +128,45 @@ public sealed class DiskCleanupTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Build_output_is_deleted_by_a_job_and_a_programs_rule_runs_its_program()
+    {
+        Write("code/app/package.json", 10);
+        var modules = Path.GetDirectoryName(Write("code/app/node_modules/lib/index.js", 2000))!;
+        var cleaned = 0;
+        var environment = Environment() with { ProjectFolders = [Path.Combine(Home, "code")], ProjectAge = TimeSpan.FromDays(1) };
+        var rules = new CleanupRule[]
+        {
+            new ProjectRule("dev.projects", "Build output of old projects", "x"),
+            new CommandRule("dev.docker", CleanupCategory.Developer, "Docker's unused data", "x")
+            {
+                Measure = (env, _) => Task.FromResult(new CleanupFinding(null!, cleaned == 0 ? [new CleanupItem(string.Empty, false, 500, 0, env.Now, "Build cache")] : [])),
+                Clean = (_, _, _) => { cleaned++; return Task.FromResult<IReadOnlyList<string>>([]); },
+            },
+        };
+        var jobs = new List<FileJob>();
+        var options = new CleanupOptions { Choices = { ["dev.projects"] = true, ["dev.docker"] = true } };
+        var view = new DiskCleanupView(new DiskCleanupRequest(new ProviderRegistry([new LocalFileSystemProvider()]), environment, options, _ => Task.CompletedTask)
+        {
+            Rules = rules,
+            Trash = new FolderTrash(Path.Combine(_fx.Root, "trash")),
+            JobDone = jobs.Add,
+        })
+        { Confirm = false };
+        var host = _fx.Track(new Window { Content = view, Width = 900, Height = 700 });
+        host.Closed += (_, _) => view.Release();
+        host.Show();
+        await WaitUntilAsync(() => view.Findings.Count == 2 && !view.Busy);
+        Assert.Equal(Path.GetDirectoryName(modules), Assert.Single(view.Findings["dev.projects"].Items).Path);
+
+        await view.CleanAsync();
+        Assert.False(Directory.Exists(Path.GetDirectoryName(modules))); // node_modules gone for good
+        Assert.True(File.Exists(Path.Combine(Home, "code", "app", "package.json"))); // the project stays
+        Assert.False(Assert.IsType<DeleteJob>(Assert.Single(jobs)).UsesTrash);
+        Assert.Equal(1, cleaned);
+        Assert.Equal(2500, view.Freed);
+    }
+
+    [AvaloniaFact]
     public async Task The_systems_rules_go_to_the_elevated_helper_by_their_ids()
     {
         var cache = Write(".cache/app/blob.bin", 3000);

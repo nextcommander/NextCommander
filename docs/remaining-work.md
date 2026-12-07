@@ -219,9 +219,13 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
     Linux (pkexec; apt / dnf / pacman, snap, journal) and macOS (snapshots, /Library/Caches).
   - [ ] Not done: unused Flatpak runtimes (`flatpak uninstall --unused`, a user and a system installation), old kernels
     on apt systems beyond what autoremove lists, `paccache -rk2` instead of `pacman -Sc`.
-- [ ] Step 3: developer files: node_modules / bin + obj / target / build of projects not touched for a while (roots
-  in the settings), the package caches of dotnet, npm, pnpm, yarn, pip, Go, Homebrew, Gradle, Cargo, Xcode DerivedData
-  and Archives, unavailable simulators, Docker (`docker system df` / `prune`).
+- [x] Step 3: developer files: node_modules / .next / bin + obj / target / build + .gradle of projects not changed for
+  a while (Operation/Disk cleanup: project folders, days), the package caches of NuGet, npm, pnpm, Yarn, pip, Go,
+  Homebrew, Gradle, Cargo, Xcode DerivedData and Archives, simulator caches, unavailable simulators, Docker
+  (`docker system df` / `system prune --all`).
+  - [ ] Not done: Go's module cache (read-only files: `go clean -modcache`), Python virtual environments, CocoaPods,
+    `__pycache__` folders, Android SDK / emulator images, JetBrains caches.
+  - [ ] To be tried by the user: Docker and the simulators with the real programs (only fakes so far).
 - [ ] Step 4: large and old files: installers in Downloads older than a number of days, large files not changed for a
   long time (the file index first), iOS backups; to the trash, off at first.
 - [ ] To be tried by the user: the cleanup on Windows and Linux (only macOS and tests so far).
