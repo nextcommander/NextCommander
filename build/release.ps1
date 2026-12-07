@@ -117,7 +117,9 @@ try {
         # PowerShell 5.1 ended the whole release at the first one, 1 December 2026)
         $previous = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
-        try { & powershell -NoProfile -ExecutionPolicy Bypass -File "$worktree/build/publish.ps1" -Rid $one 2>&1 | ForEach-Object { "$_" } | Out-Host }
+        # the PowerShell running this script (powershell.exe is Windows only; pwsh on macOS / Linux)
+        $shell = (Get-Process -Id $PID).Path
+        try { & $shell -NoProfile -ExecutionPolicy Bypass -File "$worktree/build/publish.ps1" -Rid $one 2>&1 | ForEach-Object { "$_" } | Out-Host }
         finally { $ErrorActionPreference = $previous }
         if ($LASTEXITCODE -ne 0) { $failed += $one }
     }
