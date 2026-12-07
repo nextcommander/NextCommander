@@ -217,6 +217,18 @@ public static partial class CleanupCatalog
                 Scope = CleanupScope.System,
                 Risk = CleanupRisk.Review,
             });
+            if (environment.FindProgram("dpkg-query") is not null)
+            {
+                // kernels installed by hand are not autoremove's: the running one and the newest stay
+                rules.Add(new CommandRule("linux.aptkernels", CleanupCategory.OsUpdates, "Old kernels", "Kernels apt autoremove leaves (installed by hand), with their modules and headers; the running one and the newest stay.")
+                {
+                    Measure = MeasureAptKernelsAsync,
+                    Clean = async (env, finding, ct) => finding.Items.Count == 0 ? []
+                        : Errors(await CleanupPrograms.CleanWithAsync(env, "apt-get", ["-y", "purge", .. finding.Items.Select(i => i.Argument!)], ct).ConfigureAwait(false)),
+                    Scope = CleanupScope.System,
+                    Risk = CleanupRisk.Review,
+                });
+            }
         }
         if (environment.FindProgram("dnf") is not null)
         {
@@ -374,6 +386,76 @@ public static partial class CleanupCatalog
         var runtimes = result is { ExitCode: 0 } done ? CleanupPrograms.Lines(done.Output).Count() : 0;
         IReadOnlyList<CleanupItem> items = runtimes > 0 ? [new CleanupItem(string.Empty, false, 0, 0, environment.Now, "Runtimes no installed app uses")] : [];
         return new CleanupFinding(Pending, items) { SizeUnknown = runtimes > 0 };
+    }
+
+    private static readonly string[] s_kernelPrefixes = ["linux-image-unsigned-", "linux-image-", "linux-modules-extra-", "linux-modules-", "linux-headers-"];
+
+    /// <summary>The kernel version of a kernel package ("linux-modules-6.8.0-45-generic" → "6.8.0-45-generic"); null: none.</summary>
+    internal static string? KernelVersion(string package) =>
+        s_kernelPrefixes.FirstOrDefault(p => package.StartsWith(p, StringComparison.Ordinal)) is { } prefix
+        && package.Length > prefix.Length && char.IsDigit(package[prefix.Length]) ? package[prefix.Length..] : null;
+
+    /// <summary>"6.8.0-45-generic" → its numbers (6, 8, 0, 45), to order versions.</summary>
+    private static long[] KernelNumbers(string version) =>
+        [.. Regex.Matches(version, @"\d+").Select(m => long.TryParse(m.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0)];
+
+    private static int CompareKernels(string a, string b)
+    {
+        var (x, y) = (KernelNumbers(a), KernelNumbers(b));
+        for (var i = 0; i < Math.Min(x.Length, y.Length); i++)
+        {
+            if (x[i] != y[i])
+            {
+                return x[i].CompareTo(y[i]);
+            }
+        }
+        return x.Length.CompareTo(y.Length);
+    }
+
+    /// <summary>
+    /// The kernel packages to purge from <c>dpkg-query</c>'s lines ("package\tsize KB\tstatus"): every kernel but the
+    /// running one and the newest, with its modules and headers ("linux-headers-6.8.0-45" too), autoremove's left to it.
+    /// </summary>
+    internal static IReadOnlyList<(string Package, long Size)> OldAptKernels(string dpkgOutput, string running, IReadOnlyCollection<string> autoremove)
+    {
+        var installed = new List<(string Package, string Version, long Size)>();
+        foreach (var line in CleanupPrograms.Lines(dpkgOutput))
+        {
+            var parts = line.Split('\t');
+            if (parts.Length >= 3 && parts[2].StartsWith("ii", StringComparison.Ordinal) && KernelVersion(parts[0]) is { } version)
+            {
+                _ = long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var kb);
+                installed.Add((parts[0], version, kb * 1024));
+            }
+        }
+        var kernels = installed.Where(p => p.Package.StartsWith("linux-image-", StringComparison.Ordinal)).Select(p => p.Version).Distinct(StringComparer.Ordinal).ToList();
+        if (kernels.Count < 2 || running.Length == 0 || !kernels.Contains(running, StringComparer.Ordinal))
+        {
+            return []; // the running kernel not known among them: nothing is touched
+        }
+        var newest = kernels.Max(Comparer<string>.Create(CompareKernels))!;
+        var old = kernels.Where(k => k != running && k != newest).ToList();
+        // a header package without the flavor ("linux-headers-6.8.0-45") belongs to "6.8.0-45-generic"
+        bool Belongs(string version, string kernel) => version == kernel || kernel.StartsWith(version + "-", StringComparison.Ordinal);
+        var keep = new[] { running, newest };
+        return [.. installed.Where(p => old.Any(k => Belongs(p.Version, k)) && !keep.Any(k => Belongs(p.Version, k)) && !autoremove.Contains(p.Package))
+            .Select(p => (p.Package, p.Size))];
+    }
+
+    private static async Task<CleanupFinding> MeasureAptKernelsAsync(CleanupEnvironment environment, CancellationToken ct)
+    {
+        var uname = await CleanupPrograms.TryRunAsync(environment, "uname", ["-r"], ct).ConfigureAwait(false);
+        var query = await CleanupPrograms.TryRunAsync(environment, "dpkg-query",
+            ["-W", "-f", "${Package}\t${Installed-Size}\t${db:Status-Abbrev}\n", "linux-image-*", "linux-modules-*", "linux-headers-*"], ct).ConfigureAwait(false);
+        if (uname is not { ExitCode: 0 } running || query is not { } packages)
+        {
+            return new CleanupFinding(Pending, []);
+        }
+        var autoremove = await CleanupPrograms.TryRunAsync(environment, "apt-get", ["-s", "autoremove", "--purge"], ct).ConfigureAwait(false) is { ExitCode: 0 } done
+            ? ParseAutoremove(done.Output) : [];
+        IReadOnlyList<CleanupItem> items = [.. OldAptKernels(packages.Output, running.Output.Trim(), autoremove)
+            .Select(p => new CleanupItem(string.Empty, false, p.Size, 0, environment.Now, p.Package, p.Package))];
+        return new CleanupFinding(Pending, items);
     }
 
     /// <summary>The packages of <c>apt-get -s autoremove</c> ("Remv name [version]" / "Purg name [version]").</summary>

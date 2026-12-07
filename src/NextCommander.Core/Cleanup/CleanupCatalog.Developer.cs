@@ -15,9 +15,9 @@ public static partial class CleanupCatalog
         ["Projects", "Developer", "Development", "dev", "src", "source", "code", "repos", "git", "GitHub", "work", "workspace", "workspaces"];
 
     /// <summary>The tool caches inside ~/Library/Caches the developer rules take (left out of the app caches).</summary>
-    private static readonly string[] s_macDeveloperCaches = ["Homebrew", "pip", "go-build", "Yarn"];
+    private static readonly string[] s_macDeveloperCaches = ["Homebrew", "pip", "go-build", "Yarn", "CocoaPods", "JetBrains"];
 
-    private static readonly string[] s_linuxDeveloperCaches = ["Homebrew", "pip", "go-build", "yarn"];
+    private static readonly string[] s_linuxDeveloperCaches = ["Homebrew", "pip", "go-build", "yarn", "JetBrains"];
 
     /// <summary>The usual project folders that are there, by their real names (no folder twice on a case-blind disk).</summary>
     public static IReadOnlyList<string> DefaultProjectFolders(string home)
@@ -49,7 +49,7 @@ public static partial class CleanupCatalog
             _ => local,
         };
         rules.Add(new ProjectRule("dev.projects", "Build output of old projects",
-            "node_modules, bin / obj, target, build, .gradle and .venv folders of projects not changed for a while; made again by the next build or install.")
+            "node_modules, bin / obj, target, build, .gradle, .venv, Pods and __pycache__ folders of projects not changed for a while; made again by the next build or install.")
         {
             Risk = CleanupRisk.Review,
         });
@@ -106,8 +106,31 @@ public static partial class CleanupCatalog
             Roots = [Path.Combine(home, ".cargo", "registry", "cache"), Path.Combine(home, ".cargo", "registry", "src"), Path.Combine(home, ".cargo", "git", "checkouts")],
             Risk = CleanupRisk.Review,
         });
+        rules.Add(new PathRule("dev.jetbrains", CleanupCategory.Developer, "Caches of older JetBrains IDEs",
+            "Caches and indexes of IDE versions a newer one replaced; the newest of each IDE stays.")
+        {
+            Roots = [Path.Combine(caches, "JetBrains")],
+            Keep = IsNewestIde,
+        });
+        var sdk = os switch
+        {
+            CleanupOs.MacOS => Path.Combine(home, "Library", "Android", "sdk"),
+            CleanupOs.Windows => Path.Combine(local, "Android", "Sdk"),
+            _ => Path.Combine(home, "Android", "Sdk"),
+        };
+        rules.Add(Cache("dev.androidcache", "Android build caches", "What Android's build tools keep of earlier builds; made again when needed.",
+            Path.Combine(home, ".android", "cache"), Path.Combine(home, ".android", "build-cache")));
+        var used = AndroidImagesInUse(Path.Combine(home, ".android", "avd"));
+        rules.Add(new PathRule("dev.androidimages", CleanupCategory.Developer, "Unused Android system images",
+            "Emulator system images no virtual device uses; the SDK manager downloads them again when needed.")
+        {
+            Roots = [Path.Combine(sdk, "system-images", "*", "*")],
+            Keep = path => used.Contains("*") || used.Contains(Path.GetRelativePath(sdk, path).Replace('\\', '/')),
+            Risk = CleanupRisk.Review,
+        });
         if (os == CleanupOs.MacOS)
         {
+            rules.Add(Cache("dev.cocoapods", "CocoaPods cache", "Pods CocoaPods downloaded; downloaded again by the next pod install.", Path.Combine(caches, "CocoaPods")));
             var developer = Path.Combine(home, "Library", "Developer");
             rules.Add(new PathRule("dev.deriveddata", CleanupCategory.Developer, "Xcode build data", "DerivedData: builds and indexes of Xcode projects; made again by the next build.")
             {
@@ -141,6 +164,59 @@ public static partial class CleanupCatalog
                 Risk = CleanupRisk.Review,
             });
         }
+    }
+
+    /// <summary>A JetBrains folder ("Rider2025.1") that is the newest of its IDE there; anything else is kept too.</summary>
+    internal static bool IsNewestIde(string path)
+    {
+        if (IdeVersion(Path.GetFileName(path)) is not { } mine || Path.GetDirectoryName(path) is not { } parent)
+        {
+            return true;
+        }
+        try
+        {
+            return !Directory.EnumerateDirectories(parent).Select(d => IdeVersion(Path.GetFileName(d)))
+                .Any(v => v is { } other && string.Equals(other.Product, mine.Product, StringComparison.OrdinalIgnoreCase) && other.Version > mine.Version);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    private static (string Product, Version Version)? IdeVersion(string name)
+    {
+        var match = IdeFolder().Match(name);
+        return match.Success && Version.TryParse(match.Groups[2].Value, out var version) ? (match.Groups[1].Value, version) : null;
+    }
+
+    [GeneratedRegex(@"^([A-Za-z][A-Za-z-]*?)(\d{4}\.\d+(?:\.\d+)?)$")]
+    private static partial Regex IdeFolder();
+
+    /// <summary>The system images the Android virtual devices use ("system-images/android-34/google_apis/arm64-v8a").</summary>
+    internal static HashSet<string> AndroidImagesInUse(string avdFolder)
+    {
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var config in Directory.Exists(avdFolder) ? Directory.EnumerateFiles(avdFolder, "config.ini", SearchOption.AllDirectories) : [])
+            {
+                foreach (var line in File.ReadLines(config))
+                {
+                    var eq = line.IndexOf('=', StringComparison.Ordinal);
+                    if (eq > 0 && line[..eq].Trim().StartsWith("image.sysdir.", StringComparison.Ordinal))
+                    {
+                        used.Add(line[(eq + 1)..].Trim().Replace('\\', '/').TrimEnd('/'));
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // an unreadable device: every image counts as used
+            used.Add("*");
+        }
+        return used;
     }
 
     private static async Task<CleanupFinding> MeasureGoModulesAsync(CleanupEnvironment environment, CancellationToken ct)

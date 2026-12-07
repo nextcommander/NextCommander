@@ -515,7 +515,8 @@ boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler.
   klasörleri, bileşen deposu (DISM; boyutu önceden bilinmez) ve **eski sürücüler** (sürücü deposundaki bir sürücü
   paketinin eski sürümleri; en yenisi kalır, kullanımdaki bir sürücü hiç kaldırılmaz); **Linux**: paket önbellekleri
   (apt, dnf; pacman'in eski sürümleri, her paketin en yeni ikisi kalır), artık gerekmeyen paketler (`apt-get
-  autoremove`) ve eski çekirdekler, hiçbir uygulamanın kullanmadığı Flatpak çalışma ortamları (sistemin ve sizin;
+  autoremove`) ve eski çekirdekler (elle kurulmuş olanlar da, modülleri ve başlık dosyalarıyla; çalışan ve en yeni
+  çekirdek kalır), hiçbir uygulamanın kullanmadığı Flatpak çalışma ortamları (sistemin ve sizin;
   boyutları ancak sonra bilinir), iki haftadan eski arşivlenmiş günlük (journal), devre dışı snap sürümleri, /var/crash, döndürülmüş günlükler ve /var/tmp'de 30 günden eski
   dosyalar; **macOS**: /Library/Caches, döndürülmüş sistem günlükleri, indirilmiş güncellemeler ve Time Machine'in
   yerel anlık görüntüleri. *Listeyi göster* bir programın kaldıracağı paketleri, sürücüleri ya da anlık görüntüleri
@@ -525,9 +526,11 @@ boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler.
   klasörleri; her birinin en yeni ikisi kalır.
 - **Geliştirici dosyaları**: **eski projelerin derleme çıktıları** (package.json yanındaki node_modules ya da .next,
   .csproj yanındaki bin / obj, Cargo.toml ya da pom.xml yanındaki target, Gradle ve Flutter projelerinin build /
-  .gradle klasörleri, pyproject.toml ya da requirements.txt yanındaki Python sanal ortamı (.venv / venv); yalnızca
-  hiçbir dosyası 30 gündür değişmemiş projelerinkiler; projenin kendisi kalır); NuGet, npm, pnpm, Yarn, pip, Go
-  (derlemeleri ve modülleri), Homebrew, Gradle ve Cargo önbellekleri; Xcode'un derleme verileri (DerivedData), arşivleri
+  .gradle klasörleri, pyproject.toml ya da requirements.txt yanındaki Python sanal ortamı (.venv / venv), Podfile
+  yanındaki Pods, Python dosyalarının yanındaki __pycache__; yalnızca hiçbir dosyası 30 gündür değişmemiş
+  projelerinkiler; projenin kendisi kalır); NuGet, npm, pnpm, Yarn, pip, Go (derlemeleri ve modülleri), Homebrew,
+  Gradle, Cargo ve CocoaPods önbellekleri; yerini daha yenisinin aldığı JetBrains IDE sürümlerinin önbellekleri,
+  Android'in derleme önbellekleri ve hiçbir sanal aygıtın kullanmadığı emülatör sistem görüntüleri; Xcode'un derleme verileri (DerivedData), arşivleri
   (çöpe gider), simülatör önbellekleri ve kullanılamayan simülatörler; Docker'ın kullanılmayan verileri (durdurulmuş
   kapsayıcılar, hiçbir kapsayıcının kullanmadığı imajlar, derleme önbelleği; birimler kalır). Projeler ev klasörünün
   alışılmış klasörlerinde aranır (Projects, Developer, src, source/repos ...); *Yapılandırma > Seçenekler > İşlem > Disk

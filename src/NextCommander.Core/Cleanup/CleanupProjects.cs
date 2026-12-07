@@ -25,6 +25,8 @@ public sealed class ProjectRule(string id, string name, string description) : Cl
         new(".gradle", ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"]),
         new(".venv", s_python, "pyvenv.cfg"),
         new("venv", s_python, "pyvenv.cfg"),
+        new("__pycache__", ["*.py"]),
+        new("Pods", ["Podfile"]),
     ];
 
     /// <summary>How deep below a project folder projects are looked for.</summary>
