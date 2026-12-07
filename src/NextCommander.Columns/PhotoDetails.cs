@@ -86,6 +86,19 @@ public sealed record PhotoDetails(IReadOnlyList<PhotoFact> Summary, IReadOnlyLis
             {
                 continue; // the file's own name, size and time: not the picture's data
             }
+            if (directory is XmpDirectory xmp)
+            {
+                // the XMP properties themselves (MetadataExtractor's own tags only count them): "dc:creator[1]" = "…"
+                foreach (var (path, value) in xmp.GetXmpProperties().OrderBy(p => p.Key, StringComparer.Ordinal))
+                {
+                    if (tags.Count >= MaxTags || string.IsNullOrWhiteSpace(value))
+                    {
+                        continue;
+                    }
+                    tags.Add(new PhotoTag(directory.Name, path, value.Length > 200 ? value[..200] + "…" : value));
+                }
+                continue;
+            }
             foreach (var tag in directory.Tags)
             {
                 if (tags.Count >= MaxTags)

@@ -321,6 +321,53 @@ public sealed class PictureToolTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void The_xmp_data_follows_the_changes()
+    {
+        // as Lightroom writes it: the dates as attributes, the creator as a list, the rights in a second rdf:Description
+        var packet = "<?xpacket begin=\"\uFEFF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n"
+            + "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n"
+            + "<rdf:Description rdf:about=\"\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmlns:exif=\"http://ns.adobe.com/exif/1.0/\""
+            + " xmp:CreateDate=\"2021-08-15T10:20:30.12+03:00\" exif:DateTimeOriginal=\"2021-08-15T10:20:30\">\n"
+            + "<dc:creator xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><rdf:Seq><rdf:li>Old Name</rdf:li></rdf:Seq></dc:creator>\n"
+            + "</rdf:Description>\n"
+            + "<rdf:Description rdf:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:rights><rdf:Alt><rdf:li xml:lang=\"x-default\">Old rights</rdf:li></rdf:Alt></dc:rights></rdf:Description>\n"
+            + "</rdf:RDF></x:xmpmeta>\n<?xpacket end=\"w\"?>";
+        var options = new PictureOptions { Author = "Ayşe Yılmaz", Copyright = "© 2026 Ayşe", Description = "Balonlar", DateShiftMinutes = -90 };
+        var changed = System.Text.Encoding.UTF8.GetString(XmpEditor.Apply(System.Text.Encoding.UTF8.GetBytes(packet), options)!);
+        var document = System.Xml.Linq.XDocument.Parse(changed);
+        System.Xml.Linq.XNamespace dc = "http://purl.org/dc/elements/1.1/";
+        Assert.Equal("Ayşe Yılmaz", Assert.Single(document.Descendants(dc + "creator")).Value);
+        Assert.Equal("© 2026 Ayşe", Assert.Single(document.Descendants(dc + "rights")).Value);
+        Assert.Equal("Balonlar", Assert.Single(document.Descendants(dc + "description")).Value);
+        Assert.DoesNotContain("Old", changed, StringComparison.Ordinal);
+        Assert.Contains("xmp:CreateDate=\"2021-08-15T08:50:30.12+03:00\"", changed, StringComparison.Ordinal); // the way it was written
+        Assert.Contains("exif:DateTimeOriginal=\"2021-08-15T08:50:30\"", changed, StringComparison.Ordinal);
+        Assert.StartsWith("<?xpacket begin=", changed, StringComparison.Ordinal);
+        Assert.EndsWith("<?xpacket end=\"w\"?>", changed, StringComparison.Ordinal);
+
+        // read through MetadataExtractor from a picture made with it
+        var jpeg = PictureProcessor.Process(Photo(), "jpg", new PictureOptions { Resize = PictureResize.None, KeepMetadata = false });
+        var withXmp = new PhotoMetadata(null, System.Text.Encoding.UTF8.GetBytes(packet)).WriteInto(jpeg.Data, PictureFormat.Jpeg);
+        var result = PictureProcessor.Process(withXmp, "jpg", new PictureOptions { Resize = PictureResize.None, Author = "Ali" });
+        using (var stream = new MemoryStream(result.Data))
+        {
+            var tags = NextCommander.Columns.PhotoDetails.Read(stream).Tags;
+            Assert.Contains(tags, t => t.Group == "XMP" && t.Value.Contains("Ali", StringComparison.Ordinal));
+            Assert.DoesNotContain(tags, t => t.Value.Contains("Old Name", StringComparison.Ordinal));
+        }
+
+        // a packet without these gets them in its first description; one it cannot read, or no change, stays as it was
+        var bare = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\"/></rdf:RDF></x:xmpmeta>";
+        Assert.Contains("Ali</rdf:li>", System.Text.Encoding.UTF8.GetString(XmpEditor.Apply(System.Text.Encoding.UTF8.GetBytes(bare), new PictureOptions { Author = "Ali" })!), StringComparison.Ordinal);
+        var broken = System.Text.Encoding.UTF8.GetBytes("<x:xmpmeta");
+        Assert.Same(broken, XmpEditor.Apply(broken, options));
+        var same = System.Text.Encoding.UTF8.GetBytes(packet);
+        Assert.Same(same, XmpEditor.Apply(same, new PictureOptions()));
+        Assert.Null(XmpEditor.Shift("2021-08-15", 60)); // a date without a time is left
+        Assert.Equal("2021-08-16T00:30Z", XmpEditor.Shift("2021-08-15T23:30Z", 60));
+    }
+
+    [AvaloniaFact]
     public void The_photo_data_is_read_for_the_window()
     {
         using var stream = new MemoryStream(PhotoMapTests.PhotoAt(41.0256, 28.9741));
