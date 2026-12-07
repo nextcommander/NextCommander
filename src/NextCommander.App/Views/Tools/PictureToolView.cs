@@ -1435,6 +1435,8 @@ public sealed class PictureToolView : UserControl, IPanelTool
     /// <summary>The data of the picture on the stage in the Photo data card (built again only for another picture).</summary>
     private void ShowDetails(PictureItem item)
     {
+        // the other pictures are read after the one on the stage: "all" follows them
+        _exportAllData.IsVisible = Read.Count(i => i.Details is { Tags.Count: > 0 }) > 1;
         if (ReferenceEquals(_detailsShown, item) && item.Details is not null)
         {
             return;
@@ -1455,8 +1457,6 @@ public sealed class PictureToolView : UserControl, IPanelTool
         }
         _factsTitle.Text = string.Join(" · ", kinds);
         _factsTitle.Classes.Set("noloc", true);
-        var withData = Read.Count(i => i.Details is { Tags.Count: > 0 });
-        _exportAllData.IsVisible = withData > 1;
         if (details is null)
         {
             _facts.Children.Add(Small("Reading…"));

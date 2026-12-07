@@ -71,7 +71,7 @@ public static class PictureProcessor
             if (options.ChangesData)
             {
                 // the author, copyright, description and dates asked for (without the picture's own data: only these)
-                metadata = (metadata ?? new PhotoMetadata(null, null)) with { Exif = ExifEditor.Apply(metadata?.Exif, options) };
+                metadata = new PhotoMetadata(ExifEditor.Apply(metadata?.Exif, options), XmpEditor.Apply(metadata?.Xmp, options));
             }
             if (metadata is not null)
             {

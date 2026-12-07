@@ -265,7 +265,7 @@ Esc closes it.
   otherwise. *Straighten photos taken sideways* turns a photo the camera marked as turned (EXIF orientation), so it
   looks right everywhere.
 - **Photo data:** what the picture on the stage holds: camera, lens, date taken, exposure, location, program, author,
-  copyright and description, and *All data* lists every tag by group. *Copy* puts it on the clipboard as text;
+  copyright and description, and *All data* lists every tag by group (the XMP properties too). *Copy* puts it on the clipboard as text;
   *Export…* writes it to a file, as text, a CSV table (File, Group, Name, Value) or JSON by the extension you choose;
   *Export all…* writes the data of every picture in the list into one file. *Carry the photo data into the new picture* puts
   its EXIF and XMP data into the new picture whatever the formats (JPEG, PNG and WebP, in either direction), with the
@@ -274,7 +274,9 @@ Esc closes it.
   *Change in the new pictures* writes an **author**, a **copyright** and a **description** into every new picture
   (empty fields keep each picture's own; the author and copyright are remembered for the next time), and **Shift the
   date taken** moves the dates taken, digitized and changed by hours or hours:minutes (`+2`, `-1:30`, `+1d 0:00`) for a
-  camera whose clock was wrong. The rest of the data stays as it was; with *Carry the photo data* off, only these go
+  camera whose clock was wrong. A picture with XMP data gets the same values there too (dc:creator, dc:rights,
+  dc:description; its dates shifted the same way), so programs that read XMP first, such as Lightroom or Bridge, show
+  them. The rest of the data stays as it was; with *Carry the photo data* off, only these go
   into the new pictures.
 - **Save to:** the other panel's folder, next to the original with a suffix (`photo_edited.webp`), or in place of
   the originals (they go to the recycle bin). When names are taken in the other panel the window says how many and

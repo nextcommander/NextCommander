@@ -264,7 +264,7 @@ geri koy* onu yeniden diğer panelin yerine getirir. Dar ve uzun bir panelde aya
   olur. *Yan çekilmiş fotoğrafları düzelt*, makinenin döndürülmüş olarak işaretlediği fotoğrafı (EXIF yönü) her yerde
   doğru görünecek şekilde döndürür.
 - **Fotoğraf verileri:** sahnedeki resmin içerdikleri: kamera, objektif, çekim tarihi, pozlama, konum, program, yazar,
-  telif hakkı ve açıklama; *Tüm veriler* her etiketi grubuyla listeler. *Kopyala* bunları metin olarak panoya
+  telif hakkı ve açıklama; *Tüm veriler* her etiketi grubuyla listeler (XMP özellikleri de). *Kopyala* bunları metin olarak panoya
   koyar; *Dışa aktar…* seçtiğiniz uzantıya göre metin, CSV tablosu (File, Group, Name, Value) ya da JSON olarak bir
   dosyaya yazar; *Tümünü dışa aktar…* listedeki her resmin verilerini tek bir dosyaya yazar. *Fotoğraf verilerini yeni görsele aktar*, EXIF
   ve XMP verilerini biçim ne olursa olsun yeni resme koyar (JPEG, PNG ve WebP, her yönde); pikseller döndürüldüyse yön
@@ -273,7 +273,9 @@ geri koy* onu yeniden diğer panelin yerine getirir. Dar ve uzun bir panelde aya
   *Yeni görsellerde değiştir*, her yeni görsele bir **yazar**, **telif hakkı** ve **açıklama** yazar (boş alanlar her
   görselin kendi değerini korur; yazar ve telif hakkı bir dahaki sefere hatırlanır); **Çekim tarihini kaydır** çekim,
   sayısallaştırma ve değişiklik tarihlerini saat ya da saat:dakika kadar kaydırır (`+2`, `-1:30`, `+1d 0:00`), saati
-  yanlış ayarlı bir fotoğraf makinesi için. Verilerin geri kalanı olduğu gibi kalır; *Fotoğraf verilerini yeni görsele
+  yanlış ayarlı bir fotoğraf makinesi için. XMP verisi olan bir görselde aynı değerler oraya da yazılır (dc:creator,
+  dc:rights, dc:description; tarihleri de aynı şekilde kaydırılır), böylece XMP'yi önce okuyan Lightroom ya da Bridge
+  gibi programlar da bunları gösterir. Verilerin geri kalanı olduğu gibi kalır; *Fotoğraf verilerini yeni görsele
   aktar* kapalıyken yeni görsellere yalnızca bunlar yazılır.
 - **Kaydedilecek yer:** diğer panelin klasörü, asıl dosyanın yanına bir ekle (`photo_edited.webp`) ya da asılların
   yerine (asıllar geri dönüşüm kutusuna gider). Diğer panelde adlar doluysa pencere kaç tane olduğunu söyler ve yeni
