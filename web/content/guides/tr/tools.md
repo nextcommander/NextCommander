@@ -245,10 +245,12 @@ Birçok dosyayı bir seferde yeniden adlandırır. Liste, siz yazarken eski ve y
 
 ## Resim aracı
 
-Araçlar > Resim aracı seçili resimleri boyutlandırır, dönüştürür ve döndürür (JPEG, PNG, WebP, GIF, BMP ve HEIC /
-HEIF / AVIF; diğer dosyalar dışarıda kalır). HEIC resimler sistemin bir programıyla okunur: macOS'un kendi `sips`'i,
-diğer sistemlerde `heif-dec` (libheif) ya da ImageMagick (biri yoksa dışarıda kalırlar); verileri de aktarılır, biçim
-korunduğunda yeni resim JPEG olur. Ayarlar bir sonraki kullanım için saklanır. Klasör boyutları gibi diğer panelin yerinde
+Araçlar > Resim aracı seçili resimleri boyutlandırır, dönüştürür ve döndürür (JPEG, PNG, WebP, GIF, BMP, HEIC /
+HEIF / AVIF ve fotoğraf makinesi RAW: CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF, PEF, SRW ...; diğer dosyalar dışarıda
+kalır). HEIC ve RAW resimler sistemin bir programıyla okunur: macOS'un kendi `sips`'i (RAW için Apple'ın RAW
+çözücüsü), diğer sistemlerde HEIC için `heif-dec` (libheif) ya da ImageMagick, RAW için ImageMagick ya da
+`darktable-cli` (biri yoksa dışarıda kalırlar); verileri de aktarılır, biçim korunduğunda yeni resim JPEG olur. Bir
+RAW dosyası programın varsayılan ayarlarıyla (çekimdeki beyaz dengesiyle) işlenir, bir RAW düzenleyicisi gibi değil. Ayarlar bir sonraki kullanım için saklanır. Klasör boyutları gibi diğer panelin yerinde
 açılır; sağ üstteki düğme (*Büyüt*) onu resimleri ve süren işiyle birlikte sekmesi olan kendi sayfasına taşır, *Panele
 geri koy* onu yeniden diğer panelin yerine getirir. Dar ve uzun bir panelde ayarlar resmin altına geçer. ✕ ya da Esc kapatır.
 

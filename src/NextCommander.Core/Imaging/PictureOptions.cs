@@ -247,8 +247,16 @@ public sealed class PictureOptions
     public PictureFormat FormatFor(string extension) => Format != PictureFormat.Keep ? Format
         : FormatOf(extension) ?? (ReadAsJpeg(extension) ? PictureFormat.Jpeg : PictureFormat.Png);
 
-    /// <summary>HEIC / HEIF / AVIF: read through a JPEG a program of the system makes, so kept as JPEG.</summary>
-    public static bool ReadAsJpeg(string extension) => extension.ToLowerInvariant() is "heic" or "heif" or "hif" or "avif";
+    /// <summary>HEIC / HEIF / AVIF and camera RAW: read through a JPEG a program of the system makes, so kept as JPEG.</summary>
+    public static bool ReadAsJpeg(string extension) => extension.ToLowerInvariant() is "heic" or "heif" or "hif" or "avif" || IsRaw(extension);
+
+    /// <summary>The camera RAW files the picture tool reads (through a program of the system).</summary>
+    public static readonly IReadOnlySet<string> RawExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "dng", "orf", "rw2", "raf", "pef", "srw", "3fr", "erf", "mrw", "rwl", "iiq", "x3f",
+    };
+
+    public static bool IsRaw(string extension) => RawExtensions.Contains(extension);
 
     /// <summary>Whether the pictures are written with a quality (JPEG / WebP; PNG is lossless).</summary>
     public bool IsLossy(string extension) => FormatFor(extension) != PictureFormat.Png;

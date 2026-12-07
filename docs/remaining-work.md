@@ -663,13 +663,18 @@ Media and documents
   tool (`nc_PictureTool`; JPEG / PNG / WebP / GIF / BMP in, JPEG / PNG / WebP out through SkiaSharp; the camera's
   orientation applied, EXIF kept for JPEG → JPEG; into the other panel, next to the original with a suffix, or in
   place with the original to the Recycle Bin; Ctrl+Z) and Multi-Rename's *Date taken (EXIF)* for `[YMD]` / `[hms]`.
-  RAW is not read (SkiaSharp has no decoder for it here); HEIC since 7 December 2026 (below).
+  HEIC and camera RAW since 7 December 2026 (below), through a program of the system.
 - [x] The picture tool after the user's template (6 December 2026): preview before / after, the strip, size presets and
   modes, quality slider, removing the location, EXIF in WebP too, taken names as chosen, the estimate, the run in the
   window. Not done from the template: AVIF as an output (SkiaSharp 3.119 cannot write it).
 - [x] HEIC / HEIF / AVIF read by the picture tool through the system's converter (sips, heif-dec, ImageMagick) and
   kept as JPEG; the photo data written into the selected JPEG / PNG / WebP originals without encoding them again
   (*Write into the originals…*, Undo). 7 December 2026.
+- [x] Camera RAW read by the picture tool the same way (sips on macOS, ImageMagick / darktable-cli elsewhere), kept
+  as JPEG. 7 December 2026.
+- [ ] To be tried by the user: real RAW files (no camera RAW on this Mac; a hand-made DNG is refused by Apple's
+  decoder): that sips' JPEG is upright once (its pixels and its orientation tag agree), with ImageMagick on Windows /
+  Linux; `FM_TEST_RAW=<file>` runs the test with one.
 - [x] The picture tool in place of the other panel like the folder sizes, Maximize to a page with a tab and back
   (user's request, 6 December 2026); the settings under the picture in a narrow, tall panel.
 - [x] The map of photos the same way (user's request, 6 December 2026): both are `IPanelTool`s in one slot over the
