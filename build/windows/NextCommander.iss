@@ -27,6 +27,7 @@ PrivilegesRequiredOverridesAllowed=dialog commandline
 OutputDir={#OutputDir}
 OutputBaseFilename={#OutputName}
 SetupIconFile={#IconFile}
+LicenseFile=..\..\docs\LICENSE.txt
 UninstallDisplayIcon={app}\NextCommander.exe
 UninstallDisplayName=NextCommander
 Compression=lzma2/ultra64
