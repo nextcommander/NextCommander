@@ -1,0 +1,34 @@
+NextCommander — End User License Agreement
+==========================================
+
+Copyright © 2026 NextCommander. All rights reserved.
+
+This software is provided for personal use only. By installing or using
+NextCommander you agree to the following terms:
+
+1. GRANT OF LICENSE
+   You are granted a non-exclusive, non-transferable license to install and
+   use NextCommander on computers you own or control, solely for personal,
+   non-commercial purposes.
+
+2. RESTRICTIONS
+   You may not:
+   a. Copy, distribute or sell this software or any derivative works;
+   b. Reverse-engineer, decompile or disassemble the software except to the
+      extent permitted by applicable law;
+   c. Remove or alter any copyright notices or other proprietary markings.
+
+3. OPEN-SOURCE COMPONENTS
+   NextCommander is built with open-source libraries. Their licenses are
+   listed in the About dialog (Help > About > Open-source components).
+
+4. DISCLAIMER OF WARRANTIES
+   THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
+
+5. LIMITATION OF LIABILITY
+   IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+   SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
