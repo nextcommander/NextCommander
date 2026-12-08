@@ -306,7 +306,7 @@ the account's Temp URL key, which the account's owner sets (`swift post -m "Temp
     secret) are copied: one application works for every account;
   - **Try the sign-in**: the browser sign-in right away. When it fails with a known error (a wrong redirect
     address, an id the service does not know, a test user missing on Google, a missing permission, port 53682 in
-    use), the guide says what to change.
+    use or kept reserved by Windows), the guide says what to change.
 
   In short, per service:
   - **Google Drive:** a project in the Google Cloud console with the Google Drive API, the OAuth consent screen
