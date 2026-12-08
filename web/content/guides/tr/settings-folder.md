@@ -28,6 +28,7 @@ klasöründe tutar. Windows için taşınabilir zip bu dosyayı zaten içerir; b
 |---|---|
 | `settings.json` | Yapılandırma penceresinin yazdığı tüm ayarlarınız. Onu elle düzenlemeniz hiç gerekmez. |
 | `secrets.json` | Kayıtlı parolalar, şifrelenmiş (bkz. [Bağlantılar](connections.md#saved-passwords-and-the-master-password)). |
+| `folderviews.json` | Her klasörün hatırladığı görünüm: sıralama, görünüm kipi, gruplama, sütun genişlikleri (en çok 5.000 klasör). |
 | `themes/` | Kendi [renk temalarınız](themes.md). |
 | `iconpacks/` | Kendi [simge paketleriniz](icon-packs.md). |
 | `languages/` | Kendi [dil dosyalarınız](languages.md). |

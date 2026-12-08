@@ -151,7 +151,12 @@ shown:
 - **Show > Group by** shows the files in groups: by **type** (documents, images, archives ...), by **date** (today,
   yesterday, earlier this week ... older years) or by the **first letter** of the name; folders come first. A
   group's header shows how many files it has; Enter or a double click on it folds the group away and opens it
-  again, Insert / Space on it marks all its files. Each tab keeps its own grouping; *No groups* turns it off.
+  again, Insert / Space on it marks all its files. *No groups* turns it off.
+- **Each folder remembers its view**: the sorting, the view mode, the grouping and the column widths you drag in the
+  full view are kept for the folder and come back when you open it again; a folder you have not changed shows the
+  defaults. *Show > Forget this folder's view* returns the current folder to the defaults;
+  *Configuration > Options > Operation > Navigation* shows how many folders have their own view, forgets them all, or
+  turns the feature off (the view then belongs to the tab, as before).
 - **Ctrl+H** shows or hides hidden and system files.
 
 ![Tree panel and thumbnail view](../screenshots/tree-and-thumbnails.png)

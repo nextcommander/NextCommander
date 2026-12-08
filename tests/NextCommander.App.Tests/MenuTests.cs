@@ -231,7 +231,7 @@ public sealed class MenuTests : IDisposable
         Assert.Equal(["_Files", "_Edit", "_Mark", "_Commands", "Co_nnection", "_Show", "C_onfiguration", "_Tools", "_Start", "_Help"], top);
         // related options in submenus; navigation and tabs (formerly under "Other") on the menu itself
         Assert.Equal(["Display", "Tree", "Panels", "File filter", "Sort", "Group by", "What is shown", "Navigation", "Tabs",
-            "Workspaces", "Quick view panel", "Reread source"], Headers(w, "_Show"));
+            "Workspaces", "Quick view panel", "Reread source", "Forget this folder's view"], Headers(w, "_Show"));
         Assert.Equal(["Brief", "Full", "Comments", "Thumbnails view", "Custom columns mode", "Custom view modes", "Choose column set..."], Headers(w, "Display"));
         Assert.Equal(["Name", "Extension", "Time", "Size", "Unsorted", "Reversed order"], Headers(w, "Sort"));
         Assert.Equal(["No groups", "Type", "Date", "First letter of the name"], Headers(w, "Group by"));

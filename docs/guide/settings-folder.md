@@ -27,6 +27,7 @@ stick and take your settings with you.
 |---|---|
 | `settings.json` | All your settings, written by the Configuration window. You never need to edit it by hand. |
 | `secrets.json` | Saved passwords, encrypted (see [Connections](connections.md#saved-passwords-and-the-master-password)). |
+| `folderviews.json` | The view each folder remembers: sorting, view mode, grouping, column widths (at most 5,000 folders). |
 | `themes/` | Your own [color themes](themes.md). |
 | `iconpacks/` | Your own [icon packs](icon-packs.md). |
 | `languages/` | Your own [language files](languages.md). |

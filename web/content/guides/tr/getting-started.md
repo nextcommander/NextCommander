@@ -157,7 +157,12 @@ gösterileceğini barındırır:
 - **Göster > Grupla** dosyaları gruplar halinde gösterir: **türe** (belgeler, resimler, arşivler ...), **tarihe**
   (bugün, dün, bu hafta daha önce ... eski yıllar) ya da adın **ilk harfine** göre; klasörler önce gelir. Bir grubun
   başlığı kaç dosyası olduğunu gösterir; üzerinde Enter ya da çift tıklama grubu katlar ve yeniden açar, Insert / Space
-  tüm dosyalarını işaretler. Her sekme kendi gruplamasını tutar; *Gruplama yok* onu kapatır.
+  tüm dosyalarını işaretler. *Gruplama yok* onu kapatır.
+- **Her klasör görünümünü hatırlar**: sıralama, görünüm kipi, gruplama ve tam görünümde sürüklediğiniz sütun
+  genişlikleri klasör için saklanır ve klasörü yeniden açtığınızda geri gelir; değiştirmediğiniz bir klasör
+  varsayılanları gösterir. *Göster > Bu klasörün görünümünü unut* geçerli klasörü varsayılanlara döndürür;
+  *Yapılandırma > Seçenekler > İşlem > Gezinme* kendi görünümü olan klasörlerin sayısını gösterir, hepsini unutur ya
+  da özelliği kapatır (görünüm o zaman eskisi gibi sekmeye aittir).
 - **Ctrl+H** gizli ve sistem dosyalarını gösterir ya da gizler.
 
 ![Ağaç paneli ve küçük resim görünümü](../screenshots/tree-and-thumbnails.png)

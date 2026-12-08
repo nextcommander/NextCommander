@@ -450,6 +450,12 @@ public sealed class AppSettings
     /// <summary>Changing the drive goes to its root (off: back to the last folder used on that drive).</summary>
     public bool DriveChangeGoesToRoot { get; set; }
 
+    /// <summary>
+    /// Each folder keeps its own sorting, view mode, grouping and column widths (<see cref="FolderViewStore"/>,
+    /// folderviews.json); a folder without them shows the defaults. Off: they belong to the tab, as before.
+    /// </summary>
+    public bool RememberFolderViews { get; set; } = true;
+
     /// <summary>One click opens files and folders (like a web page).</summary>
     public bool SingleClickOpen { get; set; }
 

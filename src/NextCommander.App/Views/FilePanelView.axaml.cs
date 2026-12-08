@@ -182,6 +182,7 @@ public partial class FilePanelView : UserControl
         }
 
         InitializeDragDrop();
+        InitializeColumnMemory();
         InitializeQuickSearch();
         InitializeTree();
     }
@@ -479,7 +480,7 @@ public partial class FilePanelView : UserControl
         {
             FocusList();
         }
-        else if (e.PropertyName == nameof(PanelViewModel.ColumnLayout))
+        else if (e.PropertyName is nameof(PanelViewModel.ColumnLayout) or nameof(PanelViewModel.FolderColumnWidths))
         {
             ApplyColumnLayout();
         }
@@ -569,25 +570,30 @@ public partial class FilePanelView : UserControl
             return;
         }
         var layout = _vm.ColumnLayout;
+        var kept = _vm.FolderColumnWidths; // the folder's own widths over the options'
+        DataGridLength Width(string key, double fallback) => new(kept.TryGetValue(key, out var width) ? width : fallback);
         foreach (var column in Grid.Columns)
         {
             switch (column.Tag)
             {
                 case "Name":
-                    column.Width = layout.Fit ? new DataGridLength(1, DataGridLengthUnitType.Star) : new DataGridLength(layout.Name);
+                    column.Width = layout.Fit ? new DataGridLength(1, DataGridLengthUnitType.Star) : Width("Name", layout.Name);
                     break;
                 case "Extension":
                     column.IsVisible = layout.ExtensionColumn;
-                    column.Width = new DataGridLength(layout.Extension);
+                    column.Width = Width("Extension", layout.Extension);
                     break;
                 case "Size":
-                    column.Width = new DataGridLength(layout.Size);
+                    column.Width = Width("Size", layout.Size);
                     break;
                 case "Date":
-                    column.Width = new DataGridLength(layout.Date);
+                    column.Width = Width("Date", layout.Date);
                     break;
                 case "Attributes":
-                    column.Width = new DataGridLength(layout.Attributes);
+                    column.Width = Width("Attributes", layout.Attributes);
+                    break;
+                case string tag when tag.StartsWith(CustomTag, StringComparison.Ordinal) && kept.TryGetValue(tag, out var custom):
+                    column.Width = new DataGridLength(Math.Max(30, custom));
                     break;
             }
         }
@@ -618,7 +624,7 @@ public partial class FilePanelView : UserControl
                 var column = new DataGridTemplateColumn
                 {
                     Header = string.IsNullOrWhiteSpace(spec.Header) ? field?.DisplayName ?? spec.Field : spec.Header,
-                    Width = new DataGridLength(Math.Max(30, spec.Width)),
+                    Width = new DataGridLength(Math.Max(30, _vm.FolderColumnWidths.TryGetValue(CustomTag + spec.Field, out var kept) ? kept : spec.Width)),
                     Tag = CustomTag + spec.Field,
                     SortMemberPath = spec.Field,
                     CanUserSort = true,
