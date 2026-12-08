@@ -66,7 +66,15 @@ public sealed partial class CompareWindow
             _summary.Text = ex.Message;
             return true;
         }
-        Mode = CompareMode.Text;
+        // the files' times as read: the watcher's late news of a write before (or of this read) is not a change
+        foreach (var (side, data) in new[] { (_l, a), (_r, b) })
+        {
+            if (data is not null)
+            {
+                side.WrittenAt = side.Entry.Path.IsLocal && File.Exists(side.Entry.Path.Path) ? File.GetLastWriteTimeUtc(side.Entry.Path.Path) : null;
+            }
+        }
+        // the mode is set only once it is known (a document read on the pool must not show as text meanwhile)
         IsBinary = false;
         _pictureHost.IsVisible = false;
         (_pictureHost.Child as PictureCompareView)?.Dispose(); // its four pictures (memory audit, 4 December 2026)
@@ -111,6 +119,7 @@ public sealed partial class CompareWindow
             ShowHex();
             return true;
         }
+        Mode = CompareMode.Text;
         if (a is not null)
         {
             _l.Load(a, WritableOf(_l.Entry));
