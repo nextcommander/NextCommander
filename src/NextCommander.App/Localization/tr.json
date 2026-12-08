@@ -3927,6 +3927,8 @@
   "Settings.Operation.TestTheService.Description": "Kısa, sabit bir soru gönderir (dosya adı yok, günlük yok) ve yanıtı ile ne kadar kullandığını gösterir.",
   "Settings.Operation.TheModelThatWritesDown": "Asistanın mikrofonuna söyleneni yazıya döken model; boş: gösterilen model.",
   "Settings.Operation.TheServiceListedNoModels": "Servis hiçbir model listelemedi.",
+  "Settings.Operation.UseWayland": "Yerel Wayland altyapısını kullan (deneysel)",
+  "Settings.Operation.UseWayland.Description": "Yeniden başlatınca geçerli olur. Wayland oturumunda dosyalar başka programlara sürüklenebilir; pencere kayıtlı konumuna dönemez ve uzak masaüstü oturumları kendi pencerelerinde açılır.",
   "Settings.Rules.Rules.Description": "Program çalışırken uygulanır: bir klasöre gelen dosyalar (yazılmaları bittiğinde) taşınır ya da kopyalanır, klasörler her gün belli bir saatte eşitlenir (kaçırılan gece bir sonraki açılışta yapılır). Araçlar > Kurallar > Kural günlüğü... yapılanları gösterir.",
   "Settings.SyncSettings.Folder.Description": "Programın açtığı herhangi bir klasör: bir bulut bağlantısınınki veya bir eşitleme istemcisinin tuttuğu bir klasör (iCloud Drive, OneDrive, Dropbox ...). Durdurmak oradaki dosyaları bırakır.",
   "Settings.SyncSettings.SyncFolder": "Eşitleme klasörü",

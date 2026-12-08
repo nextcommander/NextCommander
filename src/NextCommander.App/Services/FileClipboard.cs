@@ -75,8 +75,12 @@ public sealed class FileClipboard
         }
     }
 
-    /// <summary>Files (as storage items, one item each) plus their paths as text.</summary>
-    public static async Task<DataTransfer> CreateTransferAsync(IStorageProvider? storage, IReadOnlyList<VfsEntry> entries)
+    /// <summary>
+    /// Files (as storage items, one item each) plus their paths as text. Without <paramref name="pathsAsText"/> the text
+    /// is left out while the files are there (a drag out on Linux: the paths go as text/uri-list, and a text offer makes
+    /// some targets drop a text snippet instead of the files).
+    /// </summary>
+    public static async Task<DataTransfer> CreateTransferAsync(IStorageProvider? storage, IReadOnlyList<VfsEntry> entries, bool pathsAsText = true)
     {
         var data = new DataTransfer();
         var local = entries.Where(e => e.Path.IsLocal).ToList();
@@ -84,6 +88,7 @@ public sealed class FileClipboard
         {
             return data;
         }
+        var files = 0;
         if (storage is not null)
         {
             foreach (var entry in local)
@@ -94,8 +99,13 @@ public sealed class FileClipboard
                 if (item is not null)
                 {
                     data.Add(DataTransferItem.CreateFile(item));
+                    files++;
                 }
             }
+        }
+        if (!pathsAsText && files > 0)
+        {
+            return data;
         }
         data.Add(DataTransferItem.CreateText(string.Join(Environment.NewLine, local.Select(e => e.Path.Path))));
         return data;

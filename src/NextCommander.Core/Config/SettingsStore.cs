@@ -290,12 +290,17 @@ public sealed class SettingsStore
 
     /// <summary>
     /// <see cref="AppSettings.SingleInstance"/> of the settings file without reading the rest: the check before the
-    /// window starts (the whole file is read once the program starts). The default when the file is missing, or damaged
-    /// before the setting, as <see cref="Load"/> gives then.
+    /// window starts (the whole file is read once the program starts).
     /// </summary>
-    public bool PeekSingleInstance()
+    public bool PeekSingleInstance() => PeekBool(nameof(AppSettings.SingleInstance), new AppSettings().SingleInstance);
+
+    /// <summary>
+    /// A true / false setting of the top level of the settings file without reading the rest (settings needed before
+    /// the window: single instance, the Wayland backend). The fallback when the file is missing, or damaged before the
+    /// setting, as <see cref="Load"/> gives then.
+    /// </summary>
+    public bool PeekBool(string setting, bool fallback)
     {
-        var fallback = new AppSettings().SingleInstance;
         try
         {
             if (!File.Exists(FilePath))
@@ -309,7 +314,7 @@ public sealed class SettingsStore
             }
             while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
             {
-                var name = reader.ValueTextEquals(nameof(AppSettings.SingleInstance));
+                var name = reader.ValueTextEquals(setting);
                 reader.Read();
                 if (name)
                 {

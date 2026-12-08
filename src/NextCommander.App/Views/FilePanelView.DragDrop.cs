@@ -87,23 +87,33 @@ public partial class FilePanelView
                 s_activeDrag = null;
             }
         }
-        var data = await FileClipboard.CreateTransferAsync(TopLevel.GetTopLevel(this)?.StorageProvider, entries);
-        var marker = new DataTransferItem();
-        marker.Set(s_entriesFormat, vm.Name);
-        data.Add(marker);
-
         s_activeDrag = payload;
         try
         {
+            var data = await FileClipboard.CreateTransferAsync(TopLevel.GetTopLevel(this)?.StorageProvider, entries, pathsAsText: !OperatingSystem.IsLinux());
+            var marker = new DataTransferItem();
+            marker.Set(s_entriesFormat, vm.Name);
+            data.Add(marker);
+            if (OperatingSystem.IsLinux())
+            {
+                // a drag to another program on Linux is told in the log (it depends on the backend: X11 or Wayland)
+                Log.Information("Drag of {Count} item(s) started ({Backend}; formats: {Formats})", entries.Count,
+                    Services.LinuxBackend.IsWayland ? "Wayland" : "X11", string.Join(", ", data.Formats.Select(f => f.Identifier)));
+            }
             var result = await DragDrop.DoDragDropAsync(candidate.Press, data, DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
+            if (OperatingSystem.IsLinux())
+            {
+                Log.Information("Drag ended: {Effect}", result);
+            }
             if (result == DragDropEffects.Move)
             {
                 // Another application moved the files: show the new state.
                 await vm.RefreshAsync();
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex)
         {
+            // an async void method: whatever the platform's drag throws must not end the program
             Log.Warning(ex, "Drag and drop failed");
         }
         finally
