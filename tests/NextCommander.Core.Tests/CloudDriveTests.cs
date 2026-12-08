@@ -299,6 +299,12 @@ public sealed class CloudDriveTests : IDisposable
     [Fact]
     public async Task Browser_sign_in_over_the_loopback_port()
     {
+        if (!LoopbackPortFree(OAuthService.RedirectPort))
+        {
+            // another program holds it (rclone uses the same port), or Windows keeps it in a reserved range
+            // (Hyper-V / WSL: netsh interface ipv4 show excludedportrange protocol=tcp)
+            Assert.Skip($"Local port {OAuthService.RedirectPort} cannot be opened on this computer.");
+        }
         var s = Create(RemoteProtocol.OneDrive, savedToken: null);
         string? deniedState = null;
         using var browser = new HttpClient();
@@ -328,6 +334,22 @@ public sealed class CloudDriveTests : IDisposable
         };
         var error = await Assert.ThrowsAnyAsync<IOException>(() => refused.Provider.ListAsync(P(refused, "/"), CancellationToken.None));
         Assert.Contains("access_denied", error.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Whether this computer lets a program listen on the loopback port (the sign-in's receiver needs it).</summary>
+    private static bool LoopbackPortFree(int port)
+    {
+        try
+        {
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, port);
+            listener.Start();
+            listener.Stop();
+            return true;
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            return false;
+        }
     }
 
     [Theory]
