@@ -312,6 +312,10 @@ this computer through Ollama, or any other OpenAI-compatible server (Configurati
 service keeps its own API key in the password store (*Get a key...* opens the page where it is made); *Get the
 models* lists the service's models, or type a model's name.
 
+Before every request, the text that leaves the computer (for speech, the recording's length) is shown, to send or to
+cancel. *Show what is sent before every request* (Configuration > Operation > AI) turns that window off: requests are
+then sent at once.
+
 - Its panel at the right opens with the **toolbar's assistant button**, **Ctrl+Shift+I** (*Commands > Assistant (AI)*)
   or **Ctrl+K** (which puts the cursor in its box). Requests are typed in the box at the bottom of the panel (the
   command line stays a command line): Enter sends, Shift+Enter starts a new line, ↑ in an empty box brings the last
@@ -357,6 +361,18 @@ own permission dialog:
 Only that one operation runs with the higher rights; NextCommander itself keeps running as you.
 
 On a button bar button, a `*` in front of a program name runs that program as administrator.
+
+## Accessibility
+
+- **Screen readers** (Narrator, NVDA, VoiceOver, Orca): the file lists say the file under the cursor (its name,
+  folder or file, size, date and whether it is marked) as the cursor moves, also in the brief view and the
+  thumbnails; buttons that show only an icon are read out by their tool tip.
+- **High contrast:** Configuration > Color theme > *High Contrast* (black on white) or *High Contrast Dark* (white on
+  black): every text at least 7:1 against its background, solid lines and a solid cursor bar. With the default
+  *Follow the system* they are chosen by themselves while the system asks for more contrast (Windows' contrast
+  themes, macOS' *Increase contrast*). The *Monochrome* icon pack draws every icon in the theme's icon color.
+- **Keyboard:** F10 (or Alt) opens the main menu with the arrow keys; every command can be found by its name in the
+  command palette (Ctrl+Shift+P) and given a key of your own in Configuration > Commands and shortcuts.
 
 ## Next steps
 

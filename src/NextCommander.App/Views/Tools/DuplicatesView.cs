@@ -166,6 +166,11 @@ public sealed partial class DuplicatesView : UserControl
             Folders.Add(folder);
         }
         Folders.CollectionChanged += (_, _) => RenderFolders();
+        _minSize.Text = request.MinSize;
+        if (request.StartAtOnce)
+        {
+            AttachedToVisualTree += StartOnce;
+        }
 
         _results.ItemTemplate = new FuncDataTemplate<DuplicateRow>((row, _) => RowTemplate(row));
         // the files of a folded group are not shown
@@ -483,6 +488,12 @@ public sealed partial class DuplicatesView : UserControl
         view.Click += (_, _) => ViewSelected();
         var rightTools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         rightTools.Children.AddRange([feed, goTo, view]);
+        if (_request.AddToPool is not null)
+        {
+            var pool = Flat(WithGlyph("MiStacked", "Add to pool"), "The marked files (or all of the groups) into a selection pool");
+            pool.Click += async (_, _) => await AddToPoolAsync();
+            rightTools.Children.Insert(1, pool);
+        }
         DockPanel.SetDock(rightTools, Dock.Right);
         _toolbar.Children.AddRange([rightTools, leftTools]);
 
@@ -669,6 +680,12 @@ public sealed partial class DuplicatesView : UserControl
     }
 
     // ---------------------------------------------------------------- searching
+
+    private void StartOnce(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        AttachedToVisualTree -= StartOnce;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = StartAsync());
+    }
 
     public Task StartAsync()
     {
@@ -1036,6 +1053,17 @@ public sealed partial class DuplicatesView : UserControl
         if (Selected is { } entry)
         {
             await _request.GoToFile(entry);
+        }
+    }
+
+    /// <summary>The marked files (or all of the groups) into a selection pool.</summary>
+    public async Task AddToPoolAsync()
+    {
+        var marked = Marked;
+        var entries = marked.Count > 0 ? marked : _groups.SelectMany(g => g).ToList();
+        if (entries.Count > 0 && _request.AddToPool is { } add)
+        {
+            await add(entries);
         }
     }
 

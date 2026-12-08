@@ -165,6 +165,33 @@ public sealed class ArchiveTests : IAsyncLifetime
         Assert.Equal(["added.txt", "deep.txt"], inner.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal));
     }
 
+    /// <summary>Idle archives let go of their index and temp copy, but not while a file of theirs is open (memory audit).</summary>
+    [Fact]
+    public async Task Idle_archives_let_go_of_what_they_hold_and_read_again()
+    {
+        var innerPath = MakeZip("inner.zip", ("deep.txt", "deep"));
+        var outer = MakeZip("outer.zip", ("top.txt", "top"));
+        using (var zip = ZipFile.Open(outer, ZipArchiveMode.Update))
+        {
+            zip.CreateEntryFromFile(innerPath, "inner.zip");
+        }
+        var innerRoot = _archives.GetRoot(Root(outer).Combine("inner.zip"));
+        Assert.Equal("deep", await ReadText(innerRoot.Combine("deep.txt")));
+        Assert.Equal("top", await ReadText(Root(outer).Combine("top.txt")));
+
+        // an open entry keeps its archive
+        var open = await _registry.Resolve(innerRoot).OpenReadAsync(innerRoot.Combine("deep.txt"), CancellationToken.None);
+        Assert.Equal(1, _archives.TrimIdle(TimeSpan.Zero)); // only the outer one
+        Assert.Equal("deep", await new StreamReader(open).ReadToEndAsync());
+        await open.DisposeAsync();
+        Assert.Equal(0, _archives.TrimIdle(TimeSpan.FromMinutes(10))); // just used
+        Assert.Equal(1, _archives.TrimIdle(TimeSpan.Zero));
+        Assert.Equal(0, _archives.TrimIdle(TimeSpan.Zero)); // nothing left to let go
+
+        Assert.Equal(["deep.txt"], await Names(innerRoot));
+        Assert.Equal("deep", await ReadText(innerRoot.Combine("deep.txt")));
+    }
+
     /// <summary>Configuration > Packer > Zip: names in the OEM code page, AES-128 / ZipCrypto encryption.</summary>
     [Theory]
     [InlineData(true, null, ZipEncryptionMethod.Aes256)]
@@ -198,6 +225,23 @@ public sealed class ArchiveTests : IAsyncLifetime
             using var reader = new StreamReader(zip.GetInputStream(read));
             Assert.Equal("içerik", await reader.ReadToEndAsync());
         }
+    }
+
+    [Fact]
+    public async Task Same_names_from_different_folders_are_both_packed()
+    {
+        // a selection pool's files: one name from two folders, a folder name twice
+        var first = _dir.Write(Path.Combine("one", "a.txt"), "first");
+        var second = _dir.Write(Path.Combine("two", "a.txt"), "second");
+        _dir.Write(Path.Combine("one", "docs", "x.txt"), "x1");
+        _dir.Write(Path.Combine("two", "docs", "x.txt"), "x2");
+        async Task<VfsEntry> E(string path) => (await _registry.Resolve(VfsPath.Local(path)).GetEntryAsync(VfsPath.Local(path), CancellationToken.None))!;
+        var sources = new[] { await E(first), await E(second), await E(Path.Combine(_dir.Root, "one", "docs")), await E(Path.Combine(_dir.Root, "two", "docs")) };
+        var target = Path.Combine(_dir.Root, "pool.zip");
+        var job = new PackJob(_registry, sources, VfsPath.Local(target), new PackOptions { Format = PackFormat.Zip });
+        await job.RunAsync();
+        Assert.True(job.State == JobState.Completed, job.Failure?.ToString());
+        Assert.Equal(["a (2).txt", "a.txt", "docs (2)/", "docs/"], await Names(Root(target)));
     }
 
     [Theory]
@@ -260,6 +304,39 @@ public sealed class ArchiveTests : IAsyncLifetime
         Assert.Equal(new string('x', 200), File.ReadAllText(Path.Combine(target, "many", "f1999.txt"))); // 1999 % 26 = 23
     }
 
+    [Theory]
+    [InlineData(PackFormat.Zip)]
+    [InlineData(PackFormat.Tar)]
+    public async Task Entries_read_one_by_one_keep_the_archive_open_and_see_a_commit(PackFormat format)
+    {
+        // memory audit, 4 December 2026: every entry opened the archive again and read every header (O(N²))
+        const int count = 2000;
+        for (var i = 0; i < count; i++)
+        {
+            _dir.Write(Path.Combine("many", $"f{i:D4}.txt"), $"entry {i}");
+        }
+        var many = (await _registry.Resolve(VfsPath.Local(_dir.Root)).GetEntryAsync(VfsPath.Local(Path.Combine(_dir.Root, "many")), CancellationToken.None))!;
+        var file = Path.Combine(_dir.Root, format == PackFormat.Zip ? "many.zip" : "many.tar");
+        await new PackJob(_registry, [many], VfsPath.Local(file), new PackOptions { Format = format }).RunAsync();
+        var root = Root(file);
+        var entries = await _registry.Resolve(root).ListAsync(root.Combine("many"), CancellationToken.None);
+        Assert.Equal(count, entries.Count);
+        await Parallel.ForEachAsync(entries, new ParallelOptions { MaxDegreeOfParallelism = 4 }, async (e, _) =>
+            Assert.Equal("entry " + int.Parse(e.Name[1..5]), await ReadText(e.Path)));
+        if (format != PackFormat.Zip)
+        {
+            return; // read-only
+        }
+        var changed = root.Combine("many").Combine("f0007.txt");
+        await using (var stream = await _registry.Resolve(changed).OpenWriteAsync(changed, overwrite: true, CancellationToken.None))
+        {
+            await stream.WriteAsync(Encoding.UTF8.GetBytes("changed"));
+        }
+        await _registry.FlushAsync(); // rewrites the zip: the archives kept open must not serve the old file
+        Assert.Equal("changed", await ReadText(changed));
+        Assert.Equal("entry 1999", await ReadText(root.Combine("many").Combine("f1999.txt")));
+    }
+
     [Fact]
     public async Task Pack_options_paths_subfolders_and_base_folder()
     {
@@ -305,7 +382,8 @@ public sealed class ArchiveTests : IAsyncLifetime
         Directory.CreateDirectory(Path.Combine(_dir.Root, "out"));
         await new CopyMoveJob(_registry, [entry], VfsPath.Local(Path.Combine(_dir.Root, "out")), false).RunAsync();
         var extracted = Path.Combine(_dir.Root, "out", "run.cmd");
-        Assert.Contains("example.com", NextCommander.Core.Tools.MarkOfTheWeb.Read(extracted), StringComparison.Ordinal);
+        // Windows: the archive's Zone.Identifier with its address; macOS: its quarantine flags (no address in them)
+        Assert.Contains(OperatingSystem.IsWindows() ? "example.com" : "0081;", NextCommander.Core.Tools.MarkOfTheWeb.Read(extracted), StringComparison.Ordinal);
 
         // A plain local copy of an unmarked file stays unmarked
         await new CopyMoveJob(_registry, [data], VfsPath.Local(Path.Combine(_dir.Root, "out")), false).RunAsync();

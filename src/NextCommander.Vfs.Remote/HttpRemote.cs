@@ -24,7 +24,7 @@ public sealed class HttpRemoteClient : IDisposable
         var secure = connection.Protocol switch
         {
             RemoteProtocol.WebDav => false,
-            RemoteProtocol.S3 or RemoteProtocol.AzureBlob or RemoteProtocol.AzureFiles => !connection.PlainHttp,
+            RemoteProtocol.S3 or RemoteProtocol.AzureBlob or RemoteProtocol.AzureFiles or RemoteProtocol.Swift => !connection.PlainHttp,
             _ => true,
         };
         BaseUri = new UriBuilder(secure ? "https" : "http", connection.Host, connection.EffectivePort).Uri;

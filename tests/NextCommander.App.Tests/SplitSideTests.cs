@@ -20,8 +20,16 @@ public sealed class SplitSideTests : IDisposable
         var (w, vm) = await _fx.OpenAsync();
         var side = vm.LeftSide;
         var first = side.ActiveTab;
+        // the second file panel is made only when the side is split (6 December 2026: ~9 ms per side at the start)
+        var sideView = w.FindControl<Views.PanelSideView>("LeftSideView")!;
+        Assert.Single(sideView.Panels);
+        vm.ShowTreePane = true;
         await vm.ExecuteAsync("nc_SplitSideBySide");
         await SettleAsync();
+        Assert.Equal(2, sideView.Panels.Count);
+        Assert.True(sideView.Panels[1].IsVisible);
+        Assert.True(sideView.Panels[1].IsTreeVisible); // wired like the first: the tree shown beside it too
+        Assert.Single(w.FindControl<Views.PanelSideView>("RightSideView")!.Panels);
         var second = Assert.IsType<PanelViewModel>(side.SecondPane);
         Assert.Equal(SideSplit.SideBySide, side.Split);
         Assert.Equal(2, side.Tabs.Count);

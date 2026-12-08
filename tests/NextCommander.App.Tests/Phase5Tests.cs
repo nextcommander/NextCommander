@@ -197,10 +197,7 @@ public sealed class Phase5Tests : IDisposable
         _fx.Dialogs.NextAttributes = new AttributeChange(EntryAttributes.ReadOnly, EntryAttributes.None, time, false);
         await vm.ExecuteAsync("nc_SetAttrib");
         Assert.Equal(time, File.GetLastWriteTime(_fx.L("a.txt")));
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.True(File.GetAttributes(_fx.L("a.txt")).HasFlag(FileAttributes.ReadOnly));
-        }
+        Assert.True(File.GetAttributes(_fx.L("a.txt")).HasFlag(FileAttributes.ReadOnly)); // every system (macOS: lost before, 5 December 2026)
         File.SetAttributes(_fx.L("a.txt"), FileAttributes.Normal);
     }
 

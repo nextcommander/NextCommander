@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NextCommander.Core.Config;
+using NextCommander.Core.Vfs;
 
 namespace NextCommander.App.Views.Dialogs;
 
@@ -42,7 +43,7 @@ public sealed partial class SettingsView : UserControl
         "Display", "Display/Icons", "Display/Font", "Display/Color", "Display/Data formats", "Display/Folder tabs", "Display/View modes",
         "Display/Language",
         "Operation", "Operation/Edit and view", "Operation/Copy and delete", "Operation/Quick search", "Operation/FTP", "Operation/Proxy", "Operation/Plugins", "Operation/Thumbnails",
-        "Operation/Associations", "Operation/File index", "Operation/PC link", "Operation/Rules", "Operation/Compare", "Operation/AI",
+        "Operation/Associations", "Operation/File index", "Operation/PC link", "Operation/Rules", "Operation/Compare", "Operation/AI", "Operation/Disk cleanup", "Operation/Sync settings",
         "Packer", "Packer/Zip", "Packer/7-Zip",
         "Refresh", "Ignore list", "History", "Log file",
         "Misc.",
@@ -55,7 +56,7 @@ public sealed partial class SettingsView : UserControl
         ["Display/Data formats"] = "MiHash", ["Display/Folder tabs"] = "MiTabs", ["Display/View modes"] = "MiColumns", ["Display/Language"] = "MiGlobe",
         ["Operation"] = "MiGear", ["Operation/Edit and view"] = "MiPencil", ["Operation/Copy and delete"] = "MiCopy", ["Operation/Quick search"] = "MiSearch",
         ["Operation/FTP"] = "MiNetwork", ["Operation/Proxy"] = "MiPlug", ["Operation/Plugins"] = "MiChip", ["Operation/Thumbnails"] = "MiFullView",
-        ["Operation/Associations"] = "MiExchange", ["Operation/File index"] = "MiDrive", ["Operation/PC link"] = "MiMonitor", ["Operation/Rules"] = "MiHammer", ["Operation/Compare"] = "MiCompare", ["Operation/AI"] = "MiStar", ["Packer"] = "MiStacked", ["Packer/Zip"] = "MiCombine",
+        ["Operation/Associations"] = "MiExchange", ["Operation/File index"] = "MiDrive", ["Operation/PC link"] = "MiMonitor", ["Operation/Rules"] = "MiHammer", ["Operation/Compare"] = "MiCompare", ["Operation/AI"] = "MiStar", ["Operation/Disk cleanup"] = "MiTrash", ["Operation/Sync settings"] = "MiRefresh", ["Packer"] = "MiStacked", ["Packer/Zip"] = "MiCombine",
         ["Packer/7-Zip"] = "MiSplit", ["Refresh"] = "MiRefresh", ["Ignore list"] = "MiFilter", ["History"] = "MiHistory", ["Log file"] = "MiDoc",
         ["Misc."] = "MiHammer",
     };
@@ -139,6 +140,7 @@ public sealed partial class SettingsView : UserControl
             [!Border.BorderBrushProperty] = Resource("SystemControlForegroundBaseLowBrush"),
         };
         _search.TextChanged += (_, _) => ShowItems();
+        HookAiSearch();
         var navTop = new StackPanel { Margin = new Thickness(12, 16, 12, 10) };
         navTop.Children.AddRange([brand, _search]);
         BuildNav();
@@ -605,11 +607,12 @@ public sealed partial class SettingsView : UserControl
             || Fold(Core.Localization.Localizer.T(s)).Contains(query, StringComparison.Ordinal));
         bool HasPage(string page) => page.Split('/').Any(Has);
         var searching = query.Length > 0;
-        var visible = searching
-            ? _items.Where(i => Has(i.Label) || Has(i.Description) || HasPage(i.Page) || Has(i.Group)).ToList()
+        var aiResults = searching && ShowsAiResults;
+        var visible = aiResults ? _aiPicked!
+            : searching ? _items.Where(i => Has(i.Label) || Has(i.Description) || HasPage(i.Page) || Has(i.Group)).ToList()
             : _items.Where(i => i.Page == _page).ToList();
         var slash = _page.LastIndexOf('/');
-        _title.Text = searching ? $"Results for “{_search.Text!.Trim()}”" : _page[(slash + 1)..];
+        _title.Text = aiResults ? $"AI suggestions for “{_search.Text!.Trim()}”" : searching ? $"Results for “{_search.Text!.Trim()}”" : _page[(slash + 1)..];
         _breadcrumb.Text = searching ? "Search" : slash < 0 ? "Configuration" : "Configuration › " + string.Join(" › ", _page[..slash].Split('/').Select(Core.Localization.Localizer.T));
         _rows.Children.Clear();
         _changedMarks.Clear();
@@ -642,9 +645,17 @@ public sealed partial class SettingsView : UserControl
                 FontWeight = FontWeight.SemiBold,
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
-            if (searching)
+            if (searching && !aiResults)
             {
                 empty.Children.Add(new TextBlock { Text = "Try a shorter word, such as “tab”, “font” or “proxy”.", Opacity = 0.7, HorizontalAlignment = HorizontalAlignment.Center });
+                if (AskAiForSettings is not null && !_aiBusy)
+                {
+                    // the words found nothing: the AI may know the setting by what it does (Enter in the box does the same)
+                    var ask = AskAiButton();
+                    ask.HorizontalAlignment = HorizontalAlignment.Center;
+                    ask.Margin = new Thickness(0, 8, 0, 0);
+                    empty.Children.Add(ask);
+                }
             }
             _rows.Children.Add(CardBorder(empty));
         }
@@ -660,7 +671,8 @@ public sealed partial class SettingsView : UserControl
         _meta.Children.Clear();
         if (searching)
         {
-            _meta.Children.Add(new TextBlock { Text = found == 1 ? "1 setting found" : $"{found} settings found", FontSize = 12.5, Opacity = 0.75 });
+            _meta.Children.Add(new TextBlock { Text = found == 1 ? "1 setting found" : $"{found} settings found", FontSize = 12.5, Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center });
+            AddAiSearchMeta();
             return;
         }
         var count = _changedMarks.Values.Count(m => m.IsVisible);
@@ -831,7 +843,8 @@ public sealed partial class SettingsView : UserControl
         label.Children.Add(nameLine);
         if (item.Description is { } description)
         {
-            label.Children.Add(new TextBlock { Text = description, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+            label.Children.Add(new TextBlock { Text = description, FontSize = 11.5, Opacity = 0.55, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0), MaxWidth = 400 });
+            ToolTip.SetTip(label, description);
         }
         if (item.IsCheckBox && editor is CheckBox box)
         {
@@ -858,7 +871,7 @@ public sealed partial class SettingsView : UserControl
             grid.Children.Add(editor);
             content = grid;
         }
-        return new Border { Child = content, Padding = new Thickness(16, 12), MinHeight = 62, Classes = { "settingrow" } };
+        return new Border { Child = content, Padding = new Thickness(16, 10), MinHeight = 52, Classes = { "settingrow" } };
     }
 
     private async void ShowHelp()
@@ -907,6 +920,79 @@ public sealed partial class SettingsView : UserControl
     // ---------------------------------------------------------------- editors
 
     private static Action<AppSettings, AppSettings> CopyOf<T>(Func<AppSettings, T> get, Action<AppSettings, T> set) => (from, to) => set(to, get(from));
+
+    /// <summary>Picks the sync folder (the folder tree, any place the program opens); set by the main window.</summary>
+    public static Func<Window, string?, Task<string?>>? PickSyncFolder { get; set; }
+
+    /// <summary>
+    /// Operation/Sync settings: the folder the settings are kept in sync through, Change... and Stop syncing, and a
+    /// warning when only this computer sees it (user's report, 7 December 2026: the desktop was chosen unnoticed).
+    /// </summary>
+    private static SettingItem SyncFolderItem(string page, string group) =>
+        new(page, group, "Folder",
+            "Any folder the program opens: a cloud connection's or one a sync client keeps (iCloud Drive, OneDrive, Dropbox ...). Stopping leaves the files there.",
+            (s, changed) =>
+            {
+                var path = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 420 };
+                var change = new Button { Content = "Change...", VerticalAlignment = VerticalAlignment.Center };
+                var stop = new Button { Content = "Stop syncing", VerticalAlignment = VerticalAlignment.Center };
+                var warning = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 520, Text = ViewModels.MainWindowViewModel.OnlyThisComputerSees };
+                warning.Bind(TextBlock.ForegroundProperty, warning.GetResourceObservable("NcWarnBrush"));
+                void Show()
+                {
+                    var folder = s.SettingsSync.Folder;
+                    path.Classes.Set("noloc", folder is not null);
+                    path.Text = folder is null ? "Not syncing" : VfsPath.TryParse(folder, out var p) && p is not null ? p.ToDisplayString() : folder;
+                    stop.IsEnabled = folder is not null;
+                    change.IsEnabled = PickSyncFolder is not null;
+                    warning.IsVisible = folder is not null && !ViewModels.MainWindowViewModel.SyncFolderSeenElsewhere(folder);
+                }
+                void Set(string? folder)
+                {
+                    s.SettingsSync.Folder = folder;
+                    s.SettingsSync.LastHash = null; // another folder: nothing synced with it yet
+                    s.SettingsSync.LastSync = null;
+                    changed();
+                    Show();
+                }
+                change.Click += async (_, _) =>
+                {
+                    if (PickSyncFolder is { } pick && TopLevel.GetTopLevel(change) is Window owner
+                        && await pick(owner, s.SettingsSync.Folder) is { } picked && picked != s.SettingsSync.Folder)
+                    {
+                        Set(picked);
+                    }
+                };
+                stop.Click += (_, _) => Set(null);
+                Show();
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row.Children.AddRange([path, change, stop]);
+                var column = new StackPanel { Spacing = 6 };
+                column.Children.AddRange([row, warning]);
+                return column;
+            },
+            (from, to) =>
+            {
+                if (from.SettingsSync.Folder != to.SettingsSync.Folder)
+                {
+                    to.SettingsSync.Folder = from.SettingsSync.Folder;
+                    to.SettingsSync.LastHash = from.SettingsSync.LastHash;
+                    to.SettingsSync.LastSync = from.SettingsSync.LastSync;
+                }
+            });
+
+    /// <summary>A switch of Operation/Sync settings: the part is synced (off: kept on this computer only).</summary>
+    private static SettingItem SyncPart(SettingsPart part, string label, string description) =>
+        Bool("Operation/Sync settings", "Synced with the other computers", label, description,
+            s => !s.SettingsSync.KeptHere.Contains(part),
+            (s, v) =>
+            {
+                s.SettingsSync.KeptHere.Remove(part);
+                if (!v)
+                {
+                    s.SettingsSync.KeptHere.Add(part);
+                }
+            });
 
     private static SettingItem Bool(string page, string group, string label, string? description, Func<AppSettings, bool> get, Action<AppSettings, bool> set,
         bool indent = false) =>
@@ -1609,14 +1695,14 @@ public sealed partial class SettingsView : UserControl
 
     /// <summary>A list of texts edited one entry per line of the list.</summary>
     private static SettingItem TextListItem(string page, string group, string label, string? description, string fieldLabel, string? watermark,
-        Func<AppSettings, List<string>> get, Action<AppSettings, List<string>> set) =>
+        Func<AppSettings, List<string>> get, Action<AppSettings, List<string>> set, ListFieldKind kind = ListFieldKind.Text) =>
         new(page, group, label, description, (s, changed) => new ListEditor<TextEntry>(get(s).Select(v => new TextEntry { Value = v }), new ListEditorOptions<TextEntry>
         {
             Create = () => new TextEntry(),
             Clone = e => new TextEntry { Value = e.Value },
             Summary = e => e.Value.Length > 0 ? e.Value : "(empty)",
             Validate = e => string.IsNullOrWhiteSpace(e.Value) ? "empty text" : null,
-            Fields = [new(fieldLabel, ListFieldKind.Text, e => e.Value, (e, v) => e.Value = v ?? string.Empty) { PlaceholderText = watermark }],
+            Fields = [new(fieldLabel, kind, e => e.Value, (e, v) => e.Value = v ?? string.Empty) { PlaceholderText = watermark }],
         }, list =>
         {
             set(s, list.Select(e => e.Value).ToList());
@@ -2562,6 +2648,40 @@ public sealed partial class SettingsView : UserControl
             Text(refresh, "File lists", "No automatic refresh in these folders", "Path masks separated by ; (e.g. C:\\Temp*;*\\node_modules*).",
                 s => s.AutoRefreshExcluded, (s, v) => s.AutoRefreshExcluded = v, "none", indent: true),
             Bool(refresh, "File lists", "Refresh the panels when the main window gets the focus", "Useful when automatic refresh is off.", s => s.RefreshOnWindowActivate, (s, v) => s.RefreshOnWindowActivate = v),
+
+            // Sync settings: the folder and the parts this computer syncs
+            SyncFolderItem("Operation/Sync settings", "Sync folder"),
+            SyncPart(SettingsPart.Settings, "Settings", "Layout, display, copy and other options"),
+            SyncPart(SettingsPart.Connections, "Connections", "Saved FTP, SFTP, SMB, S3… connections"),
+            SyncPart(SettingsPart.Hotlist, "Hotlist", "Directory hotlist entries"),
+            SyncPart(SettingsPart.Shortcuts, "Shortcuts", "Custom keyboard shortcuts"),
+            SyncPart(SettingsPart.ButtonBars, "Button bars", "Buttons and their order"),
+            SyncPart(SettingsPart.ColorTheme, "Color theme", "Active theme"),
+
+            // Disk cleanup
+            Choice("Operation/Disk cleanup", "By itself", "Clean by itself",
+                "While the program runs, the switched-on rules that are safe (caches, temp files; never the trash, files to check first or the system's) are cleaned this often, and a strip says how much was freed.",
+                [("Never", NextCommander.Core.Cleanup.CleanupSchedule.Off), ("Every day", NextCommander.Core.Cleanup.CleanupSchedule.Daily),
+                 ("Every week", NextCommander.Core.Cleanup.CleanupSchedule.Weekly), ("Every month", NextCommander.Core.Cleanup.CleanupSchedule.Monthly)],
+                s => s.DiskCleanup.Schedule, (s, v) => s.DiskCleanup.Schedule = v),
+            Bool("Operation/Disk cleanup", "By itself", "Also while the program is closed",
+                "A task of the system starts the cleaning every hour when it is due, also after a restart; the strip tells what it freed at the next start.",
+                s => s.DiskCleanup.WhileClosed, (s, v) => s.DiskCleanup.WhileClosed = v, indent: true),
+            Bool("Operation/Disk cleanup", "By itself", "Say when the disk is nearly full", "A strip in the main window when the home folder's disk is fuller than this, with a button to the disk cleanup.",
+                s => s.DiskCleanup.WarnWhenFull, (s, v) => s.DiskCleanup.WarnWhenFull = v),
+            Number("Operation/Disk cleanup", "By itself", "Full from (%)", null, 50, 99,
+                s => s.DiskCleanup.WarnPercent, (s, v) => s.DiskCleanup.WarnPercent = (int)v, indent: true),
+            TextListItem("Operation/Disk cleanup", "Developer files", "Project folders",
+                "Where Tools > Disk cleanup looks for the build output of old projects. Empty: the usual folders of your home folder (Projects, Developer, src, source/repos ...).",
+                "Folder", null, s => s.DiskCleanup.ProjectFolders, (s, v) => s.DiskCleanup.ProjectFolders = v, ListFieldKind.Folder),
+            Number("Operation/Disk cleanup", "Developer files", "Projects not changed for (days)", "A project's build output is offered only when none of its files changed for this long.",
+                1, 3650, s => s.DiskCleanup.ProjectDays, (s, v) => s.DiskCleanup.ProjectDays = (int)v),
+            Number("Operation/Disk cleanup", "Large and old files", "Installers in Downloads older than (days)", "Installers and disk images (.dmg, .exe, .msi, .deb, .iso ...) left in Downloads for this long are offered.",
+                1, 3650, s => s.DiskCleanup.OldDownloadDays, (s, v) => s.DiskCleanup.OldDownloadDays = (int)v),
+            Number("Operation/Disk cleanup", "Large and old files", "Large files from (MB)", "Files of the home folder at least this big are offered when they did not change for the days below.",
+                10, 1_000_000, s => s.DiskCleanup.LargeFileMegabytes, (s, v) => s.DiskCleanup.LargeFileMegabytes = (int)v, step: 100),
+            Number("Operation/Disk cleanup", "Large and old files", "Large files not changed for (days)", null,
+                1, 3650, s => s.DiskCleanup.LargeFileDays, (s, v) => s.DiskCleanup.LargeFileDays = (int)v),
 
             // Ignore list
             Bool(ignore, "Ignore list", "Do not show the files and folders below", "Can also be toggled with nc_SwitchIgnoreList.", s => s.IgnoreListEnabled, (s, v) => s.IgnoreListEnabled = v),

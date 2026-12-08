@@ -127,6 +127,8 @@ Since 7 November 2026 colors come only from theme files (default: system colors,
 - [x] S3: virtual-hosted addresses (bucket.host), session token and AWS profiles (~/.aws/credentials, ~/.aws/config).
 - [x] Azure Blob Storage (azblob://; account key or SAS).
 - [x] SMB/CIFS on every platform with the built-in client (smb://; SMBLibrary, LGPL).
+- [x] NFS (user's request, 6 December 2026): NFSv3 exports without mounting (nfs://; LTRData.DiscUtils.Nfs), uid / gid per connection. Tested in code only (paths, numbers, a refused connection); to be tried against a real server (`FM_TEST_NFS`). Not supported: NFSv4-only servers, Kerberos (sec=krb5) and AFP (Apple has left it; no library).
+- [x] OpenStack Swift / Rackspace Cloud Files (user's request, 6 December 2026): swift://, Keystone v3 / v2 (API key) / v1 logins, regions, static large objects, times in X-Object-Meta-Mtime. Tested against a fake service (`FakeSwift`); to be tried with a real cloud. Share links as temporary URLs (the account's or container's Temp URL key, the digest from /info) and Keystone v3 application credentials (by id) added the same day.
 - [x] Google Drive, OneDrive, Dropbox (gdrive://, onedrive://, dropbox://): OAuth sign-in in the browser (PKCE, localhost:53682). The user registers the application ID with each service (steps in the connection dialog and the README). Tested against a fake API; should be tried with real accounts.
 - [x] Google Drive: shared drives and "Shared with me"; OneDrive: SharePoint sites and document libraries (optional). Tested with the fake API.
 - [x] Proxy for web requests (Configuration > Operation > Proxy: system / none / manual with user, password and bypass list): WebDAV, S3, Azure, cloud drives and their sign-in, URL downloads, update check.
@@ -203,6 +205,61 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
 - [x] Folder sizes window (like WinDirStat): tree, extension statistics, treemap; deleting.
 - [x] Find files content search: several files read at the same time (local: up to 8, others: 2), the line of the first match under each result (in the file's own encoding), F3 opens the Lister at the match, *Skip binary files*.
 
+### Disk cleanup (user's request, 7 December 2026; the plan in four steps)
+- [x] Step 1: the rules of the user's own folders on the three systems (trash, NextCommander's leftovers, browser
+  caches, Windows temp / Internet / thumbnail / shader caches, crash dumps and error reports, macOS caches / logs /
+  Mail attachments, Linux ~/.cache), the view in place of the other panel, switches kept, caches for good and the
+  user's files to the trash (Ctrl+Z), measured again after cleaning.
+- [x] Step 2: the system's own space through one administrator / root prompt (the elevated helper gets only rule ids):
+  Windows temp, Update downloads, Delivery Optimization, memory dumps, system error reports, Windows.old, the component
+  store (DISM), old drivers (`pnputil /enum-drivers`, the newest of each kept, no /force); Linux package caches (apt /
+  dnf / pacman), autoremove, old kernels (dnf), the archived journal, disabled snap revisions, /var/crash, rotated logs,
+  /var/tmp; macOS /Library/Caches, rotated logs, downloaded updates, Time Machine local snapshots, old DeviceSupport.
+  - [ ] To be tried by the user with real rights: the system cleanup on Windows (UAC; DISM, pnputil, Windows.old),
+    Linux (pkexec; apt / dnf / pacman, snap, journal) and macOS (snapshots, /Library/Caches).
+  - [x] Old drivers could not be deleted even with administrator rights (user's report, 7 December 2026): 13 of the
+    15 packages offered on this computer were in use (every version of an extension driver, active together, and an
+    older version still installed on its device), and pnputil refuses those. `pnputil /enum-devices /drivers` now
+    tells which packages devices use (`ActiveDrivers`, by the lines' shape: any language), and they are never
+    offered; of two packages of the same version the one in use stays. Here 2 are left (1.7 GB). Deleting them with
+    real rights is still to be tried by the user.
+  - [x] Unused Flatpak runtimes (the user's and the system's installation; size not known: flatpak tells it only by
+    asking) and pacman's older versions like `paccache -rk2` (the files listed and deleted by the program itself, with
+    their .sig), 7 December 2026.
+  - [x] Old kernels on apt systems beyond what autoremove lists (`linux.aptkernels`: `dpkg-query`, the running and the
+    newest kept with their modules and headers, `apt-get purge`), 7 December 2026.
+- [x] Step 3: developer files: node_modules / .next / bin + obj / target / build + .gradle of projects not changed for
+  a while (Operation/Disk cleanup: project folders, days), the package caches of NuGet, npm, pnpm, Yarn, pip, Go,
+  Homebrew, Gradle, Cargo, Xcode DerivedData and Archives, simulator caches, unavailable simulators, Docker
+  (`docker system df` / `system prune --all`).
+  - [x] Go's module cache (`go env GOMODCACHE`, removed by `go clean -modcache`) and Python virtual environments
+    (.venv / venv with a pyvenv.cfg beside a pyproject.toml, requirements.txt ...), 7 December 2026.
+  - [x] CocoaPods (its cache, Pods of old projects), `__pycache__` folders, Android build caches and the system images
+    no virtual device uses (the AVDs' config.ini), the caches of older JetBrains IDE versions, 7 December 2026.
+  - [ ] To be tried by the user: Docker and the simulators with the real programs (only fakes so far).
+- [x] Step 4: large and old files: installers in Downloads older than a number of days, large files of the home folder
+  not changed for a long time, iPhone / iPad backups (named by their Info.plist); to the trash, off at first, each item
+  with its own switch (Operation/Disk cleanup: the days and the size).
+  - [x] The large files from the program's file index when it covers the home folder (`LocalFileIndex.LargeFiles`,
+    each file checked on the disk), *Look for copies* (Duplicate files over the home folder from that size, searching
+    at once), the item switches kept between runs (2,000 at most) and on the 500 largest items, 7 December 2026.
+- [x] By itself (7 December 2026): the safe rules switched on cleaned every day / week / month while the program runs
+  (`CleanupAuto`, `MainWindowViewModel.CleanupSchedule.cs`), a strip above the command line with what was freed and
+  when the home folder's disk is fuller than a limit (90%).
+  - [x] Also while the program is closed (7 December 2026): a launchd agent / systemd user timer / Task Scheduler task
+    runs `NextCommander --cleanup` every hour (`CleanupTask`, `Services/CleanupWhileClosed`).
+    - [x] A program deleted with the task in place: the task's shell line (`CleanupTask.SelfRemoving`) removes the
+      launchd agent / systemd units when the program file is gone; the Windows uninstaller deletes the schtasks task
+      (`[UninstallRun]`), 7 December 2026.
+    - [x] A portable Windows copy deleted by hand: the task (from XML, `CleanupTask.TaskSchedulerXml`) has an end 30
+      days ahead and `DeleteExpiredTaskAfter`; the `--cleanup` runs and the program's starts move the end on when
+      fewer than 23 days are left (`CleanupOptions.TaskEnds`), 7 December 2026.
+      - [ ] To be tried by the user on Windows: schtasks /XML, the end moved on, the task gone after its end.
+    - [ ] To be tried by the user: the task on each system (only fakes in the tests).
+- [x] The history (7 December 2026): every cleaning (by hand, by itself, while closed) with its time and the bytes
+  freed in `CleanupOptions.History` (30 at most); the view's line of the last one with the last 30 days, *History*.
+- [ ] To be tried by the user: the cleanup on Windows and Linux (only macOS and tests so far).
+
 ## Compare and merge (user's request, 25 November 2026)
 The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Phase 1, the engine (`Core/Compare`): Myers in linear space (GNU diff's middle snake, divided and conquered, its
@@ -246,6 +303,16 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   App `CompareModesTests`.
 
 ## Other
+- [x] Multi-volume RAR archives (user's request, 7 December 2026): `name.part1.rar` … and `name.rar` + `name.r00` …
+  open as one archive from any volume (`RarVolumes`; SharpCompress reads the volumes as a list, not joined); on a
+  server or inside another archive each volume is copied to a temp file. RAR had no tests before: now SharpCompress's
+  own test archives (`tests/TestArchives/Rar`, MIT) cover RAR 4 / 5, solid, encrypted files / headers and three sets
+  (`RarArchiveTests`). They found that a wrong password for a RAR 4 archive's files was reported as damaged data
+  instead of being asked again (fixed: `IsPasswordProblem` takes SharpCompress's `ArchiveOperationException`). Not
+  supported: a set whose volumes are encrypted one by one (SharpCompress refuses it).
+- [ ] Distribution through winget, the Microsoft Store, Homebrew and an APT / RPM repository (instead of a Launchpad
+  PPA): put off by the user (7 December 2026). Prerequisites (Apple Developer ID + notarization, a Windows code signing
+  certificate, Partner Center, license / privacy policy) and the proposed work in `docs/plans/distribution.md`.
 - [x] After a delete / rename / paste from Explorer's own right-click menu the panel still showed the old files (user's
   report, 3 December 2026): the shell finishes the operation after the menu returns, and a delete waits on a confirmation
   window that takes the focus. The panel refreshes now and over the next second (quick operations), and again when the
@@ -272,8 +339,11 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   streams up to the rows shown and only the shared strings those cells use (`ReadSheetCells`, `SharedStrings`; a test
   workbook of 300,000 rows: 382 MB allocated before, now under 200 MB and bounded). Closing the Lister while a document
   is read no longer leaves an unobserved error.
-- [ ] OpenDocument spreadsheets (.ods) still load content.xml whole; Word documents and slides too (less likely to be
-  huge). To be read as streams the same way if a big one shows up.
+- [x] OpenDocument files and Word documents are read as streams too (6 December 2026): `OfficeHtml.OpenDocument` reads
+  content.xml with an `XmlReader` (a text one paragraph at a time, a spreadsheet row by row up to `MaxRows` with the rest
+  of each sheet passed over, a presentation page by page), `Word` the body block by block; reading stops where the
+  preview is full. A 300,000-row .ods: 116 MB allocated before, under 1 MB now; a 200,000-paragraph .docx: 93 → 49 MB
+  (the 4 MB of HTML shown). PowerPoint already read one slide at a time.
 - [x] A refresh took the cursor and the marks before the folder was read and put them back after it: moving or marking
   while a (remote, big) folder was read was undone (3 December 2026; found through `AutomationTests`, which failed now and
   then when a run was slow). They are taken when the new list comes in (`PanelViewModel.RefreshAsync`, `PanelRefreshTests`).
@@ -324,6 +394,8 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] The .deb package installs and runs on Ubuntu (17 November 2026). Ubuntu's App Center warns about any .deb that does not come from a repository; `sudo apt install ./NextCommander-....deb` does not. Removing the warning would need an APT repository / PPA, Snap or Flatpak.
 - [x] The .rpm package installed on a real Fedora system: it works (user, 21 November 2026).
 - [ ] Media playback with VLC should be tried in a real environment.
+- [x] macOS checked by the user (3 December 2026): the app and its terminal, the application menu, the DMG, Spotlight,
+  the folder and Trash icons, the Samsung phone over MTP, reading .dmg images and the trash in a panel all work.
 - [x] DMG packaging on a Mac (3 December 2026, macOS 27.2, Apple silicon): `publish.ps1 -Rid osx-arm64` made the .app,
   the zip and a UDZO .dmg (NextCommander.app + an Applications link) that passes `hdiutil verify`; the app inside has
   libmtp / libusb from Homebrew's bottles at `@loader_path` and an ad-hoc signature that `codesign --verify --deep
@@ -340,7 +412,7 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] System icons of the user folders (documents, downloads ...): tried on Windows and Linux (icon theme, SVG drawn with Svg.Skia; 14 November 2026); the macOS NSWorkspace icon is right too (user, 1 December 2026; `SystemFolderIconsTests` checks the user folders and both trash images on macOS and writes them with `FM_SCREENSHOT_DIR`, 3 December 2026). The Trash's icon on macOS was a plain folder (the icon of ~/.Trash); since 18 November 2026 it is AppKit's NSTrashEmpty / NSTrashFull image (user's report; checked on a Mac by the user, 18 November 2026: right).
 - [x] "Show admin shares": in the network view (drive box `\`) the SMB shares of the machines are listed (Windows); when on, admin shares such as C$, ADMIN$ too.
 - [x] SMB shares on Linux / macOS: the machine's "SMB" entry in the network view opens the shares with the built-in client.
-- [x] Drive lists refresh by themselves when a USB disk, memory card or phone (as a disk) is plugged in or removed, or a network drive is mapped (`IPlatformService.WatchDrives`, `DriveWatcher`: a cheap signature read every second; Windows: drive letters and media in removable drives, Linux: `/proc/self/mounts` + `/sys/block`, macOS: mount points). A panel on a removed drive goes to the nearest existing folder or home. Tried on Windows (tests) and on Linux with real devices (14 November 2026); to be tried on macOS.
+- [x] Drive lists refresh by themselves when a USB disk, memory card or phone (as a disk) is plugged in or removed, or a network drive is mapped (`IPlatformService.WatchDrives`, `DriveWatcher`: a cheap signature read every second; Windows: drive letters and media in removable drives, Linux: `/proc/self/mounts` + `/sys/block`, macOS: mount points). A panel on a removed drive goes to the nearest existing folder or home. Tried on Windows (tests) and on Linux with real devices (14 November 2026); on macOS by the user (5 December 2026): works.
 - [x] Phones, cameras and players over MTP / PTP as drives (`DriveKind.Phone`). Windows: the system's WPD API through source-generated COM (`Platform/Windows/Wpd`), provider `mtp://<device>/<storage>/...` (`Platform/Mtp/MtpFileSystemProvider`): list, read, write (collected first: MTP needs the size up front), new folder, rename, delete; a move to another folder is copy + delete; file times can only be given with the upload. Linux: the folders gvfs mounts (`$XDG_RUNTIME_DIR/gvfs/mtp:host=...`, `gphoto2:`). Tested with a fake device and the WPD value objects; tried with a real phone on Windows (incl. the phone's Explorer icon and right-click menu) and Linux (14 November 2026).
 - [x] MTP on macOS (the system has no MTP) and on Linux desktops without gvfs (KDE uses kio-mtp, no folders): through libmtp (`Platform/Mtp/LibMtp`), loaded when it is installed; the deb / rpm recommend it; `publish.ps1` puts Homebrew's bottles into the .app on any system (`build/macos/bundle_libmtp.py`, 17 November 2026).
 - [x] MTP through libmtp works with a real phone on Ubuntu (17 November 2026).
@@ -405,10 +477,36 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Packing into a new .iso (the pack dialog's ISO: ISO 9660 + Joliet with DiscUtils' CDBuilder; files up to 4 GB).
 - [x] Mounting an image through the system (Files > Archive > Mount / Unmount disc image: Windows Mount-DiskImage,
   Linux udisks, macOS hdiutil; `Platform/DiskImages`). Tried on Windows with a real mount (`FM_TEST_MOUNT=1`); the
-  Linux and macOS commands are tested with recorded output, to be tried on those systems.
+  Linux and macOS commands are tested with recorded output, to be tried on Linux. macOS: a real mount with
+  `FM_TEST_MOUNT=1` passes (3 December 2026, macOS 27.2: hdiutil attach, the file read, detached again). Unmount also
+  works from the image's own drive, where mounting leaves the panel (user's report and check, 3 December 2026): the
+  panel goes back to the image file first.
 - [x] Other images DiscUtils reads: VHD / VHDX / VMDK / VDI / DMG as the disk image plugin (read-only, 22 November 2026); Windows mounts .vhd / .vhdx.
 - [x] Disk image plugin and Windows mounting of .vhd / .vhdx (consent dialog, drive letters): tried by the user with
   real disks (28 November 2026): they work. Tested with disks made by DiscUtils too.
+- [x] macOS: Enter on a .dmg mounts it like Finder (seen in Finder's sidebar) and opens its volume with the cursor on
+  its app; Ctrl+PgDn still browses it without mounting. Files > Archive > Install application (`nc_InstallApp`; also
+  the file list menu on a .dmg / app / .pkg): the app copied into /Applications (~/Applications when not writable) with
+  ditto, the same app there replaced after a question (the old one to the trash), a .pkg opened in Apple's Installer,
+  then Unmount (and trash the image) / Keep (user's request, 5 December 2026). Tested with a real .dmg made by
+  hdiutil create (mount, install, replace, unmount). Since the same day the right click's Install... opens an install
+  window like Finder's image window (the app's icon, an arrow, Applications; drag or Install, progress, the Replace
+  question in the window, Open / Show in folder, eject and trash switches; screenshots with `FM_SCREENSHOT_DIR`).
+- [x] macOS 27 deprecates hdiutil (5 December 2026): the release .dmg (`build/publish.ps1`) and the test images are
+  made with `diskutil image create from` where the system has it (an APFS volume), else hdiutil; the warning it
+  prints is left out of mount errors. The plugin's DMG test keeps hdiutil (HFS+: DiscUtils does not read APFS).
+- [x] macOS: Eject from the panel (user's request, 5 December 2026): the file list's right click (the volume under the
+  cursor or the panel's), the drive buttons' and the drive box's menu, Files > Archive; `diskutil eject`, `diskutil
+  unmount` for network shares (`Platform/MacOS/MacVolumes`). Tested with a real disk image; the drive button's menu
+  tried by the user (5 December 2026): works.
+- [ ] Mounting at run time still uses hdiutil (attach / info / detach / imageinfo / isencrypted, the license answer
+  on its input): `diskutil image` has no list of attached images and no license step. Move over when Apple removes
+  hdiutil or `diskutil image` gains them.
+- [x] macOS .dmg: a license agreement and an encrypted image tried with real images (7 December 2026,
+  `DmgMountTests.Real_encrypted_and_licensed_images_mount` with `FM_TEST_MOUNT=1`: hdiutil create + udifrez). It found
+  two faults: `imageinfo` of an encrypted image waited for the password (now `-stdinpass` there too), and the password
+  ended by a new line before the license's answer was refused (hdiutil reads it up to a NUL); a wrong password is
+  asked again (three times).
 
 ## Shipped plugins (22 November 2026)
 - [x] Plugin settings drawn by the program (`IConfigurablePlugin`): **Configure...** in the plugins window tried by
@@ -450,7 +548,17 @@ Measured with 20,000 local files (`FM_PERF_FILES=20000`, `Phase1Tests.Local_fold
 - [ ] The grid's first rows, the rest: about 30 controls a row, most of them the DataGrid's own templates; a full view
   drawn by the program itself (like the brief view) would save most of it, but is a big change (columns, headers,
   sorting by a click, resizing, selection, rename in place, drag and drop).
-- [ ] The main window's XAML: 115-145 ms at the start.
+- [x] The main window's XAML (6 December 2026, measured on an M-series Mac, published, median of 8 starts): 85 → 72 ms.
+  Each side made a second file panel for a split that is mostly never used; it is made when the side is first split
+  (`PanelSideView.FilePanel2`, `PanelCreated`, `MainWindow.WirePanel`). What is left, measured: the main menu's 243
+  items ~12 ms (making them when a menu first opens would touch everything that walks the menu: the hotkeys' gestures,
+  page availability, macros, scripts, translations, the tests), the function keys / command line / drive bar ~20 ms,
+  each side ~10 ms. The run-time compiler is not the cause (a few methods, ~1 ms: the timing file now shows it). Before
+  the XAML, `Window`'s own constructor (the native window) takes ~55 ms; after it the first layout and drawing ~110 ms.
+- [x] The main menu's items made after the first frame (7 December 2026): `Views/MainMenuItems.axaml` holds every
+  top menu's items but Start; the window's top menus hold a placeholder until `MainWindow.EnsureMenus` moves them in
+  (posted at background priority from `Opened`, or at once when a menu opens, when its icons are set, or when
+  something walks the menu: `RunsOnThisPage`, `CommandCategories`, the page availability, `Menus` for the named ones).
 - [x] The menu icons (55-75 ms at the start) are set when each top menu first opens (`MainWindow.EnsureMenuIcons`;
   a settings change clears them and they are set again at the next opening). 1 December 2026.
 - [x] The drive list: read once for both sides (it was read per side); on Windows the letters come first
@@ -474,6 +582,101 @@ Measured with 20,000 local files (`FM_PERF_FILES=20000`, `Phase1Tests.Local_fold
 - [x] MTP: a watched folder is read again after the interval or five times the last reading, at most a minute
   (`MtpFileSystemProvider.NextWatchDelay`): a big DCIM folder no longer keeps the device busy all the time. The
   device's own events (WPD / libmtp) are not used.
+
+## Memory and CPU (an audit of the code, user's request, 4 December 2026)
+
+Found by reading the code (Core, remote providers and plugins, the UI, the platform and the file index); the ones
+marked "seen" were checked again in the code. The first group is the one with little code and a large effect.
+
+First group:
+- [x] SQLite plugin: `WriteJson` never flushes its `Utf8JsonWriter`, so a table's whole JSON stays in memory (also
+  when a table folder is only listed: its size is counted by writing it). Seen. Done: flushed every 64 KB.
+- [x] File index: `_dirty` is set after every folder read even when nothing changed, so the index (~120 MB at 2.9M
+  entries) is written again every 5 minutes; its own save fires the watcher. Seen. Done: dirty only on a real change; the index's own folder is left out.
+- [x] Streams of unknown size copied whole into memory, trusting `entry.Size` (an .xz inside an archive reports 0):
+  `RandomAccessSource.OpenAsync` (Lister), `CompareWindow`, `EditorWindow` (open, reinterpret), `DirectoryComparer`
+  (text compare). Seen (`RandomAccessSource`). Done: the Lister spills past 64 MB into a temp file whatever the size says; the others read through a limit (editor 512 MB, compare 64 MB; folder compare falls back to comparing bytes).
+- [x] `FilePanelView`: the `ThumbnailCaptionsChanged` handler is added on every DataContext change and never removed. Seen. Done: a named handler, removed with the others.
+
+Memory (done 4 December 2026):
+- [x] Archive containers are kept for the whole session (`ArchiveFileSystemProvider._containers`; `Forget` has no
+  caller): each keeps its index, up to 128 MB of `SequentialCache` and, for remote / nested archives, a temp copy. Seen.
+  Done: an archive not used for 2 minutes, with no file of it open and no change waiting, lets go of its index,
+  decoded entries and temp copy (`ArchiveContainer.Trim`, a timer in the provider); the password is kept.
+- [x] Lister / Quick View decode pictures at full size (`ListerView` `new Bitmap(stream)`): ~200 MB for a 50 MP photo,
+  again on every cursor stop in Quick View. Seen. Done: decoded to at most 16 MP (`Controls/Pictures.Decode`); the
+  image view keeps the picture's own size, so 100 % and the status stay true.
+- [x] PDF pages at 600 % on a Retina screen: ~1 GB a page (`PdfView.DrawVisible`). Done: a page is drawn with at most
+  16 MP (`PdfView.PagePixels`) and stretched beyond it (tiles not done).
+- [x] .msi packages: the whole file and each cabinet copied into arrays (`MsiPackage`, `MsiDatabase.Stream`). Done:
+  `CompoundFile.Open(length, ReadAt)` reads through positional reads, `Extents` gives a stream's file ranges, the
+  cabinets are read in place (`PartsBlob`).
+- [x] Web server listings: `ResponseContentRead` before the HTML check, no size limit; `LineAround` searched the whole
+  page per link, the anchor regex had no timeout. Done: headers first, the page read up to 32 MB, a link's line looked
+  for within 2000 characters, a 5 s regex timeout, at most 200 listings kept.
+- [x] S3 / Azure: every listing page kept as an `XDocument` until the end; recursive delete listed the whole prefix
+  first; S3 multipart copied each part again for its hash. Done: pages streamed (`IAsyncEnumerable`), recursive
+  deletes delete page by page while listing, the part hashed in place. Moves still collect the names first (a target
+  inside the prefix would be listed again).
+- [x] Unbounded caches: Git columns and Git trees, Kubernetes pods, Google Drive / OneDrive / Box path → id maps,
+  HTTP listings, MTP folder lists, `Localizer._cache`, the comment column's descript.ion files. Done: emptied at a size
+  (`Core/Collections/CacheBounds.Bound`).
+- [x] File index: removed entries were never reused or compacted; a search built a path for every match of the whole
+  index. Done: `Compact` makes the store again without them after a save when they are a quarter or more (only while
+  no scan runs); `Query` walks a match's parents up to the folder's entry, can be cancelled.
+- [x] Terminal: the pending output had no limit. Done: 4 M characters, the older half dropped from a line start
+  (`TerminalScreen.TrimPending`); the line console keeps its last 400,000.
+- [x] Office content search read XML parts of up to 64 MB as strings with several copies. Done: read through
+  `XmlReader`, 32 M characters of text at most (an HTML part that is no XML falls back to the old way).
+- [x] JavaScript file systems: files pass as base64 JSON; `http(...)` read bodies without a limit. Done: bodies up to
+  64 MB, writes up to 256 MB, write()'s `base64` / `text` made only when the script reads them. The base64 passing
+  itself stays (the scripts' interface).
+- [x] Copy jobs kept a record of every copied file while the last 100 jobs are kept. Done: only the last 5 finished
+  jobs keep it (`FileJob.ReleaseRecords`; the undo history has its own copy).
+- [x] Picture compare: four full-size copies, the old difference image not disposed. Done: decoded once as BGRA, the
+  difference drawn into one reused bitmap (no PNG), the view disposed when the window shows other files or closes.
+- [x] PC link server: no connection limit; an unpaired peer could send a 64 MB hello. Done: 64 connections, a hello of
+  at most 64 KB within 20 s. No idle timeout: the client's pool cannot tell a connection the server closed, so its
+  next request would fail.
+
+CPU:
+- [x] FTP: `GetEntryAsync` lists the whole parent every time: copying N files into one folder is O(N²). Seen. Done:
+  one MLST where the server has it, else the parent's listing kept 5 s and dropped at every change.
+- [x] Archives: every entry opened reopens the archive (headers again, tar / partial zip decompressed up to it):
+  copying N entries out is O(N²). Zip commits wait only 800 ms, so a long copy into a zip rewrites it many times; a
+  failing commit retries every 800 ms forever. Done: opened archives kept for the next entry (`HandlePool`, let go
+  at a change, a commit, a new password), a partial zip read once front to back (`SequentialCache`), no commit while
+  a file is being written into the zip, a failed commit tried again later and later, 8 times.
+- [x] A watched folder with 50k+ files that keeps changing: the panel rebuilds every row on the UI thread every 2 s
+  (`PanelViewModel.RebuildItems`); update only the changed entries. Seen. Done: a watched change keeps the entries that did not change
+  with their rows (texts, columns, icons), and an unchanged listing rebuilds nothing.
+- [x] Linux / macOS: the drive list (`GetDrives`: lsblk, free space of network mounts, ADB, libmtp) may be read on the
+  UI thread at a drive change; Linux counts any change of /proc/self/mounts (Docker, snaps) as one. Done: read on a
+  worker; the Linux signature leaves out pseudo, container and snap mounts, mount options and loop devices.
+- [x] Docker, a stopped container: one file's entry runs `docker cp` of its whole parent tree. Done: the first tar
+  header of the item's own `docker cp`, the process stopped after it.
+- [x] File index: a watcher overflow checks every folder of the root; a changed file lists its whole folder again; the
+  flush has no maximum wait under constant changes. Done: a changed file updates its own size and time,
+  overflows check a root at most once a minute, the flush comes at most 10 s after the first change.
+- [x] Trash: every listing sizes every deleted folder recursively and does not use the size. Done: folders are
+  not sized.
+- [x] Checksum verification window: no virtualization (10-15 controls per entry, all rebuilt per keystroke). Done: the
+  rows in a virtualized list; a selection repaints the rows shown, the list stays.
+- [x] Folder sizes filter, Synchronize directories' tree: everything walked and rebuilt per keystroke / expand. Done:
+  the filters wait for a pause in typing; a fold changes its rows in place; the sync tree decides what is shown once
+  per node and puts the lines in with one reset.
+- [x] Terminal, compare / merge margins, hex view, treemap: `FormattedText` made on every frame (keep `TextLayout`s). Done:
+  `Controls/TextLayoutCache` keeps the layouts a frame used for the next one.
+- [x] Picture compare's tolerance slider: a full diff and a PNG encode on the UI thread per tick. Done: the diff
+  runs on a worker, the ticks meanwhile folded into one more run.
+- [x] F4 editor: change marks and folding of the whole text after every typing pause on the UI thread. Done: computed
+  on a worker from a copy of the text; a result for an older text is dropped.
+- [x] Git columns: `git status --ignored=matching` again every 3 s per repository, a folder's state by a linear scan. Done:
+  on Windows / macOS a watcher keeps a status (and HEAD) up to a minute while the repository is quiet; a row's state
+  by set lookups; a read slower than the 3 s is no longer thrown away and run again for ever.
+- [x] ADB polled every second (a 300 ms timeout when its server is not running); WPD COM objects left to the GC. Done: a
+  server that did not answer is asked again after 15 s; the WPD objects of a listing, a transfer, a device check and a
+  closed device are released at once.
 
 ## Feature ideas (to be evaluated)
 
@@ -520,14 +723,44 @@ File management
   `SmbLsaTests.A_real_servers_lsa_names_accounts` with `FM_TEST_SMB_LSA=host|DOMAIN\user|password` (this computer refuses
   anonymous logins).
 - [ ] To be tried by the user: permissions over SCP against a real server and in a real Docker container.
-- [ ] To be tried by the user: permissions on Linux / macOS (owner by name) and against a real SFTP server.
+- [x] Permissions on macOS (owner by name) tried by the user (5 December 2026): they work.
+- [ ] To be tried by the user: permissions on Linux (owner by name) and against a real SFTP server.
 
 Media and documents
-- [ ] Batch picture operations: resize, convert, rotate, rename by the EXIF date.
-- [ ] Map view of photos with GPS data.
+- [x] Batch picture operations: resize, convert, rotate, rename by the EXIF date (6 December 2026): Tools > Picture
+  tool (`nc_PictureTool`; JPEG / PNG / WebP / GIF / BMP in, JPEG / PNG / WebP out through SkiaSharp; the camera's
+  orientation applied, EXIF kept for JPEG → JPEG; into the other panel, next to the original with a suffix, or in
+  place with the original to the Recycle Bin; Ctrl+Z) and Multi-Rename's *Date taken (EXIF)* for `[YMD]` / `[hms]`.
+  HEIC and camera RAW since 7 December 2026 (below), through a program of the system.
+- [x] The picture tool after the user's template (6 December 2026): preview before / after, the strip, size presets and
+  modes, quality slider, removing the location, EXIF in WebP too, taken names as chosen, the estimate, the run in the
+  window. AVIF as an output since 7 December 2026 (below).
+- [x] HEIC / HEIF / AVIF read by the picture tool through the system's converter (sips, heif-dec, ImageMagick) and
+  kept as JPEG; the photo data written into the selected JPEG / PNG / WebP originals without encoding them again
+  (*Write into the originals…*, Undo). 7 December 2026.
+- [x] AVIF as an output of the picture tool (7 December 2026): SkiaSharp 3.119 cannot write it, so the picture is made
+  as a PNG with its photo data and handed to sips (macOS), avifenc or ImageMagick (`SystemPictureConverter.ToAvifAsync`);
+  the choice is shown only where one of them is installed.
+- [x] Camera RAW read by the picture tool the same way (sips on macOS, ImageMagick / darktable-cli elsewhere), kept
+  as JPEG. 7 December 2026.
+- [ ] To be tried by the user: real RAW files (no camera RAW on this Mac; a hand-made DNG is refused by Apple's
+  decoder): that sips' JPEG is upright once (its pixels and its orientation tag agree), with ImageMagick on Windows /
+  Linux; `FM_TEST_RAW=<file>` runs the test with one.
+- [x] The picture tool in place of the other panel like the folder sizes, Maximize to a page with a tab and back
+  (user's request, 6 December 2026); the settings under the picture in a narrow, tall panel.
+- [x] The map of photos the same way (user's request, 6 December 2026): both are `IPanelTool`s in one slot over the
+  other panel (`MainWindow.PanelTool.cs`), one at a time.
+- [x] Map view of photos with GPS data (6 December 2026): Tools > Map of photos (`nc_PhotoMap`; the selected
+  photos only, the user's choice) in the program's own map control over OpenStreetMap tiles (kept 30 days in
+  `tiles` of the settings folder), close pins grouped, a pin's photos listed with small pictures, Show in the panel.
+  Tested with fake tiles; to be tried with real photos and the real tile server.
 - [x] Picture compare: two pictures side by side, overlaid or as their difference (the compare window, 25 November
   2026).
-- [ ] Hex editor: the Lister's hex view made editable.
+- [x] Hex editor: the Lister's hex view made editable (6 December 2026): Ctrl+E in the Lister window, overwriting only;
+  the changes kept beside the file (`Core/Text/ByteEdits` + `EditedSource`), Ctrl+S writes a local file in place (only
+  the changed runs) and a file elsewhere whole through its provider; undo / redo, unsaved changes asked about on leaving.
+- [x] Hex editor: inserting and deleting bytes, filling or pasting a selection, going to an offset (6 December 2026):
+  `ByteEdits` became a piece table; a changed size writes the file again whole (a temp file, copied back into it).
 
 Connections and cloud
 - [x] Copy a share link (Files > Copy share link..., also in the file list's own menu; 28 November 2026):
@@ -556,7 +789,18 @@ Connections and cloud
 - [x] Git, more (24 November 2026): fetch, pull, push (upstream on agreement), merge a branch, conflicts listed, finish /
   abort merge (`GitActions.Remote.cs`, `GitTool.RunFullAsync`; credentials from git's helper, SSH with BatchMode).
 - [x] Push and pull against a real server work (user, 1 December 2026).
-- [ ] Settings kept in sync between computers through one of the user's own cloud connections.
+- [x] Settings kept in sync between computers through a folder of the user's own (a cloud connection's or a synced
+  local one), 7 December 2026: `Core/Config/SettingsSync`, `MainWindowViewModel.SettingsSync.cs`, Configuration >
+  Sync settings; no passwords.
+  - [ ] To be tried by the user: two real computers through a cloud connection.
+  - [x] Tried against the local FTP / SFTP / WebDAV / S3 / SMB test servers (7 December 2026,
+    `Settings_travel_through_a_remote_folder`): FTP hung on closing the note, a remote stream closed synchronously
+    on the UI thread (`StreamWriter`); `LeaseStream.Dispose` now closes on the pool.
+  - [x] The parts chosen per computer (7 December 2026): Configuration > Operation > Sync settings
+    (`SettingsSyncOptions.KeptHere`; fingerprints per part in the note, `SettingsSync.Fingerprint` / `Outgoing`).
+  - [x] The folder on that page (user's report, 7 December 2026: the desktop had been chosen unnoticed): shown with
+    Change... (the folder tree) and Stop syncing; a local folder no sync client keeps is warned about there and in
+    the confirmation (`SettingsSync.SeenElsewhere`, `MainWindowViewModel.SyncClientFolders`).
 
 Automation and extending
 - [x] Macro recording (Commands > Record macro; 24 November 2026): the commands run from menus, keys, buttons and the
@@ -594,8 +838,18 @@ Automation and extending
   24 November 2026: no catalog is published yet; where it is read from is to be decided).
 
 Usability
-- [ ] Accessibility: screen reader support, a high-contrast theme, a check that everything can be reached by keyboard.
-- [ ] A short tour at the first start showing the main shortcuts.
+- [x] Accessibility (7 December 2026): high-contrast themes (`high-contrast.json`, `high-contrast-dark.json`,
+  `ColorTheme.HighContrast`: solid lines / cards / cursor through `DesignColors.ApplyHighContrast`, the class
+  `highcontrast` on every window for the cursor text; "follow the system" takes them while the system asks for more
+  contrast), screen readers (`Controls/FileListAutomationPeer` for the brief view and the thumbnails, `AccessibleNames`
+  for icon-only buttons; `AccessibilityTests` checks every visible button of the main window and its pages has a
+  name), the keyboard (F10 `nc_ShowMainMenu`).
+- [ ] To be tried by the user: a real screen reader (Narrator / NVDA on Windows, VoiceOver on macOS, Orca on Linux)
+  with the file lists, the menus and the dialogs; whether the cursor's name change is read in every view.
+- [x] A short tour at the first start showing the main shortcuts (6 December 2026): six pages (panels, marking, the
+  function keys, tabs and places, finding, more) with the keys the commands have now; Help > Welcome tour shows it again
+  (`nc_WelcomeTour`, `Services/WelcomeTour`, `Views/Dialogs/WelcomeTourWindow`). Settings of an older version do not
+  show it (version 13).
 
 ## AI support (ideas, to be evaluated)
 
@@ -635,16 +889,38 @@ Understanding content:
 - [x] Compare window: explain the differences of two versions in plain words. Done 29 November 2026 (the *⋯* menu,
   `CompareWindow.Ai.cs`, `AiTasks.ExplainDifferences`: the patch, at most 12,000 characters).
 - [x] These three tried by the user with a real service: they work (user, 1 December 2026).
-- [ ] Meaning-based search ("rental contracts", "2025 invoices") on top of the program's own file index (summaries or
-  a vector index of the contents).
-- [ ] File comments: suggest descript.ion comments for the selected files.
+- [x] Meaning-based search ("rental contracts", "2025 invoices") on top of the program's own file index (summaries or
+  a vector index of the contents). Done 5 December 2026 (Find files, the AI card's By meaning: the form's criteria choose
+  up to 1,000 text files and documents, their text (64 KB, 12 parts of ~1,200 characters) becomes vectors through an
+  embedding service (Operation/AI, Search by meaning: Ollama or LM Studio on this computer by default, OpenAI or another
+  address asked first), kept per model in `semantic/` of the settings folder (30,000 parts at most), so only new or
+  changed files are read again; the 30 closest shown with the part that came closest).
+- [ ] To be tried by the user: the search by meaning with a real embedding model (Ollama's nomic-embed-text or one in
+  LM Studio; only a fake client so far).
+- [x] The search by meaning on the program's own file index (`LocalFileIndex`) instead of the form's files, kept up to
+  date in the background. Done 5 December 2026 (Operation/AI, Search by meaning: Keep an index of these folders in the
+  background, Documents / Desktop / Downloads by default; a service on this computer only, a minute after the start and
+  every 15 minutes, the newest 20,000 text files and documents, the paths from the file index when it covers a folder,
+  hidden and build / package folders left out, deleted files forgotten; Find files answers from it when the folders
+  searched are inside these folders: only the question is sent).
+- [x] Find files' other criteria (sizes, dates, depth) with the background index. Done 5 December 2026
+  (`FileSearcher.MatchesWithoutReading`: the folders, depth, excluded folders, name pattern or regex, kind, size, time
+  and attributes; a search by contents or for duplicates still reads the files).
+- [x] File comments: suggest descript.ion comments for the selected files. Done 5 December 2026 (`nc_SuggestComments`,
+  Files > Suggest comments (AI)...: names, sizes, dates, the comments now, the first 4 KB of text files, one picture as
+  a picture; a list to change, the switched-on ones saved, Ctrl+Z puts the earlier comments back).
 
 Tidying up:
 - [x] Folder sizes / duplicate files: point out what is probably build output or cache; deleting stays the user's
   choice, to the Recycle Bin. Done 29 November 2026 (`DiskUsageView.Ai.cs`: the 200 largest folders, relative paths,
   the findings listed and highlighted in the map; `DuplicatesView.Ai.cs`: Smart mark marks the copies in the folders
   found, one copy of each group kept; `AiTasks.FindCleanupFolders`).
-- [ ] Downloads folder: a plan of folders by kind and content, carried out by the move job with a preview.
+- [x] Downloads folder: a plan of folders by kind and content, carried out by the move job with a preview. Done
+  5 December 2026: the assistant's `organize` intent ("İndirilenler klasörünü düzenle"), `AiTasks.OrganizeFolder`
+  (names, kinds, sizes, dates, the subfolders there), a card with the folders and their files, always asked; Run makes
+  the folders and moves the files, one undo step puts everything back and removes the folders it made.
+- [ ] To be tried by the user: organizing with a real model (the live test
+  `A_local_model_organizes_the_downloads_folder` has not run yet: LM Studio was off).
 - [x] Synchronize directories: sum up the risks of the plan ("12 files deleted for good, 3 of them newer on the right").
   Done 29 November 2026 (the summary before Start, `SyncDirsView.Ai.cs`; the risks counted by `AiTasks.SyncRisks`,
   only the facts with relative paths are sent).
@@ -656,8 +932,14 @@ Commands and help:
   command line, the terminal's **AI ▾** menu; `AiTasks.SuggestCommand` / `ExplainTerminalOutput`; the suggestion is
   only put on the line or typed without Enter).
 - [x] These tried by the user with a real service: they work (user, 1 December 2026).
-- [ ] Settings search in plain words ("dark theme", "deleted files not to the Recycle Bin") goes to the setting.
-- [ ] Help: answer "how do I ..." questions from the user guide (docs/guide).
+- [x] Settings search in plain words ("dark theme", "deleted files not to the Recycle Bin") goes to the setting.
+  Done 5 December 2026 (`SettingsView.AiSearch.cs`: Enter or Ask the AI when the words find nothing; up to three
+  settings shown with a note, nothing changed).
+- [x] Help: answer "how do I ..." questions from the user guide (docs/guide). Done 5 December 2026: the assistant's
+  `howTo` intent; the guides are built into the program (`Services/Guides`, Turkish sections by index), the sections
+  found by words (`Core/Help/GuideIndex`) go with the question, the answer offers the command and its sources.
+- [ ] To be tried by the user: how-to answers with a real model (the live test
+  `A_local_model_answers_how_to_questions_from_the_guide` has not run yet: LM Studio was off).
 - [x] The assistant after the user's main-window template (29 November 2026): a panel at the right (Ctrl+Shift+I, the
   toolbar's button; its own resizable prompt box at the bottom, Ctrl+K; the conversation history), requests in words become plans (select, go, sort, view, biggest, free
   space, older versions, compare, new folder, delete to the Recycle Bin, move, copy, zip, rename, undo); changes are
@@ -668,10 +950,19 @@ Commands and help:
   chosen service: `audio/transcriptions` (OpenAI, Groq, Mistral, OpenAI-compatible servers) or Gemini's chat with
   `input_audio`; recorded by `Platform/Audio/AudioRecorder` (Windows winmm; Linux pw-record / parecord / arecord; macOS
   sox / ffmpeg); asked before the recording leaves, the words put into the box, not sent.
-- [ ] Voice input with Claude, DeepSeek, xAI, OpenRouter or Ollama chosen (they take no audio): a local Whisper model.
+- [x] Voice input with Claude, DeepSeek, xAI, OpenRouter or Ollama chosen (they take no audio): a local Whisper model.
+  Done 5 December 2026 (Operation/AI, Speech to text: whisper-cli with a ggml model file, mlx_whisper, or an
+  OpenAI-compatible speech server; `Core/Ai/LocalWhisper`; a local engine asks nothing: the recording stays here).
+- [ ] To be tried by the user: a real whisper-cli / mlx_whisper (none was installed here; only a fake program so far).
 - [ ] To be tried by the user: the microphone with a real key on Windows, Linux and macOS (only fakes so far).
 - [x] The assistant tried by the user with a real service: it works (user, 1 December 2026).
-- [ ] Theme editor: a theme from a description ("navy, high-contrast dark theme"); the readability checks are there.
+- [x] Local models (user's request, 5 December 2026): LM Studio (`localhost:1234/v1`) and MLX (`mlx_lm.server`,
+  `localhost:8080/v1`) as services without a key; tried by the user on a Mac with Qwen (5 December 2026): both work
+  (MLX after it got `json_schema` instead of `json_object`, which mlx_lm.server refuses).
+- [x] Theme editor: a theme from a description ("navy, high-contrast dark theme"); the readability checks are there.
+  Done 5 December 2026 (`ThemeEditorDialog.Ai.cs`: the box at the top of the side panel, `AiTasks.DescribeTheme` with
+  the theme keys and what they color; the colors that fail a check moved toward white or black until they pass; Undo
+  takes the colors from before; nothing saved until Save).
 
 Design rules (to keep with the project's rules):
 - Off by default; before file contents leave the computer, show what is sent; files of remote connections and chosen

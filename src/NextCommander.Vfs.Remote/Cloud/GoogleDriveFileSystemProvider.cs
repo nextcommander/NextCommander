@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using NextCommander.Core.Config;
 using NextCommander.Core.Vfs;
+using NextCommander.Core.Collections;
 
 namespace NextCommander.Vfs.Remote.Cloud;
 
@@ -84,7 +85,13 @@ public sealed partial class GoogleDriveFileSystemProvider(RemoteHooks hooks) : C
 
     protected override OAuthService Service => OAuthService.Google;
 
-    private ConcurrentDictionary<string, string> IdsOf(VfsPath path) => _ids.GetOrAdd(path.Authority, _ => new(StringComparer.Ordinal));
+    private ConcurrentDictionary<string, string> IdsOf(VfsPath path)
+    {
+        // path → id, only a shortcut: a path not in it is looked up part by part again (memory audit, 4 December 2026)
+        var ids = _ids.GetOrAdd(path.Authority, _ => new(StringComparer.Ordinal));
+        ids.Bound(50_000);
+        return ids;
+    }
 
     /// <summary>A name inside a Drive query string: backslash and quote escaped.</summary>
     public static string QueryString(string value) => "'" + value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal) + "'";

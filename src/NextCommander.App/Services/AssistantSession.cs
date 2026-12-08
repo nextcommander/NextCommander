@@ -62,9 +62,18 @@ public sealed class AssistantCard
 
     public string? InfoText { get; set; }
 
+    /// <summary>A remark on how the files were found (creation dates missing ...), shown under the conditions.</summary>
+    public string? Note { get; set; }
+
+    /// <summary>Organize: the subfolders and their files (a new one is made when it runs).</summary>
+    public IReadOnlyList<AssistantGroup> Groups { get; init; } = [];
+
     /// <summary>A rename's new names, by the old name.</summary>
     public Func<VfsEntry, string>? NewName { get; init; }
 }
+
+/// <summary>A subfolder of an organizing card: its name, its files, and whether it is made new.</summary>
+public sealed record AssistantGroup(string Folder, IReadOnlyList<VfsEntry> Files, bool IsNew);
 
 /// <summary>A line of the conversation: the user's request, the assistant's answer (text, a card, suggestions).</summary>
 public sealed class AssistantMessage

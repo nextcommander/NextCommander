@@ -105,7 +105,7 @@ try {
 
     # A release that is already published is not touched.
     $release = $null
-    $json = Get-NativeAnswer gh @('release', 'view', $tag, '--json', 'isDraft,url')
+    $json = Get-NativeAnswer gh @('release', 'view', $tag, '--json', 'isDraft,url,assets')
     if ($json) { $release = $json | ConvertFrom-Json }
     if ($release -and -not $release.isDraft) { throw "The release $tag is published already: $($release.url)" }
 
@@ -117,7 +117,9 @@ try {
         # PowerShell 5.1 ended the whole release at the first one, 1 December 2026)
         $previous = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
-        try { & powershell -NoProfile -ExecutionPolicy Bypass -File "$worktree/build/publish.ps1" -Rid $one 2>&1 | ForEach-Object { "$_" } | Out-Host }
+        # the PowerShell running this script (powershell.exe is Windows only; pwsh on macOS / Linux)
+        $shell = (Get-Process -Id $PID).Path
+        try { & $shell -NoProfile -ExecutionPolicy Bypass -File "$worktree/build/publish.ps1" -Rid $one 2>&1 | ForEach-Object { "$_" } | Out-Host }
         finally { $ErrorActionPreference = $previous }
         if ($LASTEXITCODE -ne 0) { $failed += $one }
     }
@@ -127,7 +129,19 @@ try {
     $assets = @(Get-ChildItem $dist -File -Filter "NextCommander-$version-*" | Sort-Object Name)
     if (-not $assets) { throw "No packages in $dist" }
     $sums = Join-Path $dist 'SHA256SUMS.txt'
-    $lines = $assets | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
+    $lines = @($assets | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" })
+    # A draft made elsewhere already (the Windows packages are built on Windows, the rest on a Mac): the lines of its
+    # packages not built now are kept, or SHA256SUMS.txt would list only this run's (7 December 2026).
+    if ($release -and ($release.assets | Where-Object name -eq 'SHA256SUMS.txt')) {
+        $previousSums = Join-Path $worktree 'SHA256SUMS.previous'
+        Invoke-Native gh @('release', 'download', $tag, '--pattern', 'SHA256SUMS.txt', '--output', $previousSums, '--clobber') -Quiet | Out-Null
+        $built = @($assets | ForEach-Object Name)
+        $there = @($release.assets | ForEach-Object name)
+        foreach ($line in [IO.File]::ReadAllLines($previousSums)) {
+            if ($line -match '^[0-9a-f]{64}  (.+)$' -and $Matches[1] -notin $built -and $Matches[1] -in $there) { $lines += $line }
+        }
+        $lines = @($lines | Sort-Object { $_.Substring(66) })
+    }
     [IO.File]::WriteAllText($sums, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
     $assets += Get-Item $sums
     $assets | ForEach-Object { Write-Host ("{0,-52} {1,8:N1} MB" -f $_.Name, ($_.Length / 1MB)) }

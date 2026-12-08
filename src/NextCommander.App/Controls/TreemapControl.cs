@@ -155,16 +155,15 @@ public sealed class TreemapControl : Control
         return brush;
     }
 
-    private static FormattedText Text(string text, Typeface face, double size, IBrush brush, double width) =>
-        new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, size, brush)
-        {
-            MaxTextWidth = Math.Max(1, width),
-            MaxLineCount = 1,
-            Trimming = TextTrimming.CharacterEllipsis,
-        };
+    /// <summary>The labels of the last frame, kept for the next.</summary>
+    private readonly TextLayoutCache _texts = new();
+
+    private Avalonia.Media.TextFormatting.TextLayout Text(string text, Typeface face, double size, IBrush brush, double width) =>
+        _texts.Get(text, face, size, brush, Math.Max(1, width), trim: true);
 
     public override void Render(DrawingContext context)
     {
+        _texts.NextFrame();
         base.Render(context);
         var dark = Dark;
         context.FillRectangle(new SolidColorBrush(dark ? Color.FromRgb(0x16, 0x16, 0x16) : Color.FromRgb(0xE4, 0xE4, 0xE4)), new Rect(Bounds.Size));
@@ -181,7 +180,7 @@ public sealed class TreemapControl : Control
             }
             var r = R(rect);
             context.FillRectangle(folderFill, r.Deflate(0.5));
-            context.DrawText(Text(node.Name + "  " + SizeFormatter.Human(node.Size), s_bold, 11, title, r.Width - 10), new Point(r.X + 5, r.Y + 1));
+            Text(node.Name + "  " + SizeFormatter.Human(node.Size), s_bold, 11, title, r.Width - 10).Draw(context, new Point(r.X + 5, r.Y + 1));
         }
 
         // the files: faded when another type is highlighted, named where they are large enough
@@ -211,8 +210,8 @@ public sealed class TreemapControl : Control
             {
                 using (context.PushClip(r))
                 {
-                    context.DrawText(Text(node.Name, s_bold, 11.5, label, r.Width - 12), new Point(r.X + 6, r.Y + 4));
-                    context.DrawText(Text(SizeFormatter.Human(node.Size), s_normal, 11, sub, r.Width - 12), new Point(r.X + 6, r.Y + 19));
+                    Text(node.Name, s_bold, 11.5, label, r.Width - 12).Draw(context, new Point(r.X + 6, r.Y + 4));
+                    Text(SizeFormatter.Human(node.Size), s_normal, 11, sub, r.Width - 12).Draw(context, new Point(r.X + 6, r.Y + 19));
                 }
             }
         }

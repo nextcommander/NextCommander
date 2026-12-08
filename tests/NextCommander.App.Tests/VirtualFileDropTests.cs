@@ -25,7 +25,8 @@ public sealed class VirtualFileDropTests
         ]);
         try
         {
-            Assert.Equal(["Teklif.pdf", "Teklif (2).pdf", "a_b_.txt"], saved.Select(Path.GetFileName));
+            // the characters the system refuses in a name: ':' and '?' on Windows; macOS takes '?'
+            Assert.Equal(["Teklif.pdf", "Teklif (2).pdf", OperatingSystem.IsWindows() ? "a_b_.txt" : "a_b?.txt"], saved.Select(Path.GetFileName));
             Assert.Equal([1, 2, 3], File.ReadAllBytes(saved[0]));
             Assert.Equal([4], File.ReadAllBytes(saved[1]));
             Assert.All(saved, p => Assert.StartsWith(FilePanelView.VirtualDropFolder, p, StringComparison.OrdinalIgnoreCase));

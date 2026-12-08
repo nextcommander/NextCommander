@@ -6,7 +6,7 @@ namespace NextCommander.Core.Config;
 /// of <see cref="Host"/> (ACCOUNT_ID, REGION) are to be replaced by the user, as the hint says.
 /// </summary>
 public sealed record ConnectionPreset(string Name, RemoteProtocol Protocol, string Host, string Hint, int Port = 0, string Region = "",
-    bool VirtualHost = false, bool PlainHttp = false, string InitialPath = "/");
+    bool VirtualHost = false, bool PlainHttp = false, string InitialPath = "/", string SwiftAuthPath = "/v3", bool SwiftApiKey = false);
 
 public static class ConnectionPresets
 {
@@ -28,6 +28,18 @@ public static class ConnectionPresets
         new("Hetzner Object Storage", RemoteProtocol.S3, "fsn1.your-objectstorage.com", "Locations: fsn1, nbg1, hel1.", Region: "fsn1"),
         new("MinIO (local)", RemoteProtocol.S3, "localhost", "A MinIO server on this computer; change the server for another one.", Port: 9000,
             Region: "us-east-1", PlainHttp: true),
+
+        // OpenStack Swift
+        new("OVHcloud Object Storage (Swift)", RemoteProtocol.Swift, "auth.cloud.ovh.net",
+            "An OpenStack user of the project (Public Cloud → Users & Roles); the project is its tenant name (Horizon shows it). Regions: GRA, SBG, BHS, DE, UK, WAW ...",
+            Region: "GRA"),
+        new("Infomaniak Public Cloud (Swift)", RemoteProtocol.Swift, "api.pub1.infomaniak.cloud",
+            "The OpenStack user and project of your Public Cloud (its openrc file names them).", Region: "dc3-a", SwiftAuthPath: "/identity/v3"),
+        new("Rackspace Cloud Files", RemoteProtocol.Swift, "identity.api.rackspacecloud.com",
+            "The user is your Rackspace user name, the password your API key (Account Settings). Regions: DFW, ORD, IAD, LON, HKG, SYD.",
+            Region: "DFW", SwiftAuthPath: "/v2.0", SwiftApiKey: true),
+        new("Swift All In One (local)", RemoteProtocol.Swift, "localhost", "A Swift test server on this computer (user test:tester, key testing).",
+            Port: 8080, PlainHttp: true, SwiftAuthPath: "/auth/v1.0"),
 
         // WebDAV
         new("Nextcloud / ownCloud", RemoteProtocol.WebDavs, "cloud.example.com",

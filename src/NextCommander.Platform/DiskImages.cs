@@ -17,7 +17,29 @@ public static class DiskImages
     /// <summary>The images the system mounts (.iso; on Windows also the virtual disks .vhd / .vhdx; the system's own tools do it).</summary>
     public static bool CanMount(string fileName) =>
         (fileName.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) && (OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()))
-        || (IsVirtualDisk(fileName) && OperatingSystem.IsWindows());
+        || (IsVirtualDisk(fileName) && OperatingSystem.IsWindows())
+        || (IsAppleImage(fileName) && OperatingSystem.IsMacOS());
+
+    /// <summary>A macOS disk image (.dmg, .sparseimage), which hdiutil attaches like Finder does.</summary>
+    public static bool IsAppleImage(string fileName) =>
+        fileName.EndsWith(".dmg", StringComparison.OrdinalIgnoreCase) || fileName.EndsWith(".sparseimage", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Runs a program with a text on its input and extra environment variables (tests replace it).</summary>
+    public static Func<string, IReadOnlyList<string>, string?, IReadOnlyDictionary<string, string>?, CancellationToken, Task<(int Exit, string Output, string Error)>> RunWithInput { get; set; } = RunProcessAsync;
+
+    /// <summary>
+    /// What mounting a .dmg may have to ask: agreeing to its license (its text), its password (true: the one before was
+    /// wrong; null: cancelled).
+    /// </summary>
+    public sealed class MountQuestions
+    {
+        public Func<string, Task<bool>>? AgreeToLicense { get; init; }
+
+        public Func<bool, Task<string?>>? AskPassword { get; init; }
+    }
+
+    /// <summary>How many times a wrong password is asked again.</summary>
+    private const int PasswordTries = 3;
 
     /// <summary>A Hyper-V virtual disk (.vhd, .vhdx), which Windows mounts like an ISO.</summary>
     public static bool IsVirtualDisk(string fileName) =>
@@ -34,7 +56,14 @@ public static class DiskImages
     private const string NoVolume = "nc-no-volume";
 
     /// <summary>Mounts the image (read-only) and gives the folder of its files; when it is mounted already, that folder.</summary>
-    public static async Task<string> MountAsync(string image, CancellationToken cancellationToken)
+    public static Task<string> MountAsync(string image, CancellationToken cancellationToken) => MountAsync(image, null, cancellationToken);
+
+    /// <summary>
+    /// Mounts the image and gives the folder of its files. A .dmg on macOS is attached like Finder does (seen in Finder's
+    /// sidebar, writable when the image is) after its license is agreed to and its password given through
+    /// <paramref name="questions"/>; refusing either throws <see cref="OperationCanceledException"/>.
+    /// </summary>
+    public static async Task<string> MountAsync(string image, MountQuestions? questions, CancellationToken cancellationToken)
     {
         if (await MountedAtAsync(image, cancellationToken).ConfigureAwait(false) is { } already)
         {
@@ -61,6 +90,10 @@ public static class DiskImages
                 $"$i = Mount-DiskImage -ImagePath {Quote(image)} -StorageType ISO -Access ReadOnly -PassThru; ($i | Get-Volume).DriveLetter", cancellationToken).ConfigureAwait(false);
             return DriveOf(output) ?? throw Failed(image, exit, error.Length > 0 ? error : output);
         }
+        if (OperatingSystem.IsMacOS() && IsAppleImage(image))
+        {
+            return await MacAttachAppleImageAsync(image, questions, cancellationToken).ConfigureAwait(false);
+        }
         if (OperatingSystem.IsMacOS())
         {
             var (exit, output, error) = await Run("hdiutil", ["attach", "-readonly", "-nobrowse", image], cancellationToken).ConfigureAwait(false);
@@ -68,6 +101,71 @@ public static class DiskImages
         }
         return await LinuxMountAsync(image, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// macOS: a .dmg as Finder attaches it. An encrypted image gets its password on the input (-stdinpass, ended by a
+    /// NUL: anything after it is the license's answer) for every call, imageinfo too (without it hdiutil waits for the
+    /// password: tried with real images, 7 December 2026); a wrong one is asked again. A license agreement (hdiutil asks
+    /// on its input after printing the text) is read with a run answered "N" and shown.
+    /// </summary>
+    private static async Task<string> MacAttachAppleImageAsync(string image, MountQuestions? questions, CancellationToken cancellationToken)
+    {
+        var encrypted = (await Run("hdiutil", ["isencrypted", image], cancellationToken).ConfigureAwait(false)).Output
+            .Contains("YES", StringComparison.OrdinalIgnoreCase);
+        var password = string.Empty; // the input's start: the password and its NUL
+        string info;
+        if (encrypted)
+        {
+            for (var tries = 0; ; tries++)
+            {
+                if (questions?.AskPassword is not { } ask || await ask(tries > 0).ConfigureAwait(false) is not { } typed)
+                {
+                    throw new OperationCanceledException();
+                }
+                password = typed + "\0";
+                var (exit, output, error) = await RunWithInput("hdiutil", ["imageinfo", "-stdinpass", image], password, null, cancellationToken).ConfigureAwait(false);
+                if (exit == 0)
+                {
+                    info = output;
+                    break;
+                }
+                if (!IsWrongPassword(error + output) || tries + 1 >= PasswordTries)
+                {
+                    throw Failed(image, exit, error.Length > 0 ? error : output);
+                }
+            }
+        }
+        else
+        {
+            info = (await Run("hdiutil", ["imageinfo", image], cancellationToken).ConfigureAwait(false)).Output;
+        }
+        List<string> arguments = encrypted ? ["attach", "-stdinpass", image] : ["attach", image];
+        string? answer = null;
+        IReadOnlyDictionary<string, string>? environment = null;
+        if (Regex.IsMatch(info, @"Software License Agreement:\s*true", RegexOptions.IgnoreCase))
+        {
+            environment = new Dictionary<string, string> { ["PAGER"] = "cat" };
+            var (_, text, _) = await RunWithInput("hdiutil", arguments, password + "N\n", environment, cancellationToken).ConfigureAwait(false);
+            if (questions?.AgreeToLicense is not { } agree || !await agree(LicenseText(text)).ConfigureAwait(false))
+            {
+                throw new OperationCanceledException();
+            }
+            answer = "Y\n";
+        }
+        var input = encrypted || answer is not null ? password + answer : null;
+        var (attachExit, attached, attachError) = input is null
+            ? await Run("hdiutil", arguments, cancellationToken).ConfigureAwait(false)
+            : await RunWithInput("hdiutil", arguments, input, environment, cancellationToken).ConfigureAwait(false);
+        return MacMountPoint(attached) ?? throw Failed(image, attachExit, attachError.Length > 0 ? attachError : attached);
+    }
+
+    /// <summary>hdiutil's answer to a wrong password.</summary>
+    private static bool IsWrongPassword(string text) => text.Contains("Authentication error", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The license hdiutil printed, without its question.</summary>
+    public static string LicenseText(string output) =>
+        string.Join('\n', output.Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n')
+            .Where(l => !l.Contains("Agree Y/N?", StringComparison.OrdinalIgnoreCase))).Trim();
 
     /// <summary>
     /// Linux: a read-only loop device through udisks. A hybrid image (most Linux ISOs) has a partition table, so its
@@ -290,6 +388,53 @@ public static class DiskImages
         return null;
     }
 
+    /// <summary>
+    /// The mounted image whose files hold the folder (its drive or a folder inside it), else null: so the image can be
+    /// unmounted from its own drive, where mounting leaves the panel (user's report, 3 December 2026).
+    /// </summary>
+    public static async Task<string?> ImageOfFolderAsync(string folder, CancellationToken cancellationToken)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            if (Path.GetPathRoot(folder) is not { Length: >= 2 } root || root[1] != ':' || !char.IsAsciiLetter(root[0]))
+            {
+                return null;
+            }
+            var (_, output, _) = await PowerShellAsync(
+                $"$v = Get-Volume -DriveLetter {root[0]} -ErrorAction SilentlyContinue; if ($v) {{ ($v | Get-DiskImage -ErrorAction SilentlyContinue).ImagePath }}",
+                cancellationToken).ConfigureAwait(false);
+            return output.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0);
+        }
+        if (OperatingSystem.IsMacOS())
+        {
+            return MacImageOf(folder, (await Run("hdiutil", ["info"], cancellationToken).ConfigureAwait(false)).Output);
+        }
+        return LinuxImageOf(folder);
+    }
+
+    /// <summary>The image of hdiutil info mounted at the folder or above it.</summary>
+    public static string? MacImageOf(string folder, string info) =>
+        MacImages(info).FirstOrDefault(i => i.MountPoint is { } mount && IsInside(folder, mount)).ImagePath;
+
+    /// <summary>The backing file of the loop device mounted (itself or a partition) at the folder or above it.</summary>
+    public static string? LinuxImageOf(string folder)
+    {
+        foreach (var (device, backing) in LinuxLoops())
+        {
+            if (LinuxMountsOf(device).Any(m => IsInside(folder, m.Folder)))
+            {
+                return backing.EndsWith(" (deleted)", StringComparison.Ordinal) ? backing[..^10] : backing;
+            }
+        }
+        return null;
+    }
+
+    private static bool IsInside(string folder, string mount)
+    {
+        var root = mount.TrimEnd('/');
+        return root.Length > 0 && (string.Equals(folder.TrimEnd('/'), root, StringComparison.Ordinal) || folder.StartsWith(root + "/", StringComparison.Ordinal));
+    }
+
     // ---------------------------------------------------------------- the tools' answers (tests feed recorded output)
 
     /// <summary>A drive letter printed by PowerShell ("E") as its root ("E:\").</summary>
@@ -385,20 +530,38 @@ public static class DiskImages
 
     private static IOException Failed(string image, int exit, string message, bool unmount = false)
     {
+        // macOS 27 prints that hdiutil is deprecated on every call: not a reason
+        message = string.Join('\n', message.Split('\n').Where(l => !l.Contains("is deprecated", StringComparison.OrdinalIgnoreCase)));
         var reason = message.Trim().Length > 0 ? message.Trim() : "exit code " + exit;
         return new(unmount ? $"{Path.GetFileName(image)} could not be unmounted: {reason}" : $"{Path.GetFileName(image)} could not be mounted: {reason}");
     }
 
-    private static async Task<(int Exit, string Output, string Error)> RunProcessAsync(string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    private static Task<(int Exit, string Output, string Error)> RunProcessAsync(string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
+        RunProcessAsync(program, arguments, null, null, cancellationToken);
+
+    private static async Task<(int Exit, string Output, string Error)> RunProcessAsync(string program, IReadOnlyList<string> arguments, string? input,
+        IReadOnlyDictionary<string, string>? environment, CancellationToken cancellationToken)
     {
-        var info = new ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+        var info = new ProcessStartInfo(program)
+        {
+            RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = input is not null, UseShellExecute = false, CreateNoWindow = true,
+        };
         foreach (var argument in arguments)
         {
             info.ArgumentList.Add(argument);
         }
+        foreach (var (name, value) in environment ?? new Dictionary<string, string>())
+        {
+            info.Environment[name] = value;
+        }
         try
         {
             using var process = Process.Start(info) ?? throw new IOException(program + " did not start.");
+            if (input is not null)
+            {
+                await process.StandardInput.WriteAsync(input.AsMemory(), cancellationToken).ConfigureAwait(false);
+                process.StandardInput.Close();
+            }
             var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
             var error = process.StandardError.ReadToEndAsync(cancellationToken);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

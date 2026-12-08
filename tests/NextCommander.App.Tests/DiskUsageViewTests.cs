@@ -75,6 +75,20 @@ public sealed class DiskUsageViewTests : IDisposable
         window.SortBy("Size");
         Assert.Equal(["Photos", "Videolar", "Documents", "Kod"], window.Rows.Where(r => r.Depth == 1).Select(r => r.Node.Name));
 
+        // a folder opened and closed changes its rows in place (memory audit, 4 December 2026: the whole tree again)
+        var kod = window.Rows.Single(r => r.Node.Name == "Kod");
+        var rowsBefore = window.Rows.Count;
+        var first = window.Rows[0];
+        window.Expand(kod);
+        Assert.Same(first, window.Rows[0]); // the other rows stay
+        var kodAt = window.Rows.ToList().FindIndex(r => r.Node.Name == "Kod");
+        Assert.True(window.Rows[kodAt].IsExpanded);
+        Assert.Equal("obj", window.Rows[kodAt + 1].Node.Name); // the largest child first
+        Assert.Equal(rowsBefore + 81, window.Rows.Count); // obj and 80 files
+        window.Collapse(window.Rows[kodAt]);
+        Assert.Equal(rowsBefore, window.Rows.Count);
+        Assert.False(window.Rows.Single(r => r.Node.Name == "Kod").IsExpanded);
+
         // zooming into a folder: the map, the types and the tree show it
         var photos = tree.Children.Single(c => c.Name == "Photos");
         window.SetView(photos);

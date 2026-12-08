@@ -93,6 +93,12 @@ public sealed class DiscImagePackMountTests : IAsyncLifetime
         Assert.Equal("/Volumes/MY DISC", DiskImages.MacMountPointOf("/Users/u/disc.iso", info));
         Assert.Equal("/dev/disk4", DiskImages.MacDevice("/Users/u/disc.iso", info));
         Assert.Null(DiskImages.MacMountPointOf("/Users/u/none.iso", info));
+        // unmounting from the image's own drive: the image of a folder on it
+        Assert.Equal("/Users/u/disc.iso", DiskImages.MacImageOf("/Volumes/MY DISC", info));
+        Assert.Equal("/Users/u/disc.iso", DiskImages.MacImageOf("/Volumes/MY DISC/setup/x", info));
+        Assert.Equal("/Users/u/other.dmg", DiskImages.MacImageOf("/Volumes/Other/", info));
+        Assert.Null(DiskImages.MacImageOf("/Volumes/MY DISC 2", info));
+        Assert.Null(DiskImages.MacImageOf("/Users/u", info));
         Assert.True(DiskImages.CanMount("Ubuntu.ISO"));
         Assert.False(DiskImages.CanMount("disc.zip"));
     }
@@ -116,6 +122,7 @@ public sealed class DiscImagePackMountTests : IAsyncLifetime
         {
             Assert.Equal(mounted, await DiskImages.MountedAtAsync(image, CancellationToken.None));
             Assert.Equal("from a mounted image", await File.ReadAllTextAsync(Path.Combine(mounted, "hello.txt")));
+            Assert.Equal(Path.GetFullPath(image), Path.GetFullPath((await DiskImages.ImageOfFolderAsync(mounted, CancellationToken.None))!));
         }
         finally
         {
@@ -169,6 +176,8 @@ public sealed class DiscImagePackMountTests : IAsyncLifetime
 
             // mounted (on its partition): found; unmounted: the partition, then the loop device let go
             Assert.Equal("/media/u/Ubuntu 26.04", await DiskImages.LinuxMountedAtAsync(image, CancellationToken.None));
+            Assert.Equal(image, DiskImages.LinuxImageOf("/media/u/Ubuntu 26.04/casper"));
+            Assert.Null(DiskImages.LinuxImageOf("/media/u/Ubuntu"));
             await DiskImages.LinuxUnmountAsync(image, CancellationToken.None);
             Assert.Equal(["udisksctl unmount --no-user-interaction -b /dev/loop5p1", "udisksctl loop-delete --no-user-interaction -b /dev/loop5"], calls);
             Assert.Null(await DiskImages.LinuxMountedAtAsync(image, CancellationToken.None));

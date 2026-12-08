@@ -638,7 +638,9 @@ public sealed partial class ConnectionWizard : UserControl
     {
         _ when c.IsCloudDrive => null,
         RemoteProtocol.Serial or RemoteProtocol.Link => null,
+        RemoteProtocol.Nfs => "No password: the server trusts the user and group numbers. Many servers allow only ports below 1024; for this computer the export may need the \"insecure\" option.",
         RemoteProtocol.S3 => "The secret access key is asked when connecting (and can be saved in the password store).",
+        RemoteProtocol.Swift when c.SwiftApiKey => "The API key is asked when connecting (and can be saved in the password store).",
         RemoteProtocol.AzureBlob or RemoteProtocol.AzureFiles when c.AzureEntraId => "You sign in with your work account in the browser when you connect (or test) for the first time.",
         RemoteProtocol.AzureBlob or RemoteProtocol.AzureFiles => "The account key or a SAS token is asked when connecting (and can be saved in the password store).",
         _ => "The password is asked when connecting (and can be saved in the password store).",
@@ -687,6 +689,7 @@ public sealed partial class ConnectionWizard : UserControl
             RemoteProtocol.AzureBlob => "account.blob.core.windows.net",
             RemoteProtocol.AzureFiles => "account.file.core.windows.net",
             RemoteProtocol.S3 => "s3.amazonaws.com",
+            RemoteProtocol.Swift => "auth.cloud.example.com",
             _ => "server.example.com",
         });
         Avalonia.Automation.AutomationProperties.SetName(host, "Server");
@@ -736,14 +739,52 @@ public sealed partial class ConnectionWizard : UserControl
             Avalonia.Automation.AutomationProperties.SetName(port, "Port");
             var hostField = Field(c.Protocol == RemoteProtocol.S3 ? "Endpoint" : "Server", host, ConnectionField.Host, "Host", required: true);
             var portField = Field("Port", port, ConnectionField.Port, "Port", required: false);
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,14,130") };
-            Grid.SetColumn(portField, 2);
-            row.Children.AddRange([hostField, portField]);
-            server.Add(row);
+            if (c.Protocol == RemoteProtocol.Nfs)
+            {
+                server.Add(hostField); // the port comes from the server's portmapper
+            }
+            else
+            {
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,14,130") };
+                Grid.SetColumn(portField, 2);
+                row.Children.AddRange([hostField, portField]);
+                server.Add(row);
+            }
             if (c.Protocol == RemoteProtocol.S3)
             {
                 server.Add(Field("Region", Text(c.Region, v => c.Region = v.Trim(), "e.g. eu-central-1"), null, "Region", required: false));
                 login.Add(Field("Access key id", Text(c.User, v => c.User = v.Trim(), "AKIA..."), ConnectionField.User, "User", required: true));
+            }
+            else if (c.Protocol == RemoteProtocol.Swift)
+            {
+                var paths = new Grid { ColumnDefinitions = new ColumnDefinitions("*,14,*") };
+                var pathField = Field("Identity path", Text(c.SwiftAuthPath, v => c.SwiftAuthPath = v.Trim().Length == 0 ? "/v3" : v.Trim(), "/v3"), null, "SwiftAuthPath",
+                    required: false, note: "/v3, /v2.0 or /auth/v1.0");
+                var regionField = Field("Region", Text(c.Region, v => c.Region = v.Trim(), "empty: the first one the cloud lists"), null, "Region", required: false);
+                Grid.SetColumn(regionField, 2);
+                paths.Children.AddRange([pathField, regionField]);
+                server.Add(paths);
+                var names = new Grid { ColumnDefinitions = new ColumnDefinitions("*,14,*") };
+                var userField = Field("User", Text(c.User, v => c.User = v.Trim(), "user name"), ConnectionField.User, "User", required: true);
+                var projectField = Field("Project", Text(c.SwiftProject, v => c.SwiftProject = Empty(v), "empty: the user's default project"), null, "SwiftProject", required: false);
+                Grid.SetColumn(projectField, 2);
+                names.Children.AddRange([userField, projectField]);
+                login.Add(names);
+            }
+            else if (c.Protocol == RemoteProtocol.Nfs)
+            {
+                var (uid, gid) = NextCommander.Vfs.Remote.NfsFileSystemProvider.IdsOf(new RemoteConnection { Protocol = RemoteProtocol.Nfs });
+                static int? Number(string text) => int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n >= 0 ? n : null;
+                var user = Text(c.NfsUid?.ToString(CultureInfo.InvariantCulture), v => c.NfsUid = Number(v), "empty: {0} (this computer's)");
+                user.PlaceholderText = user.PlaceholderText?.Replace("{0}", uid.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+                var group = Text(c.NfsGid?.ToString(CultureInfo.InvariantCulture), v => c.NfsGid = Number(v), "empty: {0} (this computer's)");
+                group.PlaceholderText = group.PlaceholderText?.Replace("{0}", gid.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+                var ids = new Grid { ColumnDefinitions = new ColumnDefinitions("*,14,*") };
+                var userField = Field("User number (uid)", user, null, "NfsUid", required: false);
+                var groupField = Field("Group number (gid)", group, null, "NfsGid", required: false);
+                Grid.SetColumn(groupField, 2);
+                ids.Children.AddRange([userField, groupField]);
+                login.Add(ids);
             }
             else if (SharedLogin(c, login))
             {
@@ -774,7 +815,7 @@ public sealed partial class ConnectionWizard : UserControl
         }
         if (HasStartFolder(c))
         {
-            server.Add(Field(c.Protocol == RemoteProtocol.S3 ? "Bucket or start folder (optional)" : "Start folder (optional)",
+            server.Add(Field(c.Protocol switch { RemoteProtocol.S3 => "Bucket or start folder (optional)", RemoteProtocol.Swift => "Container or start folder (optional)", _ => "Start folder (optional)" },
                 Text(c.InitialPath == "/" ? null : c.InitialPath, v => c.InitialPath = v.Trim().Length == 0 ? "/" : v.Trim(), "/"), null, "InitialPath", required: false));
         }
         return (server, login);

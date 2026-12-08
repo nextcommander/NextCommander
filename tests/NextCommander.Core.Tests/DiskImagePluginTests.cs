@@ -211,10 +211,18 @@ public sealed class DiskImagePluginTests : IDisposable
         }
         await File.WriteAllBytesAsync(Path.Combine(source, "big.bin"), big);
         var path = Path.Combine(_folder, $"t-{format}.dmg");
-        using (var hdiutil = System.Diagnostics.Process.Start("hdiutil", ["create", "-quiet", "-srcfolder", source, "-volname", "T", "-fs", "HFS+", "-format", format, path])!)
+        // hdiutil, not diskutil image: only it makes HFS+ (diskutil makes APFS, which DiscUtils does not read); its
+        // deprecation warning (macOS 27) is kept out of the test output
+        var start = new System.Diagnostics.ProcessStartInfo("hdiutil", ["create", "-quiet", "-srcfolder", source, "-volname", "T", "-fs", "HFS+", "-format", format, path])
         {
+            RedirectStandardOutput = true, RedirectStandardError = true,
+        };
+        using (var hdiutil = System.Diagnostics.Process.Start(start)!)
+        {
+            _ = hdiutil.StandardOutput.ReadToEndAsync();
+            var error = hdiutil.StandardError.ReadToEndAsync();
             await hdiutil.WaitForExitAsync();
-            Assert.Equal(0, hdiutil.ExitCode);
+            Assert.True(hdiutil.ExitCode == 0, await error);
         }
         using var provider = new DiskImageFileSystemProvider();
         var volumes = await provider.ListAsync(provider.GetRoot(VfsPath.Local(path)), CancellationToken.None);

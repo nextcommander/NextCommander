@@ -73,8 +73,10 @@ public sealed class AdbTests : IDisposable
         await server;
         Assert.Equal("Pixel 7", AdbBridge.ParseDevices(text!).Single().Name);
 
-        listener.Stop();
-        Assert.Null(AdbBridge.QueryServer("host:devices-l", port)); // no server: nothing, no waiting
+        // no server: nothing, no waiting (a port bound but not listening; a freed one could be taken by another test)
+        using var closed = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        closed.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        Assert.Null(AdbBridge.QueryServer("host:devices-l", ((IPEndPoint)closed.LocalEndPoint!).Port));
     }
 
     [Theory]

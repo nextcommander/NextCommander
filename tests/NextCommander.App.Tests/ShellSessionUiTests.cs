@@ -136,10 +136,10 @@ public sealed class ShellSessionUiTests : IDisposable
     public async Task An_ssh_session_that_cannot_connect_says_so_in_its_tab()
     {
         var (w, vm) = await _fx.OpenAsync();
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop(); // nobody listens there now
+        // nobody listens there: a port bound but not listening (a freed one could be taken by another test)
+        using var closed = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        closed.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        var port = ((IPEndPoint)closed.LocalEndPoint!).Port;
         vm.Settings.TerminalTabs = [];
         await vm.OpenSessionAsync(new RemoteConnection { Name = "web", Protocol = RemoteProtocol.Ssh, Host = "127.0.0.1", Port = port, User = "deploy", UseSshAgent = true, KeyFile = null });
         await SettleAsync(2);

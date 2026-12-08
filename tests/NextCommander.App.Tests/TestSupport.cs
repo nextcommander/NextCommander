@@ -188,6 +188,18 @@ internal sealed class FakeDialogs : IDialogService
         return Task.FromResult(AiCommandAnswer(command));
     }
 
+    /// <summary>ChooseCommentsAsync: the suggestions shown, and the answer (default: every suggestion as it is).</summary>
+    public List<IReadOnlyList<NextCommander.App.Views.Dialogs.CommentSuggestion>> CommentSuggestions { get; } = [];
+
+    public Func<IReadOnlyList<NextCommander.App.Views.Dialogs.CommentSuggestion>, IReadOnlyList<(string Name, string Comment)>?> CommentAnswer { get; set; } =
+        suggestions => [.. suggestions.Select(s => (s.Name, s.Suggested))];
+
+    public Task<IReadOnlyList<(string Name, string Comment)>?> ChooseCommentsAsync(IReadOnlyList<NextCommander.App.Views.Dialogs.CommentSuggestion> suggestions, NextCommander.Core.Ai.AiAnswer answer)
+    {
+        CommentSuggestions.Add(suggestions);
+        return Task.FromResult(CommentAnswer(suggestions));
+    }
+
     public Task ShowAiAnswerAsync(string title, NextCommander.Core.Ai.AiAnswer answer)
     {
         AiAnswers.Add(answer);
@@ -417,6 +429,24 @@ internal sealed class FakeDialogs : IDialogService
     public void ShowVerifyChecksums(Views.Dialogs.VerifyChecksumsRequest request) => LastVerify = request;
 
     public Task<AttributeChange?> ShowAttributesDialogAsync(IReadOnlyList<VfsEntry> entries) => Task.FromResult(NextAttributes);
+
+    /// <summary>The install window's request (macOS disk images); the test opens the window itself.</summary>
+    public NextCommander.App.Views.Dialogs.InstallAppRequest? LastInstallRequest { get; set; }
+
+    /// <summary>The welcome tour's pages, each time it was shown.</summary>
+    public List<IReadOnlyList<WelcomeTourStep>> Tours { get; } = [];
+
+    public Task ShowWelcomeTourAsync(IReadOnlyList<WelcomeTourStep> steps)
+    {
+        Tours.Add(steps);
+        return Task.CompletedTask;
+    }
+
+    public Task ShowInstallAppAsync(NextCommander.App.Views.Dialogs.InstallAppRequest request)
+    {
+        LastInstallRequest = request;
+        return Task.CompletedTask;
+    }
 
     /// <summary>The checksum dialog: with <see cref="NextChecksum"/> its job runs (one file by that name, or a file each).</summary>
     public async Task<NextCommander.Core.Tools.CreateChecksumsJob?> ShowChecksumDialogAsync(Views.Dialogs.ChecksumDialogRequest request)

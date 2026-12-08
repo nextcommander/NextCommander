@@ -29,6 +29,23 @@ public sealed class ContentSearchTests : IDisposable
     public async Task Finds_every_file_and_the_line_of_the_first_match()
     {
         EncodingDetector.EnsureCodePages();
+        // a file without a BOM that is not UTF-8 is read in the ANSI code page of the culture: Turkish here (1254), as on a
+        // Turkish system, whatever the culture of the machine running the tests (it flows into the searcher's tasks)
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+        try
+        {
+            await FindsEveryFileAsync();
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+        }
+    }
+
+    private async Task FindsEveryFileAsync()
+    {
+        Assert.Equal(1254, EncodingDetector.Ansi.CodePage);
         for (var i = 0; i < 60; i++)
         {
             _dir.Write($"many/f{i:D2}.txt", i % 3 == 0 ? $"line one\nline two\n  the needle {i} is here\nlast" : "nothing");

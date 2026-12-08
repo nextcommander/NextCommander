@@ -48,14 +48,13 @@ public partial class MainWindow : Window
         Opened += (_, _) =>
         {
             taskbarTimer.Start();
+            // the menus' items once the first frame is drawn (a menu opened before makes them at once)
+            Dispatcher.UIThread.Post(EnsureMenus, DispatcherPriority.Background);
             if (DataContext is MainWindowViewModel model)
             {
                 model.WindowHandle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
             }
         };
-        ColumnSetsMenu.SubmenuOpened += (_, _) => FillColumnSetsMenu();
-        ColorThemeMenu.SubmenuOpened += (_, _) => FillColorThemeMenu();
-        SavedConnectionsMenu.SubmenuOpened += (_, _) => FillSavedConnectionsMenu();
         Activated += (_, _) =>
         {
             _ = _vm?.OnWindowActivatedAsync();
@@ -64,10 +63,6 @@ public partial class MainWindow : Window
         };
         // the shared drive bar marks the active panel's drive
         DriveBarMarks.Watch(SharedDriveBar);
-        foreach (var pane in LeftSideView.Panels.Concat(RightSideView.Panels))
-        {
-            pane.CurrentDriveChanged += (_, _) => MarkSharedDrive();
-        }
         foreach (var bar in new Control[] { SharedDriveBar, SharedShortcutBar })
         {
             bar.AddHandler(Button.ClickEvent, (_, e) =>
@@ -192,12 +187,11 @@ public partial class MainWindow : Window
                     ActiveSideView.Panel.FocusList();
                 }
             };
-            foreach (var panel in sideView.Panels) // both file panels of a split side
+            foreach (var panel in sideView.Panels)
             {
-                panel.CommandRequested += (_, c) => _ = _vm?.ExecuteAsync(c);
-                panel.DropRequested += (_, r) => _ = _vm?.DropAsync(r);
-                panel.TreeCommandRequested += (_, t) => _ = _vm?.TreeCommandAsync(t.Command, t.Path);
+                WirePanel(panel);
             }
+            sideView.PanelCreated += (_, panel) => WirePanel(panel); // the second file panel, when the side is first split
         }
         ActualThemeVariantChanged += (_, _) => _vm?.OnThemeChanged();
         // Progress of long jobs in the title (visible in the task bar / dock too).
@@ -207,6 +201,19 @@ public partial class MainWindow : Window
     }
 
     public FilePanelView LeftPanel => LeftSideView.Panel;
+
+    /// <summary>A file panel's requests go to the view model (the first ones at the start, a split side's second when it is made).</summary>
+    private void WirePanel(FilePanelView panel)
+    {
+        panel.CurrentDriveChanged += (_, _) => MarkSharedDrive();
+        panel.CommandRequested += (_, c) => _ = _vm?.ExecuteAsync(c);
+        panel.DropRequested += (_, r) => _ = _vm?.DropAsync(r);
+        panel.TreeCommandRequested += (_, t) => _ = _vm?.TreeCommandAsync(t.Command, t.Path);
+        if (_vm is not null)
+        {
+            panel.IsTreeVisible = _vm.ShowTreePane;
+        }
+    }
 
     /// <summary>The tree beside every file panel (the second ones of split sides too), or none.</summary>
     private void SetTreeVisible(bool visible)
@@ -222,7 +229,7 @@ public partial class MainWindow : Window
     /// <summary>Ctrl+Q quick view (created on first use).</summary>
     public ListerView? QuickView => _quickView;
 
-    private FilePanelView ActiveView => _vm is not null && ReferenceEquals(_vm.ActiveSide, _vm.RightSide) ? RightPanel : LeftPanel;
+    internal FilePanelView ActiveView => _vm is not null && ReferenceEquals(_vm.ActiveSide, _vm.RightSide) ? RightPanel : LeftPanel;
 
     private PanelSideView ActiveSideView => _vm is not null && ReferenceEquals(_vm.ActiveSide, _vm.RightSide) ? RightSideView : LeftSideView;
 
@@ -337,8 +344,10 @@ public partial class MainWindow : Window
         _vm.CommandLineHistoryRequested += (_, _) => ShowCommandHistory();
         _vm.TerminalToggleRequested += (_, _) => ToggleTerminalPage();
         _vm.TerminalHereRequested += (_, _) => Dispatcher.UIThread.Post(OpenTerminalHere, DispatcherPriority.Background);
+        _vm.MainMenuRequested += (_, _) => OpenMainMenu();
         WireWorkspaces();
         WireAssistant();
+        WireNotice();
         _vm.PaneFocusRequested += (_, _) => ActiveView.FocusList();
         _vm.CommandPaletteRequested += (_, _) => OpenCommandPalette();
         _vm.TerminalMaximizeRequested += (_, _) => ToggleTerminalMaximized();
@@ -516,7 +525,7 @@ public partial class MainWindow : Window
             return;
         }
         var panel = _vm.ActivePanel;
-        var items = ColumnSetsMenu.Items;
+        var items = Menus.ColumnSetsMenu.Items;
         items.Clear();
         MenuItem Item(string header, Action action, bool isChecked = false)
         {
@@ -545,7 +554,7 @@ public partial class MainWindow : Window
         {
             return;
         }
-        var items = SavedConnectionsMenu.Items;
+        var items = Menus.SavedConnectionsMenu.Items;
         items.Clear();
         foreach (var item in Services.ConnectionMenus.Items(_vm))
         {
@@ -564,7 +573,7 @@ public partial class MainWindow : Window
         {
             return;
         }
-        var items = ColorThemeMenu.Items;
+        var items = Menus.ColorThemeMenu.Items;
         items.Clear();
         var current = _vm.Settings.ColorThemeFile;
         MenuItem Item(string header, string parameter, bool isChecked, bool noloc)
@@ -621,8 +630,81 @@ public partial class MainWindow : Window
     {
         _titleTimer.Stop();
         CloseRemoteDesktops(); // their sessions end with the window
+        _panelTool?.Release(); // a job saving pictures stops
+        ToolPage?.Release();
         base.OnClosed(e);
         _vm?.Dispose();
+    }
+
+    /// <summary>
+    /// F10 (nc_ShowMainMenu): the main menu active with its first menu selected; the arrow keys, Enter and Esc work as
+    /// in any menu bar (accessibility, 7 December 2026: before, only Alt reached it).
+    /// </summary>
+    internal void OpenMainMenu()
+    {
+        EnsureMenus();
+        if (MainMenu.Items.OfType<MenuItem>().FirstOrDefault(m => m.IsEffectivelyVisible) is not { } first)
+        {
+            return;
+        }
+        MainMenu.Open();
+        first.Focus(NavigationMethod.Directional);
+    }
+
+    private MainMenuItems? _menus;
+
+    /// <summary>The main menu's items (made now when they are not yet).</summary>
+    internal MainMenuItems Menus
+    {
+        get
+        {
+            EnsureMenus();
+            return _menus!;
+        }
+    }
+
+    /// <summary>
+    /// Makes the main menu's items (all but Start) and moves them into the top menus, which hold a placeholder until
+    /// then (7 December 2026: ~12 ms less before the first frame). Called when the window has drawn its first frame,
+    /// when a top menu opens, and by everything that walks the menu.
+    /// </summary>
+    internal void EnsureMenus()
+    {
+        if (_menus is not null)
+        {
+            return;
+        }
+        var made = new MainMenuItems();
+        _menus = made;
+        var tops = MainMenu.Items.OfType<MenuItem>().ToList();
+        foreach (var source in made.Items.OfType<MenuItem>().ToList())
+        {
+            var target = tops.First(t => Equals(t.Header, source.Header));
+            var children = source.Items.Cast<object>().ToList();
+            source.Items.Clear();
+            target.Items.Clear();
+            foreach (var child in children)
+            {
+                target.Items.Add(child);
+            }
+        }
+        made.ColumnSetsMenu.SubmenuOpened += (_, _) => FillColumnSetsMenu();
+        made.ColorThemeMenu.SubmenuOpened += (_, _) => FillColorThemeMenu();
+        made.SavedConnectionsMenu.SubmenuOpened += (_, _) => FillSavedConnectionsMenu();
+        made.WorkspacesMenu.SubmenuOpened += (_, _) => FillWorkspacesMenu();
+        made.TagsMenu.SubmenuOpened += (_, _) => FillTagsMenu();
+        made.SavedSearchesMenu.SubmenuOpened += (_, _) => FillSavedSearchesMenu();
+        made.ScriptsMenu.SubmenuOpened += (_, _) => FillScriptsMenu();
+        made.MacrosMenu.SubmenuOpened += (_, _) => FillMacrosMenu();
+        made.PoolsMenu.SubmenuOpened += (_, _) => FillPoolsMenu();
+        if (_vm is { ShowMenuIcons: false })
+        {
+            Services.MenuIcons.Clear(MainMenu.Items);
+        }
+        if (_page != WorkspacePage.Files)
+        {
+            ApplyPageAvailability();
+        }
     }
 
     /// <summary>The top menus whose icons are set; the rest get theirs when they first open (55-75 ms less at the start).</summary>
@@ -632,12 +714,17 @@ public partial class MainWindow : Window
     {
         foreach (var top in MainMenu.Items.OfType<MenuItem>())
         {
-            top.SubmenuOpened += (_, _) => EnsureMenuIcons(top);
+            top.SubmenuOpened += (_, _) =>
+            {
+                EnsureMenus();
+                EnsureMenuIcons(top);
+            };
         }
     }
 
     private void EnsureMenuIcons(MenuItem top)
     {
+        EnsureMenus();
         if (_vm?.ShowMenuIcons != false && _menusWithIcons.Add(top))
         {
             Services.MenuIcons.Apply([top]);
@@ -675,6 +762,9 @@ public partial class MainWindow : Window
                 break;
             case nameof(MainWindowViewModel.DiskUsage):
                 UpdateDiskUsageHost();
+                break;
+            case nameof(MainWindowViewModel.PanelTool):
+                UpdatePanelToolHost();
                 break;
             case nameof(MainWindowViewModel.QuickViewSide):
             case nameof(MainWindowViewModel.QuickViewPlacement):
@@ -809,11 +899,30 @@ public partial class MainWindow : Window
     /// <summary>The title line above the folder sizes: Maximize (over a panel) or Back into the panel (on its page), and Close.</summary>
     private DockPanel DiskUsageChrome(Tools.DiskUsageView view, bool page)
     {
+        view.OffersFolderChoice = page; // over a panel it follows the panel's folder
+        return ToolChrome(view, "Folder sizes", page, page ? RestoreDiskUsage : MaximizeDiskUsage, () =>
+        {
+            if (page)
+            {
+                CloseDiskUsagePage();
+            }
+            else
+            {
+                _vm?.CloseDiskUsage();
+            }
+        });
+    }
+
+    /// <summary>
+    /// The title line of a tool shown over a panel or on a page of its own (folder sizes, picture tool): its name,
+    /// Maximize (over a panel) or Back into the panel (on its page), and Close.
+    /// </summary>
+    private static DockPanel ToolChrome(Control view, string name, bool page, Action resize, Action close)
+    {
         if (view.Parent is Panel parent)
         {
             parent.Children.Remove(view);
         }
-        view.OffersFolderChoice = page; // over a panel it follows the panel's folder
         Button Small(string glyph, string tip, Action click)
         {
             var button = new Button
@@ -832,32 +941,22 @@ public partial class MainWindow : Window
         }
         var title = new TextBlock
         {
-            Text = "Folder sizes", // the view shows the path with its own crumbs
+            Text = name, // the view shows its place itself
             Margin = new Avalonia.Thickness(6, 3),
             FontSize = 12,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis,
         };
         var size = page
-            ? Small("MiSplitView", "Back into the panel", RestoreDiskUsage)
-            : Small("MiFullView", "Maximize: a page of its own with a tab", MaximizeDiskUsage);
-        var close = new Button { Content = "✕", Padding = new Avalonia.Thickness(8, 0), MinHeight = 0, Background = Avalonia.Media.Brushes.Transparent, Focusable = false };
-        ToolTip.SetTip(close, "Close (Esc)");
-        close.Click += (_, _) =>
-        {
-            if (page)
-            {
-                CloseDiskUsagePage();
-            }
-            else
-            {
-                _vm?.CloseDiskUsage();
-            }
-        };
+            ? Small("MiSplitView", "Back into the panel", resize)
+            : Small("MiFullView", "Maximize: a page of its own with a tab", resize);
+        var closeButton = new Button { Content = "✕", Padding = new Avalonia.Thickness(8, 0), MinHeight = 0, Background = Avalonia.Media.Brushes.Transparent, Focusable = false };
+        ToolTip.SetTip(closeButton, "Close (Esc)");
+        closeButton.Click += (_, _) => close();
         var bar = new DockPanel();
-        DockPanel.SetDock(close, Dock.Right);
+        DockPanel.SetDock(closeButton, Dock.Right);
         DockPanel.SetDock(size, Dock.Right);
-        bar.Children.AddRange([close, size, title]);
+        bar.Children.AddRange([closeButton, size, title]);
         var header = new Border { Child = bar };
         header[!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("FmPanelHeaderBrush");
         var dock = new DockPanel();
@@ -1031,6 +1130,7 @@ public partial class MainWindow : Window
             Grid.SetColumn(DiskUsageHost, vertical ? 0 : onLeft ? 0 : 2);
             Grid.SetRow(DiskUsageHost, vertical ? (onLeft ? 0 : 2) : 0);
         }
+        PlacePanelToolHost();
         Splitter.ResizeDirection = vertical ? GridResizeDirection.Rows : GridResizeDirection.Columns;
         Splitter.ContextMenu = vertical ? null : Splitter.ContextMenu ?? SplitterMenu();
         VerticalBarHost.IsVisible = !vertical && _vm?.Settings.ShowVerticalButtonBar == true;
@@ -1267,7 +1367,8 @@ public partial class MainWindow : Window
         // the connection manager in a panel and the configuration take their keys (Ctrl+F, Ctrl+N, Delete, Esc ...)
         if (focused is Avalonia.Visual inside && (Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Connections.ConnectionManagerView>(inside, includeSelf: true) is not null
             || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Dialogs.SettingsView>(inside, includeSelf: true) is not null
-            || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Tools.SyncDirsView>(inside, includeSelf: true) is not null))
+            || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Tools.SyncDirsView>(inside, includeSelf: true) is not null
+            || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Tools.IPanelTool>(inside, includeSelf: true) is not null))
         {
             return;
         }

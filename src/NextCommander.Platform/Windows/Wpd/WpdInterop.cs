@@ -359,6 +359,18 @@ internal static unsafe partial class WpdNative
         }
     }
 
+    /// <summary>
+    /// Lets go of a COM object now: each listed file left its property values (and each listing its enumerator) to
+    /// the garbage collector, holding the driver's objects until then (memory audit, 4 December 2026).
+    /// </summary>
+    public static void Release(object? value)
+    {
+        if (value is System.Runtime.InteropServices.Marshalling.ComObject com)
+        {
+            com.FinalRelease();
+        }
+    }
+
     public static T Create<T>(Guid clsid)
         where T : class
     {

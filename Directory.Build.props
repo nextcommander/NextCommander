@@ -46,7 +46,13 @@
       <Output TaskParameter="ConsoleOutput" PropertyName="_NcCommitMonth" />
       <Output TaskParameter="ExitCode" PropertyName="_NcGitDateExitCode" />
     </Exec>
-    <!-- the month of every commit of the history ("26.11;26.11;26.10;..."): the commits of the same month are counted -->
+    <!--
+      the month of every commit of this commit's own history ("26.11;26.11;26.10;..."): the commits of the same month
+      are counted. Only HEAD's history, so a commit gets the same number on every machine (user's report, 7 December
+      2026: counting the local main / origin/main too gave each machine its own number, as their refs differ). The
+      releases' merge commits reach development's history because development is fast-forwarded to main after each
+      release (docs/working-notes.md), so development never comes back to a released number (26.12.335 twice before).
+    -->
     <Exec Command="git log --format=$(_NcPercent)cd --date=format:$(_NcPercent)y.$(_NcPercent)m HEAD" WorkingDirectory="$(MSBuildThisFileDirectory)" ConsoleToMSBuild="true"
           IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" EchoOff="true"
           StandardOutputImportance="low" StandardErrorImportance="low" ContinueOnError="true">

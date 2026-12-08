@@ -71,6 +71,13 @@ public sealed class DialogService : IDialogService
         return dialog.Result;
     }
 
+    public async Task<IReadOnlyList<(string Name, string Comment)>?> ChooseCommentsAsync(IReadOnlyList<CommentSuggestion> suggestions, NextCommander.Core.Ai.AiAnswer answer)
+    {
+        var dialog = new CommentSuggestionsDialog(suggestions, answer);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result;
+    }
+
     public async Task<bool> ConfirmAsync(string title, string message, string okText = "OK")
     {
         var dialog = new ChoiceDialog<bool>(title, message, [(okText, true), ("Cancel", false)], cancelValue: false);
@@ -111,6 +118,27 @@ public sealed class DialogService : IDialogService
             AllowMultiple = false,
         });
         return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
+    /// <summary>
+    /// macOS: the applications in <see cref="Views.Dialogs.AppPickerDialog"/> (the system's dialog does not hand back an
+    /// .app bundle; user's report and template, 3 December 2026), with Browse... for any other file; elsewhere the file dialog.
+    /// </summary>
+    public async Task<string?> PickProgramAsync(string title)
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return await PickOpenFileAsync(title);
+        }
+        var apps = await Task.Run(() => NextCommander.Platform.MacApplications.List(NextCommander.Platform.MacApplications.Folders));
+        var dialog = new Views.Dialogs.AppPickerDialog(apps);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result switch
+        {
+            null => null,
+            Views.Dialogs.AppPickerDialog.Browse => await PickOpenFileAsync(title) is { } file ? NextCommander.Platform.MacApplications.BundleOf(file) : null,
+            var path => path,
+        };
     }
 
     public async Task<ConflictResponse> AskConflictAsync(ConflictRequest request)
@@ -287,6 +315,19 @@ public sealed class DialogService : IDialogService
     public void ShowCompare(VfsEntry left, VfsEntry right, ToolContext context) => ShowTool(new Views.Tools.CompareWindow(left, right, context));
 
     public void ShowVerifyChecksums(VerifyChecksumsRequest request) => ShowTool(new VerifyChecksumsWindow(request));
+
+    public async Task ShowWelcomeTourAsync(IReadOnlyList<WelcomeTourStep> steps) =>
+        await new WelcomeTourWindow(steps).ShowDialog(DialogOwner());
+
+    public async Task ShowInstallAppAsync(Views.Dialogs.InstallAppRequest request)
+    {
+        var window = new Views.Dialogs.InstallAppWindow(request);
+        await window.ShowDialog(DialogOwner());
+        if (window.Finished is { } finished)
+        {
+            await finished;
+        }
+    }
 
     public async Task<AttributeChange?> ShowAttributesDialogAsync(IReadOnlyList<VfsEntry> entries)
     {
@@ -578,7 +619,7 @@ public sealed class DialogService : IDialogService
 
     public async Task<NextCommander.Core.Config.ButtonDefinition?> EditButtonAsync(NextCommander.Core.Config.ButtonDefinition? existing)
     {
-        var dialog = new ButtonEditDialog(existing, () => PickOpenFileAsync("Choose program"), (b, size) => Controls.ButtonBarControl.CreateIcon(b, size, null));
+        var dialog = new ButtonEditDialog(existing, () => PickProgramAsync("Choose program"), (b, size) => Controls.ButtonBarControl.CreateIcon(b, size, null));
         await dialog.ShowDialog(DialogOwner());
         return dialog.Result;
     }
@@ -586,7 +627,7 @@ public sealed class DialogService : IDialogService
     public async Task<ButtonBarEdit?> EditButtonBarAsync(string title, IReadOnlyList<NextCommander.Core.Config.ButtonDefinition> buttons, int iconSize, bool vertical,
         Func<NextCommander.Core.Config.ButtonDefinition, int, Control?> icon)
     {
-        var dialog = new ButtonBarEditorDialog(title, buttons, iconSize, vertical, icon, PickOpenFileAsync);
+        var dialog = new ButtonBarEditorDialog(title, buttons, iconSize, vertical, icon, PickProgramAsync);
         await dialog.ShowDialog(DialogOwner());
         return dialog.Result;
     }

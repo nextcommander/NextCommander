@@ -44,6 +44,61 @@ public sealed class SqlitePluginTests : IDisposable
         return await reader.ReadToEndAsync();
     }
 
+    /// <summary>A stream that keeps the size of each write (the JSON of a big table goes out in pieces).</summary>
+    private sealed class WriteSizes : Stream
+    {
+        public List<int> Writes { get; } = [];
+
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => Writes.Sum(w => (long)w);
+
+        public override long Position { get => Length; set => throw new NotSupportedException(); }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => Writes.Add(count);
+
+        public override void Write(ReadOnlySpan<byte> buffer) => Writes.Add(buffer.Length);
+    }
+
+    [Fact]
+    public void A_big_tables_json_is_written_in_pieces_not_kept_whole()
+    {
+        if (!SqliteDatabase.IsAvailable)
+        {
+            return;
+        }
+        // memory audit, 4 December 2026: the JSON writer kept the whole table until the end
+        var path = Path.Combine(_folder, "big.sqlite");
+        using (var write = SqliteDatabase.OpenForWriting(path))
+        {
+            write.Execute("""
+                CREATE TABLE rows (id INTEGER PRIMARY KEY, text TEXT);
+                WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000)
+                INSERT INTO rows SELECT i, printf('row %d with some text to make it longer', i) FROM n;
+                """);
+        }
+        using var db = SqliteDatabase.Open(path);
+        var output = new WriteSizes();
+        SqliteFileSystemProvider.WriteJson(db, "rows", output, CancellationToken.None);
+        Assert.True(output.Length > 1_000_000, $"{output.Length} bytes");
+        Assert.True(output.Writes.Count > 10, $"{output.Writes.Count} writes");
+        Assert.All(output.Writes, w => Assert.True(w < SqliteFileSystemProvider.FlushBytes * 2, $"a write of {w} bytes"));
+    }
+
     [Fact]
     public async Task A_database_opens_like_a_folder_of_its_tables()
     {

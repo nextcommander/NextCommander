@@ -42,7 +42,14 @@ public sealed class VerifyChecksumsWindow : Window
     private readonly WrapPanel _chips = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBox _search = new() { PlaceholderText = "Filter by name", Width = 190 };
     private readonly Border _filters = new() { BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(22, 10) };
-    private readonly StackPanel _rows = new() { Margin = new Thickness(22, 10, 22, 14) };
+    // the rows virtualized: one with 10-15 controls per file, all made again per keystroke, was slow for a big
+    // checksum file (memory audit, 4 December 2026)
+    private readonly ItemsControl _rows = new()
+    {
+        Margin = new Thickness(22, 10, 22, 14),
+        ItemsPanel = new Avalonia.Controls.Templates.FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
+    };
+    private readonly ContentControl _empty = new() { IsVisible = false };
     private readonly TextBlock _info = new() { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Classes = { "noloc" } };
     private readonly Button _save = new() { Content = "Save report", Classes = { "tb" } };
     private readonly Button _close = new() { Content = "Close", Classes = { "tb" }, IsCancel = true };
@@ -69,6 +76,7 @@ public sealed class VerifyChecksumsWindow : Window
         Content = _view;
         _again.Click += async (_, _) => await CheckAsync();
         _search.TextChanged += (_, _) => RenderRows();
+        _rows.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<ChecksumResult>((r, _) => r is null ? null : Row(r), supportsRecycling: false);
         _save.Click += async (_, _) => await SaveReportAsync();
         _close.Click += (_, _) => Close();
         _action.Click += async (_, _) => await ActionAsync();
@@ -158,7 +166,9 @@ public sealed class VerifyChecksumsWindow : Window
             DockPanel.SetDock(top, Dock.Top);
         }
         DockPanel.SetDock(footerBar, Dock.Bottom);
-        root.Children.AddRange([verdictBar, _progress, _filters, footerBar, new ScrollViewer { Content = _rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }]);
+        var list = new Panel();
+        list.Children.AddRange([new ScrollViewer { Content = _rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }, _empty]);
+        root.Children.AddRange([verdictBar, _progress, _filters, footerBar, list]);
         return root;
     }
 
@@ -277,8 +287,9 @@ public sealed class VerifyChecksumsWindow : Window
 
     private void RenderRows()
     {
-        _rows.Children.Clear();
         var shown = Shown();
+        _empty.IsVisible = shown.Count == 0 && _results.Count > 0;
+        _empty.Content = null;
         if (shown.Count == 0 && _results.Count > 0)
         {
             var empty = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 40, 0, 0) };
@@ -293,12 +304,9 @@ public sealed class VerifyChecksumsWindow : Window
             {
                 empty.Children.Add(ConnectionLook.Muted(new TextBlock { Text = "Nothing matches.", FontSize = 13 }));
             }
-            _rows.Children.Add(empty);
+            _empty.Content = empty;
         }
-        foreach (var result in shown)
-        {
-            _rows.Children.Add(Row(result));
-        }
+        _rows.ItemsSource = shown;
         UpdateFooter();
     }
 
@@ -367,9 +375,7 @@ public sealed class VerifyChecksumsWindow : Window
         DockPanel.SetDock(actions, Dock.Right);
         row.Children.AddRange([tile, actions, text]);
         var card = new Border { Child = row, Padding = new Thickness(12, 10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 6), Tag = r, Focusable = true };
-        var selected = _selected.Contains(r);
-        card[!Border.BackgroundProperty] = new DynamicResourceExtension(selected ? "ConnAccentSoft" : "ConnCard");
-        card[!Border.BorderBrushProperty] = new DynamicResourceExtension(selected ? "ConnAccent" : "ConnStroke");
+        PaintSelection(card, _selected.Contains(r));
         card.PointerPressed += (_, e) =>
         {
             if (e.Source is Visual source && Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Button>(source, includeSelf: true) is not null)
@@ -465,7 +471,21 @@ public sealed class VerifyChecksumsWindow : Window
             _selected.Clear();
             _selected.Add(r);
         }
-        RenderRows();
+        // the rows shown change their look; the list stays (its place too)
+        foreach (var container in _rows.GetRealizedContainers())
+        {
+            if (container is Avalonia.Controls.Presenters.ContentPresenter { Child: Border { Tag: ChecksumResult shown } card })
+            {
+                PaintSelection(card, _selected.Contains(shown));
+            }
+        }
+        UpdateFooter();
+    }
+
+    private static void PaintSelection(Border card, bool selected)
+    {
+        card[!Border.BackgroundProperty] = new DynamicResourceExtension(selected ? "ConnAccentSoft" : "ConnCard");
+        card[!Border.BorderBrushProperty] = new DynamicResourceExtension(selected ? "ConnAccent" : "ConnStroke");
     }
 
     /// <summary>The bar at the bottom: the count (or the selection), and the main action that follows the result.</summary>

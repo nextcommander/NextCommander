@@ -133,6 +133,26 @@ public sealed class TerminalMaximizeTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task The_file_list_menu_opens_the_internal_terminal_in_the_panels_folder()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        vm.Settings.TerminalEmulation = false;
+        vm.Settings.TerminalTabs = [];
+        var folder = _fx.R();
+        await vm.ActivePanel.NavigateAsync(Core.Vfs.VfsPath.Local(folder));
+        // the file list's own menu: the internal terminal instead of the system's (user's request, 6 December 2026)
+        var list = w.GetVisualDescendants().OfType<Control>().First(l => l.ContextMenu?.Items.OfType<MenuItem>().Any(i => i.Tag as string == "nc_Delete") == true);
+        var commands = list.ContextMenu!.Items.OfType<MenuItem>().Select(i => i.Tag as string).ToList();
+        Assert.Contains("nc_InternalTerminalHere", commands);
+        Assert.DoesNotContain("nc_ExecuteTerminal", commands);
+
+        await vm.ExecuteAsync("nc_InternalTerminalHere");
+        await WaitUntilAsync(() => w.CurrentPage == Views.WorkspacePage.Terminal && w.Terminal is { Consoles.Count: > 0 });
+        Assert.Equal(folder, w.Terminal!.Consoles[^1].CurrentFolder());
+        w.Terminal.Stop();
+    }
+
+    [AvaloniaFact]
     public void Cmd_is_called_Command_Prompt()
     {
         if (!OperatingSystem.IsWindows())

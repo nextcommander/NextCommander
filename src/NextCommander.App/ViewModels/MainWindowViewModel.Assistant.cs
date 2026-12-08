@@ -158,7 +158,7 @@ public sealed partial class MainWindowViewModel
         var panel = ActivePanel;
         var entries = panel.Items.Where(i => i.Entry is not null).Select(i => i.Entry!).ToList();
         var context = new AssistantContext(panel.CurrentPath?.ToDisplayString() ?? string.Empty, OtherPanel.CurrentPath?.ToDisplayString() ?? string.Empty,
-            SideOf(panel), panel.Items.Count(i => i.IsMarked), entries, AssistantNow());
+            SideOf(panel), panel.Items.Count(i => i.IsMarked), entries, AssistantNow(), RecentTurns());
         AiAnswer? answer;
         try
         {
@@ -183,7 +183,7 @@ public sealed partial class MainWindowViewModel
             Assistant.Add(new AssistantMessage { Text = ex.Message, Usage = answer.UsageText });
             return;
         }
-        await RespondAsync(plan, answer.UsageText);
+        await RespondAsync(plan, answer.UsageText, text);
     }
 
     /// <summary>A folder named in a plan: the active panel's, the other's, a known place or a path.</summary>
@@ -243,13 +243,19 @@ public sealed partial class MainWindowViewModel
         return card;
     }
 
-    private async Task RespondAsync(AssistantPlan plan, string? usage)
+    private async Task RespondAsync(AssistantPlan plan, string? usage, string request = "")
     {
         var reply = plan.Reply.Length > 0 ? plan.Reply : null;
         switch (plan.Intent)
         {
             case AssistantIntent.Help:
                 Assistant.Add(new AssistantMessage { Text = reply ?? T("Tell me what to do with your files, in your own words:"), Usage = usage, Suggestions = HelpSuggestions });
+                return;
+            case AssistantIntent.HowTo:
+                await AnswerHowToAsync(request, plan, usage);
+                return;
+            case AssistantIntent.Organize:
+                await OrganizeAsync(request, plan, usage);
                 return;
             case AssistantIntent.Answer:
                 Say(reply ?? "...", usage);
@@ -375,7 +381,9 @@ public sealed partial class MainWindowViewModel
         string title;
         if (plan.Intent == AssistantIntent.Biggest)
         {
-            files = [.. all.Where(e => !e.IsDirectory && (plan.Criteria.IsEmpty || plan.Criteria.Matches(e, now))).OrderByDescending(e => e.Size).Take(10)];
+            // the ten largest of the request's kinds, or as many as it said ("the 3 biggest files")
+            var count = plan.Criteria.Groups.FirstOrDefault(g => g.Pick == FilePick.Largest)?.PickCount ?? 10;
+            files = [.. all.Where(e => !e.IsDirectory && (plan.Criteria.IsEmpty || plan.Criteria.Matches(e, now))).OrderByDescending(e => e.Size).Take(count)];
             title = T("The biggest files");
         }
         else if (plan.Intent == AssistantIntent.OldVersions)
@@ -391,10 +399,10 @@ public sealed partial class MainWindowViewModel
                 Say("What should I select? For example “zip files larger than 100 MB” or “files from 2025”.", usage);
                 return;
             }
-            files = plan.UseSelection ? [.. ActivePanel.GetSelectedEntries()] : [.. all.Where(e => plan.Criteria.Matches(e, now))];
+            files = plan.UseSelection ? [.. ActivePanel.GetSelectedEntries()] : [.. plan.Criteria.Apply(all, now)];
             title = files.Count == 0 ? T("Nothing matches") : T($"Selected {files.Count} items");
         }
-        var card = new AssistantCard { Plan = plan, Folder = folder, Files = files, Status = AssistantCardStatus.Info, InfoTitle = title };
+        var card = new AssistantCard { Plan = plan, Folder = folder, Files = files, Status = AssistantCardStatus.Info, InfoTitle = title, Note = CreationNote(plan, all) };
         card.InfoText = files.Count > 0 ? SizeFormatter.Human(files.Sum(f => f.Size)) + " · " + folder.ToDisplayString() : folder.ToDisplayString();
         card.Actions = FollowUps(card);
         ShowCard(card, reply, usage);
@@ -470,6 +478,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
         List<VfsEntry> files = [];
+        IReadOnlyList<VfsEntry> listed = [];
         if (plan.Intent != AssistantIntent.NewFolder)
         {
             if (from is not null)
@@ -492,13 +501,23 @@ public sealed partial class MainWindowViewModel
             else
             {
                 var now = AssistantNow();
-                files = [.. (await ListForAssistantAsync(folder)).Where(e => plan.Criteria.Matches(e, now))];
+                listed = await ListForAssistantAsync(folder);
+                files = [.. plan.Criteria.Apply(listed, now)];
+                if (files.Count == 0)
+                {
+                    Say("No file matches that here.", usage);
+                    return;
+                }
             }
         }
         VfsPath? target = null;
         IReadOnlyCollection<string> targetNames = [];
         var targetIsNew = false;
-        if (plan.Intent is AssistantIntent.Copy or AssistantIntent.Move)
+        if (plan.Intent is AssistantIntent.Copy && IsSameFolder(plan.Destination))
+        {
+            target = folder; // a copy beside each file: "name (2).ext" (CopyMoveJob's AutoRenameSource)
+        }
+        else if (plan.Intent is AssistantIntent.Copy or AssistantIntent.Move)
         {
             target = AssistantFolder(string.IsNullOrWhiteSpace(plan.Destination) ? "other" : plan.Destination);
             if (target is null)
@@ -535,6 +554,7 @@ public sealed partial class MainWindowViewModel
             Name = name,
             Status = AssistantCardStatus.Pending,
             NewName = plan.Intent == AssistantIntent.Rename ? e => AssistantFiles.NewName(e, plan) : null,
+            Note = CreationNote(plan, listed),
         };
         if (plan.Intent == AssistantIntent.Rename && plan.Rename == AssistantRename.None)
         {
@@ -553,6 +573,34 @@ public sealed partial class MainWindowViewModel
         }
     }
 
+    /// <summary>A card's note when its conditions look at creation times some files do not have (their last change is used).</summary>
+    private static string? CreationNote(AssistantPlan plan, IEnumerable<VfsEntry> listed) =>
+        !plan.UseSelection && plan.Criteria.UsesCreationTime && listed.Any(e => !e.IsDirectory && e.CreationTime is null)
+            ? "Some files here have no creation date: their last change is used."
+            : null;
+
+    /// <summary>The plan's "same" destination: copies made in the files' own folder.</summary>
+    private static bool IsSameFolder(string? destination) => string.Equals(destination?.Trim(), "same", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The conversation's last turns for the next request ("copy that file" after an answer naming it).</summary>
+    private List<string> RecentTurns()
+    {
+        var lines = new List<string>();
+        foreach (var m in Assistant.Messages.Where(m => !m.Thinking && m.Suggestions.Count == 0).TakeLast(9).SkipLast(1))
+        {
+            var text = m.Text.ReplaceLineEndings(" ").Trim();
+            if (m.Card is { } card && card.Files.Count > 0)
+            {
+                text += $" [files in {card.Folder.ToDisplayString()}: {string.Join(", ", card.Files.Take(10).Select(f => f.Name))}{(card.Files.Count > 10 ? ", ..." : string.Empty)}]";
+            }
+            if (text.Length > 0)
+            {
+                lines.Add((m.FromUser ? "User: " : "Assistant: ") + (text.Length > 600 ? text[..600] + "…" : text));
+            }
+        }
+        return lines;
+    }
+
     /// <summary>The criteria of a pending card with one condition less (a chip's ×): matched and marked again.</summary>
     public async Task WidenCardAsync(AssistantCard card, string key)
     {
@@ -562,7 +610,7 @@ public sealed partial class MainWindowViewModel
         }
         card.Plan = card.Plan with { Criteria = card.Plan.Criteria.Without(key) };
         var now = AssistantNow();
-        card.Files = card.Plan.Criteria.IsEmpty ? [] : [.. (await ListForAssistantAsync(card.Folder)).Where(e => card.Plan.Criteria.Matches(e, now))];
+        card.Files = card.Plan.Criteria.IsEmpty ? [] : [.. card.Plan.Criteria.Apply(await ListForAssistantAsync(card.Folder), now)];
         if (card.Status == AssistantCardStatus.Info)
         {
             card.InfoTitle = card.Files.Count == 0 ? T("Nothing matches") : T($"Selected {card.Files.Count} items");
@@ -622,7 +670,7 @@ public sealed partial class MainWindowViewModel
                     {
                         await _registry.Resolve(card.Target!).CreateDirectoryAsync(card.Target!, CancellationToken.None);
                     }
-                    await RunJobAsync(new CopyMoveJob(_registry, card.Files, card.Target!, move, Configured(new CopyOptions { ConflictPolicy = ConflictPolicy.Ask }))
+                    await RunJobAsync(new CopyMoveJob(_registry, card.Files, card.Target!, move, Configured(new CopyOptions { ConflictPolicy = card.Target == card.Folder && !move ? ConflictPolicy.AutoRenameSource : ConflictPolicy.Ask }))
                         { Interaction = new UiJobInteraction(_dialogs) }, false, ActivePanel, card.Files);
                     card.Result = move ? T($"Moved {what} to {card.Target!.ToDisplayString()}") : T($"Copied {what} to {card.Target!.ToDisplayString()}");
                     break;
@@ -636,6 +684,9 @@ public sealed partial class MainWindowViewModel
                         await _registry.Resolve(archive).DeleteAsync(archive, recursive: false, CancellationToken.None);
                         return true;
                     };
+                    break;
+                case AssistantIntent.Organize:
+                    await RunOrganizeAsync(card);
                     break;
                 case AssistantIntent.Rename:
                     var items = card.Files.Select(f => new RenamePlanItem(f, card.NewName!(f), RenameIssue.None)).Where(i => i.Changes).ToList();

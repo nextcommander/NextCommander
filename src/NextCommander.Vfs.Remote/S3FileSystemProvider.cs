@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
@@ -256,29 +257,52 @@ public sealed partial class S3FileSystemProvider(RemoteHooks hooks) : RemoteProv
     private static DateTime TimeOf(string? text) =>
         DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t) ? t.LocalDateTime : DateTime.MinValue;
 
-    /// <summary>One page after another of ListObjectsV2.</summary>
-    private async Task<List<XElement>> ListPagesAsync(HttpRemoteClient client, string bucket, string prefix, bool delimited, int? maxKeys, CancellationToken ct)
+    /// <summary>
+    /// One page after another of ListObjectsV2, each read when the one before is done with (memory audit, 4 December
+    /// 2026: every page of a big bucket was kept until the last one came).
+    /// </summary>
+    private async IAsyncEnumerable<XElement> ListPagesAsync(HttpRemoteClient client, string bucket, string prefix, bool delimited, int? maxKeys,
+        [EnumeratorCancellation] CancellationToken ct)
     {
-        var pages = new List<XElement>();
         string? token = null;
         do
         {
             var query = Query(("list-type", "2"), ("prefix", prefix.Length > 0 ? prefix : null), ("delimiter", delimited ? "/" : null),
                 ("continuation-token", token), ("max-keys", maxKeys?.ToString(CultureInfo.InvariantCulture)));
-            using var response = await SendAsync(client, HttpMethod.Get, bucket, string.Empty, query, ct).ConfigureAwait(false);
-            await EnsureSuccessAsync(response, "/" + bucket + "/" + prefix).ConfigureAwait(false);
-            var root = XDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Root!;
-            pages.Add(root);
+            XElement root;
+            using (var response = await SendAsync(client, HttpMethod.Get, bucket, string.Empty, query, ct).ConfigureAwait(false))
+            {
+                await EnsureSuccessAsync(response, "/" + bucket + "/" + prefix).ConfigureAwait(false);
+                root = XDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Root!;
+            }
             token = Child(root, "IsTruncated")?.Value == "true" && maxKeys is null ? Child(root, "NextContinuationToken")?.Value : null;
+            yield return root;
         }
         while (token is not null);
-        return pages;
+    }
+
+    /// <summary>The keys under a prefix (no folders), page by page.</summary>
+    private async IAsyncEnumerable<string> KeysAsync(HttpRemoteClient client, string bucket, string prefix, [EnumeratorCancellation] CancellationToken ct)
+    {
+        await foreach (var page in ListPagesAsync(client, bucket, prefix, delimited: false, null, ct).ConfigureAwait(false))
+        {
+            foreach (var key in Children(page, "Contents").Select(c => Child(c, "Key")?.Value).OfType<string>())
+            {
+                yield return key;
+            }
+        }
     }
 
     /// <summary>All keys under a prefix (no folders).</summary>
-    private async Task<List<string>> AllKeysAsync(HttpRemoteClient client, string bucket, string prefix, CancellationToken ct) =>
-        (await ListPagesAsync(client, bucket, prefix, delimited: false, null, ct).ConfigureAwait(false))
-            .SelectMany(p => Children(p, "Contents")).Select(c => Child(c, "Key")?.Value).OfType<string>().ToList();
+    private async Task<List<string>> AllKeysAsync(HttpRemoteClient client, string bucket, string prefix, CancellationToken ct)
+    {
+        var keys = new List<string>();
+        await foreach (var key in KeysAsync(client, bucket, prefix, ct).ConfigureAwait(false))
+        {
+            keys.Add(key);
+        }
+        return keys;
+    }
 
     // ---------------------------------------------------------------- file system
 
@@ -303,7 +327,7 @@ public sealed partial class S3FileSystemProvider(RemoteHooks hooks) : RemoteProv
                 return result;
             }
             var prefix = key.Length > 0 ? key.TrimEnd('/') + "/" : string.Empty;
-            foreach (var page in await ListPagesAsync(client, bucket, prefix, delimited: true, null, cancellationToken).ConfigureAwait(false))
+            await foreach (var page in ListPagesAsync(client, bucket, prefix, delimited: true, null, cancellationToken).ConfigureAwait(false))
             {
                 foreach (var folder in Children(page, "CommonPrefixes"))
                 {
@@ -380,8 +404,11 @@ public sealed partial class S3FileSystemProvider(RemoteHooks hooks) : RemoteProv
                     }
                 }
                 // a folder: anything under "key/"
-                var pages = await ListPagesAsync(client, bucket, key.TrimEnd('/') + "/", delimited: true, maxKeys: 1, cancellationToken).ConfigureAwait(false);
-                var any = pages.Any(p => Children(p, "Contents").Any() || Children(p, "CommonPrefixes").Any());
+                var any = false;
+                await foreach (var page in ListPagesAsync(client, bucket, key.TrimEnd('/') + "/", delimited: true, maxKeys: 1, cancellationToken).ConfigureAwait(false))
+                {
+                    any = Children(page, "Contents").Any() || Children(page, "CommonPrefixes").Any();
+                }
                 return any ? ToEntry(path, path.Path, path.Name, isDirectory: true, isLink: false, 0, DateTime.MinValue) : null;
             }, cancellationToken).ConfigureAwait(false);
         }
@@ -500,7 +527,7 @@ public sealed partial class S3FileSystemProvider(RemoteHooks hooks) : RemoteProv
                 var length = read;
                 var query = Query(("partNumber", number.ToString(CultureInfo.InvariantCulture)), ("uploadId", uploadId));
                 using var part = await SendAsync(client, HttpMethod.Put, bucket, key, query, ct,
-                    () => new ByteArrayContent(buffer, 0, length), S3Signer.Hash(buffer[..length])).ConfigureAwait(false);
+                    () => new ByteArrayContent(buffer, 0, length), S3Signer.Hash(buffer.AsSpan(0, length))).ConfigureAwait(false);
                 await EnsureSuccessAsync(part, "/" + bucket + "/" + key).ConfigureAwait(false);
                 etags.Add(part.Headers.ETag?.Tag ?? (part.Headers.TryGetValues("ETag", out var v) ? v.First() : string.Empty));
                 if (read < buffer.Length)
@@ -578,12 +605,18 @@ public sealed partial class S3FileSystemProvider(RemoteHooks hooks) : RemoteProv
                 return;
             }
             var prefix = key.Length > 0 ? key.TrimEnd('/') + "/" : string.Empty;
-            var keys = await AllKeysAsync(client, bucket, prefix, cancellationToken).ConfigureAwait(false);
-            if (!recursive && keys.Any(k => k != prefix))
+            if (!recursive)
             {
-                throw new IOException($"Folder is not empty: {path.Name}");
+                await foreach (var k in KeysAsync(client, bucket, prefix, cancellationToken).ConfigureAwait(false))
+                {
+                    if (k != prefix)
+                    {
+                        throw new IOException($"Folder is not empty: {path.Name}");
+                    }
+                }
             }
-            foreach (var k in keys)
+            // deleted page by page while listed: the next page starts after the last key, whatever was deleted
+            await foreach (var k in KeysAsync(client, bucket, prefix, cancellationToken).ConfigureAwait(false))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 using var response = await SendAsync(client, HttpMethod.Delete, bucket, k, null, cancellationToken).ConfigureAwait(false);

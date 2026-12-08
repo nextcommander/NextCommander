@@ -9,19 +9,24 @@
 - [Editor (F4)](#editor-f4)
 - [Find files (Alt+F7)](#find-files-altf7)
 - [Multi-Rename Tool (Ctrl+M)](#multi-rename-tool-ctrlm)
+- [Picture tool](#picture-tool)
+- [Map of photos](#map-of-photos)
 - [Synchronize directories](#synchronize-directories)
 - [Compare by content](#compare-by-content)
 - [Duplicate files](#duplicate-files)
 - [Folder sizes](#folder-sizes)
+- [Disk cleanup](#disk-cleanup)
 - [Checksums](#checksums)
 - [Split and combine](#split-and-combine)
 - [More file tools](#more-file-tools)
+- [Selection pools](#selection-pools)
 - [Built-in terminal](#built-in-terminal)
 - [File index](#file-index)
 
 ## Lister (F3)
 
-Lister shows a file without changing it. The number keys switch between its views:
+Lister shows a file without changing it (only its hex editor, Ctrl+E, changes bytes). The number keys switch between
+its views:
 
 | Key | View |
 |---|---|
@@ -43,6 +48,20 @@ Lister shows a file without changing it. The number keys switch between its view
 - **N / P** go to the next / previous file of the panel (only the selected files, if there are any).
 - **W** turns word wrap on and off; Ctrl+mouse wheel changes the font size.
 - **F4** edits the file, **F2** reloads it. Lister also reloads by itself when the file changes.
+- **Hex editor:** Ctrl+E (or *Edit bytes* in the right-click menu) turns the hex view into an editor. Type hex digits
+  in the hex column (two make a byte) or characters in the text column (Tab switches between them); the arrow keys,
+  Page Up / Page Down and Home / End move the cursor. Changed bytes are marked in red and written only with
+  **Ctrl+S**; Ctrl+Z / Ctrl+Y undo and redo. Typing overwrites bytes; **Insert** switches to insert mode, where typed
+  bytes go in before the cursor (and after the last byte at the end of the file; an empty file starts in it).
+  **Delete** takes out the byte at the cursor, **Backspace** in insert mode the one before it. Shift with the cursor
+  keys (or dragging) selects bytes: Delete removes them, typing or **Ctrl+V** replaces them, and *Fill the
+  selection...* in the right-click menu repeats a byte or a pattern (`00`, `DE AD BE EF`) over them. Ctrl+V pastes
+  hex digits as bytes in the hex column, other text in the file's encoding. **Ctrl+G** goes to an offset (`0x1F0`,
+  `1F0h`, `496`, `+16` from the cursor), also in the hex view without the editor. A file of any size can be edited,
+  since only the changes are kept: while its size and order stay, only the changed bytes are written; otherwise the
+  file is written again whole (a file on a server or in the cloud always is). The status line shows the mode and how
+  much longer or shorter the file is. Leaving the file with changes (closing, N / P, another view) asks whether to
+  save them. Not in the Quick View panel.
 - **AI** (right-click menu, while the AI features are on, Configuration > Operation > AI): *Summarize*, *Translate*
   (into the program's language) and *Ask about this file...* send the file's name and its text (of a PDF or an Office
   document its text, not its bytes; at most 60,000 characters, 20,000 for a translation); for a picture *Describe the
@@ -119,6 +138,8 @@ that cannot be brought back) and asks:
   copy overwrote cannot be brought back; its copy is kept and you are told.
 - **Move**: everything goes back where it was (renamed back where it can be, else copied back).
 - **Rename** and the **Multi-Rename Tool**: the old names come back.
+- **Picture tool**: the pictures it made are removed (into the recycle bin for local files); originals it replaced
+  come back from the recycle bin.
 - **New folder**: the folders are removed while they are still empty.
 - **Delete into the recycle bin**: the files come back from it (Windows and Linux; on macOS use the Trash).
 
@@ -207,6 +228,9 @@ Renames many files at once. The list shows the old and new names live as you typ
 - **Name mask** and **Extension:** build the new name from placeholders. `[N]` is the old name (also parts:
   `[N2-5]` characters 2 to 5), `[E]` the extension, `[P]` the parent folder, `[C]` a counter, `[YMD]` and `[hms]`
   the date and time, `[S]` the size. The `[...]` buttons insert them.
+- **Dates:** *Last change* or *Date taken (EXIF)*: with the date taken, `[YMD]` and `[hms]` show when a photo was
+  taken (`[YMD]_[hms]` gives `20190701_090807.jpg`); files without one keep their last change, and the card says how
+  many have it.
 - **Find / Replace with:** replace text in the names, with several terms separated by `|`, regular expressions,
   *First only* and *Include extension*.
 - **Case:** lower case, UPPER CASE, First letter upper, Every Word Upper.
@@ -218,6 +242,77 @@ Renames many files at once. The list shows the old and new names live as you typ
   ("date first, spaces to underscores, add a counter") and press *Fill in*. The text that would be sent (your rule and
   the first 20 names with their dates) is shown first, to send or to cancel; the answer fills in the options above,
   and the preview shows what they do before anything is renamed.
+
+## Picture tool
+
+Tools > Picture tool resizes, converts and turns the selected pictures (JPEG, PNG, WebP, GIF, BMP, HEIC / HEIF /
+AVIF and camera RAW: CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF, PEF, SRW ...; other files are left out). HEIC and RAW
+pictures are read through a program of the system: macOS's own `sips` (Apple's RAW decoder for RAW), elsewhere
+`heif-dec` (libheif) or ImageMagick for HEIC, ImageMagick or `darktable-cli` for RAW (without one they are left out);
+their data goes along, and with the format kept the new picture is a JPEG. A RAW file is developed with the
+program's default settings (white balance as shot), not as a RAW editor would. The settings are kept for the next time. It opens in place of the other panel, like the folder sizes;
+the button at the top right (*Maximize*) moves it to a page of its own with a tab, with the pictures and a run going
+on, and *Back into the panel* puts it there again. In a narrow, tall panel the settings go under the picture. ✕ or
+Esc closes it.
+
+- **The picture** on the left shows the result (*Before* / *After*, or Space) with notes: taken sideways, already
+  small, holds a location; below it its size before and after and the estimated file size. ← / → and the strip go
+  through the pictures; × on a picture takes it out of the list. The badges say which will be straightened and which
+  keep their size.
+- **Size:** Original, 4K, Full HD, HD, Web (the longest side) or Custom: longest or shortest side, width, height,
+  percent, or fit in a box. Proportions are always kept; smaller pictures keep their size unless *Enlarge small
+  pictures* is on.
+- **Format:** keep it, JPEG, PNG, WebP or AVIF, with the quality for JPEG, WebP and AVIF. GIF and BMP are written as
+  PNG (an animated GIF: its first frame). AVIF is written by a program of the system: macOS's own, elsewhere avifenc
+  (libavif) or ImageMagick; without one the AVIF choice is not shown. The photo data goes along; macOS keeps the author
+  in the XMP instead of the EXIF.
+- **Turn:** 90° either way, 180°, or **any angle**: type the degrees (clockwise, a negative angle turns to the left,
+  decimals allowed) or drag the slider for a crooked horizon. *Cut off the empty corners* (on) keeps the largest upright
+  rectangle inside the turned picture; off, the whole picture is kept and the corners are white in a JPEG, transparent
+  otherwise. *Straighten photos taken sideways* turns a photo the camera marked as turned (EXIF orientation), so it
+  looks right everywhere.
+- **Photo data:** what the picture on the stage holds: camera, lens, date taken, exposure, location, program, author,
+  copyright and description, and *All data* lists every tag by group (the XMP properties too). *Copy* puts it on the clipboard as text;
+  *Export…* writes it to a file, as text, a CSV table (File, Group, Name, Value) or JSON by the extension you choose;
+  *Export all…* writes the data of every picture in the list into one file. *Carry the photo data into the new picture* puts
+  its EXIF and XMP data into the new picture whatever the formats (JPEG, PNG and WebP, in either direction), with the
+  orientation set upright when the pixels were turned and the new pixel size; *Remove the location* (on by default)
+  takes the GPS place out first.
+  *Change in the new pictures* writes an **author**, a **copyright** and a **description** into every new picture
+  (empty fields keep each picture's own; the author and copyright are remembered for the next time), and **Shift the
+  date taken** moves the dates taken, digitized and changed by hours or hours:minutes (`+2`, `-1:30`, `+1d 0:00`) for a
+  camera whose clock was wrong. A picture with XMP data gets the same values there too (dc:creator, dc:rights,
+  dc:description; its dates shifted the same way), so programs that read XMP first, such as Lightroom or Bridge, show
+  them. The rest of the data stays as it was; with *Carry the photo data* off, only these go
+  into the new pictures. **Write into the originals…** puts the same changes into the selected JPEG, PNG and WebP
+  files themselves, without making new pictures: only the data is written, the picture is not encoded again, so
+  nothing of its quality is lost (pictures of other formats are left out). It asks first; afterwards *Undo* puts
+  the old data back.
+- **Save to:** the other panel's folder, next to the original with a suffix (`photo_edited.webp`), or in place of
+  the originals (they go to the recycle bin). When names are taken in the other panel the window says how many and
+  offers a new name (`… (2)`), overwriting or skipping.
+
+The footer shows the total before and after (an estimate). Ctrl+Enter starts; the strip marks each picture as it is
+saved, Stop (or Esc) ends it; closing the tool stops it too. Afterwards *Open folder* shows the folder in the panel, *Undo* puts replaced originals
+back, and Ctrl+Z in the main window takes the run back.
+
+## Map of photos
+
+Tools > Map of photos shows the selected photos that have a GPS place (JPEG, HEIC, PNG, WebP, TIFF, camera RAW) as
+pins on an OpenStreetMap map; it says how many have no place. Photos close together are one pin with their count
+until you zoom in. Like the picture tool it opens in place of the other panel: *Maximize* at the top right moves it to
+a page of its own with a tab, *Back into the panel* puts it there again, ✕ or Esc closes it. One such tool is open at
+a time: opening the picture tool closes the map, and the other way round.
+
+- Drag the map with the mouse; the wheel, a double click, + and - zoom; the arrow keys move it. *Show all* fits
+  every pin again.
+- A click on a pin lists its photos below the map with small pictures, by the date taken. A double click, or
+  *Show in the panel*, takes the panel beside the map to the photo's folder, puts its cursor on the photo, gives it
+  the focus and marks the panel for a moment; from a maximized map it goes back to the files page first (the map
+  stays on its tab).
+- The map tiles come from OpenStreetMap's servers (so they learn which part of the map you look at), and are kept
+  for 30 days in `tiles` of the settings folder (at most 300 MB). Without a connection the map shows the tiles kept
+  so far.
 
 ## Synchronize directories
 
@@ -396,6 +491,80 @@ panel is next to it, *Folder...* scans another folder (chosen in the folder tree
   build output, caches, temporary files, logs or downloaded packages are listed under the action bar with the reason
   and highlighted in the map; a click selects one. Deleting stays yours (*Move to trash*, asked first).
 
+## Disk cleanup
+
+*Tools > Disk cleanup...* finds the space caches, temporary files, logs and the trash take, on Windows, Linux and
+macOS, and frees it. It opens in place of the other panel (Maximize gives it a page of its own) and starts looking at
+once; the *Scan again* button (or F5) looks again, Esc stops a scan, then closes it. The top line says how much can be freed and how
+much space the disk has free; below it, when the last cleaning was, how much it freed, how it was started (by hand,
+by itself, while the program was closed) and how much was freed in the last 30 days. *History* lists the last 30
+cleanings.
+
+- **What it finds**, grouped: the **trash**; **NextCommander**'s own leftovers (its temp copies older than a day,
+  thumbnails, map tiles, logs not written for 30 days, the settings folder of the earlier name FileManager); the
+  **browsers'** caches (Chrome, Edge, Brave, Firefox, Chromium, Safari: only the cache, passwords, history and cookies
+  stay; a browser that is open is left until it is closed); **Windows**: temp files older than a day, the Internet
+  cache, the thumbnail and shader caches, crash dumps and error reports; **macOS**: app caches (~/Library/Caches),
+  logs and diagnostic reports (~/Library/Logs), Mail's copies of opened attachments; **Linux**: app caches and
+  thumbnails (~/.cache).
+- **A switch for each.** The safe ones are on at first; the trash, the old settings folder and Mail's attachments
+  (*Check first*) are off. The switches are kept for the next time. *Show the files* lists the largest items; a click
+  shows one in the panel.
+- **Groups come folded.** A folded group says what it found and how much of it is chosen; a click on its name opens
+  it (and it stays open when the list is scanned again) or folds it again. The
+  switch in its header turns all its rules on or off (in the middle while only some are on), and its last line says
+  how much of the group will be deleted.
+- **Clean** asks in the bottom line first. Caches and temp files are deleted for good (the trash would free nothing;
+  the programs make them again); the user's own files (*To the trash*) go to the trash, and Ctrl+Z brings them back.
+  Files in use are left without a question. While it cleans, a bar under the line shows how far it is over
+  everything chosen ("1.2 G of 20.4 G"). Afterwards the rules are measured again and the line says how much was
+  freed.
+- **The system's own space** (marked *Administrator*): **Windows**: the system's temp folder, Windows Update
+  downloads, the Delivery Optimization cache, memory dumps and the system's error reports, Windows.old and the setup
+  folders of an upgrade, the component store (DISM; its size is not known beforehand) and **old drivers** (the older
+  versions of a driver package in the driver store; the newest stays and a driver in use is never removed);
+  **Linux**: the package caches (apt, dnf; pacman's older versions, the two newest of each package stay), packages no
+  longer needed (`apt-get autoremove`) and old kernels (also those installed by hand, with their modules and headers;
+  the running one and the newest stay), Flatpak runtimes no app uses (the system's and your own; their
+  size is known only after), the archived journal older than two weeks, disabled snap revisions, /var/crash, rotated
+  logs and /var/tmp files older than 30 days; **macOS**: /Library/Caches, rotated system logs, downloaded updates and Time Machine's local
+  snapshots. *Show the list* names the packages, drivers or snapshots a program would remove. Cleaning asks for the
+  administrator's rights once for all of them; refused, the user's part is still cleaned and the system's stays.
+- **Old device support** (macOS): the iOS / watchOS / tvOS / visionOS DeviceSupport folders Xcode copies from every
+  device; the two newest of each are kept.
+- **Developer files**: the **build output of old projects** (node_modules or .next beside a package.json, bin / obj
+  beside a .csproj, target beside a Cargo.toml or pom.xml, build / .gradle of Gradle and Flutter projects, a Python
+  virtual environment (.venv / venv) beside a pyproject.toml or requirements.txt, Pods beside a Podfile, __pycache__
+  beside Python files; only of projects none of whose files changed for 30 days; the project itself stays), the caches
+  of NuGet, npm, pnpm, Yarn, pip, Go (its builds and its modules), Homebrew, Gradle, Cargo and CocoaPods, the caches of
+  JetBrains IDE versions a newer one replaced, Android's build caches and the emulator system images no virtual device
+  uses, Xcode's build data (DerivedData), archives (to the trash), simulator caches and
+  unavailable simulators, and Docker's unused data (stopped containers, images no container uses, the build cache;
+  volumes stay). The projects are looked for in the usual folders of the home folder (Projects, Developer, src,
+  source/repos ...); *Configuration > Options > Operation > Disk cleanup* sets other folders and the number of days.
+- **Large and old files**: installers and disk images left in Downloads for 30 days, files of the home folder of
+  500 MB or more not changed for 180 days (hidden folders, ~/Library / AppData, apps, photo libraries, virtual machines
+  and files only in the cloud are left out), and iPhone / iPad backups, named by their device and date. They go to the
+  trash and are off at first; in their list each file has its own switch, so only the ones picked go, and a file
+  switched off stays off the next time. The large files come from the program's file index when it covers the home
+  folder (at once), else the folders are read. *Look for copies* opens Duplicate files over the home folder for files
+  of that size and up, searching at once. The days and the size are set on the same settings page.
+- **By itself**: *Configuration > Options > Operation > Disk cleanup* can clean every day, week or month while the
+  program runs (a time missed while it was closed is caught up a few minutes after the start). Only the safe rules
+  that are switched on and deleted for good are cleaned so (caches, temp files): never the trash, the files to check
+  first, the large files or the system's. A strip above the command line says how much was freed; its button opens
+  the disk cleanup, × closes it. *Also while the program is closed* adds a task of the system (a launchd agent on
+  macOS, a systemd user timer on Linux, a Task Scheduler task on Windows) that starts the program without a window
+  every hour; it cleans when the schedule says so and does nothing while the program is open. What it freed is told
+  by the strip at the next start. Switching it off (or the schedule to *Never*) removes the task. When the program is
+  deleted with the task still in place, the task removes itself at its next hour (macOS, Linux); on Windows the
+  uninstaller removes it, and a task left behind (a portable copy deleted by hand) ends by itself within 30 days: the
+  task's own runs and the program's starts make it longer while the program is there.
+- **A nearly full disk**: the same strip says when the home folder's disk is fuller than a limit (90% at first),
+  once until it is under the limit again. On by default; switched off on the same settings page.
+- Nothing outside the folders of a rule is deleted, nor the home folder, Documents, Pictures and the like, nor a
+  drive's root; links are not followed.
+
 ## Checksums
 
 *Files > Checksum*:
@@ -463,6 +632,30 @@ panel is next to it, *Folder...* scans another folder (chosen in the folder tree
 - **Branch View** (Ctrl+B): all files of all subfolders in one list. Ctrl+Shift+B does the same for the selected
   folders only.
 
+## Selection pools
+
+A selection pool gathers files and folders from any places (local folders, servers, archives, phones) into one
+list, to work on them together. A pool holds only their paths: nothing is copied.
+
+- **Add to pool...** (Alt+Insert, *Mark* menu and the file list's right click menu) adds the selected items. It
+  asks which pool: the one used last is first, so Alt+Insert, Enter adds there again; **New pool...** at the end of
+  the list makes another one. *Find files* and *Duplicate files* have an **Add to pool**
+  button for their results, and a drag onto a panel showing a pool adds to it too, as do F5 and F6.
+- *Commands > Selection pools* lists the pools with their item counts, then **Show the pools** (the list of pools)
+  and **New pool...** (asks the name and opens the new pool). A pool opens in the panel (`pool:///name`) with
+  a **Location** column: the folder each item came from. Two files of the same name from different folders are both
+  in it.
+- Every command works on the real files: view, edit, copy and move elsewhere, pack, Multi-Rename, checksums ...
+  A move or rename done in NextCommander keeps the item in its pool under the new path. Packing two files of the same
+  name names the second `a (2).txt` in the archive.
+- **Del** / F8 in a pool only takes the items out of it (the files stay; Ctrl+Z puts them back). **Delete the
+  files...** (right click, or Shift+Del) deletes the real files after asking. **Empty the pool...** takes every item
+  out.
+- In the list of pools (`pool:///`), F7 makes a new pool, Shift+F6 renames one and Del deletes pools (their files
+  stay). An item deleted by another program leaves the pool at the next listing; one on a server that does not
+  answer stays in it and shows again later.
+- The pools are kept in `pools.json` in the settings folder.
+
 ## Built-in terminal
 
 Press Ctrl+` (or *Commands > Internal terminal*, or the internal terminal button of the button bar) to open the
@@ -471,6 +664,9 @@ files (the shells keep running) and again to the terminal. Telnet, SSH, rsh and 
 
 The terminal button at the end of the **command line** opens it at the **bottom of the window**, below the panels
 instead; while it has the focus there, Ctrl+` hides it (the shell keeps running).
+
+*Open in the internal terminal* in the file list's right-click menu opens a new tab of it in the panel's folder (Ctrl+Alt+T
+still opens the system's terminal there).
 
 - **Tabs** of the terminal sit next to its title; when there are more than fit, they scroll sideways (with the mouse
   wheel; the active tab is brought into view) and the buttons on the right stay in place.

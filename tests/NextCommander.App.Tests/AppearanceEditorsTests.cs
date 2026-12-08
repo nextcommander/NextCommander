@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -46,6 +47,73 @@ public sealed class AppearanceEditorsTests : IDisposable
             Assert.True(items[header].Icon is Control, $"no icon: {header}");
         }
         menu.Close();
+    }
+
+    /// <summary>
+    /// A theme from a description (5 December 2026): the AI's colors go into the editor, hard-to-read text is fixed, the
+    /// name is taken, nothing is saved; Undo brings the colors from before.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_theme_editor_makes_a_theme_from_a_description()
+    {
+        string? asked = null;
+        IReadOnlyList<(string Key, string Description)>? keys = null;
+        ThemeEditorDialog.AskAi = (description, list) =>
+        {
+            (asked, keys) = (description, list);
+            return Task.FromResult<NextCommander.Core.Ai.ThemeSuggestion?>(new(
+                "Gece mavisi", true,
+                new Dictionary<string, string>
+                {
+                    ["Window.Background"] = "#0B1A33", ["Window.Text"] = "#E8EEF8", ["FileList.Background"] = "#0B1A33",
+                    ["FileList.Text"] = "#1A2A44", // nearly the background: unreadable
+                    ["Accent"] = "#4DA3FF",
+                },
+                "A navy dark theme."));
+        };
+        try
+        {
+            var dialog = _fx.Track(new ThemeEditorDialog(ColorThemes.Capture(Application.Current!, "My theme")));
+            dialog.Show();
+            await SettleAsync(3);
+            var before = new Dictionary<string, string>(dialog.EditedTheme.Colors);
+            var beforeBase = dialog.EditedTheme.Base;
+            Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Describe a theme (AI)");
+
+            await dialog.CreateFromDescriptionAsync("navy, high-contrast dark theme");
+            await SettleAsync(2);
+            Assert.Equal("navy, high-contrast dark theme", asked);
+            Assert.Contains(keys!, k => k.Key == "FileList.Text" && k.Description.Length > 0);
+            Assert.True(dialog.EditedTheme.IsDark);
+            Assert.Equal("#0B1A33", dialog.EditedTheme.Colors["Window.Background"]);
+            Assert.Equal("Gece mavisi", dialog.ThemeName);
+            Assert.NotEqual("#1A2A44", dialog.EditedTheme.Colors["FileList.Text"]); // made readable
+            Assert.Equal(Color.Parse("#4DA3FF"), dialog.Picker("Accent")!.Color); // the rows show the new colors
+            var (passed, total) = dialog.ContrastChecks;
+            Assert.Equal(total, passed);
+            Assert.Contains("A navy dark theme.", dialog.AiStatus, StringComparison.Ordinal);
+            Assert.Contains("made easier to read", dialog.AiStatus, StringComparison.Ordinal);
+            Assert.Null(dialog.Result); // not saved
+            if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+            {
+                dialog.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "theme-from-description.png"));
+            }
+
+            // Undo: the colors from before
+            dialog.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Undo")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(beforeBase, dialog.EditedTheme.Base);
+            Assert.Equal(before.OrderBy(c => c.Key), dialog.EditedTheme.Colors.OrderBy(c => c.Key));
+            Assert.Equal("My theme", dialog.ThemeName);
+        }
+        finally
+        {
+            ThemeEditorDialog.AskAi = null;
+        }
+        // the AI features off: no box
+        var plain = _fx.Track(new ThemeEditorDialog(ColorThemes.Capture(Application.Current!, "Plain")));
+        plain.Show();
+        await SettleAsync(2);
+        Assert.DoesNotContain(plain.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Describe a theme (AI)");
     }
 
     [AvaloniaFact]

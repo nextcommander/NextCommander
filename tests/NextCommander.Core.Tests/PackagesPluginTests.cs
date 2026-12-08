@@ -3,6 +3,7 @@ using System.Formats.Tar;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using NextCommander.Core.Documents;
 using NextCommander.Core.Vfs;
 using NextCommander.Plugin.Packages;
 using NextCommander.Plugin.Packages.Formats;
@@ -744,11 +745,16 @@ public sealed class PackagesPluginTests : IDisposable
         }
     }
 
+    /// <summary>The text of app.exe: letters that do not compress, so the cabinet is a big stream read in place (memory audit).</summary>
+    private static readonly Random s_letters = new(7);
+
+    private static readonly string s_appText = new([.. Enumerable.Range(0, 12000).Select(_ => (char)('a' + s_letters.Next(26)))]);
+
     private string MakeMsi()
     {
-        var appText = new string('x', 5000);
+        var appText = s_appText;
         var files = Encoding.ASCII.GetBytes(appText + "read me" + "extra");
-        var cab = Cab(1, [("app_exe", 5000, 0x20), ("readme_txt", 7, 0x20), ("extra.bin", 5, 0x20)], [MszipBlock(files)]);
+        var cab = Cab(1, [("app_exe", appText.Length, 0x20), ("readme_txt", 7, 0x20), ("extra.bin", 5, 0x20)], [MszipBlock(files)]);
         var msi = new Msi();
         msi.Table("Property", [("Property", Msi.Text), ("Value", Msi.Text)],
             ["ProductName", "Sample App"], ["ProductVersion", "3.1.4"], ["Manufacturer", "Example Corp"], ["ProductCode", "{11111111-2222-3333-4444-555555555555}"]);
@@ -756,7 +762,7 @@ public sealed class PackagesPluginTests : IDisposable
             ["TARGETDIR", null, "SourceDir"], ["ProgramFilesFolder", "TARGETDIR", "."], ["APPDIR", "ProgramFilesFolder", "MYAPP|My App"], ["DOCS", "APPDIR", "docs"]);
         msi.Table("Component", [("Component", Msi.Text), ("Directory_", Msi.Text)], ["Main", "APPDIR"], ["Docs", "DOCS"]);
         msi.Table("File", [("File", Msi.Text), ("Component_", Msi.Text), ("FileName", Msi.Text), ("FileSize", Msi.Long), ("Sequence", Msi.Short)],
-            ["app_exe", "Main", "app.exe", 5000, 1], ["readme_txt", "Docs", "README~1.TXT|readme.txt", 7, 2]);
+            ["app_exe", "Main", "app.exe", appText.Length, 1], ["readme_txt", "Docs", "README~1.TXT|readme.txt", 7, 2]);
         msi.Table("Media", [("DiskId", Msi.Short), ("LastSequence", Msi.Short), ("Cabinet", Msi.NullableText)], [1, 3, "#product.cab"]);
         msi.Stream("product.cab", cab);
         return Save("sample.msi", msi.Build());
@@ -772,9 +778,10 @@ public sealed class PackagesPluginTests : IDisposable
         Assert.True(provider.CanOpen(file, force: true));
         var root = provider.GetRoot(file.Path);
         Assert.Equal(["ProgramFilesFolder", "product.cab"], await NamesAsync(provider, root));
+        Assert.True(CompoundFile.Open(await File.ReadAllBytesAsync(path)).Extents(MsiDatabase.EncodeName("product.cab", table: false)) is { Parts.Count: > 0 });
         var app = root.Combine("ProgramFilesFolder").Combine("My App");
         Assert.Equal(["app.exe", "docs"], await NamesAsync(provider, app));
-        Assert.Equal(new string('x', 5000), await ReadAsync(provider, app.Combine("app.exe")));
+        Assert.Equal(s_appText, await ReadAsync(provider, app.Combine("app.exe")));
         Assert.Equal("read me", await ReadAsync(provider, app.Combine("docs").Combine("readme.txt")));
         // a file the File table does not name keeps its name in the cabinet
         Assert.Equal("extra", await ReadAsync(provider, root.Combine("product.cab").Combine("extra.bin")));

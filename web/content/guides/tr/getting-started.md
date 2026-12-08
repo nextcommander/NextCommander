@@ -318,6 +318,10 @@ bilgisayardaki bir model ya da başka herhangi bir OpenAI uyumlu sunucuyla çal�
 zekâ > *Servis*). Her servis kendi API anahtarını parola deposunda tutar (*Anahtar al...* anahtarın oluşturulduğu
 sayfayı açar); *Modelleri getir* servisin modellerini listeler, ya da bir model adı yazabilirsiniz.
 
+Her istekten önce bilgisayardan çıkacak metin (konuşmada kaydın süresi) gösterilir; gönderebilir veya iptal
+edebilirsiniz. *Her istekten önce gönderilecek bilgiyi göster* (Yapılandırma > İşlem > Yapay zekâ) bu pencereyi kapatır:
+istekler o zaman hemen gönderilir.
+
 - Sağdaki paneli **araç çubuğundaki asistan düğmesi**, **Ctrl+Shift+I** (*Komutlar > Asistan (yapay zekâ)*) ya da
   **Ctrl+K** (imleci kutusuna koyar) açar. İstekler panelin altındaki kutuya yazılır (komut satırı komut satırı olarak
   kalır): Enter gönderir, Shift+Enter yeni satır açar, boş kutuda ↑ son isteği geri getirir. Kutuyu yükseltmek veya
@@ -363,6 +367,18 @@ kendi izin iletişim kutusunu gösterir:
 Yalnızca o tek işlem yüksek haklarla çalışır; NextCommander'ın kendisi sizin kullanıcınız olarak çalışmaya devam eder.
 
 Bir düğme çubuğu düğmesinde, bir program adının önündeki `*` o programı yönetici olarak çalıştırır.
+
+## Erişilebilirlik
+
+- **Ekran okuyucular** (Ekran Okuyucusu, NVDA, VoiceOver, Orca): dosya listeleri imleç hareket ettikçe imlecin
+  altındaki dosyayı söyler (adı, klasör ya da dosya olduğu, boyutu, tarihi ve işaretli olup olmadığı), kısa
+  görünümde ve küçük resimlerde de; yalnızca simgesi olan düğmeler ipucu metinleriyle okunur.
+- **Yüksek kontrast:** Yapılandırma > Renk teması > *Yüksek kontrast* (beyaz üzerine siyah) ya da *Yüksek kontrast
+  koyu* (siyah üzerine beyaz): her metin arka planına karşı en az 7:1, çizgiler ve imleç çubuğu düz renkte. Varsayılan
+  *Sistemi izle* ile sistem daha fazla kontrast istediğinde (Windows'un kontrast temaları, macOS'un *Kontrastı
+  artır* ayarı) kendiliğinden seçilirler. *Monochrome* simge paketi her simgeyi temanın simge renginde çizer.
+- **Klavye:** F10 (ya da Alt) ana menüyü ok tuşlarıyla açar; her komut adıyla komut paletinde (Ctrl+Shift+P)
+  bulunabilir ve Yapılandırma > Komutlar ve kısayollar'dan kendi tuşunuz verilebilir.
 
 ## Sonraki adımlar
 

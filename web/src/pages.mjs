@@ -25,8 +25,9 @@ function shot(name, alt, { cls = "", eager = false, id = "" } = {}) {
   return `<img src="/screenshots/${name}" alt="${esc(alt)}"${dims}${cls ? ` class="${cls}"` : ""}${id ? ` id="${id}"` : ""} ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
 }
 
-function windowFrame(content, title = "NextCommander") {
-  return `<figure class="window"><div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>${esc(title)}</span></div>${content}</figure>`;
+// a screenshot in a plain frame (the screenshots have the app's own title bar); extra goes below the picture
+function windowFrame(content, extra = "") {
+  return `<figure class="window">${content}${extra}</figure>`;
 }
 
 function sectionHead(eyebrow, title, lead, { center = false, h = "h2" } = {}) {
@@ -79,7 +80,6 @@ function layout({ lang, page, t, assets, body, jsonLd = "", meta = t.meta[page],
 </head>
 <body data-page="${(page || "home").replace("/", "-")}">
   <a class="skip" href="#main">${esc(t.nav.skip)}</a>
-  <div class="glow" aria-hidden="true"></div>
   ${header({ lang, page, t, path })}
   <main id="main">
 ${body}
@@ -150,8 +150,8 @@ export function renderPage({ lang, page, t, assets }) {
 function home({ lang, t }) {
   const h = t.home;
   const fkeys = h.fkeys.map(([key, label]) => `<li><kbd>${key}</kbd>${esc(label)}</li>`).join("");
-  const stats = h.stats.map(([n, label]) => `<div class="stat"><strong>${esc(n)}</strong><span>${esc(label)}</span></div>`).join("");
-  const why = h.why.items.map((item) => `<article class="card reveal">
+  const stats = h.stats.map(([n, label]) => `<li><strong>${esc(n)}</strong>${esc(label)}</li>`).join("");
+  const why = h.why.items.map((item) => `<article class="card">
         <div class="card-icon">${icon(item.icon)}</div>
         <h3>${esc(item.title)}</h3>
         <p>${esc(item.body)}</p>
@@ -164,32 +164,33 @@ function home({ lang, t }) {
     `<button type="button" role="tab" aria-selected="${i === 0}" data-shot="${file}">${esc(label)}</button>`).join("");
   return `
     <section class="hero wrap">
-      <p class="pill reveal">${esc(h.pill)}</p>
-      <h1 class="reveal">${esc(h.titleA)}<br><span class="gradient">${esc(h.titleB)}</span></h1>
-      <p class="lead reveal">${esc(h.lead)}</p>
-      <div class="actions reveal">
-        <a class="button primary" id="hero-download" href="/${lang}/download/" data-pattern="${esc(t.common.downloadFor)}">${icon("download")}${esc(t.common.download)}</a>
-        <a class="button" href="${guideUrl("getting-started")}">${esc(t.common.getStarted)}</a>
+      <div class="hero-text">
+        <h1>${esc(h.titleA)}<br><span>${esc(h.titleB)}</span></h1>
+        <p class="lead">${esc(h.lead)}</p>
+        <div class="actions">
+          <a class="button primary" id="hero-download" href="/${lang}/download/" data-pattern="${esc(t.common.downloadFor)}">${icon("download")}${esc(t.common.download)}</a>
+          <a class="button" href="${guideUrl("getting-started")}">${esc(t.common.getStarted)}</a>
+        </div>
+        <p class="platforms">${esc(h.pill)}</p>
       </div>
-      <div class="hero-shot reveal">
-        ${windowFrame(shot("main-dark.png", fill(t.common.screenshotOf, "NextCommander"), { cls: "dark-only", eager: true }) + shot("main-light.png", fill(t.common.screenshotOf, "NextCommander"), { cls: "light-only", eager: true }))}
-        <ul class="fkeys" aria-label="F3 … F8">${fkeys}</ul>
+      <div class="hero-shot">
+        ${windowFrame(shot("main-dark.png", fill(t.common.screenshotOf, "NextCommander"), { cls: "dark-only", eager: true }) + shot("main-light.png", fill(t.common.screenshotOf, "NextCommander"), { cls: "light-only", eager: true }),
+          `<ul class="fkeys" aria-label="F3 … F8">${fkeys}</ul>`)}
       </div>
+      <ul class="stats">${stats}</ul>
     </section>
-
-    <section class="wrap stats reveal">${stats}</section>
 
     <section class="wrap block">
       ${sectionHead(h.why.eyebrow, h.why.title, esc(h.why.lead))}
       <div class="grid four">
       ${why}
       </div>
-      <p class="more reveal"><a class="link-arrow" href="${href(lang, "features")}">${esc(t.common.allFeatures)} ${icon("arrow")}</a></p>
+      <p class="more"><a class="link-arrow" href="${href(lang, "features")}">${esc(t.common.allFeatures)} ${icon("arrow")}</a></p>
     </section>
 
     <section class="wrap block" id="tour">
       ${sectionHead(h.tour.eyebrow, h.tour.title, h.tour.lead)}
-      <div class="panes reveal" data-tour>
+      <div class="panes" data-tour>
         <div class="pane list-pane">
           <div class="pane-head"><span>${esc(h.tour.listTitle)}</span><span>${esc(h.tour.keyTitle)}</span></div>
           <div class="rows" role="listbox" tabindex="0" aria-label="${esc(h.tour.title)}" aria-activedescendant="tour-0">
@@ -205,18 +206,18 @@ function home({ lang, t }) {
 
     <section class="wrap block">
       ${sectionHead(h.connections.eyebrow, h.connections.title, h.connections.lead)}
-      <ul class="chips reveal">${chips}</ul>
-      <p class="more reveal"><a class="link-arrow" href="${href(lang, "connections")}">${esc(t.common.seeConnections)} ${icon("arrow")}</a></p>
+      <ul class="chips">${chips}</ul>
+      <p class="more"><a class="link-arrow" href="${href(lang, "connections")}">${esc(t.common.seeConnections)} ${icon("arrow")}</a></p>
     </section>
 
     <section class="wrap block" id="looks">
       ${sectionHead(h.looks.eyebrow, h.looks.title, esc(h.looks.lead))}
-      <div class="segmented reveal" role="tablist">${looks}</div>
-      <div class="reveal">${windowFrame(shot(h.looks.options[0][1], h.looks.options[0][0], { id: "look-img" }))}</div>
+      <div class="segmented" role="tablist">${looks}</div>
+      <div>${windowFrame(shot(h.looks.options[0][1], h.looks.options[0][0], { id: "look-img" }))}</div>
     </section>
 
     <section class="wrap block">
-      <div class="cta reveal">
+      <div class="cta">
         <h2>${esc(h.cta.title)}</h2>
         <p>${esc(h.cta.lead)}</p>
         <div class="actions">
@@ -235,7 +236,7 @@ function features({ t }) {
   const f = t.features;
   const toc = f.sections.map((s) => `<li><a href="#${s.id}">${icon(s.icon)}${esc(s.title)}</a></li>`).join("");
   const sections = f.sections.map((s) => `
-      <section class="feature reveal" id="${s.id}">
+      <section class="feature" id="${s.id}">
         <div class="feature-head">
           <div class="card-icon">${icon(s.icon)}</div>
           <div><h2>${esc(s.title)}</h2><p class="lead">${esc(s.lead)}</p></div>
@@ -255,11 +256,11 @@ function features({ t }) {
 
 function connections({ t }) {
   const c = t.connections;
-  const groups = c.groups.map((g) => `<article class="card group reveal">
+  const groups = c.groups.map((g) => `<article class="card group">
         <div class="card-head"><div class="card-icon">${icon(g.icon)}</div><h2>${esc(g.title)}</h2></div>
         <dl>${g.items.map(([name, detail]) => `<dt>${esc(name)}</dt><dd>${esc(detail)}</dd>`).join("")}</dl>
       </article>`).join("\n      ");
-  const extras = c.extras.items.map((e) => `<article class="card reveal">
+  const extras = c.extras.items.map((e) => `<article class="card">
         <div class="card-icon">${icon(e.icon)}</div><h3>${esc(e.title)}</h3><p>${esc(e.body)}</p>
       </article>`).join("\n      ");
   return `
@@ -270,20 +271,20 @@ function connections({ t }) {
       </div>
     </section>
     <section class="wrap block">
-      <div class="reveal">${windowFrame(shot(c.shot, c.title))}</div>
+      <div>${windowFrame(shot(c.shot, c.title))}</div>
     </section>
     <section class="wrap block">
       ${sectionHead("", c.extras.title, "")}
       <div class="grid four">
       ${extras}
       </div>
-      <p class="more reveal"><a class="link-arrow" href="${guideUrl("connections")}">${esc(t.common.readGuide)} ${icon("arrow")}</a></p>
+      <p class="more"><a class="link-arrow" href="${guideUrl("connections")}">${esc(t.common.readGuide)} ${icon("arrow")}</a></p>
     </section>`;
 }
 
 function plugins({ t }) {
   const p = t.plugins;
-  const cards = p.items.map((item) => `<article class="card plugin reveal">
+  const cards = p.items.map((item) => `<article class="card plugin">
         <div class="card-head"><div class="card-icon">${icon(item.icon)}</div><h2>${esc(item.name)}</h2></div>
         <p>${esc(item.body)}</p>
         <p class="badge${item.needs ? "" : " ok"}">${item.needs ? `${esc(p.needsLabel)} <code>${esc(item.needs)}</code>` : esc(p.builtIn)}</p>
@@ -297,7 +298,7 @@ function plugins({ t }) {
       </div>
     </section>
     <section class="wrap block">
-      <div class="panel-box reveal">
+      <div class="panel-box">
         ${sectionHead("C# · .NET", p.own.title, esc(p.own.lead))}
         <div class="own-grid">${own}</div>
         <p class="more"><a class="link-arrow" href="${guideUrl("plugins")}">${esc(t.common.readGuide)} ${icon("arrow")}</a></p>
@@ -311,7 +312,7 @@ function codeBox(command, t) {
 
 function download({ t }) {
   const d = t.download;
-  const platforms = d.platforms.map((p) => `<article class="card platform reveal" data-os="${p.os}">
+  const platforms = d.platforms.map((p) => `<article class="card platform" data-os="${p.os}">
         <div class="card-head"><div class="card-icon">${icon(p.os)}</div><div><h2>${esc(p.name)}</h2><p class="muted">${esc(p.archs)}</p></div></div>
         <p class="yours-label">${esc(d.yours)}</p>
         <ul class="files">${p.files.map(([file, note]) => `<li><code>${esc(file)}</code><span>${esc(note)}</span></li>`).join("")}</ul>
@@ -327,14 +328,14 @@ function download({ t }) {
       <div class="grid three platforms">
       ${platforms}
       </div>
-      <p class="more reveal"><a class="link-arrow" href="${releasesUrl}">${esc(t.common.latestRelease)} ${icon("arrow")}</a></p>
+      <p class="more"><a class="link-arrow" href="${releasesUrl}">${esc(t.common.latestRelease)} ${icon("arrow")}</a></p>
     </section>
     <section class="wrap block two-col">
-      <div class="reveal">
+      <div>
         ${sectionHead("", d.helpers.title, esc(d.helpers.lead))}
         <div class="table-wrap"><table class="table"><tbody>${helpers}</tbody></table></div>
       </div>
-      <div class="reveal">
+      <div>
         ${sectionHead("", d.verify.title, esc(d.verify.body))}
         <p class="label">Windows (PowerShell)</p>
         ${codeBox(d.verify.windows, t)}
@@ -343,7 +344,7 @@ function download({ t }) {
       </div>
     </section>
     <section class="wrap block">
-      <div class="panel-box reveal">
+      <div class="panel-box">
         ${sectionHead("", d.after.title, "")}
         <div class="own-grid three">${after}</div>
       </div>
@@ -352,7 +353,7 @@ function download({ t }) {
 
 function faq({ t }) {
   const f = t.faq;
-  const groups = f.groups.map((g) => `<section class="faq-group reveal">
+  const groups = f.groups.map((g) => `<section class="faq-group">
         <h2>${esc(g.title)}</h2>
         ${g.items.map(([q, a]) => `<details><summary>${esc(q)}${icon("plus")}</summary><p>${esc(a)}</p></details>`).join("\n        ")}
       </section>`).join("\n      ");
@@ -367,7 +368,7 @@ function faq({ t }) {
 
 function guideIndex({ lang, t }) {
   const g = t.guide;
-  const groups = g.groups.map(([title, names]) => `<section class="guide-group reveal">
+  const groups = g.groups.map(([title, names]) => `<section class="guide-group">
         <h2>${esc(title)}</h2>
         <div class="grid three">${names.map((name) => {
           const [itemTitle, description] = g.items[name];
@@ -378,7 +379,7 @@ function guideIndex({ lang, t }) {
   return `
     ${pageHero(g)}
     <div class="wrap">
-      <label class="search reveal">${icon("search")}<input type="search" id="guide-filter" placeholder="${esc(g.filter)}" aria-label="${esc(g.filter)}"></label>
+      <label class="search">${icon("search")}<input type="search" id="guide-filter" placeholder="${esc(g.filter)}" aria-label="${esc(g.filter)}"></label>
       <p class="muted no-match" id="guide-none" hidden>${esc(g.noMatch)}</p>
       ${groups}
     </div>`;
@@ -477,10 +478,9 @@ export function renderNotFound({ texts, assets }) {
   <script>try { var t = localStorage.getItem("nc-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
 </head>
 <body>
-  <div class="glow" aria-hidden="true"></div>
   <main class="wrap center-page">
     <img src="/icon-256.png" width="96" height="96" alt="">
-    <p class="big-code gradient">404</p>
+    <p class="big-code">404</p>
     <div class="not-found">${parts}</div>
   </main>
 </body>

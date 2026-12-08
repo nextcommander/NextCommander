@@ -23,12 +23,25 @@ public sealed partial class SettingsView
     /// <summary>The models of the service of the working settings (Get the models; set by the main window).</summary>
     public static Func<AppSettings, Task<IReadOnlyList<string>>>? ListAiModels { get; set; }
 
+    /// <summary>The size of the search by meaning's index: files, text parts (set by the main window).</summary>
+    public static Func<(int Files, int Chunks)>? SemanticIndexSize { get; set; }
+
+    /// <summary>What the search by meaning's background index is doing (set by the main window).</summary>
+    public static Func<string>? SemanticStatus { get; set; }
+
+    /// <summary>Forgets the search by meaning's index (set by the main window).</summary>
+    public static Action? ClearSemanticIndex { get; set; }
+
     private static IEnumerable<SettingItem> AiItems()
     {
         const string page = AiPage;
         yield return Bool(page, "AI", "Offer the AI features",
-            "A rename rule described in words (Multi-Rename) and \"Explain\" in a connection's error. Off: nothing is ever sent. Before every request the text that leaves the computer is shown, to send or to cancel.",
+            "A rename rule described in words (Multi-Rename) and \"Explain\" in a connection's error. Off: nothing is ever sent.",
             s => s.AiEnabled, (s, v) => s.AiEnabled = v);
+        // user's request, 5 December 2026: the window of what is sent can be turned off
+        yield return Bool(page, "AI", "Show what is sent before every request",
+            "The text that leaves the computer (for speech, the recording's length) is shown first, to send or to cancel. Off: requests are sent at once.",
+            s => s.AiShowsWhatIsSent, (s, v) => s.AiShowsWhatIsSent = v, indent: true);
         // the assistant under the AI features: disabled while they are off (user's request, 29 November 2026)
         yield return Bool(page, "AI", "Offer the assistant",
             "A panel at the right (Ctrl+Shift+I, Ctrl+K, its toolbar button) that does what you ask in words; it shows every change in a card first and can undo it.",
@@ -43,6 +56,8 @@ public sealed partial class SettingsView
             "The assistant's conversations are kept on this computer (assistant/history.json in the settings folder) and shown by its History button.",
             s => s.AiAssistantKeepsHistory, (s, v) => s.AiAssistantKeepsHistory = v, indent: true);
         yield return ServiceItem(page);
+        yield return SpeechItem(page);
+        yield return MeaningItem(page);
         yield return new SettingItem(page, "Test", "Test the service",
             "Sends one short fixed question (no file names, no logs) and shows the answer and what it used.", (s, _) =>
             {
@@ -121,18 +136,18 @@ public sealed partial class SettingsView
                 key.Text = s.AiApiKeyChanges.TryGetValue(p.Id, out var typed) ? typed : null;
                 key.PlaceholderText = Core.Localization.Localizer.T(saved ? "saved (type to change)" : p.NeedsKey ? "Not set" : "Optional");
                 forget.IsEnabled = saved || (typed?.Length ?? 0) > 0;
-                keyRow.IsVisible = p.Provider != AiProvider.Ollama;
+                keyRow.IsVisible = !p.IsLocal; // Ollama, LM Studio, MLX: no key
                 getKey.IsVisible = p.KeyUrl is not null;
                 keyHint.IsVisible = keyRow.IsVisible;
                 keyHint.Text = p.EnvVar is { } env
                     ? Core.Localization.Localizer.T($"Kept in the password store. Empty: the {env} environment variable, when it is set.")
                     : Core.Localization.Localizer.T("Kept in the password store.");
-                addressRow.IsVisible = p.Provider is AiProvider.Ollama or AiProvider.Custom;
+                addressRow.IsVisible = p.HasAddress;
                 speechRow.IsVisible = p.Speech == AiSpeechMode.Transcriptions;
                 speech.Text = s.AiSpeechModelFor(p.Provider);
                 speech.PlaceholderText = p.SpeechModel;
                 address.Text = s.AiUrlFor(p.Provider);
-                address.PlaceholderText = p.Provider == AiProvider.Ollama ? AiModels.DefaultOllamaUrl : "http://localhost:1234/v1";
+                address.PlaceholderText = p.Provider switch { AiProvider.Ollama => AiModels.DefaultOllamaUrl, AiProvider.Custom => "http://localhost:1234/v1", _ => p.BaseUrl };
                 loading = false;
             }
             combo.SelectionChanged += (_, _) =>
@@ -164,20 +179,13 @@ public sealed partial class SettingsView
             };
             address.TextChanged += (_, _) =>
             {
-                // TextChanged may come after Show() filled the box: only a typed change of Ollama's / the custom address
-                if (loading || Current().Provider is not (AiProvider.Ollama or AiProvider.Custom)
+                // TextChanged may come after Show() filled the box: only a typed change of an address that is a setting
+                if (loading || !Current().HasAddress
                     || string.Equals(address.Text?.Trim() ?? string.Empty, s.AiUrlFor(Current().Provider), StringComparison.Ordinal))
                 {
                     return;
                 }
-                if (Current().Provider == AiProvider.Ollama)
-                {
-                    s.AiOllamaUrl = string.IsNullOrWhiteSpace(address.Text) ? AiModels.DefaultOllamaUrl : address.Text.Trim();
-                }
-                else
-                {
-                    s.AiCustomUrl = address.Text?.Trim() ?? string.Empty;
-                }
+                s.SetAiUrl(Current().Provider, address.Text ?? string.Empty);
                 changed();
             };
             key.TextChanged += (_, _) =>
@@ -258,7 +266,225 @@ public sealed partial class SettingsView
             to.AiOllamaModel = from.AiOllamaModel;
             to.AiOllamaUrl = from.AiOllamaUrl;
             to.AiCustomUrl = from.AiCustomUrl;
+            to.AiServiceUrls = new Dictionary<string, string>(from.AiServiceUrls, StringComparer.OrdinalIgnoreCase);
             to.AiServiceModels = new Dictionary<string, string>(from.AiServiceModels, StringComparer.OrdinalIgnoreCase);
             to.AiApiKeyChanges = new Dictionary<string, string>(from.AiApiKeyChanges, StringComparer.OrdinalIgnoreCase);
+        });
+
+    /// <summary>
+    /// What writes down the assistant's recordings (user's request, 5 December 2026): the service, whisper-cli,
+    /// mlx_whisper or a speech server; the rows follow the choice.
+    /// </summary>
+    private static SettingItem SpeechItem(string page) => new(page, "Speech to text", "Speech to text",
+        "What writes down what is said into the assistant's microphone. Claude, DeepSeek, xAI, OpenRouter and Ollama take no audio: a Whisper on this computer does it for them, and the recording stays here.",
+        (s, changed) =>
+        {
+            (string Text, AiSpeechEngine Value)[] engines =
+            [
+                ("The AI service", AiSpeechEngine.Service), ("whisper-cli (whisper.cpp) on this computer", AiSpeechEngine.WhisperCli),
+                ("mlx_whisper on this computer (Apple silicon)", AiSpeechEngine.MlxWhisper), ("A speech server (OpenAI-compatible)", AiSpeechEngine.LocalServer),
+            ];
+            var combo = new ComboBox { ItemsSource = engines.Select(e => e.Text).ToList(), MinWidth = 300 };
+            Avalonia.Automation.AutomationProperties.SetName(combo, "Speech to text");
+            var program = new TextBox { MinWidth = 300, MaxWidth = 420, Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(program, "Program");
+            var model = new TextBox { MinWidth = 300, MaxWidth = 420, Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(model, "Whisper model");
+            var address = new TextBox { MinWidth = 300, MaxWidth = 420, PlaceholderText = "http://localhost:8000/v1", Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(address, "Speech server");
+            var serverModel = new TextBox { MinWidth = 300, MaxWidth = 420, PlaceholderText = "whisper-1", Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(serverModel, "Server model");
+            var hint = new TextBlock { FontSize = 12, Opacity = 0.65, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 520 };
+
+            static Control Row(string label, Control control)
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row.Children.Add(new TextBlock { Text = label, Width = 90, VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(control);
+                return row;
+            }
+            var programRow = Row("Program", program);
+            var modelRow = Row("Model", model);
+            var addressRow = Row("Address", address);
+            var serverModelRow = Row("Model", serverModel);
+            var loading = false;
+
+            void Show()
+            {
+                loading = true;
+                var engine = s.AiSpeechEngine;
+                combo.SelectedIndex = Math.Max(0, Array.FindIndex(engines, e => e.Value == engine));
+                var local = engine is AiSpeechEngine.WhisperCli or AiSpeechEngine.MlxWhisper;
+                programRow.IsVisible = modelRow.IsVisible = local;
+                addressRow.IsVisible = serverModelRow.IsVisible = engine == AiSpeechEngine.LocalServer;
+                program.Text = s.AiWhisperProgram;
+                program.PlaceholderText = local
+                    ? LocalWhisper.FindProgram(engine, null) ?? Core.Localization.Localizer.T("Not found: install it or type its path")
+                    : null;
+                model.Text = s.AiWhisperModel;
+                model.PlaceholderText = engine == AiSpeechEngine.MlxWhisper ? LocalWhisper.DefaultMlxModel : "/path/to/ggml-large-v3-turbo.bin";
+                address.Text = s.AiWhisperUrl;
+                serverModel.Text = s.AiWhisperServerModel;
+                hint.IsVisible = engine != AiSpeechEngine.Service;
+                hint.Text = Core.Localization.Localizer.T(engine switch
+                {
+                    AiSpeechEngine.WhisperCli => "brew install whisper-cpp (or a build of whisper.cpp); the model is a ggml-*.bin file from huggingface.co/ggerganov/whisper.cpp.",
+                    AiSpeechEngine.MlxWhisper => "pip install mlx-whisper (it needs ffmpeg); the model is downloaded at the first use.",
+                    _ => "faster-whisper-server, LocalAI, Speaches or whisper.cpp's server: the address of its OpenAI-compatible API. On this computer the recording stays here.",
+                });
+                loading = false;
+            }
+            combo.SelectionChanged += (_, _) =>
+            {
+                if (loading || combo.SelectedIndex < 0)
+                {
+                    return;
+                }
+                s.AiSpeechEngine = engines[combo.SelectedIndex].Value;
+                Show();
+                changed();
+            };
+            void Typed(TextBox box, Func<string> get, Action<string> set) => box.TextChanged += (_, _) =>
+            {
+                // TextChanged may come after Show() filled the box: only a change of what is set
+                if (!loading && !string.Equals(box.Text?.Trim() ?? string.Empty, get(), StringComparison.Ordinal))
+                {
+                    set(box.Text?.Trim() ?? string.Empty);
+                    changed();
+                }
+            };
+            Typed(program, () => s.AiWhisperProgram, v => s.AiWhisperProgram = v);
+            Typed(model, () => s.AiWhisperModel, v => s.AiWhisperModel = v);
+            Typed(address, () => s.AiWhisperUrl, v => s.AiWhisperUrl = v);
+            Typed(serverModel, () => s.AiWhisperServerModel, v => s.AiWhisperServerModel = v);
+            Show();
+            var panel = new StackPanel { Spacing = 8 };
+            panel.Children.AddRange([combo, programRow, modelRow, addressRow, serverModelRow, hint]);
+            return panel;
+        },
+        (from, to) =>
+        {
+            to.AiSpeechEngine = from.AiSpeechEngine;
+            to.AiWhisperProgram = from.AiWhisperProgram;
+            to.AiWhisperModel = from.AiWhisperModel;
+            to.AiWhisperUrl = from.AiWhisperUrl;
+            to.AiWhisperServerModel = from.AiWhisperServerModel;
+        });
+
+    /// <summary>
+    /// Where the search by meaning (Find files) turns texts into vectors (user's request, 5 December 2026): Ollama or
+    /// LM Studio on this computer, OpenAI or another address; the index's size and Clear.
+    /// </summary>
+    private static SettingItem MeaningItem(string page) => new(page, "Search by meaning", "Search by meaning",
+        "Find files' By meaning button reads the text of the files found and works out how close it is to the words typed. The texts go to this service; on this computer they stay here.",
+        (s, changed) =>
+        {
+            (string Text, AiEmbeddingService Value)[] services =
+            [
+                ("Ollama on this computer", AiEmbeddingService.Ollama), ("LM Studio on this computer", AiEmbeddingService.LmStudio),
+                ("OpenAI (file contents leave the computer)", AiEmbeddingService.OpenAI), ("Another address (OpenAI-compatible)", AiEmbeddingService.Custom),
+            ];
+            var combo = new ComboBox { ItemsSource = services.Select(e => e.Text).ToList(), MinWidth = 300 };
+            Avalonia.Automation.AutomationProperties.SetName(combo, "Search by meaning");
+            var address = new TextBox { MinWidth = 300, MaxWidth = 420, Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(address, "Embedding address");
+            var model = new TextBox { MinWidth = 300, MaxWidth = 420, Classes = { "noloc" } };
+            Avalonia.Automation.AutomationProperties.SetName(model, "Embedding model");
+            var hint = new TextBlock { FontSize = 12, Opacity = 0.65, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 520 };
+            var size = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+            var clear = new Button { Content = "Clear the index", IsEnabled = ClearSemanticIndex is not null };
+            var background = new CheckBox { Content = "Keep an index of these folders in the background (a service on this computer only)" };
+            var folders = new TextBox { MinWidth = 300, MaxWidth = 520, Classes = { "noloc" },
+                PlaceholderText = string.Join("; ", Core.Search.SemanticIndexer.DefaultRoots()) };
+            Avalonia.Automation.AutomationProperties.SetName(folders, "Folders to index");
+            var status = new TextBlock { FontSize = 12, Opacity = 0.65, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 520 };
+
+            static Control Row(string label, Control control)
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row.Children.Add(new TextBlock { Text = label, Width = 90, VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(control);
+                return row;
+            }
+            void ShowSize()
+            {
+                var (files, chunks) = SemanticIndexSize?.Invoke() ?? (0, 0);
+                size.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                    "The index: {0:N0} files, {1:N0} text parts", files, chunks);
+            }
+            clear.Click += (_, _) =>
+            {
+                ClearSemanticIndex?.Invoke();
+                ShowSize();
+            };
+            var loading = false;
+            void Show()
+            {
+                loading = true;
+                background.IsChecked = s.AiSemanticBackground;
+                folders.Text = s.AiSemanticFolders;
+                folders.IsEnabled = s.AiSemanticBackground;
+                status.Text = SemanticStatus?.Invoke() ?? string.Empty;
+                status.IsVisible = s.AiSemanticBackground && status.Text.Length > 0;
+                var service = s.AiEmbeddingService;
+                combo.SelectedIndex = Math.Max(0, Array.FindIndex(services, e => e.Value == service));
+                address.Text = s.AiEmbeddingUrl;
+                address.PlaceholderText = service == AiEmbeddingService.Custom ? "http://server:port/v1" : EmbeddingClient.DefaultUrl(service);
+                model.Text = s.AiEmbeddingModel;
+                model.PlaceholderText = EmbeddingClient.DefaultModel(service);
+                hint.Text = Core.Localization.Localizer.T(service switch
+                {
+                    AiEmbeddingService.Ollama => "ollama pull nomic-embed-text, then keep Ollama running.",
+                    AiEmbeddingService.LmStudio => "Load an embedding model in LM Studio (e.g. nomic-embed-text) and start its server.",
+                    AiEmbeddingService.OpenAI => "Uses the key of the OpenAI service. The text of the files is sent to OpenAI; it is asked first while \"Show what is sent\" is on.",
+                    _ => "The address of an OpenAI-compatible API with /embeddings (LocalAI, vLLM, Infinity ...). A key is not sent.",
+                });
+                loading = false;
+            }
+            combo.SelectionChanged += (_, _) =>
+            {
+                if (loading || combo.SelectedIndex < 0)
+                {
+                    return;
+                }
+                s.AiEmbeddingService = services[combo.SelectedIndex].Value;
+                Show();
+                changed();
+            };
+            void Typed(TextBox box, Func<string> get, Action<string> set) => box.TextChanged += (_, _) =>
+            {
+                if (!loading && !string.Equals(box.Text?.Trim() ?? string.Empty, get(), StringComparison.Ordinal))
+                {
+                    set(box.Text?.Trim() ?? string.Empty);
+                    changed();
+                }
+            };
+            Typed(address, () => s.AiEmbeddingUrl, v => s.AiEmbeddingUrl = v);
+            Typed(model, () => s.AiEmbeddingModel, v => s.AiEmbeddingModel = v);
+            Typed(folders, () => s.AiSemanticFolders, v => s.AiSemanticFolders = v);
+            background.IsCheckedChanged += (_, _) =>
+            {
+                if (!loading && background.IsChecked != s.AiSemanticBackground)
+                {
+                    s.AiSemanticBackground = background.IsChecked == true;
+                    Show();
+                    changed();
+                }
+            };
+            Show();
+            ShowSize();
+            var indexRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            indexRow.Children.AddRange([clear, size]);
+            var panel = new StackPanel { Spacing = 8 };
+            panel.Children.AddRange([combo, Row("Address", address), Row("Model", model), hint, background, Row("Folders", folders), status, indexRow]);
+            return panel;
+        },
+        (from, to) =>
+        {
+            to.AiEmbeddingService = from.AiEmbeddingService;
+            to.AiEmbeddingUrl = from.AiEmbeddingUrl;
+            to.AiEmbeddingModel = from.AiEmbeddingModel;
+            to.AiSemanticBackground = from.AiSemanticBackground;
+            to.AiSemanticFolders = from.AiSemanticFolders;
         });
 }

@@ -34,6 +34,10 @@ public sealed class SearchResultItem
             : SizeFormatter.Bytes(entry.Size) + "   " + entry.LastWriteTime.ToString("g", CultureInfo.CurrentCulture);
     }
 
+    /// <summary>A file found by meaning: the hit column shows how close it came and the part that came closest.</summary>
+    public SearchResultItem(VfsEntry entry, string hit)
+        : this(entry) => Hit = hit;
+
     public SearchResultItem(string header)
     {
         Display = header;
@@ -323,6 +327,13 @@ public sealed partial class FindFilesWindow : Window
         var separator = new Border { Width = 1, Height = 20, Margin = new Thickness(2, 0) };
         separator[!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("NcLineBrush");
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { feed, separator, goTo, view, export } };
+        if (_request.AddToPool is not null)
+        {
+            var pool = Nc.Button("Add to pool", "sm ghost");
+            ToolTip.SetTip(pool, "The results (or the selected ones) into a selection pool, gathered with files from other places");
+            pool.Click += async (_, _) => await AddToPoolAsync();
+            tools.Children.Insert(1, pool);
+        }
         if (_request.UseResults is not null)
         {
             // opened from the copy dialog: the results are what gets copied; the panel is not changed from here
@@ -841,6 +852,15 @@ public sealed partial class FindFilesWindow : Window
         }
         await use(ResultEntries);
         Close();
+    }
+
+    /// <summary>The results into a selection pool (the window stays open: more can be searched and added).</summary>
+    public async Task AddToPoolAsync()
+    {
+        if (_request.AddToPool is { } add && ResultEntries is { Count: > 0 } entries)
+        {
+            await add(entries);
+        }
     }
 
     public async Task FeedToPanelAsync()

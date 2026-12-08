@@ -59,10 +59,10 @@ public static class SettingsDiff
 
     public static IReadOnlyList<SettingsPart> Parts { get; } = Enum.GetValues<SettingsPart>();
 
-    private static bool IsVolatile(string property) =>
+    internal static bool IsVolatile(string property) =>
         s_volatile.Contains(property) || property.EndsWith("History", StringComparison.Ordinal);
 
-    private static SettingsPart PartOf(string property) =>
+    internal static SettingsPart PartOf(string property) =>
         s_parts.FirstOrDefault(p => p.Value.Contains(property)).Key is var part && s_parts.ContainsKey(part) ? part : SettingsPart.Settings;
 
     private static JsonObject ToJson(AppSettings settings) =>

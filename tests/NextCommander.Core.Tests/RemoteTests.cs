@@ -252,6 +252,73 @@ public sealed class RemoteIntegrationTests : IDisposable
     }
 }
 
+/// <summary>
+/// FTP against a test server (FM_TEST_FTP): a file's entry by MLST, or with LIST from the folder's listing kept a few
+/// seconds and dropped at every change (memory audit, 4 December 2026: N files copied into a folder listed it N times).
+/// </summary>
+public sealed class RemoteFtpEntryTests
+{
+    [Theory]
+    [InlineData(FtpListing.Auto)] // not List: FluentFTP sends "LIST -a", which the pyftpdlib test server refuses
+    public async Task Entries_of_a_folder_being_filled_are_found_without_listing_it_each_time(FtpListing listing)
+    {
+        if (Environment.GetEnvironmentVariable("FM_TEST_FTP") is not { Length: > 0 } url)
+        {
+            return; // no test server configured
+        }
+        var uri = new Uri(url);
+        var userInfo = uri.UserInfo.Split(':', 2);
+        var hooks = new RemoteHooks
+        {
+            GetPassword = (_, retry) => Task.FromResult<string?>(retry ? null : Uri.UnescapeDataString(userInfo[1])),
+            ResolveConnection = (scheme, authority) =>
+            {
+                var connection = RemoteConnection.FromAuthority(scheme, authority);
+                connection.FtpListing = listing;
+                return connection;
+            },
+        };
+        await using var ftp = new FtpFileSystemProvider(hooks);
+        var authority = Uri.EscapeDataString(Uri.UnescapeDataString(userInfo[0])) + "@" + uri.Host + ":" + uri.Port;
+        var folder = VfsPath.Create("ftp", authority, uri.AbsolutePath.TrimEnd('/') + "/fm-entries-" + Guid.NewGuid().ToString("N")[..6]);
+        await ftp.CreateDirectoryAsync(folder, CancellationToken.None);
+        try
+        {
+            for (var i = 0; i < 12; i++)
+            {
+                var file = folder.Combine($"f{i}.txt");
+                Assert.Null(await ftp.GetEntryAsync(file, CancellationToken.None));
+                await using (var stream = await ftp.OpenWriteAsync(file, overwrite: false, CancellationToken.None))
+                {
+                    await stream.WriteAsync(new byte[i + 1]);
+                }
+                var entry = await ftp.GetEntryAsync(file, CancellationToken.None);
+                Assert.NotNull(entry);
+                Assert.Equal(i + 1, entry.Size);
+                Assert.False(entry.IsDirectory);
+                await Assert.ThrowsAsync<IOException>(() => ftp.OpenWriteAsync(file, overwrite: false, CancellationToken.None));
+            }
+            Assert.True((await ftp.GetEntryAsync(folder, CancellationToken.None))!.IsDirectory);
+            await ftp.MoveAsync(folder.Combine("f0.txt"), folder.Combine("moved.txt"), false, CancellationToken.None);
+            Assert.Null(await ftp.GetEntryAsync(folder.Combine("f0.txt"), CancellationToken.None));
+            Assert.NotNull(await ftp.GetEntryAsync(folder.Combine("moved.txt"), CancellationToken.None));
+            await ftp.DeleteAsync(folder.Combine("moved.txt"), recursive: false, CancellationToken.None);
+            Assert.Null(await ftp.GetEntryAsync(folder.Combine("moved.txt"), CancellationToken.None));
+        }
+        finally
+        {
+            try
+            {
+                await ftp.DeleteAsync(folder, recursive: true, CancellationToken.None);
+            }
+            catch (IOException)
+            {
+                // the test's own failure is the one to see
+            }
+        }
+    }
+}
+
 /// <summary>SMB: user names and, against a test server (FM_TEST_SMB), the share list at the root.</summary>
 public sealed class RemoteSmbTests
 {

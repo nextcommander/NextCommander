@@ -77,6 +77,7 @@ public sealed class IconSelectionTests : IDisposable
     {
         var (w, vm) = await _fx.OpenAsync();
         vm.Settings.RightButtonSelects = true;
+        w.LeftPanel.MacClicksOverride = false; // the classic clicks (on macOS the secondary click opens the menu at once)
         await SettleAsync();
         var grid = w.LeftPanel.GetVisualDescendants().OfType<DataGrid>().First();
         DataGridRow Row(string name) => grid.GetVisualDescendants().OfType<DataGridRow>().Single(r => (r.DataContext as FileItemViewModel)?.FullName == name);

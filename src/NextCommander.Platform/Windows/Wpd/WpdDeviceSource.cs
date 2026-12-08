@@ -73,30 +73,37 @@ internal sealed unsafe class WpdDeviceSource : IMtpDeviceSource
     private static IReadOnlyList<MtpDeviceInfo> Enumerate()
     {
         var manager = WpdNative.Create<IPortableDeviceManager>(WpdNative.ClsidPortableDeviceManager);
-        manager.RefreshDeviceList();
-        uint count = 0;
-        WpdNative.Check(manager.GetDevices(null, &count));
-        if (count == 0)
+        try
         {
-            return [];
-        }
-        var ids = new IntPtr[count];
-        fixed (IntPtr* p = ids)
-        {
-            WpdNative.Check(manager.GetDevices(p, &count));
-        }
-        var result = new List<MtpDeviceInfo>();
-        for (var i = 0; i < count; i++)
-        {
-            var id = WpdNative.TakeString(ids[i]);
-            if (id.Contains("wpdbusenum", StringComparison.OrdinalIgnoreCase))
+            manager.RefreshDeviceList();
+            uint count = 0;
+            WpdNative.Check(manager.GetDevices(null, &count));
+            if (count == 0)
             {
-                continue; // a disk with a drive letter
+                return [];
             }
-            var name = Text(manager, id, 0) ?? Text(manager, id, 1) ?? "Portable device";
-            result.Add(new MtpDeviceInfo(id, name));
+            var ids = new IntPtr[count];
+            fixed (IntPtr* p = ids)
+            {
+                WpdNative.Check(manager.GetDevices(p, &count));
+            }
+            var result = new List<MtpDeviceInfo>();
+            for (var i = 0; i < count; i++)
+            {
+                var id = WpdNative.TakeString(ids[i]);
+                if (id.Contains("wpdbusenum", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue; // a disk with a drive letter
+                }
+                var name = Text(manager, id, 0) ?? Text(manager, id, 1) ?? "Portable device";
+                result.Add(new MtpDeviceInfo(id, name));
+            }
+            return MtpDeviceNames.MakeUnique(result);
         }
-        return MtpDeviceNames.MakeUnique(result);
+        finally
+        {
+            WpdNative.Release(manager); // made at every device check
+        }
     }
 
     /// <summary>The friendly name (0) or description (1) of a device; null when it has none.</summary>

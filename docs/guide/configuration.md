@@ -137,7 +137,8 @@ The Configuration menu is grouped by type:
   shortcuts; assign and remove shortcuts, see [Keyboard shortcuts](keyboard-shortcuts.md#changing-shortcuts)),
   **Add user command (uc_)...** and **Edit Hotlist...**
 - **Saving and backups:** **Save position** and **Save settings** (save the window position and all settings now),
-  then *Export settings...*, *Import settings...* and *Restore settings from a backup...*
+  then *Export settings...*, *Import settings...*, *Restore settings from a backup...* and *Sync settings* (the
+  settings kept the same on several computers through a folder: [Settings folder](settings-folder.md#keeping-computers-in-sync))
 
 The **Start** menu holds your own entries for programs and commands; *Start > Change start menu...* edits them.
 

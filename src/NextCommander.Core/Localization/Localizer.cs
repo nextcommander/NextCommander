@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using NextCommander.Core.Collections;
 
 namespace NextCommander.Core.Localization;
 
@@ -52,6 +53,9 @@ public sealed partial class Localizer
             && text.StartsWith(Prefix, StringComparison.Ordinal) && text.EndsWith(Suffix, StringComparison.Ordinal);
     }
     private readonly ConcurrentDictionary<string, string> _cache = new(StringComparer.Ordinal);
+
+    /// <summary>The texts translated and kept (tests).</summary>
+    internal int CachedCount => _cache.Count;
 
     /// <summary>The language of the texts in the code (en.json): needs no translation.</summary>
     public const string BaseLanguage = "en";
@@ -156,6 +160,8 @@ public sealed partial class Localizer
         {
             return text ?? string.Empty;
         }
+        // texts with numbers or names in them are new every time: the cache is emptied now and then (memory audit)
+        _cache.Bound(20_000);
         return _cache.GetOrAdd(text, TranslateCore);
     }
 

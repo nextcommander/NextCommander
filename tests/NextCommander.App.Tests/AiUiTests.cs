@@ -114,6 +114,100 @@ public sealed class AiUiTests : IDisposable
         Assert.DoesNotContain("Fake model", window.AiStatusText, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A local Whisper for a service without audio (5 December 2026): the microphone is offered, whisper-cli writes the
+    /// recording down, nothing is asked (it stays on this computer); the settings page shows the engine's rows.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_local_whisper_writes_down_for_a_service_without_audio()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        vm.Settings.AiEnabled = true;
+        vm.ApplyOperationSettings();
+        vm.Ai.ClientOverride = () => new FakeAi("answer") { CanTranscribe = false }; // like Claude
+        Assert.False(vm.Ai.CanTranscribe);
+
+        var model = _fx.L("ggml-tiny.bin");
+        File.WriteAllText(model, "model");
+        vm.Settings.AiSpeechEngine = AiSpeechEngine.WhisperCli;
+        vm.Settings.AiWhisperProgram = "/opt/whisper/whisper-cli";
+        vm.Settings.AiWhisperModel = model;
+        var runs = new List<(string Program, IReadOnlyList<string> Arguments)>();
+        vm.Ai.WhisperRunner = (program, arguments, _) =>
+        {
+            runs.Add((program, arguments));
+            File.WriteAllText(arguments[arguments.ToList().IndexOf("-of") + 1] + ".txt", " Select the pictures\n of last week \n");
+            return Task.FromResult((0, "done"));
+        };
+        Assert.True(vm.Ai.CanTranscribe);
+        Assert.Equal("Select the pictures of last week", await vm.Ai.TranscribeAsync([1, 2, 3], TimeSpan.FromSeconds(2), "tr"));
+        var run = runs.Single();
+        Assert.Equal("/opt/whisper/whisper-cli", run.Program);
+        Assert.Equal(["-m", model], run.Arguments.Take(2));
+        Assert.Equal(["-l", "tr"], run.Arguments.TakeLast(2));
+        Assert.Empty(_fx.Dialogs.ConfirmMessages); // nothing leaves the computer: nothing asked
+
+        // no model file: what to do
+        vm.Settings.AiWhisperModel = string.Empty;
+        Assert.Null(await vm.Ai.TranscribeAsync([1], TimeSpan.FromSeconds(1), null));
+        Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("needs a model file", StringComparison.Ordinal));
+
+        // a speech server elsewhere is asked first
+        vm.Settings.AiSpeechEngine = AiSpeechEngine.LocalServer;
+        vm.Settings.AiWhisperUrl = "http://192.0.2.10:8000/v1";
+        _fx.Dialogs.ConfirmAnswer = false;
+        Assert.Null(await vm.Ai.TranscribeAsync([1], TimeSpan.FromSeconds(1), null));
+        Assert.Contains("http://192.0.2.10:8000/v1", _fx.Dialogs.ConfirmMessages.Single(), StringComparison.Ordinal);
+
+        // the settings page: the rows follow the engine
+        var settings = new NextCommander.Core.Config.AppSettings { AiEnabled = true, AiSpeechEngine = AiSpeechEngine.MlxWhisper };
+        var window = _fx.Track(new Views.Dialogs.SettingsWindow(settings, () => { }, []));
+        window.Show();
+        await SettleAsync(3);
+        window.Search("Speech to text");
+        await SettleAsync(2);
+        TextBox Box(string name) => window.GetLogicalDescendants().OfType<TextBox>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == name);
+        Assert.True(Box("Whisper model").IsEffectivelyVisible);
+        Assert.Equal(LocalWhisper.DefaultMlxModel, Box("Whisper model").PlaceholderText);
+        Assert.False(Box("Speech server").IsEffectivelyVisible);
+        var combo = window.GetLogicalDescendants().OfType<ComboBox>().Single(c => Avalonia.Automation.AutomationProperties.GetName(c) == "Speech to text");
+        combo.SelectedIndex = 3;
+        await SettleAsync(2);
+        Assert.True(Box("Speech server").IsEffectivelyVisible);
+        Assert.False(Box("Whisper model").IsEffectivelyVisible);
+    }
+
+    /// <summary>The window of what is sent can be turned off (user's request, 5 December 2026); on by default.</summary>
+    [AvaloniaFact]
+    public async Task What_is_sent_is_shown_first_unless_turned_off()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        Assert.True(new NextCommander.Core.Config.AppSettings().AiShowsWhatIsSent);
+        vm.Settings.AiEnabled = true;
+        var ai = new FakeAi("answer");
+        vm.Ai.ClientOverride = () => ai;
+        var wav = new byte[] { 1, 2, 3 };
+
+        // on: the text and the recording are shown first; cancelled, nothing leaves
+        _fx.Dialogs.AiSendAnswer = false;
+        _fx.Dialogs.ConfirmAnswer = false;
+        Assert.Null(await vm.Ai.AskAsync(new AiRequest("system", "the question")));
+        Assert.Null(await vm.Ai.TranscribeAsync(wav, TimeSpan.FromSeconds(3), null));
+        Assert.Equal(["the question"], _fx.Dialogs.AiSent);
+        Assert.Single(_fx.Dialogs.ConfirmMessages);
+        Assert.Empty(ai.Asked);
+        Assert.Empty(ai.Heard);
+
+        // off: sent at once, nothing shown
+        vm.Settings.AiShowsWhatIsSent = false;
+        Assert.Equal("answer", (await vm.Ai.AskAsync(new AiRequest("system", "another question")))?.Text);
+        Assert.Equal("spoken words", await vm.Ai.TranscribeAsync(wav, TimeSpan.FromSeconds(3), null));
+        Assert.Single(_fx.Dialogs.AiSent);
+        Assert.Single(_fx.Dialogs.ConfirmMessages);
+        Assert.Single(ai.Asked);
+        Assert.Single(ai.Heard);
+    }
+
     [AvaloniaFact]
     public async Task A_connection_error_offers_Explain_while_the_AI_is_on()
     {
@@ -139,6 +233,60 @@ public sealed class AiUiTests : IDisposable
         Assert.Contains("Permission denied (publickey)", sent, StringComparison.Ordinal);
         Assert.Contains("web.example.com", sent, StringComparison.Ordinal);
         Assert.Equal("The server wants a key.", _fx.Dialogs.AiAnswers.Single().Text);
+    }
+
+    /// <summary>The settings search in plain words (5 December 2026): the words find nothing, the AI points at the setting.</summary>
+    [AvaloniaFact]
+    public async Task The_settings_search_asks_the_ai_when_the_words_find_nothing()
+    {
+        string? asked = null;
+        IReadOnlyList<SettingEntry>? sent = null;
+        SettingsView.AskAiForSettings = (request, entries) =>
+        {
+            (asked, sent) = (request, entries);
+            var index = entries.ToList().FindIndex(e => e.Label == "Delete to Recycle Bin");
+            return Task.FromResult<SettingMatches?>(new SettingMatches([index], "Turn off “Delete to Recycle Bin”."));
+        };
+        try
+        {
+            var window = _fx.Track(new SettingsWindow(new AppSettings(), () => { }, []));
+            window.Show();
+            await SettleAsync(3);
+            window.Search("silinen dosyalar çöpe gitmesin");
+            await SettleAsync(2);
+            Assert.Empty(window.VisibleLabels);
+            var ask = window.GetLogicalDescendants().OfType<Button>().Where(b => Equals(b.Content, "Ask the AI")).ToList();
+            Assert.NotEmpty(ask); // under the title and in the empty results
+
+            await window.View.AskAiAsync();
+            await SettleAsync(2);
+            Assert.Equal("silinen dosyalar çöpe gitmesin", asked);
+            Assert.Contains(sent!, e => e.Label == "Delete to Recycle Bin" && e.Page == "Operation/Copy and delete" && e.Description!.Contains("Shift+Del", StringComparison.Ordinal));
+            Assert.Equal(["Delete to Recycle Bin"], window.VisibleLabels);
+            Assert.StartsWith("AI suggestions for", window.PageTitle, StringComparison.Ordinal);
+            Assert.Equal("Turn off “Delete to Recycle Bin”.", window.View.AiSearchReply);
+            Assert.True(window.GetLogicalDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "Delete to Recycle Bin")).IsChecked); // shown, not changed
+            if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+            {
+                window.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "settings-ai-search.png"));
+            }
+
+            // other words: the usual search again
+            window.Search("solid");
+            await SettleAsync(2);
+            Assert.Equal(["Create solid archives"], window.VisibleLabels);
+            Assert.Equal(string.Empty, window.View.AiSearchReply);
+
+            // the AI features off: no button
+            SettingsView.AskAiForSettings = null;
+            window.Search("nothing like this at all");
+            await SettleAsync(2);
+            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<Button>(), b => Equals(b.Content, "Ask the AI"));
+        }
+        finally
+        {
+            SettingsView.AskAiForSettings = null;
+        }
     }
 
     [AvaloniaFact]
@@ -304,6 +452,124 @@ public sealed class AiUiTests : IDisposable
         Assert.Equal(_fx.L(), options.SearchIn);
         Assert.Contains("Fake model", window.AiStatusText, StringComparison.Ordinal);
         Assert.Empty(window.ResultEntries); // filled in only: nothing searched
+    }
+
+    /// <summary>A vector per text: how often each topic word occurs.</summary>
+    private sealed class FakeEmbeddings(bool local) : IEmbeddingClient
+    {
+        public string Description => local ? "Fake · words" : "Cloud · words";
+
+        public bool IsLocal => local;
+
+        public int Texts { get; private set; }
+
+        public Task<float[][]> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken)
+        {
+            Texts += texts.Count;
+            return Task.FromResult(texts.Select(t => new[] { "invoice", "cat", "recipe" }
+                .Select(w => (float)t.Split(' ', '.', '\n').Count(x => x.Equals(w, StringComparison.OrdinalIgnoreCase)) + 0.01f).ToArray()).ToArray());
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_search_by_meaning_lists_the_closest_files_and_asks_before_a_cloud_service()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        var folder = _fx.L("meaning");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "bills.txt"), "The invoice of November. Pay the invoice.");
+        File.WriteAllText(Path.Combine(folder, "pets.md"), "My cat sleeps. The cat eats.");
+        File.WriteAllText(Path.Combine(folder, "soup.txt"), "A recipe for soup.");
+        File.WriteAllBytes(Path.Combine(folder, "photo.jpg"), [0xFF, 0xD8, 0xFF]);
+        vm.Settings.AiEnabled = true;
+        var local = new FakeEmbeddings(local: true);
+        vm.Ai.EmbeddingOverride = () => local;
+        var request = new Services.FindFilesRequest(vm.Tools, folder, null, false, vm.FeedSearchResultsAsync, vm.GoToFileAsync);
+        var window = _fx.Track(new Views.Search.FindFilesWindow(request));
+        window.Show();
+        await SettleAsync(2);
+        Assert.NotNull(window.AiMeaningButton);
+        window.SetFields("*", folder);
+        window.AiSearchBox!.Text = "cat";
+        await window.SearchByMeaningAsync();
+        Assert.Equal("pets.md", window.ResultEntries[0].Name);
+        Assert.Equal(["bills.txt", "pets.md", "soup.txt"], window.ResultEntries.Select(e => e.Name).Order(StringComparer.Ordinal)); // the picture has no text
+        Assert.Equal(0, _fx.Dialogs.Confirmations); // on this computer: nothing asked
+        Assert.Equal(4, local.Texts);
+        Assert.Equal((3, 3), vm.Ai.SemanticIndexSize);
+
+        window.AiSearchBox.Text = "invoice";
+        await window.SearchByMeaningAsync();
+        Assert.Equal("bills.txt", window.ResultEntries[0].Name);
+        Assert.Equal(5, local.Texts); // only the question: the files were known
+        vm.Ai.ClearSemanticIndex();
+        Assert.Equal((0, 0), vm.Ai.SemanticIndexSize);
+
+        // a service off the computer: asked first, refused = nothing sent
+        var cloud = new FakeEmbeddings(local: false);
+        vm.Ai.EmbeddingOverride = () => cloud;
+        _fx.Dialogs.ConfirmAnswer = false;
+        await window.SearchByMeaningAsync();
+        Assert.Contains("Cloud · words", _fx.Dialogs.ConfirmMessages.Single(), StringComparison.Ordinal);
+        Assert.Equal(0, cloud.Texts);
+        Assert.Empty(window.ResultEntries);
+    }
+
+    [AvaloniaFact]
+    public async Task The_background_index_reads_the_folders_once_and_find_files_searches_it()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        var folder = _fx.L("indexed");
+        Directory.CreateDirectory(Path.Combine(folder, "sub"));
+        File.WriteAllText(Path.Combine(folder, "bills.txt"), "The invoice of November. Pay the invoice.");
+        File.WriteAllText(Path.Combine(folder, "sub", "pets.md"), "My cat sleeps. The cat eats.");
+        File.WriteAllText(Path.Combine(folder, "soup.txt"), "A recipe for soup.");
+        vm.Settings.AiEnabled = true;
+        vm.Settings.AiSemanticFolders = folder;
+        var local = new FakeEmbeddings(local: true);
+        vm.Ai.EmbeddingOverride = () => local;
+        vm.Ai.SemanticPace = TimeSpan.Zero;
+        var statuses = new List<string>();
+        vm.Ai.SemanticStatusChanged += (_, _) => statuses.Add(vm.Ai.SemanticStatus);
+
+        // through the loop the settings start
+        vm.SemanticStartDelay = TimeSpan.Zero;
+        vm.Settings.AiSemanticBackground = true;
+        vm.ApplySemanticIndexing();
+        await WaitUntilAsync(() => vm.Ai.SemanticStatus.StartsWith("The index is up to date", StringComparison.Ordinal));
+        vm.StopSemanticIndexing();
+        Assert.Equal(3, local.Texts);
+        Assert.Contains(statuses, t => t.StartsWith("Indexing by meaning", StringComparison.Ordinal));
+        Assert.Equal((3, 3), vm.Ai.SemanticIndexSize);
+
+        // a second round reads nothing new; a deleted file is forgotten
+        File.Delete(Path.Combine(folder, "soup.txt"));
+        Assert.Equal(0, await vm.Ai.IndexInBackgroundAsync(vm.SemanticRoots, null, (e, t) => Task.FromResult<string?>("x"), CancellationToken.None));
+        Assert.Equal((2, 2), vm.Ai.SemanticIndexSize);
+
+        // Find files answers from the index: only the question is sent, the name pattern and the folder count
+        var request = new Services.FindFilesRequest(vm.Tools, folder, null, false, vm.FeedSearchResultsAsync, vm.GoToFileAsync);
+        var window = _fx.Track(new Views.Search.FindFilesWindow(request));
+        window.Show();
+        await SettleAsync(2);
+        window.SetFields("*", folder);
+        window.AiSearchBox!.Text = "cat";
+        await window.SearchByMeaningAsync();
+        Assert.Equal("pets.md", window.ResultEntries[0].Name);
+        Assert.Equal(2, window.ResultEntries.Count);
+        Assert.Equal(4, local.Texts);
+        window.SetFields("*.txt", folder);
+        await window.SearchByMeaningAsync();
+        Assert.Equal(["bills.txt"], window.ResultEntries.Select(e => e.Name));
+        window.SetFields("*", Path.Combine(folder, "sub"));
+        await window.SearchByMeaningAsync();
+        Assert.Equal(["pets.md"], window.ResultEntries.Select(e => e.Name));
+
+        // a service off the computer never indexes in the background
+        vm.Ai.EmbeddingOverride = () => new FakeEmbeddings(local: false);
+        Assert.Equal(0, await vm.Ai.IndexInBackgroundAsync(vm.SemanticRoots, null, (e, t) => Task.FromResult<string?>("x"), CancellationToken.None));
+        Assert.StartsWith("Only a service on this computer", vm.Ai.SemanticStatus, StringComparison.Ordinal);
+        Assert.Equal(0, _fx.Dialogs.Confirmations);
     }
 
     [AvaloniaFact]
@@ -657,6 +923,213 @@ public sealed class AiUiTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "My Photo.jpg"), "jpg");
     }
 
+    /// <summary>
+    /// Comments suggested by the AI (5 December 2026): the start of a text goes, the kept suggestions go to descript.ion,
+    /// Ctrl+Z puts the earlier comments back; one picture goes as a picture.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Comments_are_suggested_saved_and_undone()
+    {
+        var vm = await AssistantAsync();
+        File.WriteAllText(_fx.L("notes.txt"), "Shopping list\nmilk\nbread");
+        File.WriteAllText(_fx.L("setup.exe"), "MZ\0\0binary");
+        File.WriteAllText(_fx.L("other.dat"), "x");
+        NextCommander.Core.Tools.Descriptions.Write(_fx.L(), "setup.exe", "old comment");
+        await vm.Left.RefreshAsync();
+        Assert.Same(vm.Left, vm.ActivePanel);
+        vm.Left.MarkNames(["notes.txt", "setup.exe"]);
+        var fake = new FakeAi("""{ "comments": [ { "id": 1, "comment": "Shopping list" }, { "id": 2, "comment": "Installer" } ] }""");
+        vm.Ai.ClientOverride = () => fake;
+        _fx.Dialogs.CommentAnswer = suggestions => [.. suggestions.Select(s => (s.Name, s.Name == "setup.exe" ? "Installer of the tool" : s.Suggested))];
+
+        await vm.ExecuteAsync("nc_SuggestComments");
+        var sent = fake.Asked.Single().User;
+        Assert.Contains("| milk", sent, StringComparison.Ordinal);
+        Assert.Contains("comment now: old comment", sent, StringComparison.Ordinal);
+        Assert.DoesNotContain("binary", sent, StringComparison.Ordinal); // not a text file
+        Assert.DoesNotContain("other.dat", sent, StringComparison.Ordinal);
+        var shown = _fx.Dialogs.CommentSuggestions.Single();
+        Assert.Equal(["notes.txt", "setup.exe"], shown.Select(s => s.Name));
+        Assert.Equal("old comment", shown[1].Existing);
+        var saved = NextCommander.Core.Tools.Descriptions.Read(_fx.L());
+        Assert.Equal("Shopping list", saved["notes.txt"]);
+        Assert.Equal("Installer of the tool", saved["setup.exe"]);
+
+        var step = vm.Undo.Next!;
+        Assert.Equal("Comments of 2 files", step.Title);
+        Assert.Contains("setup.exe: back to “old comment”", step.Plan);
+        await step.RunAsync(CancellationToken.None);
+        saved = NextCommander.Core.Tools.Descriptions.Read(_fx.L());
+        Assert.False(saved.ContainsKey("notes.txt"));
+        Assert.Equal("old comment", saved["setup.exe"]);
+
+        // one picture: it goes with the request
+        using (var bitmap = new Avalonia.Media.Imaging.WriteableBitmap(new Avalonia.PixelSize(2000, 1000), new Avalonia.Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul))
+        {
+            bitmap.Save(_fx.L("beach.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        }
+        await vm.Left.RefreshAsync();
+        vm.Left.MarkNames(["beach.png"]);
+        fake.Asked.Clear();
+        await vm.ExecuteAsync("nc_SuggestComments");
+        var picture = fake.Asked.Single();
+        Assert.NotNull(picture.Image);
+        using var sentPicture = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(picture.Image!));
+        Assert.Equal(1024, sentPicture.PixelSize.Width); // scaled down
+    }
+
+    /// <summary>The suggestions window: a row switched off is not saved, an edited comment is saved as edited.</summary>
+    [AvaloniaFact]
+    public async Task The_comment_window_saves_the_switched_on_rows_as_edited()
+    {
+        var dialog = new Views.Dialogs.CommentSuggestionsDialog(
+            [new("a.txt", null, "First"), new("b.pdf", "an older comment", "Second"), new("c.png", null, "Third")],
+            new AiAnswer("{}", "Fake model", 10, 5, null));
+        dialog.Show();
+        await SettleAsync(2);
+        var switches = dialog.GetLogicalDescendants().OfType<CheckBox>().ToList();
+        var boxes = dialog.GetLogicalDescendants().OfType<TextBox>().ToList();
+        Assert.Equal(3, switches.Count);
+        Assert.Contains(dialog.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "an older comment");
+        switches[1].IsChecked = false;
+        boxes[2].Text = "  Beach at sunset ";
+        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+        {
+            dialog.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "comment-suggestions.png"));
+        }
+        Assert.Equal([("a.txt", "First"), ("c.png", "Beach at sunset")], dialog.Chosen);
+        boxes[0].Text = "";
+        await SettleAsync(1); // TextChanged comes later
+        Assert.False(switches[0].IsChecked); // an emptied comment switches its row off
+        dialog.Close();
+    }
+
+    /// <summary>
+    /// "Organize this folder" (5 December 2026): the AI's folders as a tree card, asked before running; Run makes the new
+    /// folders and moves the files; the one undo step puts them back and removes the folders made.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_assistant_organizes_a_folder_into_subfolders_and_undoes_it()
+    {
+        var vm = await AssistantAsync();
+        vm.Settings.AiAssistantAsksEveryChange = false; // still asked: organizing is risky
+        Directory.CreateDirectory(_fx.L("dl", "Installers"));
+        File.WriteAllText(_fx.L("dl", "Installers", "old.msi"), "x");
+        foreach (var name in new[] { "setup.exe", "a.jpg", "b.jpg", "invoice.pdf", "keep.txt" })
+        {
+            File.WriteAllText(_fx.L("dl", name), name);
+        }
+        await vm.Left.RefreshAsync();
+        var fake = new QueuedAi(
+            Plan("organize", "\"source\": " + System.Text.Json.JsonSerializer.Serialize(_fx.L("dl"))),
+            """{ "folders": [ { "name": "installers", "files": [5] }, { "name": "Pictures", "files": [1, 2] }, { "name": "Invoices", "files": [3] } ], "reply": "By kind." }""");
+        vm.Ai.ClientOverride = () => fake;
+        await vm.AskAssistantAsync("organize this folder");
+
+        Assert.Contains("Subfolders already there: Installers", fake.Asked[1].User, StringComparison.Ordinal);
+        Assert.Contains("1. a.jpg | picture | ", fake.Asked[1].User, StringComparison.Ordinal);
+        var message = vm.Assistant.Messages.Last();
+        Assert.Equal("By kind.", message.Text);
+        var card = message.Card!;
+        Assert.Equal(Services.AssistantCardStatus.Pending, card.Status);
+        Assert.Equal(["Installers", "Pictures", "Invoices"], card.Groups.Select(g => g.Folder));
+        Assert.Equal([false, true, true], card.Groups.Select(g => g.IsNew));
+        Assert.Equal(["setup.exe"], card.Groups[0].Files.Select(f => f.Name));
+        Assert.False(Directory.Exists(_fx.L("dl", "Pictures"))); // nothing yet
+
+        await vm.RunCardAsync(card);
+        Assert.Equal(Services.AssistantCardStatus.Done, card.Status);
+        Assert.True(File.Exists(_fx.L("dl", "Installers", "setup.exe")));
+        Assert.True(File.Exists(_fx.L("dl", "Pictures", "a.jpg")));
+        Assert.True(File.Exists(_fx.L("dl", "Pictures", "b.jpg")));
+        Assert.True(File.Exists(_fx.L("dl", "Invoices", "invoice.pdf")));
+        Assert.True(File.Exists(_fx.L("dl", "keep.txt")));
+        Assert.StartsWith("Organizing ", vm.Undo.Next!.Title, StringComparison.Ordinal);
+        Assert.Equal(1, vm.Undo.Count); // the three moves as one step
+
+        await vm.UndoCardAsync(card);
+        Assert.Equal(Services.AssistantCardStatus.Undone, card.Status);
+        Assert.True(File.Exists(_fx.L("dl", "setup.exe")));
+        Assert.True(File.Exists(_fx.L("dl", "a.jpg")));
+        Assert.True(File.Exists(_fx.L("dl", "invoice.pdf")));
+        Assert.False(Directory.Exists(_fx.L("dl", "Pictures")));
+        Assert.False(Directory.Exists(_fx.L("dl", "Invoices")));
+        Assert.True(File.Exists(_fx.L("dl", "Installers", "old.msi"))); // the folder that was there stays
+        Assert.Equal(0, vm.Undo.Count);
+    }
+
+    /// <summary>Answers the questions in turn (the last answer again after the end).</summary>
+    private sealed class QueuedAi(params string[] replies) : IAiClient
+    {
+        public List<AiRequest> Asked { get; } = [];
+
+        public string Description => "Fake AI";
+
+        public Task<AiAnswer> AskAsync(AiRequest request, CancellationToken cancellationToken)
+        {
+            Asked.Add(request);
+            return Task.FromResult(new AiAnswer(replies[Math.Min(Asked.Count, replies.Length) - 1], "Fake model", 1200, 80, 0.006m));
+        }
+
+        public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>(["fake-1"]);
+    }
+
+    /// <summary>
+    /// "How do I compare two folders?" (5 December 2026): looked up in the built-in user guide, the section goes with the
+    /// question, the answer offers the command and its source.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_assistant_answers_how_to_questions_from_the_user_guide()
+    {
+        var vm = await AssistantAsync();
+        var fake = new QueuedAi(
+            Plan("howTo", "\"topic\": \"synchronize directories compare two folders\""),
+            """{ "answer": "Tools > Synchronize directories compares the two folders.", "sections": [1], "command": "nc_SyncDirs" }""");
+        vm.Ai.ClientOverride = () => fake;
+        await vm.AskAssistantAsync("iki klasörü nasıl karşılaştırırım?");
+
+        Assert.Equal(2, fake.Asked.Count);
+        Assert.Contains("Question: iki klasörü nasıl karşılaştırırım?", fake.Asked[1].User, StringComparison.Ordinal);
+        Assert.Contains("[1] Tools › Synchronize directories", fake.Asked[1].User, StringComparison.Ordinal);
+        Assert.Contains("nc_SyncDirs: Synchronize directories", fake.Asked[1].User, StringComparison.Ordinal);
+        var message = vm.Assistant.Messages.Last();
+        Assert.Equal("Tools > Synchronize directories compares the two folders.", message.Text);
+        Assert.Equal("Synchronize directories", message.Actions[0].Text);
+        Assert.True(message.Actions[0].Primary);
+        var guide = Assert.Single(message.Actions, a => a.Text.StartsWith("Guide: ", StringComparison.Ordinal));
+        Assert.Equal("Guide: Synchronize directories", guide.Text);
+
+        await guide.Run();
+        var shown = _fx.Dialogs.LastLister!.Files.Single();
+        Assert.EndsWith(".md", shown.Name, StringComparison.Ordinal);
+        Assert.Contains("Compare by", await File.ReadAllTextAsync(shown.Path.ToDisplayString()), StringComparison.Ordinal);
+
+        // a section in Turkish when the program is (the same index in the Turkish guide)
+        var english = Services.Guides.English.Sections.First(s => s.Guide == "tools" && s.Title == "Synchronize directories");
+        var turkish = Services.Guides.In(english, "tr");
+        Assert.Equal("tools", turkish.Guide);
+        Assert.NotEqual(english.Title, turkish.Title);
+        Assert.Equal(english.Anchor, Services.Guides.In(english, "en").Anchor);
+    }
+
+    /// <summary>Every shipped guide is built in, and the Turkish ones have as many sections as the English ones.</summary>
+    [AvaloniaFact]
+    public void The_user_guides_are_built_in_with_their_turkish_sections()
+    {
+        var english = Services.Guides.English.Sections;
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "Directory.Packages.props")))
+        {
+            root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("Repository root not found.");
+        }
+        var guides = Directory.GetFiles(Path.Combine(root, "docs", "guide"), "*.md").Select(Path.GetFileNameWithoutExtension).ToList();
+        Assert.Equal(guides.Order(StringComparer.Ordinal), english.Select(s => s.Guide).Distinct().Order(StringComparer.Ordinal));
+        foreach (var section in english.Where(s => s.Index == 0))
+        {
+            Assert.NotEqual(section, Services.Guides.In(section, "tr"));
+        }
+    }
+
     [AvaloniaFact]
     public async Task The_assistant_selects_by_conditions_and_changes_nothing()
     {
@@ -676,9 +1149,100 @@ public sealed class AiUiTests : IDisposable
         Assert.True(File.Exists(_fx.L("old setup.exe")));
 
         // a condition taken away: the newer one matches too
-        await vm.WidenCardAsync(card, "older");
+        await vm.WidenCardAsync(card, "0:older");
         Assert.Equal(2, card.Files.Count);
         Assert.Equal(2, vm.Left.MarkedFullNames().Count);
+    }
+
+    /// <summary>
+    /// "Copy the biggest file to the other panel", then "make a copy of the file in the same folder" (5 December 2026):
+    /// the largest file, not the one under the cursor; the follow-up sees the conversation and duplicates in place.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_biggest_file_is_copied_and_a_named_file_is_duplicated_in_its_folder()
+    {
+        var vm = await AssistantAsync();
+        Setup(_fx.L());
+        File.WriteAllText(_fx.L("windows.iso"), new string('x', 9000));
+        await vm.Left.RefreshAsync();
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "My Photo.jpg"); // the cursor elsewhere, as in the report
+
+        // the model sets useSelection too: pick wins
+        vm.Ai.ClientOverride = () => new FakeAi(Plan("copy", "\"useSelection\": true, \"pick\": \"largest\", \"pickCount\": 1, \"destination\": \"other\""));
+        await vm.AskAssistantAsync("copy the biggest file to the other panel");
+        var card = vm.Assistant.Pending!;
+        Assert.Equal(["windows.iso"], card.Files.Select(f => f.Name));
+        Assert.Equal(_fx.R(), card.Target!.Path);
+        vm.CancelCard(card);
+
+        // the follow-up: the earlier turns go with it, the file by its name, a copy beside it
+        vm.Ai.ClientOverride = () => new FakeAi(Plan("copy", "\"names\": [\"windows.iso\"], \"destination\": \"same\""));
+        await vm.AskAssistantAsync("make a copy of the file in the same folder");
+        var sent = _fx.Dialogs.AiSent.Last();
+        Assert.Contains("Earlier in this conversation:", sent, StringComparison.Ordinal);
+        Assert.Contains("User: copy the biggest file to the other panel", sent, StringComparison.Ordinal);
+        Assert.Contains("windows.iso", sent[..sent.IndexOf("Request:", StringComparison.Ordinal)], StringComparison.Ordinal);
+        Assert.DoesNotContain("make a copy of the file", sent[..sent.IndexOf("Request:", StringComparison.Ordinal)], StringComparison.Ordinal);
+
+        var copy = vm.Assistant.Pending!;
+        Assert.Equal(["windows.iso"], copy.Files.Select(f => f.Name));
+        Assert.Equal(_fx.L(), copy.Target!.Path);
+        await vm.RunCardAsync(copy);
+        Assert.Equal(Services.AssistantCardStatus.Done, copy.Status);
+        Assert.True(File.Exists(_fx.L("windows (2).iso")));
+        Assert.False(File.Exists(_fx.R("windows.iso")));
+    }
+
+    /// <summary>"The pdf files created in the last 3 days and the dmg files over 15 MB" (5 December 2026): two groups, "or" on the card.</summary>
+    [AvaloniaFact]
+    public async Task Two_groups_of_conditions_select_the_files_of_either()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        vm.Settings.AiEnabled = true;
+        vm.ApplyOperationSettings();
+        var now = DateTime.Now;
+        vm.AssistantNow = () => now;
+        void Make(string name, long size, int createdDaysAgo, int changedDaysAgo)
+        {
+            var path = _fx.L(name);
+            using (var stream = File.Create(path))
+            {
+                stream.SetLength(size);
+            }
+            File.SetCreationTime(path, now.AddDays(-createdDaysAgo));
+            File.SetLastWriteTime(path, now.AddDays(-changedDaysAgo));
+        }
+        Make("new.pdf", 1000, 1, 1);
+        Make("old.pdf", 1000, 30, 2); // made long ago, changed lately: not "created in the last 3 days"
+        Make("big.dmg", 20 << 20, 90, 90);
+        Make("small.dmg", 1 << 20, 1, 1);
+        await vm.Left.RefreshAsync();
+        var groups = """
+            "groups": [
+              { "dateField": "created", "extensions": ["pdf"], "newerThanDays": 3 },
+              { "dateField": "modified", "extensions": ["dmg"], "minSizeBytes": 15728640 } ]
+            """;
+        vm.Ai.ClientOverride = () => new FakeAi(Plan("select", groups));
+        await vm.AskAssistantAsync("dizinde son 3 gün içerisinde oluşturulan pdf dosyalarını ve 15 mb üzerindeki dmg dosyalarını seç");
+
+        Assert.Equal(["big.dmg", "new.pdf"], vm.Left.MarkedFullNames().Order());
+        var card = vm.Assistant.Messages.Last().Card!;
+        Assert.Equal(2, card.Plan.Criteria.Groups.Count);
+        Assert.Null(card.Note); // local files have their creation dates
+
+        w.Assistant!.Render();
+        await SettleAsync(2);
+        var texts = w.Assistant.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        Assert.Contains("or", texts);
+        Assert.Contains(texts, t => t is not null && t.Contains("pdf", StringComparison.Ordinal));
+        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+        {
+            w.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "assistant-two-groups.png"));
+        }
+
+        // one condition less in the second group: the small dmg too
+        await vm.WidenCardAsync(card, "1:min");
+        Assert.Equal(["big.dmg", "new.pdf", "small.dmg"], vm.Left.MarkedFullNames().Order());
     }
 
     [AvaloniaFact]

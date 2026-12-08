@@ -26,6 +26,12 @@ file splitter writes them; also `name.zip.001` and the other formats) opens from
 archive: Enter on `name.7z.001` shows its contents, read from all volumes in turn (nothing is joined on the disk).
 Split archives are read-only. The later volumes do not open by themselves.
 
+**Multi-volume RAR:** a RAR archive in volumes, with the new names (`name.part1.rar`, `name.part2.rar` ... or
+`name.part01.rar` ...) or the old ones (`name.rar`, `name.r00`, `name.r01` ...), opens as one archive from any of its
+volumes: Enter on `name.part3.rar` or `name.r02` shows the whole set. The volumes must be in the same folder; on a
+server or inside another archive each is copied to a temporary file first. A set whose volumes are encrypted one
+by one cannot be read (the library refuses it).
+
 **Disc images:** Enter on an `.iso` file shows the files of the disc: CD images by their ISO 9660 file system with
 the long (Joliet) names, DVD and Blu-ray images by their UDF file system. Files can be viewed, copied out, searched
 and compared like any archive's; the image itself is not changed.
@@ -40,7 +46,8 @@ Windows, in the program's own menu with Shift+right click and on Linux / macOS) 
 and opens its drive in the panel; on a mounted image it goes to its drive. *Unmount disc image* takes it away. A
 mounted image is an ordinary drive: every program can open its files and an installer on it runs. Windows mounts with
 Mount-DiskImage (no administrator rights needed), Linux with udisks (a loop device under /media or /run/media),
-macOS with hdiutil (under /Volumes).
+macOS with hdiutil (under /Volumes). A macOS `.dmg` is attached like Finder does: its license agreement is shown
+first, an encrypted one asks for its password (again when it is wrong, three times at most).
 
 On Windows the same commands mount a virtual disk (`.vhd`, `.vhdx`), read-only, with a drive letter for each of
 its volumes Windows can read. Windows does that only for an administrator: without administrator rights the

@@ -181,6 +181,9 @@ public sealed class LocalFileIndexTests : IDisposable
             using (var first = new LocalFileIndex([Root], IndexFile, ["node_modules"]) { WatchDelay = TimeSpan.FromHours(1) })
             {
                 await first.StartAsync();
+                // NTFS writes folder times from a coarse clock (~15 ms): a folder made in the same tick as the start read
+                // its parent leaves the parent's time as it was, and the next start's time comparison would not see it
+                await Task.Delay(50);
                 Directory.CreateDirectory(Path.Combine(Root, "Yeni ağaç", "a", "b"));
                 _dir.Write(Path.Combine("kök", "Yeni ağaç", "a", "b", "son.txt"), "s");
                 await WaitAsync(() => first.PendingCount > 0); // reported, not read (the timer waits an hour)
@@ -197,6 +200,114 @@ public sealed class LocalFileIndexTests : IDisposable
     }
 
     [Fact]
+    public async Task A_folder_read_again_unchanged_does_not_make_the_index_be_saved_again()
+    {
+        // memory audit, 4 December 2026: every folder read marked the index changed, so it was written every 5 minutes
+        MakeTree();
+        using (var first = Create())
+        {
+            await first.StartAsync();
+        }
+        using var index = Create();
+        index.WatchDelay = TimeSpan.FromHours(1); // only the reads asked for here
+        await index.StartAsync();
+        index.Save();
+        Assert.False(index.IsDirty);
+
+        var report = Path.Combine(Root, "rapor.txt");
+        index.Touched(report);
+        Assert.True(index.Flush(CancellationToken.None));
+        Assert.False(index.IsDirty);
+
+        File.AppendAllText(report, "more");
+        index.Touched(report);
+        Assert.True(index.Flush(CancellationToken.None));
+        Assert.True(index.IsDirty);
+    }
+
+    [Fact]
+    public async Task A_file_written_to_updates_only_itself_and_overflows_are_spaced()
+    {
+        // memory audit, 4 December 2026: a changed file listed its whole folder again; overflows checked the root each time
+        MakeTree();
+        // no watcher: it would report sessiz.txt's creation itself, and the flush below would read the folder for that
+        using var index = new LocalFileIndex([Root], IndexFile, ["node_modules"]) { WatchDelay = TimeSpan.FromHours(1), UsesWatchers = false };
+        await index.StartAsync();
+        index.Save();
+
+        var report = Path.Combine(Root, "rapor.txt");
+        _dir.Write(Path.Combine("kök", "sessiz.txt"), "not reported");
+        File.AppendAllText(report, "more");
+        index.ContentChanged(report);
+        Assert.True(index.Flush(CancellationToken.None));
+        Assert.True(index.IsDirty); // its size changed
+        Assert.DoesNotContain("sessiz.txt", Names(index.Query(Root, ["*.txt"]))); // the folder was not read again
+
+        // a path the index does not know as a file: its folder is read
+        var fresh = Path.Combine(Root, "yeni.txt");
+        File.WriteAllText(fresh, "n");
+        index.ContentChanged(fresh);
+        Assert.True(index.Flush(CancellationToken.None));
+        Assert.Contains("yeni.txt", Names(index.Query(Root, ["*.txt"])));
+        Assert.Contains("sessiz.txt", Names(index.Query(Root, ["*.txt"])));
+
+        // a second overflow within the interval waits for it
+        index.OverflowInterval = TimeSpan.FromHours(1);
+        index.Overflowed(Root);
+        Assert.True(index.Flush(CancellationToken.None));
+        index.Overflowed(Root);
+        Assert.False(index.Flush(CancellationToken.None));
+        Assert.Equal(1, index.PendingCount);
+    }
+
+    [Fact]
+    public async Task Removed_entries_are_dropped_from_the_store_and_searches_keep_to_their_folder()
+    {
+        // memory audit, 4 December 2026: removed entries were only counted
+        MakeTree();
+        var junk = Path.Combine(Root, "çıktı");
+        for (var i = 0; i < 300; i++)
+        {
+            _dir.Write(Path.Combine("kök", "çıktı", $"f{i}.o"), "o");
+        }
+        using var index = Create();
+        index.WatchDelay = TimeSpan.FromHours(1);
+        await index.StartAsync();
+        Assert.Equal(300, index.Query(junk, ["*.o"]).Count);
+
+        Directory.Delete(junk, recursive: true);
+        index.Touched(junk);
+        Assert.True(index.Flush(CancellationToken.None));
+        Assert.True(index.Dead > 300);
+        Assert.True(index.Compact(minimum: 1));
+        Assert.Equal(0, index.Dead);
+
+        Assert.Equal(["Rapor 2024.TXT", "derin.bin", "rapor.txt", "ğüşİöç.txt"],
+            Names(index.Query(Root, ["*.txt", "*.bin"])));
+        Assert.Equal(["Rapor 2024.TXT", "derin.bin", "ğüşİöç.txt"], Names(index.Query(Path.Combine(Root, "Belgeler"), ["*.txt", "*.bin"])));
+        Assert.Empty(index.Query(Root, ["*.o"]));
+
+        // it still follows changes after the store was made again
+        _dir.Write(Path.Combine("kök", "Belgeler", "yeni.txt"), "n");
+        index.Touched(Path.Combine(Root, "Belgeler", "yeni.txt"));
+        Assert.True(index.Flush(CancellationToken.None));
+        Assert.Contains("yeni.txt", Names(index.Query(Root, ["*.txt"])));
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        Assert.Throws<OperationCanceledException>(() => index.Query(Root, [], cancelled.Token));
+    }
+
+    [Fact]
+    public void The_index_leaves_its_own_folder_out()
+    {
+        // saving the index is no change of the index (its file lies under the home folder it indexes)
+        Directory.CreateDirectory(Root);
+        using var index = new LocalFileIndex([_dir.Root], IndexFile);
+        index.Touched(IndexFile);
+        Assert.Equal(0, index.PendingCount);
+    }
+
+    [Fact]
     public async Task Follows_changes_while_running()
     {
         MakeTree();
@@ -210,7 +321,19 @@ public sealed class LocalFileIndexTests : IDisposable
         _dir.Write(Path.Combine("kök", "Belgeler", "Yeni", "Daha", "iç.txt"), "i");
         await WaitAsync(() => index.Query(Root, ["iç.txt"]).Count == 1);
 
-        Directory.Move(Path.Combine(Root, "Belgeler", "Yeni"), Path.Combine(Root, "Belgeler", "Taşındı"));
+        // the watcher's last reports may still be read: Windows refuses to move a folder that is being listed, so again
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(Path.Combine(Root, "Belgeler", "Yeni"), Path.Combine(Root, "Belgeler", "Taşındı"));
+                break;
+            }
+            catch (IOException) when (attempt < 40)
+            {
+                await Task.Delay(50);
+            }
+        }
         await WaitAsync(() => index.Query(Root, ["iç.txt"]).SingleOrDefault()?.Contains("Taşındı", StringComparison.Ordinal) == true);
 
         File.Delete(Path.Combine(Root, "Belgeler", "canlı.txt"));

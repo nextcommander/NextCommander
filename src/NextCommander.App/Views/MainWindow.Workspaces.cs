@@ -17,11 +17,53 @@ public partial class MainWindow
         }
         _vm.TerminalLayout = CurrentTerminalLayout;
         _vm.WorkspaceTerminalRequested += (_, workspace) => ApplyWorkspaceTerminal(workspace);
-        WorkspacesMenu.SubmenuOpened += (_, _) => FillWorkspacesMenu();
-        TagsMenu.SubmenuOpened += (_, _) => FillTagsMenu();
-        SavedSearchesMenu.SubmenuOpened += (_, _) => FillSavedSearchesMenu();
-        ScriptsMenu.SubmenuOpened += (_, _) => FillScriptsMenu();
-        MacrosMenu.SubmenuOpened += (_, _) => FillMacrosMenu();
+    }
+
+    /// <summary>
+    /// Commands > Selection pools: each pool with its count (opened in the active panel), then the pools' list, New pool,
+    /// Add to pool and, in a pool, Remove from pool / Delete the files / Empty the pool.
+    /// </summary>
+    internal void FillPoolsMenu()
+    {
+        if (_vm is null)
+        {
+            return;
+        }
+        var items = Menus.PoolsMenu.Items;
+        items.Clear();
+        foreach (var name in _vm.Pools.Names)
+        {
+            var count = _vm.Pools.CountOf(name);
+            var item = new MenuItem { Header = $"{name} ({count})", Icon = Services.MenuIcons.Create("nc_ShowPool") };
+            item.Classes.Add("noloc"); // the user's own names
+            var open = name;
+            item.Click += (_, _) => _ = _vm.ExecuteAsync("nc_ShowPool " + open);
+            items.Add(item);
+        }
+        items.Add(new Separator());
+        void Command(string header, string command, string? gesture = null)
+        {
+            var item = new MenuItem { Header = header, Icon = Services.MenuIcons.Create(command) };
+            if (gesture is not null)
+            {
+                item.InputGesture = Avalonia.Input.KeyGesture.Parse(gesture);
+            }
+            item.Click += (_, _) => _ = _vm.ExecuteAsync(command);
+            items.Add(item);
+        }
+        Command("Show the pools", "nc_ShowPool");
+        Command("New pool...", "nc_NewPool");
+        Command("Add to pool...", "nc_AddToPool", "Alt+Insert");
+        if (_vm.ActivePanel.InPool)
+        {
+            Command("Remove from pool", "nc_RemoveFromPool", "Delete");
+            Command("Delete the files...", "nc_DeletePoolFiles");
+            Command("Empty the pool...", "nc_ClearPool");
+        }
+        if (!_vm.Settings.ShowMenuIcons)
+        {
+            Services.MenuIcons.Clear(items);
+        }
     }
 
     /// <summary>
@@ -34,7 +76,7 @@ public partial class MainWindow
         {
             return;
         }
-        var items = MacrosMenu.Items;
+        var items = Menus.MacrosMenu.Items;
         while (items.Count > 3)
         {
             items.RemoveAt(3); // Macros..., Record macro and the line stay
@@ -78,7 +120,7 @@ public partial class MainWindow
         {
             return;
         }
-        var items = ScriptsMenu.Items;
+        var items = Menus.ScriptsMenu.Items;
         items.Clear();
         foreach (var (header, command) in new[] { ("New script...", "nc_NewScript"), ("New column script...", "nc_NewColumnScript"), ("New file system script...", "nc_NewFileSystemScript"), ("Open the scripts folder", "nc_OpenScriptsFolder") })
         {
@@ -112,7 +154,7 @@ public partial class MainWindow
         {
             return;
         }
-        var items = SavedSearchesMenu.Items;
+        var items = Menus.SavedSearchesMenu.Items;
         items.Clear();
         foreach (var name in _vm.Settings.SavedSearches.Keys.Order(StringComparer.CurrentCultureIgnoreCase))
         {
@@ -142,7 +184,7 @@ public partial class MainWindow
         {
             return;
         }
-        var items = TagsMenu.Items;
+        var items = Menus.TagsMenu.Items;
         items.Clear();
         var paths = _vm.ActivePanel.GetSelectedEntries().Select(e => e.Path).ToList();
         foreach (var tag in _vm.Settings.Tags)
@@ -237,7 +279,7 @@ public partial class MainWindow
         {
             return;
         }
-        var items = WorkspacesMenu.Items;
+        var items = Menus.WorkspacesMenu.Items;
         items.Clear();
         MenuItem Command(string header, string command, Avalonia.Input.KeyGesture? gesture = null)
         {

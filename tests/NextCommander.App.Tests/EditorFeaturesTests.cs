@@ -209,6 +209,9 @@ public sealed class EditorFeaturesTests : IDisposable
 
         Assert.True(await editor.SaveAsync());
         Assert.Equal(0, editor.Changes.Count); // saved: nothing marked
+        // typing: the marks come after the pause, computed on a worker (memory audit, 4 December 2026)
+        doc.Insert(0, "new first line\n");
+        await WaitUntilAsync(() => editor.Changes.Of(1) == LineChange.Added, 5000);
     }
 
     [AvaloniaFact]

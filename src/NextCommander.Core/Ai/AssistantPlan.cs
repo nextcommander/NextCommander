@@ -25,11 +25,46 @@ public enum AssistantIntent
     Zip,
     Rename,
     Undo,
+    /// <summary>How to do something in NextCommander: answered from the user guides (<see cref="AssistantPlan.Topic"/>).</summary>
+    HowTo,
+    /// <summary>Put a folder's files into subfolders (the AI is asked for the folders next: <see cref="AiTasks.OrganizeFolder"/>).</summary>
+    Organize,
+}
+
+/// <summary>Which files of those matching are kept: the largest, the newest ... (<see cref="FileCriteria.PickCount"/> of them).</summary>
+public enum FilePick
+{
+    None,
+    Largest,
+    Smallest,
+    Newest,
+    Oldest,
+}
+
+/// <summary>Which date the age / year conditions and the newest / oldest pick look at.</summary>
+public enum FileDateField
+{
+    Modified,
+
+    /// <summary>The creation time; a file without one (some servers) is judged by its last change.</summary>
+    Created,
 }
 
 /// <summary>How the files of a request are told apart; all set conditions must hold. Empty: no condition.</summary>
 public sealed record FileCriteria
 {
+    /// <summary>The date of <see cref="OlderThanDays"/>, <see cref="NewerThanDays"/>, the years and the newest / oldest pick.</summary>
+    public FileDateField DateField { get; init; }
+
+    /// <summary>Exact names (a file named earlier in the conversation: "copy that file").</summary>
+    public IReadOnlyList<string> Names { get; init; } = [];
+
+    /// <summary>Only the largest / smallest / newest / oldest of the files that match ("the biggest file").</summary>
+    public FilePick Pick { get; init; }
+
+    /// <summary>How many files <see cref="Pick"/> keeps (1 when not said).</summary>
+    public int PickCount { get; init; } = 1;
+
     public IReadOnlyList<string> Extensions { get; init; } = [];
 
     /// <summary>A word for the kinds named ("Installers, Archives"), shown instead of the extensions.</summary>
@@ -49,13 +84,20 @@ public sealed record FileCriteria
 
     public int? InYear { get; init; }
 
-    public bool IsEmpty => Extensions.Count == 0 && NameContains is null && MinSize is null && MaxSize is null
+    public bool IsEmpty => Names.Count == 0 && Pick == FilePick.None && Extensions.Count == 0 && NameContains is null && MinSize is null && MaxSize is null
         && OlderThanDays is null && NewerThanDays is null && BeforeYear is null && InYear is null;
 
-    /// <summary>Whether a file (folders only with a name condition) meets every condition.</summary>
+    /// <summary>
+    /// Whether a file (folders only with a name condition) meets every condition; <see cref="Pick"/> is not one of them:
+    /// <see cref="Apply"/> keeps the largest / newest ... of the matching files.
+    /// </summary>
     public bool Matches(VfsEntry entry, DateTime now)
     {
-        if (entry.IsDirectory && NameContains is null)
+        if (entry.IsDirectory && NameContains is null && Names.Count == 0)
+        {
+            return false;
+        }
+        if (Names.Count > 0 && !Names.Contains(entry.Name, StringComparer.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -63,20 +105,59 @@ public sealed record FileCriteria
         {
             return false;
         }
-        var age = (now - entry.LastWriteTime).TotalDays;
+        var date = DateOf(entry);
+        var age = (now - date).TotalDays;
         return (NameContains is null || entry.Name.Contains(NameContains, StringComparison.OrdinalIgnoreCase))
             && (MinSize is null || entry.Size >= MinSize)
             && (MaxSize is null || entry.Size <= MaxSize)
             && (OlderThanDays is null || age >= OlderThanDays)
             && (NewerThanDays is null || age <= NewerThanDays)
-            && (BeforeYear is null || entry.LastWriteTime.Year < BeforeYear)
-            && (InYear is null || entry.LastWriteTime.Year == InYear);
+            && (BeforeYear is null || date.Year < BeforeYear)
+            && (InYear is null || date.Year == InYear);
+    }
+
+    /// <summary>The date the conditions look at: the creation time with <see cref="FileDateField.Created"/> (else the last change).</summary>
+    public DateTime DateOf(VfsEntry entry) => DateField == FileDateField.Created && entry.CreationTime is { } created ? created : entry.LastWriteTime;
+
+    /// <summary>Whether a condition looks at dates (the creation time's note is shown only then).</summary>
+    public bool UsesDates => OlderThanDays is not null || NewerThanDays is not null || BeforeYear is not null || InYear is not null
+        || Pick is FilePick.Newest or FilePick.Oldest;
+
+    /// <summary>The files of a folder that match, only the <see cref="PickCount"/> largest / smallest / newest / oldest with a <see cref="Pick"/>.</summary>
+    public IReadOnlyList<VfsEntry> Apply(IEnumerable<VfsEntry> entries, DateTime now)
+    {
+        var matching = entries.Where(e => Matches(e, now) && (Pick == FilePick.None || !e.IsDirectory));
+        var count = Math.Max(1, PickCount);
+        return Pick switch
+        {
+            FilePick.Largest => [.. matching.OrderByDescending(e => e.Size).Take(count)],
+            FilePick.Smallest => [.. matching.OrderBy(e => e.Size).Take(count)],
+            FilePick.Newest => [.. matching.OrderByDescending(DateOf).Take(count)],
+            FilePick.Oldest => [.. matching.OrderBy(DateOf).Take(count)],
+            _ => [.. matching],
+        };
     }
 
     /// <summary>One English phrase per condition (translated on the screen), with the key of the condition to remove it.</summary>
     public IReadOnlyList<(string Key, string Text)> Describe(Func<long, string> size)
     {
         var list = new List<(string, string)>();
+        if (Pick != FilePick.None)
+        {
+            var one = PickCount <= 1;
+            var n = PickCount.ToString(CultureInfo.InvariantCulture);
+            list.Add(("pick", Pick switch
+            {
+                FilePick.Largest => one ? "The largest" : $"The {n} largest",
+                FilePick.Smallest => one ? "The smallest" : $"The {n} smallest",
+                FilePick.Newest => one ? "The newest" : $"The {n} newest",
+                _ => one ? "The oldest" : $"The {n} oldest",
+            }));
+        }
+        if (Names.Count > 0)
+        {
+            list.Add(("names", "Name: " + string.Join(", ", Names)));
+        }
         if (Extensions.Count > 0)
         {
             list.Add(("ext", "Type: " + (KindName ?? string.Join(", ", Extensions))));
@@ -109,12 +190,18 @@ public sealed record FileCriteria
         {
             list.Add(("year", string.Create(CultureInfo.InvariantCulture, $"From {year}")));
         }
+        if (DateField == FileDateField.Created && UsesDates)
+        {
+            list.Add(("created", "By creation date"));
+        }
         return list;
     }
 
     /// <summary>The criteria without the condition of <paramref name="key"/> (a chip's ×).</summary>
     public FileCriteria Without(string key) => key switch
     {
+        "pick" => this with { Pick = FilePick.None, PickCount = 1 },
+        "names" => this with { Names = [] },
         "ext" => this with { Extensions = [], KindName = null },
         "name" => this with { NameContains = null },
         "min" => this with { MinSize = null },
@@ -123,6 +210,7 @@ public sealed record FileCriteria
         "newer" => this with { NewerThanDays = null },
         "before" => this with { BeforeYear = null },
         "year" => this with { InYear = null },
+        "created" => this with { DateField = FileDateField.Modified },
         _ => this,
     };
 
@@ -130,6 +218,63 @@ public sealed record FileCriteria
         days % 365 == 0 ? Plural(days / 365, "year") : days % 30 == 0 ? Plural(days / 30, "month") : days % 7 == 0 ? Plural(days / 7, "week") : Plural(days, "day");
 
     private static string Plural(int n, string unit) => string.Create(CultureInfo.InvariantCulture, $"{n} {unit}{(n == 1 ? string.Empty : "s")}");
+}
+
+/// <summary>
+/// The files of a request as groups of conditions (user's request, 5 December 2026: "the pdf files of the last 3 days and
+/// the dmg files over 15 MB"): a file is taken when it meets every condition of any group.
+/// </summary>
+public sealed record FileFilter
+{
+    public FileFilter()
+    {
+    }
+
+    public FileFilter(params IEnumerable<FileCriteria> groups)
+    {
+        Groups = [.. groups.Where(g => !g.IsEmpty)];
+    }
+
+    public IReadOnlyList<FileCriteria> Groups { get; init; } = [];
+
+    public bool IsEmpty => Groups.Count == 0;
+
+    /// <summary>Whether any group looks at the creation time.</summary>
+    public bool UsesCreationTime => Groups.Any(g => g.DateField == FileDateField.Created && g.UsesDates);
+
+    /// <summary>The files of every group (each with its own pick), in the folder's order, each once.</summary>
+    public IReadOnlyList<VfsEntry> Apply(IEnumerable<VfsEntry> entries, DateTime now)
+    {
+        var all = entries as IReadOnlyList<VfsEntry> ?? [.. entries];
+        if (Groups.Count == 1)
+        {
+            return Groups[0].Apply(all, now);
+        }
+        var taken = Groups.SelectMany(g => g.Apply(all, now)).ToHashSet();
+        return [.. all.Where(taken.Contains)];
+    }
+
+    /// <summary>Whether a file meets every condition of a group (picks left out: <see cref="Apply"/>).</summary>
+    public bool Matches(VfsEntry entry, DateTime now) => Groups.Any(g => g.Matches(entry, now));
+
+    /// <summary>The conditions per group (chips; "or" between the groups), keys "group:condition" for <see cref="Without"/>.</summary>
+    public IReadOnlyList<IReadOnlyList<(string Key, string Text)>> Describe(Func<long, string> size) =>
+        [.. Groups.Select((g, i) => (IReadOnlyList<(string, string)>)[.. g.Describe(size).Select(d => (string.Create(CultureInfo.InvariantCulture, $"{i}:{d.Key}"), d.Text))])];
+
+    /// <summary>The filter without one condition (a chip's ×); a group left without conditions goes.</summary>
+    public FileFilter Without(string key)
+    {
+        var colon = key.IndexOf(':', StringComparison.Ordinal);
+        if (colon < 0 || !int.TryParse(key.AsSpan(0, colon), NumberStyles.None, CultureInfo.InvariantCulture, out var index) || index >= Groups.Count)
+        {
+            return this;
+        }
+        return new FileFilter(Groups.Select((g, i) => i == index ? g.Without(key[(colon + 1)..]) : g));
+    }
+
+    /// <summary>The same filter with every group's pick set (the biggest files of the request's kinds).</summary>
+    public FileFilter WithPick(FilePick pick, int count) =>
+        IsEmpty ? new FileFilter(new FileCriteria { Pick = pick, PickCount = count }) : new FileFilter(Groups.Select(g => g with { Pick = pick, PickCount = count }));
 }
 
 /// <summary>How the files of a rename get their new names.</summary>
@@ -153,7 +298,8 @@ public sealed record AssistantPlan
     /// <summary>A short message to show (for <see cref="AssistantIntent.Answer"/> the answer itself).</summary>
     public string Reply { get; init; } = string.Empty;
 
-    public FileCriteria Criteria { get; init; } = new();
+    /// <summary>The files by conditions: groups, any of which a file meets.</summary>
+    public FileFilter Criteria { get; init; } = new();
 
     /// <summary>The panel's selection is meant ("the selected files", "these").</summary>
     public bool UseSelection { get; init; }
@@ -161,7 +307,7 @@ public sealed record AssistantPlan
     /// <summary>The folder to work in: null = the active panel's, "other" = the other panel's, else a path as typed.</summary>
     public string? Source { get; init; }
 
-    /// <summary>Where files go (copy / move) or where to go: null, "other" or a path.</summary>
+    /// <summary>Where files go (copy / move) or where to go: null, "other", "same" (a copy beside it: "name (2).ext") or a path.</summary>
     public string? Destination { get; init; }
 
     public string? SortBy { get; init; }
@@ -177,12 +323,15 @@ public sealed record AssistantPlan
 
     public string? RenameReplace { get; init; }
 
+    /// <summary>A how-to question: English words to look for in the user guides ("synchronize folders compare").</summary>
+    public string? Topic { get; init; }
+
     /// <summary>Whether the plan changes files (asks first, can be undone).</summary>
     public bool ChangesFiles => Intent is AssistantIntent.NewFolder or AssistantIntent.Delete or AssistantIntent.Move or AssistantIntent.Copy
-        or AssistantIntent.Zip or AssistantIntent.Rename;
+        or AssistantIntent.Zip or AssistantIntent.Rename or AssistantIntent.Organize;
 
     /// <summary>Changes that can lose or replace data (asked even when the user chose to be asked only for those).</summary>
-    public bool IsRisky => Intent is AssistantIntent.Delete or AssistantIntent.Move;
+    public bool IsRisky => Intent is AssistantIntent.Delete or AssistantIntent.Move or AssistantIntent.Organize;
 }
 
 /// <summary>Helpers of the assistant's answers that need no screen: older versions of the same program.</summary>

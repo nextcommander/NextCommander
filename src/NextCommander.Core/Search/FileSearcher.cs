@@ -182,7 +182,7 @@ public sealed class FileSearcher
 
     /// <summary>
     /// Checks the index candidates below <paramref name="root"/> with every criterion. False (walk instead) when the index
-    /// fails before producing anything.
+    /// fails before producing anything, or when an outside index produces nothing.
     /// </summary>
     private async Task<bool> TryIndexAsync(IFileIndex index, VfsPath root, Action<VfsEntry> found, CancellationToken cancellationToken)
     {
@@ -214,6 +214,13 @@ public sealed class FileSearcher
                     await CheckAsync(entry, found, cancellationToken).ConfigureAwait(false);
                 }
             }
+            if (!any && index is not LocalFileIndex)
+            {
+                // Spotlight, Everything and locate answer nothing, without an error, for a folder they do not cover
+                // (Spotlight: /private/var, excluded folders, disks without indexing; locate: files newer than its
+                // database): walked instead. The program's own index refuses a folder it does not cover.
+                return false;
+            }
             Progress.IndexUsed = index.Name;
             return true;
         }
@@ -235,6 +242,28 @@ public sealed class FileSearcher
         }
         relative = path[prefix.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
         return true;
+    }
+
+    /// <summary>
+    /// Whether a local file of a list made elsewhere (the background index of the search by meaning) meets every criterion
+    /// that needs no reading: under one of the folders searched, the depth and excluded folders, name, kind, size, time and
+    /// attributes. False for a search by contents or for duplicates, which need the files.
+    /// </summary>
+    public bool MatchesWithoutReading(VfsEntry entry)
+    {
+        if (_content is not null || _options.Duplicates != DuplicateMode.None || !entry.Path.IsLocal)
+        {
+            return false;
+        }
+        var path = entry.Path.Path;
+        foreach (var folder in _options.SearchIn.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (IsBelow(path, Path.TrimEndingDirectorySeparator(folder), out var relative) && PassesWalkRules(relative))
+            {
+                return MatchesWithoutContent(entry);
+            }
+        }
+        return false;
     }
 
     /// <summary>The rules the walk applies to folders on the way: depth limit and excluded folders ("| obj\").</summary>

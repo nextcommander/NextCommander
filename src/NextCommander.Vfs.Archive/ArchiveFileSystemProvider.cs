@@ -12,6 +12,9 @@ public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerP
 {
     private static readonly TimeSpan CommitDelay = TimeSpan.FromMilliseconds(800);
 
+    /// <summary>Failed commits tried again after 0.8, 1.6, 3.2 ... s; after this many the changes wait for the next change or flush.</summary>
+    private const int CommitAttempts = 8;
+
     private readonly ConcurrentDictionary<string, ArchiveContainer> _containers = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<ArchiveContainer, CancellationTokenSource> _scheduled = new();
     private string? _tempFolder;
@@ -44,9 +47,29 @@ public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerP
 
     // ---------------------------------------------------------------- containers
 
+    /// <summary>How long an archive is kept read after its last use.</summary>
+    internal static TimeSpan IdleTime { get; set; } = TimeSpan.FromMinutes(2);
+
+    private Timer? _trimTimer;
+
+    /// <summary>Lets go of what idle archives hold (see <see cref="ArchiveContainer.Trim"/>); returns how many were trimmed.</summary>
+    internal int TrimIdle(TimeSpan idle)
+    {
+        var trimmed = 0;
+        foreach (var container in _containers.Values)
+        {
+            if (!_scheduled.ContainsKey(container) && container.Trim(idle))
+            {
+                trimmed++;
+            }
+        }
+        return trimmed;
+    }
+
     private ArchiveContainer ContainerOf(VfsPath path)
     {
         var file = path.Container ?? throw new ArgumentException($"Not an archive path: {path}", nameof(path));
+        _trimTimer ??= new Timer(_ => TrimIdle(IdleTime), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
         return _containers.GetOrAdd(path.Authority, _ =>
             new ArchiveContainer(this, file, ArchiveFormats.Detect(file.Name, includeDocuments: true)
                 ?? throw new NotSupportedException("Unrecognized archive format: " + file.Name)));
@@ -108,7 +131,9 @@ public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerP
             || text.Contains("Crypto", StringComparison.OrdinalIgnoreCase)
             || text.Contains("encrypt", StringComparison.OrdinalIgnoreCase)
             || text.Contains("authentication", StringComparison.OrdinalIgnoreCase);
-        return mentionsPassword || (encrypted && hadPassword && ex is InvalidDataException or SharpCompress.Common.InvalidFormatException);
+        // an encrypted entry read with a password that gives garbage: RAR 4 says only that the size or CRC does not match
+        return mentionsPassword || (encrypted && hadPassword
+            && ex is InvalidDataException or SharpCompress.Common.InvalidFormatException or SharpCompress.Common.ArchiveOperationException);
     }
 
     internal void ScheduleCommit(ArchiveContainer container)
@@ -123,10 +148,13 @@ public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerP
         {
             try
             {
-                await Task.Delay(CommitDelay, cts.Token).ConfigureAwait(false);
-                if (_scheduled.TryRemove(new KeyValuePair<ArchiveContainer, CancellationTokenSource>(container, cts)))
+                await Task.Delay(CommitDelay * (1 << Math.Min(container.CommitFailures, CommitAttempts)), cts.Token).ConfigureAwait(false);
+                // a file still being written: its end schedules the commit again (memory audit, 4 December 2026: a long
+                // copy into a zip rewrote it whenever one file took longer than the delay)
+                if (!container.HasWriters && _scheduled.TryRemove(new KeyValuePair<ArchiveContainer, CancellationTokenSource>(container, cts)))
                 {
                     await container.CommitAsync().ConfigureAwait(false);
+                    container.CommitFailures = 0;
                 }
             }
             catch (OperationCanceledException)
@@ -135,8 +163,17 @@ public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerP
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
-                Serilog.Log.Warning(ex, "Archive commit failed, retrying later: {Archive}", container.DisplayName);
-                ScheduleCommit(container);
+                // tried again later and later, not every 800 ms forever; a later change or the flush tries again
+                if (++container.CommitFailures < CommitAttempts)
+                {
+                    Serilog.Log.Warning(ex, "Archive commit failed, retrying later: {Archive}", container.DisplayName);
+                    ScheduleCommit(container);
+                }
+                else
+                {
+                    Serilog.Log.Error(ex, "Archive commit failed {Count} times, waiting for the next change: {Archive}", CommitAttempts, container.DisplayName);
+                    container.CommitFailures = 0;
+                }
             }
         });
     }
@@ -236,14 +273,22 @@ public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerP
         }
         var temp = NewTempFile(path.Name);
         var stream = new FileStream(temp, FileMode.Create, FileAccess.ReadWrite, FileShare.Read);
+        container.BeginWrite();
         return new CommitOnDisposeStream(stream, async () =>
         {
-            var size = new FileInfo(temp).Length;
-            await container.ModifyAsync(index =>
+            try
             {
-                index.Add(new ArchiveItem { Path = path.Path, PendingFile = temp, Size = size, CompressedSize = size, Modified = DateTime.Now });
-                return Task.CompletedTask;
-            }, CancellationToken.None).ConfigureAwait(false);
+                var size = new FileInfo(temp).Length;
+                await container.ModifyAsync(index =>
+                {
+                    index.Add(new ArchiveItem { Path = path.Path, PendingFile = temp, Size = size, CompressedSize = size, Modified = DateTime.Now });
+                    return Task.CompletedTask;
+                }, CancellationToken.None).ConfigureAwait(false);
+            }
+            finally
+            {
+                container.EndWrite();
+            }
         });
     }
 
@@ -361,6 +406,10 @@ public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerP
 
     public async ValueTask DisposeAsync()
     {
+        if (_trimTimer is not null)
+        {
+            await _trimTimer.DisposeAsync().ConfigureAwait(false);
+        }
         await FlushAsync().ConfigureAwait(false);
         foreach (var container in _containers.Values)
         {

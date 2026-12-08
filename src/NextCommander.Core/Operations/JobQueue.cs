@@ -10,6 +10,9 @@ public sealed class JobQueue : IAsyncDisposable
     /// <summary>The finished jobs kept (the oldest go first).</summary>
     public const int MaxFinished = 100;
 
+    /// <summary>The finished jobs that keep their records of what they did (<see cref="FileJob.ReleaseRecords"/>).</summary>
+    public const int KeepRecords = 5;
+
     private readonly List<FileJob> _active = [];
     private readonly List<FileJob> _queued = [];
     private readonly HashSet<FileJob> _running = [];
@@ -327,6 +330,12 @@ public sealed class JobQueue : IAsyncDisposable
                 if (_finished.Count > MaxFinished)
                 {
                     _finished.RemoveAt(_finished.Count - 1);
+                }
+                if (_finished.Count > KeepRecords)
+                {
+                    // its record of every file copied was used when it ended (undo, tags); a copy of a million files
+                    // kept it among the last 100 jobs (memory audit, 4 December 2026)
+                    _finished[KeepRecords].Job.ReleaseRecords();
                 }
                 _tasks.RemoveAll(t => t.IsCompleted);
             }

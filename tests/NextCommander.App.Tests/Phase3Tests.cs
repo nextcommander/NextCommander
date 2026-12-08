@@ -138,6 +138,34 @@ public sealed class Phase3Tests : IDisposable
         Assert.NotEqual("şeker ve çay, şeker", w.View.Editor.Text);
     }
 
+    /// <summary>A big picture is decoded smaller, but its own size is kept for the zoom and the status (memory audit).</summary>
+    [AvaloniaFact]
+    public void Big_pictures_are_decoded_smaller_and_keep_their_own_size()
+    {
+        var path = _fx.L("big.png");
+        using (var bmp = new WriteableBitmap(new PixelSize(400, 200), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul))
+        {
+            bmp.SavePng(path);
+        }
+        using (var stream = File.OpenRead(path))
+        using (var small = NextCommander.App.Controls.Pictures.Decode(stream, out var size, maxPixels: 20_000))
+        {
+            Assert.Equal(new PixelSize(400, 200), size);
+            Assert.InRange(small.PixelSize.Width, 190, 200);
+            var view = new NextCommander.App.Controls.ImageViewControl();
+            view.SetImage(small, 0, size);
+            view.ToggleFit(); // 100 %
+            Assert.Equal(1, view.Zoom);
+            Assert.Equal(new PixelSize(400, 200), view.ImagePixelSize);
+        }
+        using (var stream = File.OpenRead(path))
+        using (var whole = NextCommander.App.Controls.Pictures.Decode(stream, out var size))
+        {
+            Assert.Equal(new PixelSize(400, 200), whole.PixelSize);
+            Assert.Equal(new PixelSize(400, 200), size);
+        }
+    }
+
     [AvaloniaFact]
     public async Task Lister_shows_images_with_rotation_and_zoom()
     {
@@ -199,13 +227,15 @@ public sealed class Phase3Tests : IDisposable
     public async Task Editor_font_is_chosen_in_the_editor_and_kept()
     {
         var (_, vm) = await _fx.OpenAsync();
-        vm.Settings.ListerFont = "Consolas, monospace";
+        // an installed fixed-width font (Consolas on Windows; the dialog unticks "fixed-width only" for a font it does not find)
+        var mono = Views.Dialogs.SettingsView.MonospaceFonts().FirstOrDefault(f => f == "Consolas") ?? Views.Dialogs.SettingsView.MonospaceFonts()[0];
+        vm.Settings.ListerFont = mono + ", monospace";
         vm.Settings.ListerFontSize = 13;
         var path = _fx.L("font.txt");
         File.WriteAllText(path, "class A { }");
         var editor = await OpenEditorAsync(vm, path);
         // no font of its own yet: the Lister's
-        Assert.Equal("Consolas", editor.Editor.FontFamily.FamilyNames[0]);
+        Assert.Equal(mono, editor.Editor.FontFamily.FamilyNames[0]);
         Assert.Equal(13, editor.Editor.FontSize);
 
         // the font dialog lists fixed-width fonts by default, the current one selected
@@ -219,10 +249,7 @@ public sealed class Phase3Tests : IDisposable
             dialog.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "editor-font.png"));
         }
         Assert.All(dialog.Fonts, f => Assert.Contains(f, Views.Dialogs.SettingsView.MonospaceFonts()));
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Equal("Consolas", dialog.Selected);
-        }
+        Assert.Equal(mono, dialog.Selected);
         dialog.FixedOnly = false;
         Assert.True(dialog.Fonts.Count > Views.Dialogs.SettingsView.MonospaceFonts().Count);
         var other = dialog.Fonts.First(f => f != dialog.Selected);
@@ -239,7 +266,7 @@ public sealed class Phase3Tests : IDisposable
         Assert.Equal(18, editor.Editor.FontSize);
         Assert.Equal(other, vm.Settings.EditorFont);
         Assert.Equal(18, vm.Settings.EditorFontSize);
-        Assert.Equal("Consolas, monospace", vm.Settings.ListerFont); // the Lister keeps its own
+        Assert.Equal(mono + ", monospace", vm.Settings.ListerFont); // the Lister keeps its own
         var next = await OpenEditorAsync(vm, path);
         Assert.Equal(other, next.Editor.FontFamily.Name);
         Assert.Equal(18, next.Editor.FontSize);

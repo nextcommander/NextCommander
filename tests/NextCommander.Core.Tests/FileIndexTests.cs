@@ -78,6 +78,21 @@ public sealed class FileIndexTests : IDisposable
     }
 
     [Fact]
+    public async Task An_index_that_answers_nothing_falls_back_to_walking()
+    {
+        // Spotlight answers nothing, without an error, for a folder it does not index (macOS temp folders, exclusions)
+        var a = _tmp.Write("a.txt", "x");
+        var index = new FakeIndex([]);
+        FileIndexes.Override = index;
+        var searcher = new FileSearcher(_registry, new SearchOptions { SearchIn = _tmp.Root, NameMask = "*.txt", UseIndex = true });
+        var hits = new List<string>();
+        await searcher.RunAsync(e => hits.Add(e.Path.Path), CancellationToken.None);
+        Assert.Single(index.Queries);
+        Assert.Equal([a], hits);
+        Assert.Null(searcher.Progress.IndexUsed);
+    }
+
+    [Fact]
     public async Task Failing_index_falls_back_to_walking()
     {
         var a = _tmp.Write("a.txt", "x");

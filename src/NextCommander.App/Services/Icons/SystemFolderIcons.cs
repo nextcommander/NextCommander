@@ -116,7 +116,10 @@ public static class SystemFolderIcons
     // ------------------------------------------------------------ macOS
 
     /// <summary>NSWorkspace iconForFile: the Finder icon of the folder as PNG.</summary>
-    internal static Bitmap? MacIcon(string path) => MacImage(() =>
+    internal static Bitmap? MacIcon(string path) => MacIcon(path, Size);
+
+    /// <summary>The Finder icon of any file or folder (an app's own icon) at <paramref name="size"/> pixels.</summary>
+    internal static Bitmap? MacIcon(string path, int size) => MacImage(size, () =>
     {
         var workspace = Send(Class("NSWorkspace"), Sel("sharedWorkspace"));
         var nsPath = WithUtf8(path, p => Send(Class("NSString"), Sel("stringWithUTF8String:"), p));
@@ -127,7 +130,7 @@ public static class SystemFolderIcons
     /// A named image of AppKit (<c>[NSImage imageNamed:]</c>, e.g. "NSTrashEmpty" / "NSTrashFull": the Dock's and
     /// Finder's Trash) as PNG; the Trash folder itself (~/.Trash) only has a plain folder icon.
     /// </summary>
-    internal static Bitmap? MacNamedIcon(string name) => MacImage(() =>
+    internal static Bitmap? MacNamedIcon(string name) => MacImage(Size, () =>
     {
         var nsName = WithUtf8(name, p => Send(Class("NSString"), Sel("stringWithUTF8String:"), p));
         var image = Send(Class("NSImage"), Sel("imageNamed:"), nsName);
@@ -135,7 +138,7 @@ public static class SystemFolderIcons
         return image == IntPtr.Zero ? IntPtr.Zero : Send(Send(image, Sel("copy")), Sel("autorelease"));
     });
 
-    private static Bitmap? MacImage(Func<IntPtr> imageOf)
+    private static Bitmap? MacImage(int size, Func<IntPtr> imageOf)
     {
         var pool = objc_autoreleasePoolPush();
         try
@@ -145,8 +148,8 @@ public static class SystemFolderIcons
             {
                 return null;
             }
-            SendSize(image, Sel("setSize:"), new NSSize(Size, Size));
-            var rect = new NSRect(0, 0, Size, Size);
+            SendSize(image, Sel("setSize:"), new NSSize(size, size));
+            var rect = new NSRect(0, 0, size, size);
             var cgImage = SendRect(image, Sel("CGImageForProposedRect:context:hints:"), ref rect, IntPtr.Zero, IntPtr.Zero);
             if (cgImage == IntPtr.Zero)
             {

@@ -22,6 +22,8 @@ internal sealed class ArchiveContainer : IAsyncDisposable
     private bool _isTempCopy;
     private (long Size, DateTime Time) _stamp;
     private SequentialCache? _sequential;
+    private readonly HandlePool<ZipArchive> _zips = new();
+    private readonly HandlePool<OpenedArchive> _archives = new();
     private bool _solid;
 
     public ArchiveContainer(ArchiveFileSystemProvider owner, VfsPath file, ArchiveKind kind)
@@ -47,6 +49,15 @@ internal sealed class ArchiveContainer : IAsyncDisposable
 
     /// <summary>The volumes of a split archive on this computer (local only; others are joined into a temporary copy).</summary>
     private IReadOnlyList<string> _volumes = [];
+
+    /// <summary>
+    /// The volumes of a multi-volume RAR archive (user's request, 7 December 2026), first to last: next to the file, or
+    /// temp copies of them when it is elsewhere; empty for a RAR in one file.
+    /// </summary>
+    private IReadOnlyList<string> _rarVolumes = [];
+
+    /// <summary>Whether the archive is a RAR set of several volumes (read through all of them).</summary>
+    public bool IsMultiVolumeRar => _rarVolumes.Count > 1;
 
     /// <summary>Why the archive cannot be changed; null when it can (zip).</summary>
     public string? ReadOnlyReason => IsSplit ? $"{File.Name}: a split archive is read-only."
@@ -75,14 +86,102 @@ internal sealed class ArchiveContainer : IAsyncDisposable
     }
 
     /// <summary>The size of the archive's data (all volumes of a split one).</summary>
-    private long LocalLength() => _volumes.Count > 1 ? _volumes.Sum(v => new FileInfo(v).Length) : new FileInfo(_localPath!).Length;
+    private long LocalLength() => _volumes.Count > 1 ? _volumes.Sum(v => new FileInfo(v).Length)
+        : _rarVolumes.Count > 1 ? _rarVolumes.Sum(v => new FileInfo(v).Length)
+        : new FileInfo(_localPath!).Length;
 
-    public string? Password { get; set; }
+    public string? Password
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                _archives.Reset(); // archives kept open read with the old password
+            }
+        }
+    }
 
     /// <summary>Changes not written to the file yet.</summary>
     public bool IsDirty { get; private set; }
 
     public string DisplayName => File.ToDisplayString();
+
+    // ---------------------------------------------------------------- idle trimming
+
+    private long _lastUsed = Environment.TickCount64;
+    private int _openStreams;
+    private int _writers;
+
+    /// <summary>Files being written into the archive: no commit while one is (it would rewrite the zip once per file).</summary>
+    public bool HasWriters => Volatile.Read(ref _writers) > 0;
+
+    public void BeginWrite() => Interlocked.Increment(ref _writers);
+
+    public void EndWrite() => Interlocked.Decrement(ref _writers);
+
+    /// <summary>Commits in a row that failed (<see cref="ArchiveFileSystemProvider.ScheduleCommit"/> waits longer after each).</summary>
+    public int CommitFailures { get; set; }
+
+    /// <summary>Whether the container holds anything worth letting go (index, decoded entries, a temp copy).</summary>
+    internal bool HoldsData => _index is not null || _sequential is not null || _isTempCopy;
+
+    /// <summary>
+    /// Not used for <paramref name="idle"/>, no stream of it open, no change waiting: nothing would be lost by
+    /// <see cref="TrimAsync"/>.
+    /// </summary>
+    internal bool IsIdleFor(TimeSpan idle) =>
+        Volatile.Read(ref _openStreams) == 0 && !IsDirty && Environment.TickCount64 - Interlocked.Read(ref _lastUsed) >= (long)idle.TotalMilliseconds;
+
+    private void Touch() => Interlocked.Exchange(ref _lastUsed, Environment.TickCount64);
+
+    /// <summary>
+    /// Lets go of the index, the decoded entries and a temp copy of an idle archive (memory audit, 4 December 2026: every
+    /// archive opened stayed for the whole session); the next use reads it again. The password is kept.
+    /// </summary>
+    internal bool Trim(TimeSpan idle)
+    {
+        if (!_lock.Wait(0))
+        {
+            return false;
+        }
+        try
+        {
+            if (!IsIdleFor(idle) || !HoldsData)
+            {
+                return false;
+            }
+            ResetSequentialCache();
+            _index = null;
+            if (_isTempCopy)
+            {
+                DeleteTempCopy();
+                _localPath = null;
+                _rarVolumes = [];
+            }
+            return true;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>Counts an open entry stream until it is closed, so the container is not trimmed under it.</summary>
+    private sealed class OpenLease(ArchiveContainer container) : IDisposable
+    {
+        private int _done;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _done, 1) == 0)
+            {
+                container.Touch();
+                Interlocked.Decrement(ref container._openStreams);
+            }
+        }
+    }
 
     // ---------------------------------------------------------------- access
 
@@ -91,6 +190,7 @@ internal sealed class ArchiveContainer : IAsyncDisposable
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            Touch();
             var index = await EnsureIndexAsync(cancellationToken).ConfigureAwait(false);
             return action(index);
         }
@@ -110,6 +210,7 @@ internal sealed class ArchiveContainer : IAsyncDisposable
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            Touch();
             var index = await EnsureIndexAsync(cancellationToken).ConfigureAwait(false);
             await change(index).ConfigureAwait(false);
             IsDirty = true;
@@ -149,11 +250,11 @@ internal sealed class ArchiveContainer : IAsyncDisposable
             {
                 return (-1, default);
             }
-            if (IsSplit)
+            if (IsSplit || Kind == ArchiveKind.Rar)
             {
                 // a volume added, removed or changed changes the archive
-                var volumes = LocalVolumes(File.Path).Select(v => new FileInfo(v)).ToList();
-                return (volumes.Sum(v => v.Length) + volumes.Count, volumes.Max(v => v.LastWriteTimeUtc));
+                var volumes = (IsSplit ? LocalVolumes(File.Path) : LocalRarVolumes(File.Path)).Select(v => new FileInfo(v)).Where(v => v.Exists).ToList();
+                return volumes.Count == 0 ? (-1, default) : (volumes.Sum(v => v.Length) + volumes.Count, volumes.Max(v => v.LastWriteTimeUtc));
             }
             return (info.Length, info.LastWriteTimeUtc);
         }
@@ -171,12 +272,35 @@ internal sealed class ArchiveContainer : IAsyncDisposable
         }
         if (File.IsLocal)
         {
-            _localPath = File.Path;
             _volumes = IsSplit ? LocalVolumes(File.Path) : [];
+            _rarVolumes = Kind == ArchiveKind.Rar && LocalRarVolumes(File.Path) is { Count: > 1 } set ? set : [];
+            _localPath = _rarVolumes.Count > 0 ? _rarVolumes[0] : File.Path;
+            return;
+        }
+        var provider = _owner.Registry.Resolve(File);
+        if (Kind == ArchiveKind.Rar && await RemoteRarVolumesAsync(provider, cancellationToken).ConfigureAwait(false) is { Count: > 1 } remote)
+        {
+            // a RAR set elsewhere: each volume into a temp file of its own name, next to the others
+            DeleteTempCopy();
+            var first = _owner.NewTempFile(remote[0].Name);
+            var copies = new List<string>();
+            foreach (var volume in remote)
+            {
+                var copy = copies.Count == 0 ? first : Path.Combine(Path.GetDirectoryName(first)!, string.Concat(volume.Name.Split(Path.GetInvalidFileNameChars())));
+                await using (var source = await provider.OpenReadAsync(volume, cancellationToken).ConfigureAwait(false))
+                await using (var target = System.IO.File.Create(copy))
+                {
+                    await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
+                }
+                copies.Add(copy);
+            }
+            _volumes = [];
+            _rarVolumes = copies;
+            _localPath = first;
+            _isTempCopy = true;
             return;
         }
         var temp = _owner.NewTempFile(File.Name);
-        var provider = _owner.Registry.Resolve(File);
         await using (var target = System.IO.File.Create(temp))
         {
             // a split archive elsewhere: its volumes one after the other into one file
@@ -187,12 +311,55 @@ internal sealed class ArchiveContainer : IAsyncDisposable
             }
         }
         _volumes = [];
-        if (_isTempCopy && _localPath is not null)
-        {
-            TryDelete(_localPath);
-        }
+        DeleteTempCopy();
+        _rarVolumes = [];
         _localPath = temp;
         _isTempCopy = true;
+    }
+
+    /// <summary>The volumes of a RAR set next to <paramref name="file"/> (any of them), first to last; the file alone when it is one.</summary>
+    internal static IReadOnlyList<string> LocalRarVolumes(string file)
+    {
+        var folder = Path.GetDirectoryName(file) ?? string.Empty;
+        var first = RarVolumes.FirstName(Path.GetFileName(file));
+        var names = RarVolumes.Names(first, name => System.IO.File.Exists(Path.Combine(folder, name)));
+        return names.Count > 1 || !first.Equals(Path.GetFileName(file), StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(Path.Combine(folder, first))
+            ? [.. names.Select(n => Path.Combine(folder, n))]
+            : [file];
+    }
+
+    /// <summary>The volumes of a RAR set on another provider, first to last (one: not a set).</summary>
+    private async Task<List<VfsPath>> RemoteRarVolumesAsync(IFileSystemProvider provider, CancellationToken cancellationToken)
+    {
+        var folder = File.Parent ?? throw new FileNotFoundException("Archive not found: " + DisplayName);
+        var first = RarVolumes.FirstName(File.Name);
+        var exists = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in await provider.ListAsync(folder, cancellationToken).ConfigureAwait(false))
+        {
+            if (!entry.IsDirectory)
+            {
+                exists[entry.Name] = true;
+            }
+        }
+        if (!exists.ContainsKey(first))
+        {
+            return [File];
+        }
+        return [.. RarVolumes.Names(first, exists.ContainsKey).Select(folder.Combine)];
+    }
+
+    /// <summary>Deletes the temp copy of an archive kept elsewhere (every volume of a RAR set).</summary>
+    private void DeleteTempCopy()
+    {
+        if (!_isTempCopy)
+        {
+            return;
+        }
+        foreach (var path in _rarVolumes.Count > 0 ? _rarVolumes : _localPath is { } single ? [single] : [])
+        {
+            TryDelete(path);
+        }
+        _isTempCopy = false;
     }
 
     /// <summary>The volumes of a split archive on another provider: name.001, name.002 ... while they exist.</summary>
@@ -217,6 +384,28 @@ internal sealed class ArchiveContainer : IAsyncDisposable
     private Stream OpenFile() => _volumes.Count > 1
         ? new VolumeStream(_volumes)
         : new FileStream(_localPath!, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 64 * 1024, FileOptions.RandomAccess);
+
+    /// <summary>The archive through SharpCompress: a RAR set over all its volumes, else the file.</summary>
+    private IArchive OpenSharpArchive()
+    {
+        if (_rarVolumes.Count < 2)
+        {
+            return ArchiveFactory.OpenArchive(OpenFile(), Options());
+        }
+        var streams = _rarVolumes.Select(v => (Stream)new FileStream(v, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 64 * 1024, FileOptions.RandomAccess)).ToList();
+        try
+        {
+            return SharpCompress.Archives.Rar.RarArchive.OpenArchive(streams, Options());
+        }
+        catch
+        {
+            foreach (var stream in streams)
+            {
+                stream.Dispose();
+            }
+            throw;
+        }
+    }
 
     private ReaderOptions Options() => new()
     {
@@ -299,7 +488,7 @@ internal sealed class ArchiveContainer : IAsyncDisposable
                 break;
             default:
             {
-                using var archive = ArchiveFactory.OpenArchive(OpenFile(), Options());
+                using var archive = OpenSharpArchive();
                 _solid = archive.IsSolid;
                 foreach (var entry in archive.Entries)
                 {
@@ -377,6 +566,25 @@ internal sealed class ArchiveContainer : IAsyncDisposable
     public async Task<Stream> OpenEntryAsync(string path, CancellationToken cancellationToken)
     {
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        // counted while the lock is held, so a trim cannot take the file away between the lock and the open
+        Touch();
+        Interlocked.Increment(ref _openStreams);
+        var lease = new OpenLease(this);
+        try
+        {
+            var stream = await OpenEntryCoreAsync(path, cancellationToken).ConfigureAwait(false);
+            return new OwningStream(stream, lease);
+        }
+        catch
+        {
+            lease.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary><see cref="OpenEntryAsync"/> after the lock was taken (it is released here).</summary>
+    private async Task<Stream> OpenEntryCoreAsync(string path, CancellationToken cancellationToken)
+    {
         ArchiveItem item;
         try
         {
@@ -411,12 +619,16 @@ internal sealed class ArchiveContainer : IAsyncDisposable
     }
 
     /// <summary>Formats whose entries can only be decoded front to back.</summary>
-    private bool UsesSequentialReads => Kind == ArchiveKind.CompressedTar || (Kind is ArchiveKind.SevenZip or ArchiveKind.Rar && _solid);
+    private bool UsesSequentialReads => Kind == ArchiveKind.CompressedTar || (Kind == ArchiveKind.Zip && _partialZip)
+        || (Kind is ArchiveKind.SevenZip or ArchiveKind.Rar && _solid);
 
+    /// <summary>Lets go of the decoded entries and the archives kept open: the file changed or is not needed now.</summary>
     private void ResetSequentialCache()
     {
         _sequential?.Dispose();
         _sequential = null;
+        _zips.Reset();
+        _archives.Reset();
     }
 
     private Stream OpenCommitted(ArchiveItem item)
@@ -426,9 +638,15 @@ internal sealed class ArchiveContainer : IAsyncDisposable
             _sequential ??= new SequentialCache(() =>
             {
                 var file = OpenFile();
-                if (Kind == ArchiveKind.CompressedTar)
+                if (Kind is ArchiveKind.CompressedTar or ArchiveKind.Zip)
                 {
                     return (ReaderFactory.OpenReader(file, Options()), file);
+                }
+                if (_rarVolumes.Count > 1)
+                {
+                    file.Dispose(); // the set opens its volumes itself
+                    var set = OpenSharpArchive();
+                    return (set.ExtractAllEntries(), set);
                 }
                 var archive = ArchiveFactory.OpenArchive(file, Options());
                 return (archive.ExtractAllEntries(), archive);
@@ -441,37 +659,27 @@ internal sealed class ArchiveContainer : IAsyncDisposable
         {
             switch (Kind)
             {
-                case ArchiveKind.Zip when _partialZip:
-                {
-                    var partial = ReaderFactory.OpenReader(file, Options());
-                    while (partial.MoveToNextEntry())
-                    {
-                        if (partial.Entry.Key == item.Key && !partial.Entry.IsDirectory)
-                        {
-                            return new OwningStream(partial.OpenEntryStream(), partial);
-                        }
-                    }
-                    partial.Dispose();
-                    throw new FileNotFoundException("Not found in archive: " + item.Path);
-                }
                 case ArchiveKind.Zip when !item.Encrypted:
                 {
-                    var zip = new ZipArchive(file, ZipArchiveMode.Read, leaveOpen: false, EncodingDetector.Oem);
-                    var entry = item.EntryIndex >= 0 && item.EntryIndex < zip.Entries.Count ? zip.Entries[item.EntryIndex] : zip.GetEntry(item.Key!);
-                    if (entry is null)
-                    {
-                        zip.Dispose();
-                        throw new FileNotFoundException("Not found in archive: " + item.Path);
-                    }
+                    file.Dispose(); // the pool opens its own
+                    var lease = _zips.Rent(() => new ZipArchive(OpenFile(), ZipArchiveMode.Read, leaveOpen: false, EncodingDetector.Oem));
                     try
                     {
-                        return new OwningStream(entry.Open(), zip);
+                        var zip = lease.Handle;
+                        var entry = item.EntryIndex >= 0 && item.EntryIndex < zip.Entries.Count ? zip.Entries[item.EntryIndex] : zip.GetEntry(item.Key!)
+                            ?? throw new FileNotFoundException("Not found in archive: " + item.Path);
+                        return new OwningStream(entry.Open(), lease);
                     }
                     catch (Exception ex) when (ex is NotSupportedException or InvalidDataException)
                     {
                         // Compression the .NET reader lacks (LZMA, BZip2, PPMd...): fall back to SharpCompress.
-                        zip.Dispose();
-                        return OpenWithSharpCompress(OpenFile(), item);
+                        lease.Dispose();
+                        return OpenWithSharpCompress(item);
+                    }
+                    catch
+                    {
+                        lease.Discard();
+                        throw;
                     }
                 }
                 case ArchiveKind.Zip:
@@ -522,7 +730,8 @@ internal sealed class ArchiveContainer : IAsyncDisposable
                 case ArchiveKind.SingleZstd:
                     return new OwningStream(new SharpCompress.Compressors.ZStandard.DecompressionStream(file, 128 * 1024, checkEndOfStream: true, leaveOpen: false));
                 default:
-                    return OpenWithSharpCompress(file, item);
+                    file.Dispose(); // the pool opens its own
+                    return OpenWithSharpCompress(item);
             }
         }
         catch
@@ -532,20 +741,34 @@ internal sealed class ArchiveContainer : IAsyncDisposable
         }
     }
 
-    private Stream OpenWithSharpCompress(Stream file, ArchiveItem item)
+    private Stream OpenWithSharpCompress(ArchiveItem item)
     {
-        var archive = ArchiveFactory.OpenArchive(file, Options());
+        var lease = _archives.Rent(() => new OpenedArchive(OpenSharpArchive()));
         try
         {
-            var entry = archive.Entries.FirstOrDefault(e => e.Key == item.Key && !e.IsDirectory)
-                ?? throw new FileNotFoundException("Not found in archive: " + item.Path);
-            return new OwningStream(entry.OpenEntryStream(), archive);
+            var entry = lease.Handle.Find(item.Key!) ?? throw new FileNotFoundException("Not found in archive: " + item.Path);
+            return new OwningStream(entry.OpenEntryStream(), lease);
         }
         catch
         {
-            archive.Dispose();
+            lease.Discard(); // a wrong password or a broken header: open it again next time
             throw;
         }
+    }
+
+    /// <summary>A SharpCompress archive kept open with its file entries by key.</summary>
+    private sealed class OpenedArchive(IArchive archive) : IDisposable
+    {
+        private Dictionary<string, IArchiveEntry>? _byKey;
+
+        public IArchiveEntry? Find(string key)
+        {
+            _byKey ??= archive.Entries.Where(e => !e.IsDirectory && e.Key is not null)
+                .GroupBy(e => e.Key!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            return _byKey.GetValueOrDefault(key);
+        }
+
+        public void Dispose() => archive.Dispose();
     }
 
     // ---------------------------------------------------------------- writing (zip)
@@ -561,6 +784,7 @@ internal sealed class ArchiveContainer : IAsyncDisposable
             {
                 return;
             }
+            ResetSequentialCache(); // no reader of the old file kept open while it is rewritten
             obsoleteTemps = WriteZipChanges(_index);
             IsDirty = false;
             if (_isTempCopy)
@@ -653,10 +877,7 @@ internal sealed class ArchiveContainer : IAsyncDisposable
             Serilog.Log.Warning(ex, "Archive changes could not be written: {Archive}", DisplayName);
         }
         ResetSequentialCache();
-        if (_isTempCopy && _localPath is not null)
-        {
-            TryDelete(_localPath);
-        }
+        DeleteTempCopy();
         _lock.Dispose();
     }
 

@@ -74,6 +74,16 @@ public sealed class DocumentPreviewUiTests : IDisposable
     private static async Task<VfsEntry> EntryAsync(string file) =>
         (await new NextCommander.Vfs.Local.LocalFileSystemProvider().GetEntryAsync(VfsPath.Local(file), CancellationToken.None))!;
 
+    /// <summary>A page zoomed far in is drawn with at most <see cref="PdfView.MaxPagePixels"/> pixels (memory audit).</summary>
+    [AvaloniaFact]
+    public void A_page_zoomed_far_in_is_drawn_within_the_pixel_limit()
+    {
+        Assert.Equal((1190, 1684), PdfView.PagePixels(1190, 595, 842));
+        var (width, height) = PdfView.PagePixels(595 * 6 * 2, 595, 842); // 600 % on a Retina screen
+        Assert.True((long)width * height <= PdfView.MaxPagePixels);
+        Assert.InRange(height / (double)width, 1.40, 1.43);
+    }
+
     [AvaloniaFact]
     public async Task A_tall_pdf_page_fits_the_lister_whole_and_F_fits_its_width()
     {

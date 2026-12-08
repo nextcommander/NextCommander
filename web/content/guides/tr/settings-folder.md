@@ -86,6 +86,40 @@ Bunu elle de yapabilirsiniz: NextCommander'ı kapatın ve tüm klasörü kopyala
 taşımak için klasörü orada aynı yere kopyalayın. Windows'ta ana parolayla korunmayan kayıtlı parolalar ilk bilgisayardaki
 kullanıcı hesabınıza bağlıdır ve yenisinde yeniden girilmeleri gerekir.
 
+## Bilgisayarları eşit tutma
+
+NextCommander birden çok bilgisayarın ayarlarını kendi klasörlerinizden biri üzerinden aynı tutabilir: bir bulut
+bağlantısının klasörü (Google Drive, OneDrive, Dropbox, S3, WebDAV ...) veya bir eşitleme istemcisinin tuttuğu yerel bir
+klasör (Dropbox, iCloud Drive, OneDrive ...).
+
+1. Klasörü etkin panelde açın.
+2. *Yapılandırma > Ayar eşitleme > Ayarları bu klasörle eşitle...* bir kez sorar ve ayarları oraya gönderir: bir dışa
+   aktarma (`nextcommander-settings.zip`, *Ayarları dışa aktar*'ın yazdığı gibi, parolasız) ve küçük bir not
+   (`nextcommander-settings.json`: bilgisayar, zaman ve ayarların bir parmak izi).
+3. Diğer bilgisayarlarda aynı klasörle aynısını yapın.
+
+Klasör, Yapılandırma > İşlem > Ayar eşitleme sayfasında da görülebilir, değiştirilebilir ve bırakılabilir
+(*Değiştir...* klasör ağacını açar, *Eşitlemeyi durdur* oradaki dosyaları bırakır). Hiçbir eşitleme istemcisinin tutmadığı
+yerel bir klasörü (masaüstü, indirilenler ...) yalnızca bu bilgisayar görür: başka hiçbir bilgisayar ayarları oradan
+alamayacağı için onay penceresi ve sayfa bunu söyler.
+
+Bundan sonra NextCommander klasöre açılıştan yarım dakika sonra, 15 dakikada bir ve Yapılandırma penceresinden sonra
+bakar: yalnızca burada değişen ayarlar gönderilir; yalnızca başka bir bilgisayarda değişen ayarları komut satırının
+üstündeki bir şerit önerir (*Onları kullan* onları alır ve yeniden başlatır, ayarların önceki hâli yedek olarak saklanır);
+iki tarafta da değiştiyse şerit *Onlarınkini kullan* veya *Benimkini koru* seçeneklerini sunar. *Ayarları şimdi eşitle*
+hemen bakar, *Ayar eşitlemeyi durdur...* onu durdurur (klasördeki dosyalar kalır).
+
+- Ne gider: seçenekler, bağlantılar, Hotlist, kısayollar, düğme çubukları, renk teması ve kendi temalarınız, simge
+  paketleriniz ve dilleriniz.
+- Her bilgisayarda ne kalır: pencere, paneller ve sekmeleri, geçmişler, disk temizliğinin görevi ve geçmişi ve kayıtlı
+  parolalar (her bilgisayarda bir kez girin veya *Ayarları dışa aktar* ile taşıyın).
+- Parola isteyen bir bağlantı, klasör ilk okunduğunda, panelin onu açtığındaki gibi parolayı sorar.
+- Her bilgisayar neyi eşitleyeceğini kendisi seçer (Yapılandırma > İşlem > Ayar eşitleme): ayarlar, bağlantılar, sık
+  kullanılanlar, kısayollar, düğme çubukları, renk teması. Kapatılan bir bölüm bu bilgisayardaki hâliyle kalır:
+  klasörden alınmaz, burada yapılan değişiklikleri gönderilmez ve bu bilgisayarın gönderdiği ayarlar o bölümü klasördeki
+  değerleriyle taşır; böylece diğer bilgisayarlar kendi hâllerini korur (örneğin yalnızca bir bilgisayarda koyu tema).
+  Kendi temalarınız renk temasıyla, kendi simge paketleriniz ve dilleriniz ayarlarla birlikte gelir.
+
 ## Eski ad
 
 NextCommander eskiden FileManager olarak adlandırılıyordu. İlk başlangıçta henüz bir `NextCommander` ayarlar klasörü

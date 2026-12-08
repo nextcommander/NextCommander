@@ -98,6 +98,7 @@ public sealed class CompareModesTests : IDisposable
         Assert.Equal(2, pictures.Result.Different);
         Assert.Equal(40 * 30, pictures.Result.Compared);
         pictures.Threshold = 10; // the nearly white pixel no longer counts
+        await pictures.Computing; // on a worker
         Assert.Equal(1, pictures.Result.Different);
         pictures.Show(2);
         Assert.Contains("1 of 1,200 pixels differ", window.StatusText.Replace('.', ','), StringComparison.Ordinal);

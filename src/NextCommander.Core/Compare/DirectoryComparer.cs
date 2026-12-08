@@ -213,8 +213,13 @@ public sealed class DirectoryComparer(ProviderRegistry registry, SyncOptions opt
         {
             return await SameContentAsync(left, right, ct).ConfigureAwait(false);
         }
+        // the sizes may be unknown (0) inside an archive: a file found bigger while read is compared by its bytes
         var a = await ReadAllAsync(left, ct).ConfigureAwait(false);
-        var b = await ReadAllAsync(right, ct).ConfigureAwait(false);
+        var b = a is null ? null : await ReadAllAsync(right, ct).ConfigureAwait(false);
+        if (a is null || b is null)
+        {
+            return await SameContentAsync(left, right, ct).ConfigureAwait(false);
+        }
         if (a.AsSpan().SequenceEqual(b))
         {
             return true;
@@ -229,11 +234,21 @@ public sealed class DirectoryComparer(ProviderRegistry registry, SyncOptions opt
         return TextDiff.Compare(leftLines, rightLines, options).All(r => r.Kind == DiffKind.Equal || r.Ignored);
     }
 
-    private async Task<byte[]> ReadAllAsync(VfsEntry entry, CancellationToken ct)
+    /// <summary>The bytes of a file, or null when it is bigger than <see cref="MaxTextBytes"/>.</summary>
+    private async Task<byte[]?> ReadAllAsync(VfsEntry entry, CancellationToken ct)
     {
         await using var stream = await registry.Resolve(entry.Path).OpenReadAsync(entry.Path, ct).ConfigureAwait(false);
         using var memory = new MemoryStream();
-        await stream.CopyToAsync(memory, ct).ConfigureAwait(false);
+        var buffer = new byte[81920];
+        int read;
+        while ((read = await stream.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+        {
+            if (memory.Length + read > MaxTextBytes)
+            {
+                return null;
+            }
+            memory.Write(buffer, 0, read);
+        }
         return memory.ToArray();
     }
 
