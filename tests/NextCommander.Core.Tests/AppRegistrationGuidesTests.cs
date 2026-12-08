@@ -66,6 +66,7 @@ public sealed class AppRegistrationGuidesTests
     [InlineData(AppRegistrationService.GoogleDrive, "Google Drive: sign-in refused (access_denied)", "test user")]
     [InlineData(AppRegistrationService.Dropbox, "409 missing_scope/files.content.write", "permission")]
     [InlineData(AppRegistrationService.Box, "Could not open local port 53682 for the sign-in (another program may be using it)", "Port 53682")]
+    [InlineData(AppRegistrationService.OneDrive, "Could not open local port 53682 for the sign-in: Windows keeps it reserved (Hyper-V, WSL and Docker reserve ranges of ports): An attempt was made", "net stop winnat")]
     [InlineData(AppRegistrationService.OneDrive, "AADSTS65001: The user or administrator has not consented", "administrator")]
     public void Known_sign_in_errors_are_explained(AppRegistrationService service, string message, string expected)
     {

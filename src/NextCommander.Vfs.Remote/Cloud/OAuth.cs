@@ -211,6 +211,13 @@ internal sealed class LoopbackReceiver : IDisposable
             {
                 // no IPv6 on this machine
             }
+            catch (SocketException ex) when (ex.SocketErrorCode == SocketError.AccessDenied && OperatingSystem.IsWindows())
+            {
+                // not another program: Windows keeps the port in a reserved range (Hyper-V, WSL and Docker reserve
+                // ranges of ports; user's report, 8 December 2026)
+                receiver.Dispose();
+                throw new IOException($"Could not open local port {port} for the sign-in: Windows keeps it reserved (Hyper-V, WSL and Docker reserve ranges of ports): {ex.Message}", ex);
+            }
             catch (SocketException ex)
             {
                 receiver.Dispose();

@@ -336,6 +336,42 @@ public sealed class CloudDriveTests : IDisposable
         Assert.Contains("access_denied", error.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_port_in_use_and_a_port_windows_keeps_reserved_are_told_apart()
+    {
+        // held by another listener: "another program"
+        var holder = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        holder.Start();
+        try
+        {
+            var port = ((System.Net.IPEndPoint)holder.LocalEndpoint).Port;
+            var busy = Assert.Throws<IOException>(() => LoopbackReceiver.Start("127.0.0.1", port).Dispose());
+            Assert.Contains("another program", busy.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            holder.Stop();
+        }
+
+        // on a Windows computer that keeps the sign-in's port in a reserved range: said so, and the guide explains it
+        if (!LoopbackPortFree(OAuthService.RedirectPort) && OperatingSystem.IsWindows())
+        {
+            try
+            {
+                using var _ = LoopbackReceiver.Start("127.0.0.1", OAuthService.RedirectPort);
+            }
+            catch (IOException ex) when (ex.InnerException is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.AccessDenied })
+            {
+                Assert.Contains("reserved", ex.Message, StringComparison.Ordinal);
+                Assert.Contains("winnat", AppRegistrationGuides.Explain(AppRegistrationService.OneDrive, ex), StringComparison.Ordinal);
+            }
+            catch (IOException ex)
+            {
+                Assert.Contains("another program", ex.Message, StringComparison.Ordinal); // held by a program here
+            }
+        }
+    }
+
     /// <summary>Whether this computer lets a program listen on the loopback port (the sign-in's receiver needs it).</summary>
     private static bool LoopbackPortFree(int port)
     {
