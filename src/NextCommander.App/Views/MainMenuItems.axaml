@@ -274,6 +274,7 @@
       <Separator />
       <MenuItem Header="Quick view panel" InputGesture="Ctrl+Q" Command="{Binding RunCommandCommand}" CommandParameter="nc_QuickView" />
       <MenuItem Header="Reread source" InputGesture="Ctrl+R" Command="{Binding RunCommandCommand}" CommandParameter="nc_RereadSource" />
+      <MenuItem Header="Forget this folder's view" Command="{Binding RunCommandCommand}" CommandParameter="nc_ForgetFolderView" />
     </MenuItem>
     <MenuItem Header="C_onfiguration">
       <!-- grouped by type (user's request, 19 November 2026): main settings, look, button bars, commands and lists,

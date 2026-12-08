@@ -686,6 +686,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             _panelSettings.SortField = field;
             _panelSettings.SortDescending = false;
         }
+        RecordFolderView();
         RebuildItems(CursorItem?.FullName, MarkedNames());
         SortChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -783,6 +784,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     public void ReverseSort()
     {
         _panelSettings.SortDescending = !_panelSettings.SortDescending;
+        RecordFolderView();
         RebuildItems(CursorItem?.FullName, MarkedNames());
         SortChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -833,6 +835,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     partial void OnViewModeChanged(PanelViewMode value)
     {
         _panelSettings.ViewMode = value;
+        RecordFolderView();
         StartThumbnailCaptions();
         CursorMoved?.Invoke(this, EventArgs.Empty);
     }
@@ -1127,6 +1130,12 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         if (previous != path)
         {
             _hiddenNames = null;
+        }
+        if (previous != path || wasVirtual)
+        {
+            // the folder's own sorting, view mode, grouping and column widths, or the defaults; the tab's first folder
+            // (the start, a restored tab) keeps the tab's saved view when the folder has none
+            ApplyFolderView(path, keepTabsView: previous is null);
         }
         UpdateColumnSet(rebuild: false);
         RebuildItems(focusName, marked: null);
@@ -1757,6 +1766,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             _panelSettings.SortColumn = column;
             _panelSettings.SortDescending = column is SortColumn.Date or SortColumn.Size; // newest/biggest first
         }
+        RecordFolderView();
         RebuildItems(CursorItem?.FullName, MarkedNames());
         SortChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -1774,6 +1784,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     {
         _panelSettings.Grouping = grouping;
         _collapsedGroups.Clear();
+        RecordFolderView();
         RebuildItems(CursorItem?.FullName, MarkedNames());
         OnPropertyChanged(nameof(Grouping));
     }

@@ -321,6 +321,7 @@ public static class MenuIcons
         ["nc_SrcByName"] = new("T:ab|cd", Red),
         ["nc_SrcByExt"] = new("T:x.ab|y.cd", Blue),
         ["nc_GroupByNone"] = new("MiMinusCircle", Gray),
+        ["nc_ForgetFolderView"] = new("MiHistory", Gray),
         ["nc_GroupByType"] = new("MiTag", Blue),
         ["nc_GroupByDate"] = new("MiHistory", Orange),
         ["nc_GroupByName"] = new("T:A|B", Red),

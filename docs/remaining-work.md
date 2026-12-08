@@ -429,6 +429,14 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Trash: the original location of deleted items as a column ("Original location", `TrashColumns`): the trash gets its own view mode by itself unless a view mode of the user matches it.
 - [x] MTP: free space of the phone's storages in the footer (WPD storage capacity, `IVolumeSpaceProvider`); a phone folder shown in a panel is read again every 3 s (ids only) and the panel refreshes when files come or go (Configuration > Refresh: removable drives). To be tried with a real phone.
 
+## User's request (8 December 2026): each folder remembers its view
+- [x] Sorting, view mode, grouping and the column widths dragged in the full view are kept per folder
+  (`Core/Config/FolderViews.cs`: `FolderViewStore` in folderviews.json, case-insensitive local keys on Windows / macOS,
+  5,000 folders least recently used out); a folder without one shows the defaults, a tab's first folder keeps the
+  tab's saved view (`PanelViewModel.FolderViews.cs`, `FilePanelView.FolderViews.cs`: widths read at a header press and
+  at the release). Setting `RememberFolderViews` (Operation, Navigation) with the count and Forget all;
+  `nc_ForgetFolderView` (Show menu).
+
 ## User's report (8 December 2026): Linux, dragging files out does nothing
 - [x] Ubuntu 26.10, Wayland session: a drag from a panel to Nautilus / the desktop did nothing. Avalonia's platform
   detection always takes X11, so the program ran through XWayland, and GNOME did not pass its XDND drag on to native

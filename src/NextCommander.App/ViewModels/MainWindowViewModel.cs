@@ -95,6 +95,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Hotkeys = new HotkeyMap(settings);
         Tags = new NextCommander.Core.Tags.TagStore(Path.Combine(store.Directory, "tags.json"));
         NextCommander.Core.Tags.TagStore.Current = Tags;
+        FolderViews = new FolderViewStore(Path.Combine(store.Directory, "folderviews.json"));
+        FolderViewStore.Current = FolderViews;
         CreatePools(store.Directory, registry);
         _tagNames = [.. settings.Tags.Select(t => t.Name)];
         ColumnValues = new ColumnValueService(new NextCommander.Core.Columns.ColumnRegistry(
@@ -108,7 +110,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ]), registry);
 
         thumbnails ??= new ThumbnailService(registry, cacheDirectory: null);
-        PanelViewModel Create(string name, PanelSettings state) => new(name, registry, platform, settings, state, icons) { Thumbnails = thumbnails, Tags = Tags, FolderActions = PluginFolderActionsFor };
+        PanelViewModel Create(string name, PanelSettings state) => new(name, registry, platform, settings, state, icons) { Thumbnails = thumbnails, Tags = Tags, FolderViews = FolderViews, FolderActions = PluginFolderActionsFor };
         LeftSide = new TabSideViewModel("left", settings, settings.LeftTabs.Count > 0 ? settings.LeftTabs : [settings.Left],
             settings.LeftActiveTab, s => Create("left", s));
         RightSide = new TabSideViewModel("right", settings, settings.RightTabs.Count > 0 ? settings.RightTabs : [settings.Right],
@@ -1503,6 +1505,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_SrcByName", "Sort by name", () => ActivePanel.SetSort(SortColumn.Name));
         c.Register("nc_SrcByExt", "Sort by extension", () => ActivePanel.SetSort(SortColumn.Extension));
         c.Register("nc_GroupByNone", "No groups", () => ActivePanel.SetGrouping(PanelGrouping.None));
+        c.Register("nc_ForgetFolderView", "Forget this folder's view", () => ActivePanel.ForgetFolderView());
         c.Register("nc_GroupByType", "Group by type", () => ActivePanel.SetGrouping(PanelGrouping.Type));
         c.Register("nc_GroupByDate", "Group by date", () => ActivePanel.SetGrouping(PanelGrouping.Date));
         c.Register("nc_GroupByName", "Group by first letter", () => ActivePanel.SetGrouping(PanelGrouping.FirstLetter));
@@ -2885,6 +2888,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Views.Dialogs.SettingsView.PickSyncFolder = PickSyncFolderAsync;
         Views.Dialogs.SettingsView.SemanticIndexSize = () => Ai.SemanticIndexSize;
         Views.Dialogs.SettingsView.ClearSemanticIndex = Ai.ClearSemanticIndex;
+        Views.Dialogs.SettingsView.FolderViewCount = () => FolderViews.Count;
+        Views.Dialogs.SettingsView.ClearFolderViews = FolderViews.Clear;
         Views.Dialogs.SettingsView.SemanticStatus = () => Ai.SemanticStatus;
         Views.Dialogs.SettingsView.AskAiForSettings = AiOffered ? FindSettingsWithAiAsync : null;
         Views.Dialogs.ThemeEditorDialog.AskAi = AiOffered ? ThemeFromDescriptionAsync : null;
