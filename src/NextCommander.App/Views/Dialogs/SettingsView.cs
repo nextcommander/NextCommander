@@ -843,7 +843,8 @@ public sealed partial class SettingsView : UserControl
         label.Children.Add(nameLine);
         if (item.Description is { } description)
         {
-            label.Children.Add(new TextBlock { Text = description, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+            label.Children.Add(new TextBlock { Text = description, FontSize = 11.5, Opacity = 0.55, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0), MaxWidth = 400 });
+            ToolTip.SetTip(label, description);
         }
         if (item.IsCheckBox && editor is CheckBox box)
         {
@@ -870,7 +871,7 @@ public sealed partial class SettingsView : UserControl
             grid.Children.Add(editor);
             content = grid;
         }
-        return new Border { Child = content, Padding = new Thickness(16, 12), MinHeight = 62, Classes = { "settingrow" } };
+        return new Border { Child = content, Padding = new Thickness(16, 10), MinHeight = 52, Classes = { "settingrow" } };
     }
 
     private async void ShowHelp()
