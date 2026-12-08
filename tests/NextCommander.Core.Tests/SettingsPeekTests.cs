@@ -28,4 +28,25 @@ public sealed class SettingsPeekTests
         File.WriteAllText(store.FilePath, """{ "Hotlist": [ { "SingleInstance": false } ] }""");
         Assert.True(store.PeekSingleInstance()); // a member of something else does not count
     }
+
+    [Fact]
+    public void The_Wayland_backend_is_read_before_the_window()
+    {
+        using var dir = new TempDir();
+        var store = new SettingsStore(dir.Root);
+        Assert.False(store.PeekBool(nameof(AppSettings.UseWayland), false)); // no file: off
+
+        var settings = new AppSettings { UseWayland = true };
+        settings.Hotlist.Add(new HotlistEntry { Name = "Home", Path = "/home/user" });
+        store.Save(settings);
+        Assert.True(store.PeekBool(nameof(AppSettings.UseWayland), false));
+        Assert.Equal(store.Load(backups: false).UseWayland, store.PeekBool(nameof(AppSettings.UseWayland), false));
+
+        settings.UseWayland = false;
+        store.Save(settings);
+        Assert.False(store.PeekBool(nameof(AppSettings.UseWayland), true));
+
+        File.WriteAllText(store.FilePath, "{ \"UseWayland\": ");
+        Assert.False(store.PeekBool(nameof(AppSettings.UseWayland), false)); // damaged: the fallback
+    }
 }

@@ -429,6 +429,18 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Trash: the original location of deleted items as a column ("Original location", `TrashColumns`): the trash gets its own view mode by itself unless a view mode of the user matches it.
 - [x] MTP: free space of the phone's storages in the footer (WPD storage capacity, `IVolumeSpaceProvider`); a phone folder shown in a panel is read again every 3 s (ids only) and the panel refreshes when files come or go (Configuration > Refresh: removable drives). To be tried with a real phone.
 
+## User's report (8 December 2026): Linux, dragging files out does nothing
+- [x] Ubuntu 26.10, Wayland session: a drag from a panel to Nautilus / the desktop did nothing. Avalonia's platform
+  detection always takes X11, so the program ran through XWayland, and GNOME did not pass its XDND drag on to native
+  Wayland programs. The native Wayland backend (Avalonia.Wayland, `wl_data_device.start_drag`, `text/uri-list`, copy /
+  move) is now a setting, off by default: `AppSettings.UseWayland` (Operation, Main program; Linux only), or
+  `FM_WAYLAND=1` / `0`; read before the window (`SettingsStore.PeekBool`), `UseWaylandWithFallback` falls back to X11
+  without a compositor (`Services/LinuxBackend`, the backend in the log). Under Wayland, RDP sessions open in
+  FreeRDP's own window (`RemoteDesktopLauncher.WindowsAreX11`) and the window cannot restore its position. Drags out on
+  Linux are logged (formats, result) and no longer offer the paths as text besides the files.
+- [ ] Tried by the user on Ubuntu 26.10 with the setting on; then decide whether Wayland becomes the default in a
+  Wayland session. With the setting off, the log line of a drag tells what the X11 drag got.
+
 ## User's report (23 November 2026)
 - [x] Right button selection: held and dragged over the rows, it marks (or, started on a marked file, unmarks) every row
   passed, the cursor following (`FilePanelView.OnRightPaintMoved`); moving off the first row means no context menu.

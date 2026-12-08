@@ -3927,6 +3927,8 @@
   "Settings.Operation.TestTheService.Description": "Sendet eine kurze feste Frage (keine Dateinamen, keine Protokolle) und zeigt die Antwort und den Verbrauch.",
   "Settings.Operation.TheModelThatWritesDown": "Das Modell, das aufschreibt, was ins Mikrofon des Assistenten gesprochen wird; leer: das angezeigte.",
   "Settings.Operation.TheServiceListedNoModels": "Der Dienst hat keine Modelle aufgelistet.",
+  "Settings.Operation.UseWayland": "Natives Wayland-Backend verwenden (experimentell)",
+  "Settings.Operation.UseWayland.Description": "Wirkt nach einem Neustart. Dateien lassen sich in einer Wayland-Sitzung in andere Programme ziehen; das Fenster kann seine gespeicherte Position nicht wiederherstellen, und Remotedesktop-Sitzungen öffnen sich in einem eigenen Fenster.",
   "Settings.Rules.Rules.Description": "Wird ausgeführt, solange das Programm läuft: in einem Ordner ankommende Dateien werden verschoben oder kopiert (sobald nichts mehr in sie schreibt), Ordner werden jeden Tag zu einer Uhrzeit synchronisiert (eine verpasste Nacht beim nächsten Start). Werkzeuge > Regeln > Regelprotokoll... zeigt, was getan wurde.",
   "Settings.SyncSettings.Folder.Description": "Jeder Ordner, den das Programm öffnet: der einer Cloud-Verbindung oder einer, den ein Sync-Client hält (iCloud Drive, OneDrive, Dropbox ...). Beim Beenden bleiben die Dateien dort.",
   "Settings.SyncSettings.SyncFolder": "Abgleichsordner",

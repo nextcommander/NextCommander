@@ -265,6 +265,12 @@ public sealed class AppSettings
     /// <summary>A second start hands its folder / file to the running window.</summary>
     public bool SingleInstance { get; set; } = true;
 
+    /// <summary>
+    /// Linux: the native Wayland backend in a Wayland session instead of X11 through XWayland (dragging files out to
+    /// other programs needs it under GNOME; read before the window, applied at the next start).
+    /// </summary>
+    public bool UseWayland { get; set; }
+
     /// <summary>Show the progress of running jobs in the window title (and the task bar entry).</summary>
     public bool ProgressInTitle { get; set; } = true;
 

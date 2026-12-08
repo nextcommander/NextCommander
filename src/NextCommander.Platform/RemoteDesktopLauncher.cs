@@ -76,10 +76,16 @@ public static partial class RemoteDesktopLauncher
     public static string? EmbeddingFreeRdp => OperatingSystem.IsLinux() ? FindProgram(["xfreerdp3", "xfreerdp"]) : null;
 
     /// <summary>
-    /// Whether a session can be shown in a tab of NextCommander: Windows' Remote Desktop control, or the X11 FreeRDP on
-    /// Linux. macOS has neither (its client opens a window of its own).
+    /// Linux: whether the program's windows are X11 windows (false with the native Wayland backend, where FreeRDP cannot
+    /// draw into them); set at start.
     /// </summary>
-    public static bool CanEmbed => OperatingSystem.IsWindows() ? Windows.RemoteDesktopControl.IsAvailable : EmbeddingFreeRdp is not null;
+    public static bool WindowsAreX11 { get; set; } = true;
+
+    /// <summary>
+    /// Whether a session can be shown in a tab of NextCommander: Windows' Remote Desktop control, or the X11 FreeRDP on
+    /// Linux while the windows are X11 ones. macOS has neither (its client opens a window of its own).
+    /// </summary>
+    public static bool CanEmbed => OperatingSystem.IsWindows() ? Windows.RemoteDesktopControl.IsAvailable : WindowsAreX11 && EmbeddingFreeRdp is not null;
 
     /// <summary>
     /// Linux: FreeRDP drawing the session into the X11 window <paramref name="window"/> of <paramref name="width"/> ×

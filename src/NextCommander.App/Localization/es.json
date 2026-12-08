@@ -3927,6 +3927,8 @@
   "Settings.Operation.TestTheService.Description": "Envía una pregunta fija y corta (sin nombres de archivo ni registros) y muestra la respuesta y lo que consumió.",
   "Settings.Operation.TheModelThatWritesDown": "El modelo que transcribe lo que se dice al micrófono del asistente; vacío: el que se muestra.",
   "Settings.Operation.TheServiceListedNoModels": "El servicio no listó ningún modelo.",
+  "Settings.Operation.UseWayland": "Usar el backend nativo de Wayland (experimental)",
+  "Settings.Operation.UseWayland.Description": "Se aplica tras reiniciar. En una sesión de Wayland se pueden arrastrar archivos a otros programas; la ventana no puede recuperar su posición guardada y las sesiones de escritorio remoto se abren en su propia ventana.",
   "Settings.Rules.Rules.Description": "Se aplican mientras el programa está abierto: los archivos que llegan a una carpeta se mueven o copian (cuando ya nada escribe en ellos), las carpetas se sincronizan cada día a una hora (una noche perdida en el siguiente inicio). Herramientas > Reglas > Registro de reglas... muestra lo realizado.",
   "Settings.SyncSettings.Folder.Description": "Cualquier carpeta que abra el programa: la de una conexión en la nube o una que mantenga un cliente de sincronización (iCloud Drive, OneDrive, Dropbox ...). Al detenerla, los archivos se quedan allí.",
   "Settings.SyncSettings.SyncFolder": "Carpeta de sincronización",
