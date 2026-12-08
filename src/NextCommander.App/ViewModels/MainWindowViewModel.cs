@@ -317,9 +317,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             }
             var notes = string.IsNullOrWhiteSpace(update.Notes) ? string.Empty : "\n\n" + (update.Notes.Length > 600 ? update.Notes[..600] + "..." : update.Notes);
             if (update.DownloadUrl is { } url && await _dialogs.ConfirmAsync("Updates",
-                    $"A new version is available: {update.Version} (current: {current}){notes}", "Open download page"))
+                    $"A new version is available: {update.Version} (current: {current}){notes}\n\nNextCommander will close so you can install the update.", "Download update"))
             {
                 _platform.OpenWithDefaultApp(url);
+                ExitRequested?.Invoke(this, EventArgs.Empty);
             }
             else if (update.DownloadUrl is null)
             {
