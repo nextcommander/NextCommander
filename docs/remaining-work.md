@@ -571,6 +571,8 @@ Measured with 20,000 local files (`FM_PERF_FILES=20000`, `Phase1Tests.Local_fold
 - [ ] The grid's first rows, the rest: about 30 controls a row, most of them the DataGrid's own templates; a full view
   drawn by the program itself (like the brief view) would save most of it, but is a big change (columns, headers,
   sorting by a click, resizing, selection, rename in place, drag and drop).
+  The detailed plan (what the DataGrid does today, the new control, five steps, the tests to move): `docs/plans/detail-list.md`
+  (8 December 2026).
 - [x] The main window's XAML (6 December 2026, measured on an M-series Mac, published, median of 8 starts): 85 → 72 ms.
   Each side made a second file panel for a split that is mostly never used; it is made when the side is first split
   (`PanelSideView.FilePanel2`, `PanelCreated`, `MainWindow.WirePanel`). What is left, measured: the main menu's 243
