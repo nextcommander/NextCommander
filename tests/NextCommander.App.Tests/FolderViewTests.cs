@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using NextCommander.App.Views;
@@ -99,6 +101,55 @@ public sealed class FolderViewTests : IDisposable
         // the options' Forget all
         vm.FolderViews.Clear();
         Assert.Equal(0, vm.FolderViews.Count);
+    }
+
+    /// <summary>Drags the right edge of a column's header by <paramref name="by"/> pixels with the mouse.</summary>
+    private static async Task DragEdgeAsync(Window w, DataGrid grid, DataGridColumn column, double by)
+    {
+        var header = grid.GetVisualDescendants().OfType<DataGridColumnHeader>()
+            .First(h => h.IsEffectivelyVisible && h.Content?.ToString() == column.Header?.ToString());
+        var edge = header.TranslatePoint(new Avalonia.Point(header.Bounds.Width - 2, header.Bounds.Height / 2), w)!.Value;
+        w.MouseMove(edge);
+        w.MouseDown(edge, Avalonia.Input.MouseButton.Left);
+        w.MouseMove(edge + new Avalonia.Point(by / 2, 0), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+        w.MouseMove(edge + new Avalonia.Point(by, 0), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+        w.MouseUp(edge + new Avalonia.Point(by, 0), Avalonia.Input.MouseButton.Left);
+        await SettleAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task Dragging_the_edge_of_the_filling_name_column_is_kept_too()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        w.Width = 2000;
+        var (a, b) = MakeFolders();
+        var panel = vm.Left;
+        Assert.True(vm.Settings.FitColumnsToWidth);
+        await panel.NavigateAsync(a);
+        await SettleAsync();
+        var view = w.GetVisualDescendants().OfType<FilePanelView>().First(p => ReferenceEquals(p.DataContext, panel));
+        var grid = view.FindControl<DataGrid>("Grid")!;
+        var name = grid.Columns.First(c => (string?)c.Tag == "Name");
+        var size = grid.Columns.First(c => (string?)c.Tag == "Size");
+        var drawn = name.ActualWidth;
+
+        // a fixed column dragged: the name column keeps filling the width
+        await DragEdgeAsync(w, grid, size, -30);
+        Assert.Equal(size.Width.Value, vm.FolderViews.Get(a)!.Widths["Size"]);
+        Assert.False(vm.FolderViews.Get(a)!.Widths.ContainsKey("Name"));
+
+        // the name column's own edge: kept as its width
+        await DragEdgeAsync(w, grid, name, -60);
+        var kept = vm.FolderViews.Get(a)!.Widths["Name"];
+        Assert.InRange(kept, drawn - 70, drawn - 50);
+
+        await panel.NavigateAsync(b);
+        await SettleAsync();
+        Assert.True(name.Width.IsStar); // filling elsewhere
+        await panel.NavigateAsync(a);
+        await SettleAsync();
+        Assert.True(name.Width.IsAbsolute);
+        Assert.Equal(kept, name.Width.Value);
     }
 
     [AvaloniaFact]

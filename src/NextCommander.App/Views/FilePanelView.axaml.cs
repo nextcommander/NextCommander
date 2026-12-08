@@ -577,7 +577,8 @@ public partial class FilePanelView : UserControl
             switch (column.Tag)
             {
                 case "Name":
-                    column.Width = layout.Fit ? new DataGridLength(1, DataGridLengthUnitType.Star) : Width("Name", layout.Name);
+                    // filling the width unless the folder keeps a width the user dragged
+                    column.Width = layout.Fit && !kept.ContainsKey("Name") ? new DataGridLength(1, DataGridLengthUnitType.Star) : Width("Name", layout.Name);
                     break;
                 case "Extension":
                     column.IsVisible = layout.ExtensionColumn;

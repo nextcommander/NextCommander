@@ -436,6 +436,9 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   tab's saved view (`PanelViewModel.FolderViews.cs`, `FilePanelView.FolderViews.cs`: widths read at a header press and
   at the release). Setting `RememberFolderViews` (Operation, Navigation) with the count and Forget all;
   `nc_ForgetFolderView` (Show menu).
+- [x] The name column's own width was not kept (user's report, 8 December 2026): while it fills the width its star
+  width stays 1 when its edge is dragged, only its drawn width changes. Now its drawn width is kept as a fixed width
+  for the folder when no fixed column changed in the drag (a fixed column dragged: the name column keeps filling).
 
 ## User's report (8 December 2026): Linux, dragging files out does nothing
 - [x] Ubuntu 26.10, Wayland session: a drag from a panel to Nautilus / the desktop did nothing. Avalonia's platform

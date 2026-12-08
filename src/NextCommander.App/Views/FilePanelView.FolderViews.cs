@@ -8,7 +8,9 @@ namespace NextCommander.App.Views;
 /// <summary>
 /// Column widths the user drags in the full view are kept for the folder (<see cref="ViewModels.PanelViewModel.RecordColumnWidth"/>):
 /// the widths are read when a header is pressed and again when the pointer is released, so widths the program sets
-/// (the options, a folder's view, the name column filling the width) are never taken for the user's.
+/// (the options, a folder's view) are never taken for the user's. The name column filling the width keeps its star
+/// width while its edge is dragged (only its drawn width changes): it is kept as a fixed width for the folder when
+/// it alone changed (user's report, 8 December 2026: dragging the name column's edge was not kept).
 /// </summary>
 public partial class FilePanelView
 {
@@ -26,21 +28,34 @@ public partial class FilePanelView
         Grid.AddHandler(PointerCaptureLostEvent, (_, _) => RecordDraggedWidths(), RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
-    /// <summary>The fixed widths of the visible columns by their key (a column filling the width is left out).</summary>
+    /// <summary>
+    /// The widths of the visible columns by their key: the set width of a fixed column, the drawn width of one filling
+    /// the width (its key with a "*" in front).
+    /// </summary>
     internal Dictionary<string, double> ColumnWidths()
     {
         var widths = new Dictionary<string, double>(StringComparer.Ordinal);
         foreach (var column in Grid.Columns)
         {
-            if (column.Tag is string key && column.IsVisible && column.Width.IsAbsolute)
+            if (column.Tag is string key && column.IsVisible)
             {
-                widths[key] = column.Width.Value;
+                if (column.Width.IsAbsolute)
+                {
+                    widths[key] = column.Width.Value;
+                }
+                else if (column.Width.IsStar)
+                {
+                    widths["*" + key] = column.ActualWidth;
+                }
             }
         }
         return widths;
     }
 
-    /// <summary>Keeps the widths that changed since a header was pressed (a drag of a column's edge).</summary>
+    /// <summary>
+    /// Keeps the widths that changed since a header was pressed (a drag of a column's edge): fixed columns whose width
+    /// changed, or else the column filling the width when its own edge was dragged.
+    /// </summary>
     internal void RecordDraggedWidths()
     {
         if (_widthsAtPress is not { } before || _vm is null)
@@ -48,12 +63,14 @@ public partial class FilePanelView
             return;
         }
         _widthsAtPress = null;
-        foreach (var (key, width) in ColumnWidths())
+        var now = ColumnWidths();
+        bool Changed(string key, double width) => !before.TryGetValue(key, out var old) || Math.Abs(old - width) > 0.5;
+        var fixedChanged = now.Where(w => !w.Key.StartsWith('*') && Changed(w.Key, w.Value)).ToList();
+        // a fixed column dragged: the filling one only took up the rest, so it keeps filling
+        var changed = fixedChanged.Count > 0 ? fixedChanged : [.. now.Where(w => w.Key.StartsWith('*') && Changed(w.Key, w.Value))];
+        foreach (var (key, width) in changed)
         {
-            if (!before.TryGetValue(key, out var old) || Math.Abs(old - width) > 0.5)
-            {
-                _vm.RecordColumnWidth(key, Math.Round(width));
-            }
+            _vm.RecordColumnWidth(key.TrimStart('*'), Math.Round(width));
         }
     }
 
