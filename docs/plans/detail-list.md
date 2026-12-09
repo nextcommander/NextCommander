@@ -126,10 +126,12 @@ Her adımda program çalışır kalır; yeni kontrol bir ayarla açılan deneyse
   `TipText`'i kullanıyor; hücre değişince yeniden hesaplanır); çeviri (çizilen metin `TextBlock` kancasından geçmez: başlıklar
   `HeaderText` ile `Localizer.T`'den, dosya adları ham kalır); ekran okuyucu (`FileListAutomationPeer` çizilen listede, imleç
   hareketinde `CursorMoved`, adı kısa görünümdeki gibi).
-- Henüz yok (adım 5): eski testlerin taşınması (hâlâ DataGrid / `TextBlock.cell` arayanlar), ölçüm, DataGrid ve `RowList`'in kaldırılması.
+- Adım 5 yapıldı (9 Aralık 2026): çizilen liste tek tam görünüm; DataGrid, `RowList`, deneysel `DrawnDetailList` ayarı ve DataGrid stilleri kaldırıldı
+  (eski ayar dosyaları yüklenmeye devam eder); testler yeni API'ye taşındı; fare üstü satırı ve `ExtraLinesAroundCursor` çizilen listeye eklendi.
+  DataGrid paketi ve teması Viewers eklentisinin `TableViewer`'ı için kalıyor.
   Özel sütunlar diğer hücrelerle aynı renkleri alıyor (açık karar: evet) ve 6 px iç boşluk kullanıyor.
-- Ölçüm: 3.000 dosyalı klasörde çizilen listenin bir karesi ~10 ms (başsız yazılım çizimi); `FrameMs<DataGrid>` yalnızca
-  DataGrid'in kendi çizimini ölçtüğünden karşılaştırılamaz. Simge çizimi her karede geometri kopyalıyor: adım 5'te ölçülecek.
+- Ölçüm: 3.000 dosyalı klasörde çizilen listenin bir karesi ~10 ms (başsız yazılım çizimi); tam görünümün 20.000 dosyada bir karesi 8-12 ms (kısa görünüm 6-9 ms).
+  Simgenin geometri kopyası kare süresini belirgin etkilemiyor; değiştirilmedi (PushTransform kalem kalınlığını da ölçeklerdi).
 
 ## Testler
 

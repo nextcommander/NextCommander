@@ -568,11 +568,12 @@ Measured with 20,000 local files (`FM_PERF_FILES=20000`, `Phase1Tests.Local_fold
   mark, hidden "!") instead of a Panel with a Path, an Image, a PathIcon and a TextBlock; pixel for pixel the same
   (compared on screenshots, also with a junction and system icons). The start's two listed panels (published, ReadyToRun,
   median of 8 starts): 866 → 798 ms. 1 December 2026.
-- [ ] The grid's first rows, the rest: about 30 controls a row, most of them the DataGrid's own templates; a full view
-  drawn by the program itself (like the brief view) would save most of it, but is a big change (columns, headers,
-  sorting by a click, resizing, selection, rename in place, drag and drop).
-  The detailed plan (what the DataGrid does today, the new control, five steps, the tests to move): `docs/plans/detail-list.md`
-  (8 December 2026).
+- [x] The grid's first rows, the rest: the full view is drawn by the program itself (`Controls/DetailListControl`, like the
+  brief view; the DataGrid and `RowList` are gone from the file panel, 9 December 2026; plan and decisions:
+  `docs/plans/detail-list.md`). 20,000 local files, `Local_folder_timings`, a drawn frame of the full view 8-12 ms
+  (brief 6-9 ms, thumbnails 6-10 ms), the UI jobs after a rebuild of the full view 7-14 ms, bind-through of `Items`
+  directly (no row copies); 3,000 files, one frame 12 ms (headless software drawing). The DataGrid package and its theme stay
+  for the Lister's table viewer (Viewers plugin).
 - [x] The main window's XAML (6 December 2026, measured on an M-series Mac, published, median of 8 starts): 85 → 72 ms.
   Each side made a second file panel for a split that is mostly never used; it is made when the side is first split
   (`PanelSideView.FilePanel2`, `PanelCreated`, `MainWindow.WirePanel`). What is left, measured: the main menu's 243
