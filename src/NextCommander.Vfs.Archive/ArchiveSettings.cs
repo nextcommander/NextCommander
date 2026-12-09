@@ -27,7 +27,7 @@ public static class ArchiveSettings
                     // not usable: the system's
                 }
             }
-            return Path.GetTempPath();
+            return NextCommander.Core.Config.PrivateTemp.Root;
         }
     }
 }

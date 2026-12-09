@@ -133,7 +133,7 @@ public sealed class AdbFileSystemProvider(AdbBridge bridge) : IFileSystemProvide
 
     private async Task PushAsync(VfsPath path, Stream data, CancellationToken cancellationToken)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "fm-adb-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "fm-adb-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         var local = Path.Combine(folder, "upload");
         try

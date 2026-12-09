@@ -397,7 +397,7 @@ public partial class App : Application
         var window = new Views.Search.FindFilesWindow(new FindFilesRequest(context, searchIn, null, false,
             async (_, entries) =>
             {
-                var list = Path.Combine(Path.GetTempPath(), "NextCommander-results-" + Guid.NewGuid().ToString("N")[..8] + ".lst");
+                var list = NextCommander.Core.Config.PrivateTemp.FilePath("NextCommander-results", ".lst");
                 await File.WriteAllLinesAsync(list, entries.Select(e => e.Path.ToString()));
                 await Send(["--loadlist", list]);
             },

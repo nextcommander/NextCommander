@@ -32,7 +32,7 @@ public sealed class PluginDialogs(IDialogService dialogs, Func<ToolContext> tool
 
     public async Task ShowTextAsync(string fileName, string text)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "NextCommander", "plugin-texts");
+        var folder = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "NextCommander", "plugin-texts");
         Directory.CreateDirectory(folder);
         var safe = string.Concat(fileName.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
         var file = Path.Combine(folder, safe.Length > 0 ? safe : "text.txt");

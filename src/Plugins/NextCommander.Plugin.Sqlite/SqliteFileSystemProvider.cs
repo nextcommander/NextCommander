@@ -241,7 +241,7 @@ public sealed class SqliteFileSystemProvider : IFileSystemProvider, IContainerPr
             return new MemoryStream(Encoding.UTF8.GetBytes(Schema(db, found.Name)));
         }
         // a table's rows go through a temporary file (a big table does not sit in memory), removed when read
-        var temp = new FileStream(Path.Combine(Path.GetTempPath(), "nc-sqlite-" + Guid.NewGuid().ToString("N") + ".tmp"), FileMode.CreateNew,
+        var temp = new FileStream(Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "nc-sqlite-" + Guid.NewGuid().ToString("N") + ".tmp"), FileMode.CreateNew,
             FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
         try
         {

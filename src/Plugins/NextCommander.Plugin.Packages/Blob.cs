@@ -219,7 +219,7 @@ internal sealed class UnpackedBlob(Func<Stream> open) : Blob, IDisposable
     /// <summary>The rest goes to a temporary file, with what was unpacked so far at its start.</summary>
     private FileBlob Spill(MemoryStream start, Stream source, byte[] buffer)
     {
-        var path = Path.Combine(Path.GetTempPath(), "nc-pkg-" + Guid.NewGuid().ToString("N") + ".tmp");
+        var path = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "nc-pkg-" + Guid.NewGuid().ToString("N") + ".tmp");
         var handle = File.OpenHandle(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, FileOptions.DeleteOnClose);
         try
         {

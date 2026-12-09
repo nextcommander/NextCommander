@@ -137,7 +137,7 @@ internal sealed unsafe class LibMtpDevice : IMtpDevice
     public Stream OpenRead(string objectId)
     {
         var (_, handle) = Parse(objectId);
-        var path = Path.Combine(Path.GetTempPath(), "nc-mtp-" + Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "nc-mtp-" + Guid.NewGuid().ToString("N"));
         try
         {
             using (var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16))

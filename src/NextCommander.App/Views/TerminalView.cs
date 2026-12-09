@@ -356,7 +356,7 @@ public sealed partial class TerminalView : DockPanel
 
     /// <summary>The folder the logs go to now.</summary>
     public string LogFolderPath => string.IsNullOrWhiteSpace(LogFolder)
-        ? Core.Text.TerminalLog.DefaultFolder ?? Path.GetTempPath()
+        ? Core.Text.TerminalLog.DefaultFolder ?? NextCommander.Core.Config.PrivateTemp.Root
         : Environment.ExpandEnvironmentVariables(LogFolder.Trim());
 
     /// <summary>Why the last log could not start (null: it did).</summary>

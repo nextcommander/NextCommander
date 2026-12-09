@@ -1432,7 +1432,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// <summary>Copies a file from an archive (or another provider) to a temp folder so other programs can open it.</summary>
     public async Task<string> ExtractToTempAsync(VfsEntry entry)
     {
-        var dir = Path.Combine(Path.GetTempPath(), "NextCommander-open", Guid.NewGuid().ToString("N")[..8]);
+        var dir = NextCommander.Core.Config.PrivateTemp.Folder("NextCommander-open");
         Directory.CreateDirectory(dir);
         var target = Path.Combine(dir, EntryNames.Leaf(entry.Name));
         await using var source = await _registry.Resolve(entry.Path).OpenReadAsync(entry.Path, CancellationToken.None);

@@ -76,7 +76,7 @@ public sealed class LocalWhisper(AiSpeechEngine engine, string? program, string?
         {
             throw new AiException("whisper-cli needs a model file (ggml-*.bin, e.g. ggml-large-v3-turbo.bin from huggingface.co/ggerganov/whisper.cpp): Configuration > Operation > AI.");
         }
-        var folder = Path.Combine(Path.GetTempPath(), "NextCommander", "speech", Guid.NewGuid().ToString("N"));
+        var folder = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "NextCommander", "speech", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {

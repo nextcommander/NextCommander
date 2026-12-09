@@ -23,6 +23,9 @@ public sealed record CleanupEnvironment
     /// <summary>The user's temp folder (%TEMP%, $TMPDIR).</summary>
     public required string Temp { get; init; }
 
+    /// <summary>The program's private temp folder when it is not inside <see cref="Temp"/> (Linux: ~/.cache/NextCommander/tmp); empty: none.</summary>
+    public string OwnTemp { get; init; } = string.Empty;
+
     /// <summary>Windows: %LOCALAPPDATA%; elsewhere empty.</summary>
     public string LocalAppData { get; init; } = string.Empty;
 
@@ -102,6 +105,7 @@ public sealed record CleanupEnvironment
             Os = os,
             Home = home,
             Temp = Path.GetTempPath(),
+            OwnTemp = os == CleanupOs.Linux ? NextCommander.Core.Config.PrivateTemp.Root : string.Empty,
             LocalAppData = os == CleanupOs.Windows ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) : string.Empty,
             CacheHome = os == CleanupOs.Linux ? (string.IsNullOrEmpty(cacheHome) ? Path.Combine(home, ".cache") : cacheHome) : string.Empty,
             SettingsFolder = settingsFolder,

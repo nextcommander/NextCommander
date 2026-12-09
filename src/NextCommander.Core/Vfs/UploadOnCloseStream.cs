@@ -16,7 +16,7 @@ public sealed class UploadOnCloseStream : Stream
     {
         _upload = upload;
         _cancellationToken = cancellationToken;
-        _file = Path.Combine(Path.GetTempPath(), "fm-upload-" + Guid.NewGuid().ToString("N"));
+        _file = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "fm-upload-" + Guid.NewGuid().ToString("N"));
         _buffer = new FileStream(_file, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920,
             FileOptions.Asynchronous | FileOptions.DeleteOnClose);
     }

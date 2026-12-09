@@ -304,7 +304,7 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private async Task SendSettingsAsync(IFileSystemProvider provider, VfsPath folder, string hash, SettingsSyncNote? note)
     {
-        var temp = Path.Combine(Path.GetTempPath(), $"nc-settings-sync-{Environment.ProcessId}.zip");
+        var temp = NextCommander.Core.Config.PrivateTemp.FilePath("nc-settings-sync", ".zip");
         try
         {
             var kept = _settings.SettingsSync.KeptHere;
@@ -342,7 +342,7 @@ public sealed partial class MainWindowViewModel
     /// <summary>The settings in the sync folder's package (null when they do not load).</summary>
     private static async Task<AppSettings?> ReadFolderSettingsAsync(IFileSystemProvider provider, VfsPath folder)
     {
-        var unpacked = Path.Combine(Path.GetTempPath(), $"nc-settings-sync-in-{Environment.ProcessId}");
+        var unpacked = NextCommander.Core.Config.PrivateTemp.FilePath("nc-settings-sync-in");
         try
         {
             await UnpackFolderSettingsAsync(provider, folder, unpacked);
@@ -388,7 +388,7 @@ public sealed partial class MainWindowViewModel
         {
             return;
         }
-        var unpacked = Path.Combine(Path.GetTempPath(), $"nc-settings-sync-{Environment.ProcessId}");
+        var unpacked = NextCommander.Core.Config.PrivateTemp.FilePath("nc-settings-sync");
         try
         {
             var provider = _registry.Resolve(folder);
