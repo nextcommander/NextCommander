@@ -3027,7 +3027,7 @@
   "Settings.Proxy.SshTunnel": "SSH-Tunnel",
   "Settings.Proxy.FileTransfersTip": "Ein HTTP-Proxy muss CONNECT zu ihren Ports erlauben (21, 22, 445 ...); SOCKS- und SSH-Proxys nehmen jede Verbindung an.",
   "WebProxyConfig.TheAddressOfTheScriptIsEmpty": "Die Adresse des Skripts ist leer.",
-  "WebProxyConfig.TheScriptsAddressIsNotValid": "Die Adresse des Skripts ist keine http-, https- oder Dateiadresse.",
+  "WebProxyConfig.TheScriptsAddressIsNotValid": "Die Adresse des Skripts muss eine https- oder Dateiadresse sein (einfaches http kann unterwegs verändert werden).",
   "ConnectionFolders.EnterTheActiveModePorts": "Geben Sie die Ports des aktiven Modus als Bereich ein, z. B. 50000-50100.",
   "ConnectionFolders.EnterBothWidthAndHeight": "Geben Sie Breite und Höhe des Remotedesktops an oder keines von beiden.",
   "ProxyTunnel.AnSshProxyCannotBeUsedHere": "Ein SSH-Proxy kann hier nicht verwendet werden.",

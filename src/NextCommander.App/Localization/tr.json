@@ -3027,7 +3027,7 @@
   "Settings.Proxy.SshTunnel": "SSH tüneli",
   "Settings.Proxy.FileTransfersTip": "HTTP proxy'nin bu portlara (21, 22, 445 ...) CONNECT'e izin vermesi gerekir; SOCKS ve SSH proxy'leri her bağlantıyı kabul eder.",
   "WebProxyConfig.TheAddressOfTheScriptIsEmpty": "Betiğin adresi boş.",
-  "WebProxyConfig.TheScriptsAddressIsNotValid": "Betiğin adresi bir http, https veya dosya adresi değil.",
+  "WebProxyConfig.TheScriptsAddressIsNotValid": "Betiğin adresi bir https veya dosya adresi olmalı (düz http yolda değiştirilebilir).",
   "ConnectionFolders.EnterTheActiveModePorts": "Aktif mod portlarını bir aralık olarak girin, örn. 50000-50100.",
   "ConnectionFolders.EnterBothWidthAndHeight": "Uzak masaüstünün hem genişliğini hem yüksekliğini girin ya da hiçbirini girmeyin.",
   "ProxyTunnel.AnSshProxyCannotBeUsedHere": "Burada SSH proxy'si kullanılamaz.",

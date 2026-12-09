@@ -8,10 +8,13 @@ namespace NextCommander.Core.Net;
 
 /// <summary>
 /// A proxy auto-config script (PAC): its FindProxyForURL(url, host) chooses the proxy of each address. The script is
-/// read from its address (http, https or a file; directly, without a proxy) and kept for half an hour; it runs in Jint
-/// with the usual PAC functions (isPlainHostName, dnsDomainIs, shExpMatch, isInNet, dnsResolve, myIpAddress,
-/// weekdayRange, timeRange ...). The first entry of its answer is taken: DIRECT, PROXY / HTTPS host:port, or SOCKS /
-/// SOCKS4 / SOCKS5 host:port. A script that cannot be read or fails sends the connection directly.
+/// read from its address (https or a file; directly, without a proxy, at most <see cref="MaxScriptBytes"/>) and kept for
+/// half an hour; it runs in Jint, bounded in time, memory, statements and recursion, with the usual PAC functions
+/// (isPlainHostName, dnsDomainIs, shExpMatch, isInNet, dnsResolve, myIpAddress, weekdayRange, timeRange ...). The first
+/// entry of its answer is taken: DIRECT, PROXY / HTTPS host:port, or SOCKS / SOCKS4 / SOCKS5 host:port, when the proxy
+/// is a plain host that may be a proxy (no user name in it, not a link-local or unspecified address, a loopback one only
+/// from the user's own file). The user name of the setting goes only to a proxy the script's own place vouches for.
+/// A script that cannot be read or fails sends the connection directly.
 /// </summary>
 public sealed class PacScript
 {
@@ -20,12 +23,15 @@ public sealed class PacScript
     private static readonly ConcurrentDictionary<string, (PacScript? Script, DateTime Until)> s_scripts = new(StringComparer.Ordinal);
     private static readonly HttpClient s_http = new(new SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(10) }) { Timeout = TimeSpan.FromSeconds(15) };
 
+    /// <summary>The longest script read (real ones are a few kilobytes).</summary>
+    public const int MaxScriptBytes = 1024 * 1024;
+
     private readonly Engine _engine;
     private readonly Lock _lock = new();
 
     public PacScript(string source)
     {
-        _engine = new Engine(o => o.TimeoutInterval(TimeSpan.FromSeconds(2)).LimitRecursion(256).Strict(false));
+        _engine = new Engine(o => o.TimeoutInterval(TimeSpan.FromSeconds(2)).LimitRecursion(256).LimitMemory(16L * 1024 * 1024).MaxStatements(250_000).Strict(false));
         _engine.SetValue("dnsResolve", new Func<string, string?>(Resolve));
         _engine.SetValue("myIpAddress", new Func<string>(MyAddress));
         _engine.SetValue("__now", new Func<bool, double[]>(Now));
@@ -33,15 +39,15 @@ public sealed class PacScript
         _engine.Execute(source);
     }
 
-    /// <summary>The script's address as a URI (http, https or file; a local path becomes a file address), or null.</summary>
+    /// <summary>The script's address as a URI (https or file; a local path becomes a file address), or null. Plain http is no address: anyone on the way could change the script.</summary>
     public static Uri? Location(string address)
     {
         address = address.Trim();
-        if (Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" or "file")
+        if (Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "file")
         {
             return uri;
         }
-        return Path.IsPathFullyQualified(address) ? new Uri(address) : null;
+        return Path.IsPathFullyQualified(address) && Uri.TryCreate(address, UriKind.Absolute, out var local) && local.IsFile ? local : null;
     }
 
     /// <summary>The answer of FindProxyForURL for an address ("PROXY proxy:8080; DIRECT").</summary>
@@ -63,13 +69,21 @@ public sealed class PacScript
         {
             return Load(options.PacUrl) is { } script ? Parse(script.Find(url), options) : null;
         }
-        catch (Exception ex) when (ex is Jint.Runtime.JavaScriptException or Jint.JintException or Acornima.ParseErrorException or InvalidOperationException or ArgumentException)
+        catch (Exception ex) when (IsScriptFailure(ex))
         {
             return null; // a script that fails: directly
         }
     }
 
-    /// <summary>The first entry of a PAC answer as a proxy (null: DIRECT, empty, or nothing known).</summary>
+    private static bool IsScriptFailure(Exception ex) =>
+        ex is Jint.Runtime.JavaScriptException or Jint.JintException or Acornima.ParseErrorException or InvalidOperationException or ArgumentException
+            or Jint.Runtime.ExecutionCanceledException or Jint.Runtime.MemoryLimitExceededException or Jint.Runtime.StatementsCountOverflowException
+            or Jint.Runtime.RecursionDepthOverflowException or TimeoutException;
+
+    /// <summary>
+    /// The first entry of a PAC answer as a proxy (null: DIRECT, empty, wrong, or nothing known). The setting's user name
+    /// goes with it only when <see cref="VouchesFor"/> says the script's place stands for that proxy.
+    /// </summary>
     public static ProxyOptions? Parse(string answer, ProxyOptions options)
     {
         var first = answer.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
@@ -90,8 +104,67 @@ public sealed class PacScript
         {
             return null;
         }
+        if (!IsPlainProxyAddress(address, Location(options.PacUrl) is { IsFile: true }))
+        {
+            return null;
+        }
         var port = address.IsDefaultPort || address.Port <= 0 ? ProxyOptions.DefaultPort(k) : address.Port;
-        return new ProxyOptions(ProxyMode.Manual, address.Host, port, options.User, Kind: k, SecretId: options.SecretId);
+        return new ProxyOptions(ProxyMode.Manual, address.Host, port, VouchesFor(options.PacUrl, address.Host) ? options.User : null, Kind: k, SecretId: options.SecretId);
+    }
+
+    private static bool IsPlainProxyAddress(Uri address, bool fromOwnFile)
+    {
+        if (address.UserInfo.Length > 0 || address.PathAndQuery != "/" || address.Fragment.Length > 0
+            || address.HostNameType is not (UriHostNameType.Dns or UriHostNameType.IPv4 or UriHostNameType.IPv6))
+        {
+            return false;
+        }
+        var host = address.Host.Trim('[', ']');
+        if (IPAddress.TryParse(host, out var ip))
+        {
+            var bytes = ip.GetAddressBytes();
+            var linkLocal = ip.IsIPv6LinkLocal || (bytes.Length == 4 && bytes[0] == 169 && bytes[1] == 254);
+            var multicast = ip.IsIPv6Multicast || (bytes.Length == 4 && bytes[0] >= 224);
+            return !(linkLocal || multicast || ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.IPv6Any)) && (fromOwnFile || !IPAddress.IsLoopback(ip));
+        }
+        var local = host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);
+        return fromOwnFile || !local;
+    }
+
+    /// <summary>
+    /// Whether the place of the script stands for the proxy it names, so that the user name and password of the setting
+    /// may be sent to it: the user's own file always, an https script only for a proxy of its own domain (wpad.corp.example
+    /// names proxy.corp.example). A script naming a stranger's proxy never gets them.
+    /// </summary>
+    public static bool VouchesFor(string pacUrl, string proxyHost)
+    {
+        if (Location(pacUrl) is not { } place)
+        {
+            return false;
+        }
+        if (place.IsFile)
+        {
+            return true;
+        }
+        var a = place.Host.Trim('[', ']').ToLowerInvariant();
+        var b = proxyHost.Trim('[', ']').ToLowerInvariant();
+        if (a == b)
+        {
+            return true;
+        }
+        if (IPAddress.TryParse(a, out _) || IPAddress.TryParse(b, out _))
+        {
+            return false;
+        }
+        var da = DomainOf(a);
+        var db = DomainOf(b);
+        return da == db || da.EndsWith("." + db, StringComparison.Ordinal) || db.EndsWith("." + da, StringComparison.Ordinal);
+    }
+
+    private static string DomainOf(string host)
+    {
+        var dot = host.IndexOf('.', StringComparison.Ordinal);
+        return dot > 0 && host.IndexOf('.', dot + 1) > 0 ? host[(dot + 1)..] : host;
     }
 
     /// <summary>The script at an address, read once and kept for a while (null: it could not be read or run).</summary>
@@ -107,19 +180,46 @@ public sealed class PacScript
         {
             if (Location(key) is { } uri)
             {
-                var source = uri.IsFile
-                    ? File.ReadAllText(uri.LocalPath)
-                    : s_http.Send(new HttpRequestMessage(HttpMethod.Get, uri)).EnsureSuccessStatusCode().Content.ReadAsStringAsync().GetAwaiter().GetResult();
-                script = new PacScript(source);
+                script = new PacScript(uri.IsFile ? ReadFile(uri.LocalPath) : ReadWeb(uri));
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or TaskCanceledException
-            or Jint.Runtime.JavaScriptException or Jint.JintException or Acornima.ParseErrorException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or TaskCanceledException || IsScriptFailure(ex))
         {
             script = null;
         }
         s_scripts[key] = (script, DateTime.UtcNow + (script is null ? s_keepFailure : s_keep));
         return script;
+    }
+
+    private static string ReadFile(string path)
+    {
+        if (new FileInfo(path).Length > MaxScriptBytes)
+        {
+            throw new IOException("The script is too big.");
+        }
+        return File.ReadAllText(path);
+    }
+
+    private static string ReadWeb(Uri uri)
+    {
+        using var response = s_http.Send(new HttpRequestMessage(HttpMethod.Get, uri), HttpCompletionOption.ResponseHeadersRead).EnsureSuccessStatusCode();
+        if (response.RequestMessage?.RequestUri?.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new IOException("The script was sent on to an address that is not https.");
+        }
+        using var stream = response.Content.ReadAsStream();
+        using var memory = new MemoryStream();
+        var buffer = new byte[16 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            memory.Write(buffer, 0, read);
+            if (memory.Length > MaxScriptBytes)
+            {
+                throw new IOException("The script is too big.");
+            }
+        }
+        return System.Text.Encoding.UTF8.GetString(memory.GetBuffer(), 0, (int)memory.Length);
     }
 
     /// <summary>Forgets the scripts read (the settings changed).</summary>
