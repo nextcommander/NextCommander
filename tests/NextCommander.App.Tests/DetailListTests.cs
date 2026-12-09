@@ -7,20 +7,30 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NextCommander.App.Controls;
+using NextCommander.App.Services;
 using NextCommander.App.ViewModels;
 using NextCommander.App.Views;
+using Avalonia.Automation.Peers;
 using NextCommander.Core.Config;
+using NextCommander.Core.Localization;
+using NextCommander.Core.Tools;
 using NextCommander.Core.Vfs;
 using static NextCommander.App.Tests.UiFixture;
 
 namespace NextCommander.App.Tests;
 
-/// <summary>The full view drawn by the program (Display > File display, experimental): steps 1 and 2 of docs/plans/detail-list.md.</summary>
+/// <summary>The full view drawn by the program (Display > File display, experimental): steps 1 to 4 of docs/plans/detail-list.md.</summary>
+[Collection("Appearance")]
 public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
 {
     private readonly UiFixture _fx = new();
 
-    public void Dispose() => _fx.Dispose();
+    public void Dispose()
+    {
+        FilePanelView.ClickRenameDelay = null;
+        Localizer.Current = null;
+        _fx.Dispose();
+    }
 
     private async Task<(MainWindow Window, MainWindowViewModel Vm, FilePanelView View, DetailListControl List)> OpenAsync(int files = 0, bool drawn = true)
     {
@@ -497,5 +507,155 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
         w.MouseUp(at, MouseButton.Right);
         await SettleAsync();
         Assert.False(list.ContextMenu?.IsOpen ?? false);
+    }
+
+    [AvaloniaFact]
+    public async Task Shift_F6_opens_the_name_box_over_the_drawn_name_also_for_a_row_out_of_view()
+    {
+        var (w, vm, view, list) = await OpenAsync(files: 80);
+        var panel = vm.Left;
+        view.FocusList();
+        panel.CursorItem = panel.Items[2];
+        await SettleAsync();
+        Press(w, Key.F6, RawInputModifiers.Shift);
+        await WaitUntilAsync(() => view.IsRenaming);
+        var name = list.NameRect(panel.Items[2])!.Value;
+        var box = view.RenameBox!.TranslatePoint(default, list)!.Value;
+        Assert.Equal(name.X - 3, box.X, 1);
+        Assert.Equal(name.Y - 2, box.Y, 1);
+        Assert.Equal(panel.Items[2].Entry!.Name, view.RenameBox!.Text);
+        Press(w, Key.Escape);
+        Assert.False(view.IsRenaming);
+
+        // far down the list: the list scrolls to the name first
+        var last = panel.Items[^1];
+        panel.CursorItem = last;
+        await SettleAsync();
+        list.FirstRow = 0;
+        Press(w, Key.F6, RawInputModifiers.Shift);
+        await WaitUntilAsync(() => view.IsRenaming);
+        Assert.NotNull(list.NameRect(last));
+        Assert.Equal(list.MaxFirstRow, list.FirstRow);
+        view.RenameBox!.Text = "renamed-last.txt";
+        Press(w, Key.Enter);
+        await WaitUntilAsync(() => File.Exists(_fx.L("many", "renamed-last.txt")));
+        Assert.False(view.IsRenaming);
+    }
+
+    [AvaloniaFact]
+    public async Task A_second_click_on_the_current_name_renames_but_other_cells_do_not()
+    {
+        FilePanelView.ClickRenameDelay = TimeSpan.FromMilliseconds(50);
+        var (w, vm, view, list) = await OpenAsync();
+        var panel = vm.Left;
+        var item = panel.Items.First(i => i.FullName == "a.txt");
+        panel.CursorItem = item;
+        view.FocusList();
+        await SettleAsync();
+        Point In(Point p) => list.TranslatePoint(p, w)!.Value;
+        var name = list.NameRect(item)!.Value;
+        var size = list.ColumnRect(list.Columns!.Select((c, i) => (c, i)).First(t => t.c.Key == "Size").i)!.Value;
+        var y = name.Y + (name.Height / 2);
+
+        w.MouseDown(In(new Point(size.X + 10, y)), MouseButton.Left);
+        w.MouseUp(In(new Point(size.X + 10, y)), MouseButton.Left);
+        await SettleAsync(12);
+        Assert.False(view.IsRenaming); // the size is no name
+
+        w.MouseDown(In(new Point(name.X + 3, y)), MouseButton.Left);
+        w.MouseUp(In(new Point(name.X + 3, y)), MouseButton.Left);
+        Assert.False(view.IsRenaming); // not at once: a double click may follow
+        await WaitUntilAsync(() => view.IsRenaming, 2000);
+        Assert.Equal("a.txt", view.RenameBox?.Text);
+        Press(w, Key.Escape);
+
+        // a click on another file only moves the cursor
+        var other = panel.Items.First(i => i.FullName == "b.log");
+        var row = list.NameRect(other)!.Value;
+        w.MouseDown(In(new Point(row.X + 3, row.Y + (row.Height / 2))), MouseButton.Left);
+        w.MouseUp(In(new Point(row.X + 3, row.Y + (row.Height / 2))), MouseButton.Left);
+        await SettleAsync(12);
+        Assert.Same(other, panel.CursorItem);
+        Assert.False(view.IsRenaming);
+    }
+
+    [AvaloniaFact]
+    public async Task Tool_tips_tell_a_cut_short_name_and_the_comment_but_not_a_name_that_fits()
+    {
+        var longName = new string('x', 160) + ".txt";
+        File.WriteAllText(_fx.L(longName), "1");
+        Descriptions.Write(_fx.L(), "a.txt", "first file");
+        var (w, vm, view, list) = await OpenAsync();
+        vm.Settings.ShowTruncatedNameTips = true;
+        vm.Settings.ShowCommentTips = true;
+        await SettleAsync();
+        w.CaptureRenderedFrame();
+        var panel = vm.Left;
+        var cut = panel.Items.First(i => i.FullName == longName);
+        var fits = panel.Items.First(i => i.FullName == "b.log");
+        var commented = panel.Items.First(i => i.FullName == "a.txt");
+        Point Cell(FileItemViewModel item, string key)
+        {
+            var column = list.Columns!.Select((c, i) => (c, i)).First(t => t.c.Key == key).i;
+            var rect = list.ColumnRect(column)!.Value;
+            return new Point(rect.X + 30, list.RowRect(item)!.Value.Y + (list.RowHeight / 2));
+        }
+
+        Assert.True(list.IsTruncated(cut, 0));
+        Assert.False(list.IsTruncated(fits, 0));
+        Assert.Equal(longName, view.TipAt(Cell(cut, "Name")));
+        Assert.Null(view.TipAt(Cell(fits, "Name")));
+        Assert.Null(view.TipAt(Cell(cut, "Size")));
+        Assert.Equal("a.txt\nfirst file", view.TipAt(Cell(commented, "Name")));
+        Assert.Null(view.TipAt(new Point(60, 5))); // the header
+
+        w.MouseMove(list.TranslatePoint(Cell(cut, "Name"), w)!.Value);
+        Assert.Equal(longName, ToolTip.GetTip(list));
+        w.MouseMove(list.TranslatePoint(Cell(fits, "Name"), w)!.Value);
+        Assert.Null(ToolTip.GetTip(list));
+
+        vm.Settings.ShowTruncatedNameTips = false;
+        vm.Settings.ShowCommentTips = false;
+        Assert.Null(view.TipAt(Cell(cut, "Name")));
+        Assert.Null(view.TipAt(Cell(commented, "Name")));
+    }
+
+    [AvaloniaFact]
+    public async Task Headers_are_translated_and_file_names_never()
+    {
+        File.WriteAllText(_fx.L("Size"), "1");
+        var (_, vm, _, list) = await OpenAsync();
+        Assert.Equal("Name ▲", list.HeaderText(0));
+        var turkish = UiLocalization.Read("tr")!;
+        Localizer.Current = turkish;
+        try
+        {
+            Assert.Equal(turkish.Translate("Name") + " ▲", list.HeaderText(0));
+            Assert.NotEqual("Name ▲", list.HeaderText(0));
+            Assert.Equal(turkish.Translate("Size"), list.HeaderText(list.Columns!.Select(c => c.Key).ToList().IndexOf("Size")));
+            Assert.Equal(turkish.Translate("Attribute"), list.HeaderText(list.Columns!.Count - 1));
+            var file = vm.Left.Items.First(i => i.FullName == "Size");
+            Assert.Equal("Size", list.Columns![0].Text(file)); // a file called like a header stays as it is
+        }
+        finally
+        {
+            Localizer.Current = null;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_screen_reader_reads_the_file_under_the_cursor_of_the_drawn_list()
+    {
+        var (w, vm, _, list) = await OpenAsync();
+        var peer = ControlAutomationPeer.CreatePeerForElement(list);
+        Assert.Equal(AutomationControlType.List, peer.GetAutomationControlType());
+        vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "a.txt");
+        await SettleAsync();
+        Assert.StartsWith("a.txt, file, ", peer.GetName(), StringComparison.Ordinal);
+        Press(w, Key.Down);
+        await SettleAsync();
+        Assert.Equal(FileListAutomationPeer.Describe(vm.Left.CursorItem!), peer.GetName());
+        Assert.StartsWith("b.log, file, ", peer.GetName(), StringComparison.Ordinal);
+        Assert.Equal("Left panel", Avalonia.Automation.AutomationProperties.GetName(list));
     }
 }

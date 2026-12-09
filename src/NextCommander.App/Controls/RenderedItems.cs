@@ -103,6 +103,11 @@ internal sealed class RenderedItems(Action changed)
         return layout;
     }
 
+    /// <summary>Whether the text last drawn in a slot of the item did not fit and was cut short with an ellipsis.</summary>
+    public bool IsTrimmed(FileItemViewModel item, int slot) =>
+        _items.TryGetValue(item, out var entry) && slot < entry.Slots.Length && entry.Slots[slot] is { } kept
+            && kept.Text.TextLines.Any(l => l.HasCollapsed);
+
     /// <summary>Marks an item as drawn in this frame.</summary>
     public void Drawn(FileItemViewModel item) => Watch(item);
 

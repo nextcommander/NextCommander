@@ -120,7 +120,13 @@ Her adımda program çalışır kalır; yeni kontrol bir ayarla açılan deneyse
   genişliğinde sürüklenirse klasör için sabit genişliğe döner, sabit sütun sürüklenirse Name dolduruyor), `ShowColumnHeaders`
   kapalıyken başlık / tutma / tıklama yok, başlıkta menü yok, kaydırılmış sütunlarda tutma kaydırmayı izler. Sütun sırası
   sürükleme yapılmadı (bugün de kaydedilmiyor).
-- Henüz yok (adım 4-5): ipuçları, ekran okuyucu eşleri denetimi, eski testlerin taşınması, DataGrid ve `RowList`'in kaldırılması.
+- Adım 4 yapıldı: yerinde adlandırma (Shift+F6) ve tıklayıp adlandırma çizilen adın `NameRect`'iyle uçtan uca çalışıyor (görünüm
+  dışındaki satır için önce kaydırılır); ipuçları (`DetailListControl.CellAt` / `IsTruncated` ← `RenderedItems.IsTrimmed`: TextLayout'un
+  kesilip kesilmediği, `FilePanelView.TipAt` / `TipText`; DataGrid'in `TipFor(TextBlock, item)` imzası aynı kaldı, ikisi aynı
+  `TipText`'i kullanıyor; hücre değişince yeniden hesaplanır); çeviri (çizilen metin `TextBlock` kancasından geçmez: başlıklar
+  `HeaderText` ile `Localizer.T`'den, dosya adları ham kalır); ekran okuyucu (`FileListAutomationPeer` çizilen listede, imleç
+  hareketinde `CursorMoved`, adı kısa görünümdeki gibi).
+- Henüz yok (adım 5): eski testlerin taşınması (hâlâ DataGrid / `TextBlock.cell` arayanlar), ölçüm, DataGrid ve `RowList`'in kaldırılması.
   Özel sütunlar diğer hücrelerle aynı renkleri alıyor (açık karar: evet) ve 6 px iç boşluk kullanıyor.
 - Ölçüm: 3.000 dosyalı klasörde çizilen listenin bir karesi ~10 ms (başsız yazılım çizimi); `FrameMs<DataGrid>` yalnızca
   DataGrid'in kendi çizimini ölçtüğünden karşılaştırılamaz. Simge çizimi her karede geometri kopyalıyor: adım 5'te ölçülecek.

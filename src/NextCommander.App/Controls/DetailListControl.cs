@@ -250,6 +250,33 @@ public sealed class DetailListControl : Control
         return index >= 0 && index < items.Count ? items[index] : null;
     }
 
+    /// <summary>The row and the column under a point (control coordinates), or null on the header and empty space.</summary>
+    public (FileItemViewModel Item, int Column)? CellAt(Point point)
+    {
+        if (HitTest(point) is not { } item)
+        {
+            return null;
+        }
+        for (var c = 0; c < _xs.Length; c++)
+        {
+            var x = _xs[c] - HorizontalOffset;
+            if (point.X >= x && point.X < x + _ws[c])
+            {
+                return (item, c);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Whether the text of a cell was cut short with an ellipsis when it was last drawn.</summary>
+    public bool IsTruncated(FileItemViewModel item, int column) => _rendered.IsTrimmed(item, column);
+
+    /// <summary>The text of a column's header as drawn: translated, with the sort arrow.</summary>
+    public string HeaderText(int column) =>
+        Columns is { } columns && column >= 0 && column < columns.Count
+            ? Localizer.T(columns[column].Header) + (columns[column].Key == SortKey ? (SortDescending ? " ▼" : " ▲") : string.Empty)
+            : string.Empty;
+
     /// <summary>Whether a point is on the icon of an item (Operation > select by clicking the icon).</summary>
     public bool IsOnIcon(Point point)
     {
@@ -634,8 +661,7 @@ public sealed class DetailListControl : Control
             {
                 continue;
             }
-            var arrow = columns[c].Key == SortKey ? (SortDescending ? " ▼" : " ▲") : string.Empty;
-            var text = _headers.Get(Localizer.T(columns[c].Header) + arrow, face, 12, muted, Math.Max(1, _ws[c] - 16), trim: true);
+            var text = _headers.Get(HeaderText(c), face, 12, muted, Math.Max(1, _ws[c] - 16), trim: true);
             text.Draw(context, new Point(x + 8, (HeaderRowHeight - text.Height) / 2));
         }
         if (Resource("NcMwStrokeBrush", theme) is { } line)

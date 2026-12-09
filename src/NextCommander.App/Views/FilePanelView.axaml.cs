@@ -163,6 +163,8 @@ public partial class FilePanelView : UserControl
         Detail.AddHandler(PointerPressedEvent, OnDetailPointerPressed, RoutingStrategies.Tunnel);
         Detail.Tapped += (_, e) => OpenOnSingleClick(Detail.HitTest(e.GetPosition(Detail)), e);
         Detail.DoubleTapped += (_, e) => OpenIfHit(Detail.HitTest(e.GetPosition(Detail)));
+        Detail.AddHandler(PointerMovedEvent, OnDetailPointerMovedForTip, RoutingStrategies.Bubble, handledEventsToo: true);
+        Detail.PointerExited += (_, _) => _detailTipCell = null;
         Detail.HeaderClicked += (_, key) => SortBy(key);
         Detail.ColumnResized += (_, resized) => OnDetailColumnResized(resized.Key, resized.Width);
 
@@ -257,19 +259,47 @@ public partial class FilePanelView : UserControl
         ToolTip.SetTip(cell, TipFor(cell, item));
     }
 
+    /// <summary>The cell of the drawn full view the tool tip was made for, so it is made again only when the mouse enters another.</summary>
+    private (FileItemViewModel Item, int Column)? _detailTipCell;
+
+    private void OnDetailPointerMovedForTip(object? sender, PointerEventArgs e)
+    {
+        var at = e.GetPosition(Detail);
+        var cell = Detail.CellAt(at);
+        if (cell == _detailTipCell)
+        {
+            return;
+        }
+        _detailTipCell = cell;
+        ToolTip.SetTip(Detail, TipAt(at));
+    }
+
+    /// <summary>Tool tip text of the cell of the drawn full view under a point (the list's coordinates), or null.</summary>
+    public string? TipAt(Point point)
+    {
+        if (Detail.CellAt(point) is not { } cell || Detail.Columns is not { } columns)
+        {
+            return null;
+        }
+        var column = columns[cell.Column];
+        return TipText(cell.Item, column.Key == "Name", column.Text(cell.Item), Detail.IsTruncated(cell.Item, cell.Column));
+    }
+
     /// <summary>Tool tip text of a file list cell, or null.</summary>
-    public string? TipFor(TextBlock cell, FileItemViewModel item)
+    public string? TipFor(TextBlock cell, FileItemViewModel item) =>
+        TipText(item, cell.Text == item.ShownName, cell.Text, cell.TextLayout.TextLines.Any(l => l.HasCollapsed));
+
+    private string? TipText(FileItemViewModel item, bool isName, string? text, bool truncated)
     {
         if (_vm is null)
         {
             return null;
         }
         var settings = _vm.Settings;
-        var isName = cell.Text == item.ShownName;
         var lines = new List<string>();
-        if (settings.ShowTruncatedNameTips && cell.TextLayout.TextLines.Any(l => l.HasCollapsed))
+        if (settings.ShowTruncatedNameTips && truncated)
         {
-            lines.Add(isName ? item.FullName : cell.Text ?? string.Empty);
+            lines.Add(isName ? item.FullName : text ?? string.Empty);
         }
         if (settings.ShowCommentTips && isName && _vm.CommentOf(item) is { Length: > 0 } comment)
         {
@@ -565,6 +595,7 @@ public partial class FilePanelView : UserControl
         {
             return;
         }
+        _detailTipCell = null;
         Detail.Columns = Controls.DetailColumns.For(vm);
         Detail.SortKey = Controls.DetailColumns.SortKeyOf(vm);
         Detail.SortDescending = vm.SortDescending;
