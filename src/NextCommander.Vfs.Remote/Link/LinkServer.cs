@@ -31,8 +31,17 @@ public sealed class LinkServerOptions
     /// <summary>Whether a fingerprint was allowed before (no question then).</summary>
     public required Func<string, bool> IsTrusted { get; init; }
 
-    /// <summary>Asks this computer's user about an unknown computer (true: allowed; remembering it is the caller's part).</summary>
+    /// <summary>
+    /// Asks this computer's user about an unknown computer (true: allowed). With <see cref="Remember"/> set, remembering it
+    /// is that callback's part, called only when the other computer's user accepted the code too.
+    /// </summary>
     public required Func<LinkApprovalRequest, Task<bool>> Approve { get; init; }
+
+    /// <summary>Stores an allowed computer, after both users accepted the code (without it, <see cref="Approve"/> does).</summary>
+    public Action<LinkApprovalRequest>? Remember { get; init; }
+
+    /// <summary>How long the users may take to compare the code (the question to this user and the other computer's answer).</summary>
+    public TimeSpan ApprovalTimeout { get; init; } = TimeSpan.FromMinutes(3);
 
     /// <summary>The local file system the shares are on.</summary>
     public required IFileSystemProvider Local { get; init; }
@@ -174,31 +183,22 @@ public sealed class LinkServer : IDisposable
             wait.CancelAfter(TimeSpan.FromSeconds(20)); // a connection that says nothing is not kept
             hello = await LinkProtocol.ReadJsonAsync(ssl, wait.Token, MaxHello).ConfigureAwait(false);
         }
-        var name = hello["name"]?.GetValue<string>() is { Length: > 0 } n ? n : from.Address.ToString();
-        if (hello["op"]?.GetValue<string>() != "hello")
+        var name = Text(hello, "name") is { } n && LinkProtocol.DisplayName(n) is { Length: > 0 } shown ? shown : from.Address.ToString();
+        if (Text(hello, "op") != "hello")
         {
             return false;
         }
-        if (!_options.IsTrusted(clientFingerprint))
+        if (!(hello["version"] is JsonValue v && v.TryGetValue<int>(out var version) && version == LinkProtocol.Version))
         {
-            await LinkProtocol.WriteJsonAsync(ssl, new JsonObject { ["pending"] = true }, _stop.Token).ConfigureAwait(false);
-            bool allowed;
-            await _approvals.WaitAsync(_stop.Token).ConfigureAwait(false); // one question at a time
-            try
+            await LinkProtocol.WriteJsonAsync(ssl, LinkProtocol.Error(new NotSupportedException(
+                $"PC link: {_options.Name} and this computer run different versions of NextCommander; update the older one.")), _stop.Token).ConfigureAwait(false);
+            return false;
+        }
+        // a client that does not know this server's certificate yet asks to pair too: both users compare the code
+        if ((hello["pair"] is JsonValue p && p.TryGetValue<bool>(out var pair) && pair) || !_options.IsTrusted(clientFingerprint))
+        {
+            if (!await PairAsync(ssl, hello, name, clientFingerprint, from).ConfigureAwait(false))
             {
-                // a second connection of a computer just allowed is not asked again
-                allowed = _options.IsTrusted(clientFingerprint)
-                    || await _options.Approve(new LinkApprovalRequest(name, clientFingerprint, LinkProtocol.PairingCode(clientFingerprint, _fingerprint), from)).ConfigureAwait(false);
-            }
-            finally
-            {
-                _approvals.Release();
-            }
-            if (!allowed)
-            {
-                _options.Log?.Invoke($"PC link: {name} ({from}) was not allowed.");
-                await LinkProtocol.WriteJsonAsync(ssl, LinkProtocol.Error(new UnauthorizedAccessException($"{_options.Name} did not allow this computer to connect.")), _stop.Token)
-                    .ConfigureAwait(false);
                 return false;
             }
         }
@@ -208,6 +208,139 @@ public sealed class LinkServer : IDisposable
         ok["version"] = LinkProtocol.Version;
         await LinkProtocol.WriteJsonAsync(ssl, ok, _stop.Token).ConfigureAwait(false);
         return true;
+    }
+
+    private static string? Text(JsonObject json, string key) => json[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    /// <summary>The refused pairings of the last minutes (the time of each): too many and no more are tried for a while.</summary>
+    private readonly Queue<DateTime> _failedPairings = new();
+
+    /// <summary>The failed pairings allowed within <see cref="PairingWindow"/> before new ones are refused at once.</summary>
+    internal const int MaxFailedPairings = 5;
+
+    internal static readonly TimeSpan PairingWindow = TimeSpan.FromMinutes(10);
+
+    private bool PairingBlocked()
+    {
+        lock (_failedPairings)
+        {
+            while (_failedPairings.Count > 0 && DateTime.UtcNow - _failedPairings.Peek() > PairingWindow)
+            {
+                _failedPairings.Dequeue();
+            }
+            return _failedPairings.Count >= MaxFailedPairings;
+        }
+    }
+
+    private void PairingFailed()
+    {
+        lock (_failedPairings)
+        {
+            _failedPairings.Enqueue(DateTime.UtcNow);
+        }
+    }
+
+    /// <summary>
+    /// A computer that is not known (or asks to be checked again): it commits to its random number, this side answers with
+    /// its own, then the client shows its number; both users compare the code made from both. Allowed only when this
+    /// user and the client's user accepted it; then the computer is remembered and the final answer goes out.
+    /// </summary>
+    private async Task<bool> PairAsync(SslStream ssl, JsonObject hello, string name, string clientFingerprint, IPEndPoint from)
+    {
+        var commitment = Text(hello, "commit");
+        if (commitment is not { Length: 64 } || PairingBlocked())
+        {
+            _options.Log?.Invoke($"PC link: {name} ({from}) was refused: {(commitment is null ? "no commitment" : "too many failed pairings")}.");
+            await RefuseAsync(ssl).ConfigureAwait(false);
+            return false;
+        }
+        var serverNonce = LinkProtocol.NewNonce();
+        await LinkProtocol.WriteJsonAsync(ssl, new JsonObject { ["pair"] = true, ["nonce"] = Convert.ToHexString(serverNonce) }, _stop.Token).ConfigureAwait(false);
+        byte[]? clientNonce;
+        using (var wait = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token))
+        {
+            wait.CancelAfter(TimeSpan.FromSeconds(20));
+            var reveal = await LinkProtocol.ReadJsonAsync(ssl, wait.Token, MaxHello).ConfigureAwait(false);
+            clientNonce = Text(reveal, "op") == "reveal" ? LinkProtocol.ParseNonce(Text(reveal, "nonce")) : null;
+        }
+        if (clientNonce is null || !LinkProtocol.MatchesCommitment(commitment, clientNonce))
+        {
+            PairingFailed();
+            _options.Log?.Invoke($"PC link: {name} ({from}) did not keep to its commitment.");
+            await RefuseAsync(ssl).ConfigureAwait(false);
+            return false;
+        }
+        var request = new LinkApprovalRequest(name, clientFingerprint, LinkProtocol.PairingCode(clientFingerprint, _fingerprint, clientNonce, serverNonce), from);
+        // this user and the client's user decide at the same time; the first no ends it
+        var thisUser = AskThisUserAsync(request);
+        var otherUser = ReadConfirmAsync(ssl);
+        var first = await Task.WhenAny(thisUser, otherUser).ConfigureAwait(false);
+        var allowed = await first.ConfigureAwait(false) && await (first == thisUser ? otherUser : thisUser).ConfigureAwait(false);
+        if (!allowed)
+        {
+            PairingFailed();
+            _options.Log?.Invoke($"PC link: {name} ({from}) was not allowed.");
+            _ = thisUser.ContinueWith(static _ => { }, TaskScheduler.Default); // the question may still be open; its answer is not used
+            await RefuseAsync(ssl).ConfigureAwait(false);
+            // the client's word is still on its way: closing before it is read would reset the connection and the refusal
+            // above could be lost on the way
+            try
+            {
+                await otherUser.WaitAsync(TimeSpan.FromSeconds(3), _stop.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+            {
+                // it did not come: the connection is closed anyway
+            }
+            return false;
+        }
+        _options.Remember?.Invoke(request);
+        return true;
+    }
+
+    private Task RefuseAsync(SslStream ssl) =>
+        LinkProtocol.WriteJsonAsync(ssl, LinkProtocol.Error(new UnauthorizedAccessException($"{_options.Name} did not allow this computer to connect.")), _stop.Token);
+
+    /// <summary>The question to this computer's user, one at a time; false for a refusal, an error or no answer in time.</summary>
+    private async Task<bool> AskThisUserAsync(LinkApprovalRequest request)
+    {
+        try
+        {
+            await _approvals.WaitAsync(_options.ApprovalTimeout, _stop.Token).ConfigureAwait(false); // one question at a time
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            return false;
+        }
+        try
+        {
+            return await _options.Approve(request).WaitAsync(_options.ApprovalTimeout, _stop.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _options.Log?.Invoke($"PC link: the question about {request.Name} ended: {ex.Message}");
+            return false;
+        }
+        finally
+        {
+            _approvals.Release();
+        }
+    }
+
+    /// <summary>The client's word on the code: true when its user accepted it; false for a refusal, a closed connection or silence.</summary>
+    private async Task<bool> ReadConfirmAsync(SslStream ssl)
+    {
+        try
+        {
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+            wait.CancelAfter(_options.ApprovalTimeout);
+            var confirm = await LinkProtocol.ReadJsonAsync(ssl, wait.Token, MaxHello).ConfigureAwait(false);
+            return Text(confirm, "op") == "confirm" && confirm["ok"] is JsonValue ok && ok.TryGetValue<bool>(out var accepted) && accepted;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or OperationCanceledException or System.Text.Json.JsonException or ObjectDisposedException)
+        {
+            return false;
+        }
     }
 
     private async Task RequestLoopAsync(SslStream ssl)

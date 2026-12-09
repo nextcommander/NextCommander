@@ -5,6 +5,7 @@ using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Nodes;
 using NextCommander.Core.Config;
+using NextCommander.Core.Net;
 using NextCommander.Core.Vfs;
 
 namespace NextCommander.Vfs.Remote.Link;
@@ -59,7 +60,17 @@ public sealed class LinkFileSystemProvider : RemoteProviderBase<LinkClient>, IUp
     {
         var endPoints = await EndPointsAsync(connection, cancellationToken).ConfigureAwait(false);
         var identity = await _identity(cancellationToken).ConfigureAwait(false);
-        return await LinkClient.ConnectAsync(endPoints, connection.Host, identity, _name(), trustedFingerprint, ConnectTimeout, cancellationToken).ConfigureAwait(false);
+        // a computer not known yet is paired inside the connection: both users compare a code made from both sides' random numbers
+        LinkConfirmPairing? confirm = Hooks.ConfirmFingerprint is { } ask
+            ? async (fingerprint, description, changed) =>
+            {
+                ConnectionLog.Info(connection, $"The other computer's certificate is {(changed ? "changed" : "not known yet")}: {fingerprint}");
+                var accepted = await ask(connection, fingerprint, description, changed).ConfigureAwait(false);
+                ConnectionLog.Info(connection, accepted ? "The other computer's certificate was accepted." : "The other computer's certificate was not accepted.");
+                return accepted;
+            }
+        : null;
+        return await LinkClient.ConnectAsync(endPoints, connection.Host, identity, _name(), trustedFingerprint, ConnectTimeout, cancellationToken, confirm).ConfigureAwait(false);
     }
 
     /// <summary>
