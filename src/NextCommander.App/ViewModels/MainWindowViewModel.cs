@@ -1777,7 +1777,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var parameters = string.Join(' ', new[] { button.Parameters, extraParameters }.Where(s => !string.IsNullOrWhiteSpace(s)));
         var prompt = ParameterExpander.NeedsPrompt(parameters, out parameters);
         var context = await BuildParameterContextAsync();
-        var expanded = ParameterExpander.Expand(parameters, context).Trim();
+
+        // Internal commands (nc_, uc_, LOADLIST...) may be chained with commas.
+        var firstName = CommandRegistry.Parse(command).FirstOrDefault().Name;
+        var internalCommand = firstName is not null && Commands.Contains(firstName);
+        var chained = command.Contains(',', StringComparison.Ordinal);
+        var elevated = command.StartsWith('*');
+        var program = Environment.ExpandEnvironmentVariables(elevated ? command[1..] : command);
+
+        // what reads the text decides how names are quoted: a shell (elevated launch on Linux / macOS), cmd.exe (a batch
+        // file), the command chain (commas split it) or the program's own argument parser
+        var quoting = internalCommand ? (chained ? ArgumentQuoting.Command : ArgumentQuoting.Direct) : QuotingFor(program, elevated);
+        string expanded;
+        try
+        {
+            expanded = ParameterExpander.Expand(parameters, context, null, quoting).Trim();
+        }
+        catch (InvalidOperationException ex)
+        {
+            await _dialogs.ShowMessageAsync("Could not start program", $"{command}\n\n{ex.Message}");
+            return;
+        }
         if (prompt)
         {
             var edited = await _dialogs.PromptAsync("Parameters", command, expanded);
@@ -1788,19 +1808,25 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             expanded = edited;
         }
 
-        // Internal commands (nc_, uc_, LOADLIST...) may be chained with commas.
-        var firstName = CommandRegistry.Parse(command).FirstOrDefault().Name;
-        if (firstName is not null && Commands.Contains(firstName))
+        if (internalCommand)
         {
-            await ExecuteAsync(expanded.Length > 0 ? command + " " + expanded : command);
+            if (chained)
+            {
+                await ExecuteAsync(expanded.Length > 0 ? command + " " + expanded : command);
+            }
+            else
+            {
+                // one command: its parameter is passed as it is, a comma in a file name does not start another command
+                var (name, own) = CommandRegistry.ParseStep(command);
+                var parameter = string.Join(' ', new[] { own, expanded }.Where(s => !string.IsNullOrEmpty(s)));
+                await Commands.ExecuteStepAsync(name, parameter.Length > 0 ? parameter : null);
+            }
             return;
         }
 
-        var elevated = command.StartsWith('*');
-        var program = Environment.ExpandEnvironmentVariables(elevated ? command[1..] : command);
         var startPath = string.IsNullOrWhiteSpace(button.StartPath)
             ? (ActivePanel.CurrentPath is { IsLocal: true } cwd ? cwd.Path : _platform.HomeDirectory)
-            : Environment.ExpandEnvironmentVariables(ParameterExpander.Expand(button.StartPath, context).Trim().Trim('"'));
+            : Environment.ExpandEnvironmentVariables(ParameterExpander.Expand(button.StartPath, context, null, ArgumentQuoting.None).Trim().Trim('"'));
         try
         {
             // (a macOS .app bundle is a folder too, but a program: StartProgram opens it)
@@ -1825,6 +1851,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             await _dialogs.ShowMessageAsync("Could not start program", $"{program}\n\n{ex.Message}");
         }
+    }
+
+    /// <summary>How the parameters of a program must be quoted for what will read them.</summary>
+    internal static ArgumentQuoting QuotingFor(string program, bool elevated)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return Path.GetExtension(program.Trim().Trim('"')).ToUpperInvariant() is ".BAT" or ".CMD" ? ArgumentQuoting.CmdBatch : ArgumentQuoting.Direct;
+        }
+        return elevated ? ArgumentQuoting.Posix : ArgumentQuoting.Direct; // pkexec / osascript hand the line to sh -c
     }
 
     private static bool IsExecutable(string path)
@@ -2338,7 +2374,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             await _dialogs.ShowMessageAsync("Find files", "A separate process can only be started from the installed program.");
             return;
         }
-        _platform.StartProgram(exe, $"--find \"{dir}\"", Path.GetDirectoryName(exe)!);
+        _platform.StartProgram(exe, "--find " + ParameterExpander.QuoteArgument(dir), Path.GetDirectoryName(exe)!);
     }
 
     private async Task VolumeLabelAsync()
@@ -4554,7 +4590,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         else
         {
-            _platform.StartProgram(program, "\"" + entry.Path.Path + "\"", Path.GetDirectoryName(entry.Path.Path)!);
+            _platform.StartProgram(program, ParameterExpander.QuoteArgument(entry.Path.Path), Path.GetDirectoryName(entry.Path.Path)!);
         }
     }
 
