@@ -571,7 +571,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             ViewModeSwitched?.Invoke(this, (old, set));
         }
-        if (_panelSettings.SortField is { } field && set?.Columns.Any(c => c.Field == field) != true)
+        if (_panelSettings.SortField is { } field && !ShownFields.Contains(field, StringComparer.OrdinalIgnoreCase))
         {
             _panelSettings.SortField = null;
         }
@@ -587,20 +587,107 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private static string ColumnSetFingerprint(NextCommander.Core.Columns.ColumnSet set) =>
         set.KeepStandardColumns + "|" + set.Background + "|" + set.TabColor + "|" + string.Join("|", set.Columns.Select(c => c.Field + ":" + c.Header + ":" + c.Width));
 
-    private IReadOnlyList<string> ColumnFields => ActiveColumnSet?.Columns.Select(c => c.Field).ToList() ?? [];
+    /// <summary>The six columns a folder can show by choice (Show > Columns, the header's menu), in this order.</summary>
+    public static readonly string[] OptionalColumns = ["file.created", "file.modified", "file.kind", "file.version", "comment.text", "tags.names"];
 
-    private string[] CustomTexts(VfsEntry entry)
+    /// <summary>The extra columns the current folder shows (field ids), whether or not the column set has them too.</summary>
+    public IReadOnlyList<string> ExtraColumns => _panelSettings.Columns;
+
+    /// <summary>The custom columns of the full view: the column set's, then the folder's extra ones it does not have.</summary>
+    public IReadOnlyList<string> ShownFields
     {
-        if (ActiveColumnSet is not { } set || ColumnValues is not { } values)
+        get
+        {
+            var fields = ActiveColumnSet?.Columns.Select(c => c.Field).ToList() ?? [];
+            foreach (var extra in _panelSettings.Columns)
+            {
+                if (!fields.Contains(extra, StringComparer.OrdinalIgnoreCase))
+                {
+                    fields.Add(extra);
+                }
+            }
+            return fields;
+        }
+    }
+
+    /// <summary>The fields computed in the background: the shown ones and the field the list is grouped by (unless it is read at once).</summary>
+    private IReadOnlyList<string> LoadFields
+    {
+        get
+        {
+            var fields = ShownFields;
+            return GroupedInBackground is { } group && !fields.Contains(group, StringComparer.OrdinalIgnoreCase)
+                ? [.. fields, group]
+                : fields;
+        }
+    }
+
+    /// <summary>The field the list is grouped by when its values come from the background loader; null otherwise.</summary>
+    private string? GroupedInBackground => GroupKeys.FieldOf(_panelSettings.GroupBy) is { } grouped && !IsReadAtOnce(grouped) ? grouped : null;
+
+    /// <summary>Fields <see cref="GroupValue"/> reads at once: the file's own data (but its version) and its tags.</summary>
+    private static bool IsReadAtOnce(string field) =>
+        string.Equals(field, "tags.names", StringComparison.OrdinalIgnoreCase)
+        || (field.StartsWith("file.", StringComparison.OrdinalIgnoreCase) && !string.Equals(field, "file.version", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Shows a column in the current folder, or hides it again (kept with the folder's view).</summary>
+    public void ToggleColumn(string field)
+    {
+        if (string.IsNullOrWhiteSpace(field))
+        {
+            return;
+        }
+        var columns = _panelSettings.Columns;
+        var index = columns.FindIndex(c => string.Equals(c, field, StringComparison.OrdinalIgnoreCase));
+        if (index >= 0)
+        {
+            columns.RemoveAt(index);
+            if (string.Equals(GroupKeys.FieldOf(_panelSettings.GroupBy), field, StringComparison.OrdinalIgnoreCase)
+                && !ShownFields.Contains(field, StringComparer.OrdinalIgnoreCase))
+            {
+                _panelSettings.GroupBy = null; // grouped by the column just hidden
+                _collapsedGroups.Clear();
+                OnPropertyChanged(nameof(Grouping));
+            }
+        }
+        else
+        {
+            columns.Add(field);
+        }
+        var sortEnded = _panelSettings.SortField is { } sort && !ShownFields.Contains(sort, StringComparer.OrdinalIgnoreCase);
+        if (sortEnded)
+        {
+            _panelSettings.SortField = null; // before the folder's view is kept: no sorting by a column it does not show
+        }
+        RecordFolderView();
+        ColumnsShownChanged();
+        if (sortEnded)
+        {
+            SortChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>The shown columns changed: the view's columns and the list are built again.</summary>
+    private void ColumnsShownChanged()
+    {
+        OnPropertyChanged(nameof(ExtraColumns));
+        ColumnsChanged?.Invoke(this, EventArgs.Empty);
+        Reapply();
+    }
+
+    private string[] CustomTexts(VfsEntry entry) => CustomTexts(entry, ShownFields);
+
+    private string[] CustomTexts(VfsEntry entry, IReadOnlyList<string> fields)
+    {
+        if (ColumnValues is not { } values || fields.Count == 0)
         {
             return [];
         }
-        var texts = new string[set.Columns.Count];
+        var texts = new string[fields.Count];
         for (var i = 0; i < texts.Length; i++)
         {
-            var spec = set.Columns[i];
-            texts[i] = values.TryGet(entry, spec.Field, out var v)
-                ? NextCommander.Core.Columns.ColumnRegistry.Format(v, values.Columns.Find(spec.Field)?.Kind ?? NextCommander.Core.Columns.ColumnKind.Text)
+            texts[i] = values.TryGet(entry, fields[i], out var v)
+                ? NextCommander.Core.Columns.ColumnRegistry.Format(v, values.Columns.Find(fields[i])?.Kind ?? NextCommander.Core.Columns.ColumnKind.Text)
                 : (entry.IsDirectory ? string.Empty : "…");
         }
         return texts;
@@ -610,17 +697,17 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private void StartColumnLoad()
     {
         _columnCts?.Cancel();
-        if (ActiveColumnSet is null || ColumnValues is not { } service)
+        if (ColumnValues is not { } service || LoadFields is not { Count: > 0 } fields)
         {
             return;
         }
-        var fields = ColumnFields;
         var items = Items.Where(i => i.Entry is not null).ToList();
         var pending = items.Where(i => !service.HasAll(i.Entry!, fields)).ToList();
         if (pending.Count == 0)
         {
             return;
         }
+        var shown = ShownFields;
         var cts = new CancellationTokenSource();
         _columnCts = cts;
         var byEntry = new Dictionary<VfsEntry, FileItemViewModel>(ReferenceEqualityComparer.Instance);
@@ -636,7 +723,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             Interlocked.Exchange(ref flushQueued, 0);
             while (done.TryDequeue(out var row))
             {
-                row.Item.Custom = CustomTexts(row.Entry);
+                row.Item.Custom = CustomTexts(row.Entry, shown);
             }
         }
         _ = Task.Run(async () =>
@@ -654,13 +741,13 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                         }
                     }
                 }, cts.Token);
-                if (_panelSettings.SortField is not null && !cts.IsCancellationRequested)
+                if ((_panelSettings.SortField is not null || GroupedInBackground is not null) && !cts.IsCancellationRequested)
                 {
                     Dispatcher.UIThread.Post(() =>
                     {
                         if (ReferenceEquals(_columnCts, cts))
                         {
-                            Reapply(); // sorted by a custom column: order is known now
+                            Reapply(); // sorted or grouped by a custom column: order and groups are known now
                         }
                     });
                 }
@@ -1777,20 +1864,64 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     // ---------------------------------------------------------------- groups (Show > Group by)
 
-    /// <summary>The groups of this tab's list.</summary>
-    public PanelGrouping Grouping => _panelSettings.Grouping;
+    /// <summary>The column key this tab's list is grouped by (<see cref="GroupKeys"/>); null = no groups.</summary>
+    public string? Grouping => _panelSettings.GroupBy;
+
+    /// <summary>The columns the list can be grouped by now: the ones the full view shows, with their headers.</summary>
+    public IReadOnlyList<(string Key, string Header)> GroupableColumns
+    {
+        get
+        {
+            var list = new List<(string, string)> { (GroupKeys.Name, "Name") };
+            if (ColumnLayout.ExtensionColumn)
+            {
+                list.Add((GroupKeys.Extension, "Extension"));
+            }
+            foreach (var shown in ShownFields)
+            {
+                var spec = ActiveColumnSet?.Columns.FirstOrDefault(c => string.Equals(c.Field, shown, StringComparison.OrdinalIgnoreCase));
+                var header = string.IsNullOrWhiteSpace(spec?.Header) ? ColumnValues?.Columns.Find(shown)?.DisplayName ?? shown : spec.Header;
+                list.Add((GroupKeys.Custom(shown), header));
+            }
+            if (ActiveColumnSet?.KeepStandardColumns != false)
+            {
+                list.Add((GroupKeys.Size, "Size"));
+                list.Add((GroupKeys.Date, "Date"));
+                list.Add((GroupKeys.Attributes, "Attributes"));
+            }
+            return list;
+        }
+    }
 
     /// <summary>Folded groups (their keys); the files of a folded group are not in the list.</summary>
     private readonly HashSet<string> _collapsedGroups = new(StringComparer.Ordinal);
 
-    /// <summary>Show > Group by: the list in groups (or not); every group is open again.</summary>
-    public void SetGrouping(PanelGrouping grouping)
+    /// <summary>Show > Group by: the list in groups by a column key (null: none); every group is open again.</summary>
+    public void SetGrouping(string? key)
     {
-        _panelSettings.Grouping = grouping;
+        _panelSettings.GroupBy = NormalizedGroupKey(key);
         _collapsedGroups.Clear();
         RecordFolderView();
         RebuildItems(CursorItem?.FullName, MarkedNames());
         OnPropertyChanged(nameof(Grouping));
+    }
+
+    private static readonly string[] s_builtInGroupKeys = [GroupKeys.Name, GroupKeys.Extension, GroupKeys.Size, GroupKeys.Date, GroupKeys.Attributes];
+
+    /// <summary>A grouping key as typed (a button, the command line): any case; null for an empty or unknown one.</summary>
+    private static string? NormalizedGroupKey(string? key)
+    {
+        key = key?.Trim();
+        if (string.IsNullOrEmpty(key))
+        {
+            return null;
+        }
+        if (key.StartsWith(GroupKeys.CustomPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var field = key[GroupKeys.CustomPrefix.Length..].Trim();
+            return field.Contains('.', StringComparison.Ordinal) ? GroupKeys.Custom(field.ToLowerInvariant()) : null;
+        }
+        return s_builtInGroupKeys.FirstOrDefault(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Folds a group's files away, or shows them again (Enter or a double click on its header).</summary>
@@ -1873,7 +2004,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private List<FileItemViewModel> Group(List<FileItemViewModel> items)
     {
         _foldedGroupMembers.Clear();
-        if (_panelSettings.Grouping == PanelGrouping.None)
+        if (_panelSettings.GroupBy is not { } key)
         {
             _marksInFoldedGroups.Clear();
             return items;
@@ -1881,17 +2012,21 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         _marksInFoldedGroups.Clear();
         var result = items.Where(i => i.Entry is null).ToList();
         var now = DateTime.Now;
+        var field = GroupKeys.FieldOf(key);
+        Func<VfsEntry, (bool Loaded, object? Value)>? value = field is null ? null : e => GroupValue(e, field);
         var groups = items.Where(i => i.Entry is not null)
-            .Select(i => (Item: i, Group: GroupOf(i.Entry!, _panelSettings.Grouping, now)))
+            .Select(i => (Item: i, Group: GroupOf(i.Entry!, key, now, value)))
             .GroupBy(g => g.Group.Key, StringComparer.Ordinal)
             .Select(g => (g.First().Group, Items: g.Select(x => x.Item).ToList()))
             .ToList();
-        // the groups' own order (folders first); reversed with the matching sort reversed (oldest first, Z to A)
-        var reverse = _panelSettings.Grouping switch
+        // the groups' own order (folders first); reversed with the matching sort reversed (oldest first, Z to A, small to big)
+        var s = _panelSettings;
+        var reverse = key switch
         {
-            PanelGrouping.Date => _panelSettings.SortColumn == SortColumn.Date && !_panelSettings.SortDescending,
-            PanelGrouping.FirstLetter => _panelSettings.SortColumn == SortColumn.Name && _panelSettings.SortDescending,
-            _ => false,
+            GroupKeys.Date => s.SortField is null && s.SortColumn == SortColumn.Date && !s.SortDescending,
+            GroupKeys.Name => s.SortField is null && s.SortColumn == SortColumn.Name && s.SortDescending,
+            GroupKeys.Size => s.SortField is null && s.SortColumn == SortColumn.Size && !s.SortDescending,
+            _ => field is not null && s.SortField == field && (IsDateField(field) ? !s.SortDescending : s.SortDescending),
         };
         var folders = groups.Where(g => g.Group.Rank < 0).ToList();
         var others = groups.Where(g => g.Group.Rank >= 0)
@@ -1903,7 +2038,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         foreach (var (group, members) in folders.Concat(others))
         {
             var collapsed = _collapsedGroups.Contains(group.Key);
-            result.Add(FileItemViewModel.CreateGroupHeader(group.Key, Localizer.T(group.Title), members.Count, collapsed));
+            result.Add(FileItemViewModel.CreateGroupHeader(group.Key, group.Literal ? group.Title : Localizer.T(group.Title), members.Count, collapsed));
             if (!collapsed)
             {
                 result.AddRange(members);
@@ -1917,48 +2052,125 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         return result;
     }
 
-    /// <summary>The group of an entry: its key, title (English: translated when shown), rank and order within the rank.</summary>
-    public static (string Key, string Title, int Rank, string Order) GroupOf(VfsEntry entry, PanelGrouping grouping, DateTime now)
+    /// <summary>The kind of an entry as the "Kind" column and its groups name it (English: translated when shown).</summary>
+    public static string KindTitle(VfsEntry entry) => FileKinds.Classify(entry) switch
+    {
+        FileKind.Folder => "Folder",
+        FileKind.Archive => "Archives",
+        FileKind.Image => "Images",
+        FileKind.Audio => "Audio",
+        FileKind.Video => "Videos",
+        FileKind.Code => "Code",
+        FileKind.Document or FileKind.Pdf => "Documents",
+        FileKind.Executable => "Programs",
+        _ => "Other files",
+    };
+
+    private static readonly NextCommander.Core.Columns.FileInfoColumns s_fileInfo = new();
+
+    private bool IsDateField(string field) => ColumnValues?.Columns.Find(field)?.Kind == NextCommander.Core.Columns.ColumnKind.Date;
+
+    /// <summary>
+    /// The value a list is grouped by: the cheap ones at once (the file's own times, kind, tags), the others from the
+    /// background values (not loaded yet: the list is grouped again when they arrive).
+    /// </summary>
+    private (bool Loaded, object? Value) GroupValue(VfsEntry entry, string field)
+    {
+        if (string.Equals(field, "tags.names", StringComparison.OrdinalIgnoreCase))
+        {
+            var tags = Core.Tags.TagStore.Current?.TagsOf(entry.Path) ?? [];
+            // sorted: the same tags given in another order are the same group
+            return (true, tags.Count == 0 ? null : string.Join(", ", tags.Order(StringComparer.CurrentCultureIgnoreCase)));
+        }
+        if (IsReadAtOnce(field))
+        {
+            var values = s_fileInfo.GetValuesAsync(entry, [field], null!, CancellationToken.None).Result;
+            return (true, values.GetValueOrDefault(field));
+        }
+        return ColumnValues is { } service && service.TryGet(entry, field, out var v) ? (true, v) : (false, null);
+    }
+
+    /// <summary>
+    /// The group of an entry by a column key: its key, title (English and translated when shown, unless
+    /// <c>Literal</c>: a value of the file), rank and order within the rank. Folders are a group of their own first.
+    /// </summary>
+    public static (string Key, string Title, int Rank, string Order, bool Literal) GroupOf(VfsEntry entry, string key, DateTime now,
+        Func<VfsEntry, (bool Loaded, object? Value)>? value = null)
     {
         if (entry.IsDirectory)
         {
-            return ("folders", "Folders", -1, string.Empty);
+            return ("folders", "Folders", -1, string.Empty, false);
         }
-        switch (grouping)
+        switch (key)
         {
-            case PanelGrouping.Type:
-                var title = FileKinds.Classify(entry) switch
-                {
-                    FileKind.Archive => "Archives",
-                    FileKind.Image => "Images",
-                    FileKind.Audio => "Audio",
-                    FileKind.Video => "Videos",
-                    FileKind.Code => "Code",
-                    FileKind.Document or FileKind.Pdf => "Documents",
-                    FileKind.Executable => "Programs",
-                    _ => "Other files",
-                };
-                return ("type:" + title, title, title == "Other files" ? 1 : 0, title);
-            case PanelGrouping.Date:
+            case GroupKeys.Date:
                 return DateGroup(entry.LastWriteTime, now);
-            default:
+            case GroupKeys.Size:
+                (string, int) size = entry.Size switch
+                {
+                    0 => ("Empty (0 bytes)", 0),
+                    < 16 * 1024 => ("Tiny", 1),
+                    < 1024 * 1024 => ("Small", 2),
+                    < 128 * 1024 * 1024 => ("Medium", 3),
+                    < 1024L * 1024 * 1024 => ("Large", 4),
+                    _ => ("Huge", 5),
+                };
+                return ("size:" + size.Item1, size.Item1, size.Item2, string.Empty, false);
+            case GroupKeys.Extension:
+                var extension = entry.Extension.TrimStart('.').ToUpperInvariant();
+                return extension.Length == 0
+                    ? ("ext:", "No extension", 1, string.Empty, false)
+                    : ("ext:" + extension, extension, 0, extension, true);
+            case GroupKeys.Attributes:
+                var attributes = FileItemViewModel.FormatAttributes(entry);
+                return ("attr:" + attributes, attributes.Length == 0 ? "-" : attributes, 0, attributes, true);
+            case GroupKeys.Name:
                 var name = entry.Name.TrimStart();
                 var first = name.Length == 0 ? ' ' : name[0];
                 if (char.IsLetter(first))
                 {
-                    var letter = char.ToUpper(first, System.Globalization.CultureInfo.CurrentCulture).ToString();
-                    return ("letter:" + letter, letter, 1, letter);
+                    var letter = char.ToUpper(first, CultureInfo.CurrentCulture).ToString();
+                    return ("letter:" + letter, letter, 1, letter, true);
                 }
-                return char.IsDigit(first) ? ("letter:0-9", "0–9", 0, string.Empty) : ("letter:#", "#", 2, string.Empty);
+                return char.IsDigit(first) ? ("letter:0-9", "0–9", 0, string.Empty, true) : ("letter:#", "#", 2, string.Empty, true);
         }
+        var field = GroupKeys.FieldOf(key) ?? key;
+        var (loaded, v) = value?.Invoke(entry) ?? (false, null);
+        if (!loaded)
+        {
+            return ("pending", "…", 99998, string.Empty, true);
+        }
+        if (v is DateTime time)
+        {
+            return DateGroup(time, now);
+        }
+        if (string.Equals(field, "file.kind", StringComparison.OrdinalIgnoreCase) && v is string kind)
+        {
+            return ("type:" + kind, kind, kind == Localizer.T("Other files") ? 1 : 0, kind, true);
+        }
+        var text = v is null ? string.Empty : NextCommander.Core.Columns.ColumnRegistry.Format(v, NextCommander.Core.Columns.ColumnKind.Text);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return string.Equals(field, "tags.names", StringComparison.OrdinalIgnoreCase)
+                ? ("value:", "No tags", 1, string.Empty, false)
+                : ("value:", "(empty)", 1, string.Empty, false);
+        }
+        var order = v switch
+        {
+            long or int or short or byte or ulong or uint or double or float or decimal =>
+                (Convert.ToDouble(v, CultureInfo.InvariantCulture) + 1e15).ToString("0000000000000000000.000000", CultureInfo.InvariantCulture),
+            TimeSpan span => span.Ticks.ToString("D20", CultureInfo.InvariantCulture),
+            _ => text,
+        };
+        return ("value:" + text, text, 0, order, true);
     }
 
     /// <summary>"Today", "Yesterday", "Earlier this week" ... "Last month", "Earlier this year", then each older year (newest first).</summary>
-    private static (string Key, string Title, int Rank, string Order) DateGroup(DateTime time, DateTime now)
+    private static (string Key, string Title, int Rank, string Order, bool Literal) DateGroup(DateTime time, DateTime now)
     {
         if (time == DateTime.MinValue || time.Year < 1980)
         {
-            return ("date:unknown", "Unknown date", 99999, string.Empty);
+            return ("date:unknown", "Unknown date", 99999, string.Empty, false);
         }
         var local = time.Kind == DateTimeKind.Utc ? time.ToLocalTime() : time;
         var today = now.Date;
@@ -1976,7 +2188,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             : local >= monthStart.AddMonths(-1) ? ("lastmonth", "Last month", 6)
             : local >= yearStart ? ("thisyear", "Earlier this year", 7)
             : ("year" + local.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), local.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), 10000 - local.Year + 10);
-        return ("date:" + group.Item1, group.Item2, group.Item3, string.Empty);
+        return ("date:" + group.Item1, group.Item2, group.Item3, string.Empty, group.Item1.StartsWith("year", StringComparison.Ordinal));
     }
 
     /// <summary>Re-applies visibility, colors and formatting settings.</summary>
@@ -2094,6 +2306,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             items.Add(FileItemViewModel.CreateError(_readError));
         }
+        var shownFields = ShownFields;
         foreach (var entry in sorted)
         {
             if (previous is not null && previous.Remove(entry, out var row))
@@ -2123,10 +2336,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             {
                 vm.DirectorySize = size;
             }
-            if (ActiveColumnSet is not null)
-            {
-                vm.Custom = CustomTexts(entry);
-            }
+            vm.Custom = CustomTexts(entry, shownFields);
             items.Add(vm);
         }
         items = Group(KeepOrderWithAddedAtEnd(items));

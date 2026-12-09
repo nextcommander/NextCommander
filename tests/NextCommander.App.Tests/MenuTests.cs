@@ -234,7 +234,11 @@ public sealed class MenuTests : IDisposable
             "Workspaces", "Quick view panel", "Reread source", "Forget this folder's view"], Headers(w, "_Show"));
         Assert.Equal(["Brief", "Full", "Comments", "Thumbnails view", "Custom columns mode", "Custom view modes", "Choose column set..."], Headers(w, "Display"));
         Assert.Equal(["Name", "Extension", "Time", "Size", "Unsorted", "Reversed order"], Headers(w, "Sort"));
-        Assert.Equal(["No groups", "Type", "Date", "First letter of the name"], Headers(w, "Group by"));
+        // filled when it opens: no groups, then the columns the panel shows (Kind always: the former "Type")
+        var groupBy = w.GroupByMenuItems().Select(i => (string)i.Header!).ToList();
+        Assert.Equal(["No groups", "Name", "Kind"], groupBy.Take(3));
+        Assert.Contains("Size", groupBy);
+        Assert.Contains("Date", groupBy);
         Assert.Equal(["All files", "Programs", "*.*", "Custom...", "Only selected files"], Headers(w, "File filter"));
         Assert.Contains("New folder tab", Headers(w, "Tabs"));
         // grouped by type: main settings, look, button bars, commands and lists, saving / moving / backups

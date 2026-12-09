@@ -194,7 +194,7 @@ public sealed class PanelToolsTests : IDisposable
 
         // by date: folders first, newest group first, each with its count
         await vm.ExecuteAsync("nc_GroupByDate");
-        Assert.Equal(PanelGrouping.Date, panel.Grouping);
+        Assert.Equal(GroupKeys.Date, panel.Grouping);
         Assert.Equal(["Folders (1)", "Today (1)", "Yesterday (1)", "2019 (2)", "2018 (1)"], Headers());
         Assert.True(panel.Items[0].IsParent); // [..] stays on top
         var year = panel.Items.First(i => i.Name == "2019");

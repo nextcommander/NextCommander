@@ -10,7 +10,7 @@ public sealed record DetailColumn(string Key, string Header, double Width, bool 
 /// <summary>
 /// The columns of the full view as the drawn list shows them, from the same settings the grid reads (Data formats, the
 /// folder's own widths, the active column set): Name (filling the width unless the folder keeps a width), Extension,
-/// the custom columns, then Size, Date and Attributes.
+/// the column set's columns and the folder's extra ones, then Size, Date and Attributes.
 /// </summary>
 public static class DetailColumns
 {
@@ -19,6 +19,9 @@ public static class DetailColumns
     public const double NameMinWidth = 120;
 
     public const double CustomMinWidth = 30;
+
+    /// <summary>The width of a column the folder shows by choice (not from a column set) until it is dragged.</summary>
+    public const double DefaultCustomWidth = 120;
 
     private const string Mono = "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace";
 
@@ -41,19 +44,17 @@ public static class DetailColumns
         {
             columns.Add(new DetailColumn("Extension", "Extension", Width("Extension", layout.Extension), false, 0, false, false, i => i.Extension));
         }
-        if (set is not null)
+        var fields = vm.ShownFields;
+        for (var n = 0; n < fields.Count; n++)
         {
-            for (var n = 0; n < set.Columns.Count; n++)
-            {
-                var spec = set.Columns[n];
-                var index = n;
-                var field = vm.ColumnValues?.Columns.Find(spec.Field);
-                var numeric = field?.Kind is ColumnKind.Number or ColumnKind.Size;
-                var key = CustomPrefix + spec.Field;
-                var header = string.IsNullOrWhiteSpace(spec.Header) ? field?.DisplayName ?? spec.Field : spec.Header;
-                columns.Add(new DetailColumn(key, header, Math.Max(CustomMinWidth, kept.TryGetValue(key, out var custom) ? custom : spec.Width), false,
-                    CustomMinWidth, numeric, false, i => index < i.Custom.Length ? i.Custom[index] : string.Empty));
-            }
+            var index = n;
+            var spec = set?.Columns.FirstOrDefault(c => string.Equals(c.Field, fields[n], StringComparison.OrdinalIgnoreCase));
+            var field = vm.ColumnValues?.Columns.Find(fields[n]);
+            var numeric = field?.Kind is ColumnKind.Number or ColumnKind.Size;
+            var key = CustomPrefix + fields[n];
+            var header = string.IsNullOrWhiteSpace(spec?.Header) ? field?.DisplayName ?? fields[n] : spec.Header;
+            columns.Add(new DetailColumn(key, header, Math.Max(CustomMinWidth, kept.TryGetValue(key, out var custom) ? custom : spec?.Width ?? DefaultCustomWidth), false,
+                CustomMinWidth, numeric, false, i => index < i.Custom.Length ? i.Custom[index] : string.Empty));
         }
         if (standard)
         {

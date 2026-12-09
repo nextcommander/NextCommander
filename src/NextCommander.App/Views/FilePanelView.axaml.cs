@@ -112,8 +112,14 @@ public partial class FilePanelView : UserControl
                     e.Handled = true;
                     return;
                 }
-                // the column headers and the scroll bars have no menu (the system's would be the folder's)
-                if (IsListChrome(e.Source) || (list == Detail && e.TryGetPosition(Detail, out var headerAt) && Detail.IsHeader(headerAt)))
+                // the column headers have their own menu; the scroll bars none (the system's would be the folder's)
+                if (list == Detail && e.TryGetPosition(Detail, out var headerAt) && Detail.IsHeader(headerAt))
+                {
+                    e.Handled = true;
+                    ShowHeaderMenu(headerAt);
+                    return;
+                }
+                if (IsListChrome(e.Source))
                 {
                     e.Handled = true;
                     return;

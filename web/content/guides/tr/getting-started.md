@@ -154,14 +154,21 @@ gösterileceğini barındırır:
   panellerde gösterir, **Tamam** uygular ve kapatır, **İptal** onları atar.
 - **Ctrl+F3 … Ctrl+F6** ada, uzantıya, zamana ve boyuta göre sıralar. Ona göre sıralamak için bir sütun başlığına
   tıklayın.
-- **Göster > Grupla** dosyaları gruplar halinde gösterir: **türe** (belgeler, resimler, arşivler ...), **tarihe**
-  (bugün, dün, bu hafta daha önce ... eski yıllar) ya da adın **ilk harfine** göre; klasörler önce gelir. Bir grubun
+- Tam görünümde **bir sütun başlığına sağ tıklayarak** bu klasörde başka sütunlar da gösterebilirsiniz:
+  **Oluşturulma**, **Değiştirilme**, **Tür** (belgeler, resimler ...), **Sürüm** (programların: Windows'ta sürüm
+  bilgisi, macOS'ta uygulamanın sürümü), **Açıklama** ve **Etiketler**. Aynı menü listeyi imlecin altındaki sütuna göre
+  gruplar.
+- **Göster > Grupla** dosyaları panelin gösterdiği her sütuna göre gruplar: **türe** (belgeler, resimler, arşivler
+  ...), **tarihe** (bugün, dün, bu hafta daha önce ... eski yıllar; Oluşturulma ve Değiştirilme için de), adın **ilk
+  harfine**, **boyuta** (boş, çok küçük, küçük, orta, büyük, çok büyük), uzantıya, etiketlere (aynı etiketler bir
+  arada) ya da başka bir sütunun değerine göre; klasörler önce gelir. Dosyalardan okunan değerler (satır sayısı,
+  fotoğraf bilgileri ...) okundukça gruplanır. Bir grubun
   başlığı Gezgin'deki gibi çizilir (bir ok, dosya sayısıyla başlık, ince bir çizgi): grubu katlamak ve yeniden açmak
   için oka tıklayın ya da başlıkta Sol / Sağ veya Enter'a basın; başlığın geri kalanına tıklamak grubun tüm dosyalarını
   seçer (Ctrl+tık grubu ekler ya da çıkarır, Shift+tık aralığı işaretler), Insert / Space tüm dosyalarını işaretler.
   *Gruplama yok* onu kapatır.
-- **Her klasör görünümünü hatırlar**: sıralama, görünüm kipi, gruplama ve tam görünümde sürüklediğiniz sütun
-  genişlikleri klasör için saklanır ve klasörü yeniden açtığınızda geri gelir; değiştirmediğiniz bir klasör
+- **Her klasör görünümünü hatırlar**: sıralama, görünüm kipi, gruplama, eklenen sütunlar ve tam görünümde
+  sürüklediğiniz sütun genişlikleri klasör için saklanır ve klasörü yeniden açtığınızda geri gelir; değiştirmediğiniz bir klasör
   varsayılanları gösterir. *Göster > Bu klasörün görünümünü unut* geçerli klasörü varsayılanlara döndürür;
   *Yapılandırma > Seçenekler > İşlem > Gezinme* kendi görünümü olan klasörlerin sayısını gösterir, hepsini unutur ya
   da özelliği kapatır (görünüm o zaman eskisi gibi sekmeye aittir).

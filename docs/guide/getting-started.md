@@ -148,14 +148,20 @@ shown:
   background, tab color and icon; and the commands run on entering and leaving. Changes are made on a copy:
   **Apply** shows them in the panels, **OK** applies and closes, **Cancel** drops them.
 - **Ctrl+F3 … Ctrl+F6** sort by name, extension, time and size. Click a column header to sort by it.
-- **Show > Group by** shows the files in groups: by **type** (documents, images, archives ...), by **date** (today,
-  yesterday, earlier this week ... older years) or by the **first letter** of the name; folders come first. A
+- **Right-click a column header** in the full view to show more columns in this folder: **Created**, **Modified**,
+  **Kind** (documents, images ...), **Version** (of programs: the version resource on Windows, an app's version on
+  macOS), **Comment** and **Tags**. The same menu groups the list by the column under the pointer.
+- **Show > Group by** shows the files in groups by any column the panel shows: by **kind** (documents, images,
+  archives ...), by **date** (today, yesterday, earlier this week ... older years; also for Created and Modified), by
+  the **first letter** of the name, by **size** (empty, tiny, small, medium, large, huge), by extension, by tags (the
+  same tags together), or by the value of any other column; folders come first. Values read from the files (line
+  counts, photo details ...) are grouped once they are read. A
   group's header is drawn like Explorer's (a chevron, the title with the number of its files, a thin line): click the
   chevron, or press Left / Right or Enter on the header, to fold the group away and open it again; a click on the
   rest of the header selects all the files of the group (Ctrl+click adds or removes the group, Shift+click marks a
   range), Insert / Space on it marks all its files. *No groups* turns it off.
-- **Each folder remembers its view**: the sorting, the view mode, the grouping and the column widths you drag in the
-  full view are kept for the folder and come back when you open it again; a folder you have not changed shows the
+- **Each folder remembers its view**: the sorting, the view mode, the grouping, the extra columns and the column widths
+  you drag in the full view are kept for the folder and come back when you open it again; a folder you have not changed shows the
   defaults. *Show > Forget this folder's view* returns the current folder to the defaults;
   *Configuration > Options > Operation > Navigation* shows how many folders have their own view, forgets them all, or
   turns the feature off (the view then belongs to the tab, as before).

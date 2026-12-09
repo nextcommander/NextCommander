@@ -517,6 +517,59 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Show > Group by: no groups, then every column the active panel shows (and Kind), the grouping checked.</summary>
+    private void FillGroupByMenu()
+    {
+        var items = Menus.GroupByMenu.Items;
+        items.Clear();
+        foreach (var item in GroupByMenuItems())
+        {
+            items.Add(item);
+        }
+        if (_vm?.Settings.ShowMenuIcons == true)
+        {
+            Services.MenuIcons.Apply(items);
+        }
+    }
+
+    /// <summary>The items of Show > Group by for the active panel (the separator after No groups left to the caller's list).</summary>
+    internal List<MenuItem> GroupByMenuItems()
+    {
+        var list = new List<MenuItem>();
+        if (_vm is null)
+        {
+            return list;
+        }
+        var panel = _vm.ActivePanel;
+        MenuItem Item(string header, string command, string icon, bool isChecked)
+        {
+            var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.Radio, IsChecked = isChecked, Tag = icon };
+            item.Click += (_, _) => _ = _vm.ExecuteAsync(command);
+            return item;
+        }
+        list.Add(Item("No groups", "nc_GroupByNone", "nc_GroupByNone", panel.Grouping is null));
+        var columns = panel.GroupableColumns.ToList();
+        if (!columns.Any(c => c.Key == GroupKeys.Kind))
+        {
+            columns.Insert(1, (GroupKeys.Kind, "Kind")); // the former "Type", also while the column is not shown
+        }
+        foreach (var (key, header) in columns)
+        {
+            var icon = key switch
+            {
+                GroupKeys.Name => "nc_GroupByName",
+                GroupKeys.Date => "nc_GroupByDate",
+                GroupKeys.Kind => "nc_GroupByType",
+                GroupKeys.Size => "nc_SrcBySize",
+                GroupKeys.Extension => "nc_SrcByExt",
+                _ when GroupKeys.FieldOf(key) is { } field && Services.MenuIcons.Create("column." + field) is not null => "column." + field,
+                _ => "nc_GroupByColumn",
+            };
+            list.Add(Item(header, "nc_GroupByColumn " + key, icon, panel.Grouping == key));
+        }
+        return list;
+    }
+
     /// <summary>Show > Custom columns mode: standard, automatic and every column set (the active one checked).</summary>
     private void FillColumnSetsMenu()
     {
@@ -689,6 +742,7 @@ public partial class MainWindow : Window
             }
         }
         made.ColumnSetsMenu.SubmenuOpened += (_, _) => FillColumnSetsMenu();
+        made.GroupByMenu.SubmenuOpened += (_, _) => FillGroupByMenu();
         made.ColorThemeMenu.SubmenuOpened += (_, _) => FillColorThemeMenu();
         made.SavedConnectionsMenu.SubmenuOpened += (_, _) => FillSavedConnectionsMenu();
         made.WorkspacesMenu.SubmenuOpened += (_, _) => FillWorkspacesMenu();

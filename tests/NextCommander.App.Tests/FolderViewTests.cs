@@ -37,7 +37,7 @@ public sealed class FolderViewTests : IDisposable
         var panel = vm.Left;
         await panel.NavigateAsync(a);
         panel.SetSort(SortColumn.Size); // biggest first
-        panel.SetGrouping(PanelGrouping.Type);
+        panel.SetGrouping(GroupKeys.Kind);
         panel.ViewMode = PanelViewMode.Brief;
         await SettleAsync();
         Assert.Equal("big", panel.Items.First(i => !i.IsParent && i.GroupKey is null).Name);
@@ -46,14 +46,14 @@ public sealed class FolderViewTests : IDisposable
         await SettleAsync();
         Assert.Equal(SortColumn.Name, panel.State.SortColumn);
         Assert.False(panel.State.SortDescending);
-        Assert.Equal(PanelGrouping.None, panel.Grouping);
+        Assert.Null(panel.Grouping);
         Assert.Equal(PanelViewMode.Full, panel.ViewMode);
 
         await panel.NavigateAsync(a); // its own view again
         await SettleAsync();
         Assert.Equal(SortColumn.Size, panel.State.SortColumn);
         Assert.True(panel.State.SortDescending);
-        Assert.Equal(PanelGrouping.Type, panel.Grouping);
+        Assert.Equal(GroupKeys.Kind, panel.Grouping);
         Assert.Equal(PanelViewMode.Brief, panel.ViewMode);
         Assert.Equal(1, vm.FolderViews.Count);
 
@@ -62,9 +62,55 @@ public sealed class FolderViewTests : IDisposable
         await SettleAsync();
         Assert.Equal(SortColumn.Name, panel.State.SortColumn);
         Assert.Equal(PanelViewMode.Full, panel.ViewMode);
-        Assert.Equal(PanelGrouping.None, panel.Grouping);
+        Assert.Null(panel.Grouping);
         Assert.Equal(0, vm.FolderViews.Count);
         Assert.NotNull(w);
+    }
+
+    [AvaloniaFact]
+    public async Task A_shown_column_is_kept_per_folder()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        var (a, b) = MakeFolders();
+        var panel = vm.Left;
+        panel.ChooseColumnSet(string.Empty);
+        await panel.NavigateAsync(a);
+        panel.ToggleColumn("file.created");
+        await SettleAsync();
+        var list = ListOf(w, panel);
+        Assert.Contains(list.Columns!, c => c.Key == "custom:file.created" && c.Header == "Created");
+        Assert.Equal(["file.created"], panel.ExtraColumns);
+        await WaitUntilAsync(() => panel.Items.Single(i => i.FullName == "big.txt").Custom is [{ Length: > 1 }]);
+
+        await panel.NavigateAsync(b);
+        await SettleAsync();
+        Assert.DoesNotContain(list.Columns!, c => c.Key == "custom:file.created");
+        Assert.Empty(panel.ExtraColumns);
+
+        await panel.NavigateAsync(a);
+        await SettleAsync();
+        Assert.Contains(list.Columns!, c => c.Key == "custom:file.created");
+
+        panel.ToggleColumn("file.created"); // hidden again
+        await SettleAsync();
+        Assert.DoesNotContain(list.Columns!, c => c.Key == "custom:file.created");
+        Assert.Empty(vm.FolderViews.Get(a)!.Columns);
+    }
+
+    [AvaloniaFact]
+    public async Task A_column_in_the_set_and_the_folder_shows_once()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        var (a, _) = MakeFolders();
+        vm.Settings.ColumnSets.Add(new Core.Columns.ColumnSet { Name = "Dates", Columns = [new Core.Columns.ColumnSpec { Field = "file.created", Header = "Born" }] });
+        var panel = vm.Left;
+        panel.ChooseColumnSet("Dates");
+        await panel.NavigateAsync(a);
+        panel.ToggleColumn("file.created");
+        await SettleAsync();
+        var list = ListOf(w, panel);
+        Assert.Single(list.Columns!, c => c.Key == "custom:file.created");
+        Assert.Equal("Born", list.Columns!.Single(c => c.Key == "custom:file.created").Header);
     }
 
     /// <summary>Drags the right edge of a column's header by <paramref name="by"/> pixels with the mouse.</summary>

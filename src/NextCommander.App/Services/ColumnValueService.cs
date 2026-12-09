@@ -20,6 +20,18 @@ public sealed class ColumnValueService(ColumnRegistry columns, ProviderRegistry 
 
     public bool TryGet(VfsEntry entry, string field, out object? value) => _cache.TryGetValue(Key(entry, field), out value);
 
+    /// <summary>Forgets every cached value of a field (tags changed: their column is computed again).</summary>
+    public void Forget(string field)
+    {
+        foreach (var key in _cache.Keys)
+        {
+            if (string.Equals(key.Field, field, StringComparison.OrdinalIgnoreCase))
+            {
+                _cache.TryRemove(key, out _);
+            }
+        }
+    }
+
     /// <summary>True when every field of the entry is cached.</summary>
     public bool HasAll(VfsEntry entry, IReadOnlyList<string> fields) => fields.All(f => _cache.ContainsKey(Key(entry, f)));
 
