@@ -3023,7 +3023,7 @@
   "Settings.Proxy.SshTunnel": "SSH tunnel",
   "Settings.Proxy.FileTransfersTip": "An HTTP proxy has to allow CONNECT to their ports (21, 22, 445 ...); SOCKS and SSH proxies take any connection.",
   "WebProxyConfig.TheAddressOfTheScriptIsEmpty": "The address of the script is empty.",
-  "WebProxyConfig.TheScriptsAddressIsNotValid": "The script's address is not an http, https or file address.",
+  "WebProxyConfig.TheScriptsAddressIsNotValid": "The script's address must be an https or file address (plain http can be changed on the way).",
   "ConnectionFolders.EnterTheActiveModePorts": "Enter the active mode ports as a range, e.g. 50000-50100.",
   "ConnectionFolders.EnterBothWidthAndHeight": "Enter both the width and the height of the remote desktop, or neither.",
   "ProxyTunnel.AnSshProxyCannotBeUsedHere": "An SSH proxy cannot be used here.",

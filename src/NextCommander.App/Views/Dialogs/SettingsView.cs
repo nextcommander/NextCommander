@@ -2003,7 +2003,7 @@ public sealed partial class SettingsView : UserControl
                 var kinds = ProxyKinds;
                 var kind = new ComboBox { ItemsSource = kinds.Select(k => k.Text).ToList(), Width = 220, SelectedIndex = Math.Max(0, Array.FindIndex(kinds, k => k.Kind == s.ProxyKind)) };
                 var keyFile = new TextBox { Text = s.ProxyKeyFile, PlaceholderText = "empty: the password logs in", MinWidth = 300, Classes = { "noloc" } };
-                var pac = new TextBox { Text = s.ProxyPacUrl, PlaceholderText = "http://wpad.example.com/wpad.dat", MinWidth = 300, Classes = { "noloc" }, Margin = new Thickness(26, 2, 0, 0) };
+                var pac = new TextBox { Text = s.ProxyPacUrl, PlaceholderText = "https://wpad.example.com/wpad.dat", MinWidth = 300, Classes = { "noloc" }, Margin = new Thickness(26, 2, 0, 0) };
                 var fileTransfers = new CheckBox { Content = "Also for FTP, SFTP and SMB connections", IsChecked = s.ProxyFileTransfers };
                 ToolTip.SetTip(fileTransfers, "An HTTP proxy has to allow CONNECT to their ports (21, 22, 445 ...); SOCKS and SSH proxies take any connection.");
                 var user = new TextBox { Text = s.ProxyUser, PlaceholderText = "only when the proxy asks for one", MinWidth = 300, Classes = { "noloc" } };

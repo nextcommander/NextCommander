@@ -3023,7 +3023,7 @@
   "Settings.Proxy.SshTunnel": "Túnel SSH",
   "Settings.Proxy.FileTransfersTip": "Un proxy HTTP debe permitir CONNECT a sus puertos (21, 22, 445 ...); los proxies SOCKS y SSH aceptan cualquier conexión.",
   "WebProxyConfig.TheAddressOfTheScriptIsEmpty": "La dirección del script está vacía.",
-  "WebProxyConfig.TheScriptsAddressIsNotValid": "La dirección del script no es una dirección http, https o de archivo.",
+  "WebProxyConfig.TheScriptsAddressIsNotValid": "La dirección del script debe ser una dirección https o de archivo (el http simple puede modificarse por el camino).",
   "ConnectionFolders.EnterTheActiveModePorts": "Introduzca los puertos del modo activo como un rango, p. ej. 50000-50100.",
   "ConnectionFolders.EnterBothWidthAndHeight": "Introduzca el ancho y el alto del escritorio remoto, o ninguno.",
   "ProxyTunnel.AnSshProxyCannotBeUsedHere": "Aquí no se puede usar un proxy SSH.",

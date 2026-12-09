@@ -3023,7 +3023,7 @@
   "Settings.Proxy.SshTunnel": "SSH 隧道",
   "Settings.Proxy.FileTransfersTip": "HTTP 代理必须允许 CONNECT 到这些端口（21、22、445 ……）；SOCKS 和 SSH 代理接受任何连接。",
   "WebProxyConfig.TheAddressOfTheScriptIsEmpty": "脚本地址为空。",
-  "WebProxyConfig.TheScriptsAddressIsNotValid": "脚本地址不是 http、https 或文件地址。",
+  "WebProxyConfig.TheScriptsAddressIsNotValid": "脚本地址必须是 https 或文件地址（普通 http 可能在传输途中被篡改）。",
   "ConnectionFolders.EnterTheActiveModePorts": "请以范围形式输入主动模式端口，例如 50000-50100。",
   "ConnectionFolders.EnterBothWidthAndHeight": "请同时输入远程桌面的宽度和高度，或都不输入。",
   "ProxyTunnel.AnSshProxyCannotBeUsedHere": "此处无法使用 SSH 代理。",
