@@ -156,8 +156,10 @@ gösterileceğini barındırır:
   tıklayın.
 - **Göster > Grupla** dosyaları gruplar halinde gösterir: **türe** (belgeler, resimler, arşivler ...), **tarihe**
   (bugün, dün, bu hafta daha önce ... eski yıllar) ya da adın **ilk harfine** göre; klasörler önce gelir. Bir grubun
-  başlığı kaç dosyası olduğunu gösterir; üzerinde Enter ya da çift tıklama grubu katlar ve yeniden açar, Insert / Space
-  tüm dosyalarını işaretler. *Gruplama yok* onu kapatır.
+  başlığı Gezgin'deki gibi çizilir (bir ok, dosya sayısıyla başlık, ince bir çizgi): grubu katlamak ve yeniden açmak
+  için oka tıklayın ya da başlıkta Sol / Sağ veya Enter'a basın; başlığın geri kalanına tıklamak grubun tüm dosyalarını
+  seçer (Ctrl+tık grubu ekler ya da çıkarır, Shift+tık aralığı işaretler), Insert / Space tüm dosyalarını işaretler.
+  *Gruplama yok* onu kapatır.
 - **Her klasör görünümünü hatırlar**: sıralama, görünüm kipi, gruplama ve tam görünümde sürüklediğiniz sütun
   genişlikleri klasör için saklanır ve klasörü yeniden açtığınızda geri gelir; değiştirmediğiniz bir klasör
   varsayılanları gösterir. *Göster > Bu klasörün görünümünü unut* geçerli klasörü varsayılanlara döndürür;

@@ -150,8 +150,10 @@ shown:
 - **Ctrl+F3 … Ctrl+F6** sort by name, extension, time and size. Click a column header to sort by it.
 - **Show > Group by** shows the files in groups: by **type** (documents, images, archives ...), by **date** (today,
   yesterday, earlier this week ... older years) or by the **first letter** of the name; folders come first. A
-  group's header shows how many files it has; Enter or a double click on it folds the group away and opens it
-  again, Insert / Space on it marks all its files. *No groups* turns it off.
+  group's header is drawn like Explorer's (a chevron, the title with the number of its files, a thin line): click the
+  chevron, or press Left / Right or Enter on the header, to fold the group away and open it again; a click on the
+  rest of the header selects all the files of the group (Ctrl+click adds or removes the group, Shift+click marks a
+  range), Insert / Space on it marks all its files. *No groups* turns it off.
 - **Each folder remembers its view**: the sorting, the view mode, the grouping and the column widths you drag in the
   full view are kept for the folder and come back when you open it again; a folder you have not changed shows the
   defaults. *Show > Forget this folder's view* returns the current folder to the defaults;

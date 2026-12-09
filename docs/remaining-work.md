@@ -440,6 +440,17 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   width stays 1 when its edge is dragged, only its drawn width changes. Now its drawn width is kept as a fixed width
   for the folder when no fixed column changed in the drag (a fixed column dragged: the name column keeps filling).
 
+## User's request (9 December 2026): group headers like Explorer's
+- [x] Show > Group by drawn like Explorer's in the full and the brief view (`Controls/GroupHeaderDrawing`): no filled
+  header, the title (panel font + 2 pt, accent color) with "(count)", a thin line to the right edge and a vector chevron
+  on the left; in the full view the header row has `DetailListControl.GroupGap` of space above it (rows have two
+  heights now: header indices kept in a sorted array, `RowTop` / `IndexAtOffset` by binary search, so hit testing,
+  scrolling and the rubber band stay O(log n)). A click on the chevron (or Left / Right / Enter on the header) folds
+  and opens the group; a plain click on the rest selects the group's files (marks elsewhere go; Ctrl+click adds /
+  removes them, Shift+click a range; a folded group's marks are kept by `PanelViewModel.SelectGroup`). A double click
+  or single-click open no longer folds a group by itself. The thumbnail view does not draw group headers specially.
+  Tests: `GroupHeaderTests`, `PanelToolsTests`.
+
 ## User's report (8 December 2026): Linux, dragging files out does nothing
 - [x] Ubuntu 26.10, Wayland session: a drag from a panel to Nautilus / the desktop did nothing. Avalonia's platform
   detection always takes X11, so the program ran through XWayland, and GNOME did not pass its XDND drag on to native
