@@ -70,7 +70,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private IReadOnlyList<BreadcrumbSegment> _breadcrumbs = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BriefItems), nameof(ThumbnailItems))]
+    [NotifyPropertyChangedFor(nameof(BriefItems), nameof(ThumbnailItems), nameof(DetailItems))]
     private IReadOnlyList<FileItemViewModel> _items = [];
 
     /// <summary>
@@ -178,6 +178,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsBrief))]
     [NotifyPropertyChangedFor(nameof(IsFull))]
     [NotifyPropertyChangedFor(nameof(IsThumbnails))]
+    [NotifyPropertyChangedFor(nameof(IsFullGrid), nameof(IsFullDrawn), nameof(DetailItems))]
     [NotifyPropertyChangedFor(nameof(BriefItems), nameof(ThumbnailItems))]
     private PanelViewMode _viewMode;
 
@@ -264,6 +265,16 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     public bool IsBrief => ViewMode == PanelViewMode.Brief;
 
     public bool IsFull => ViewMode == PanelViewMode.Full;
+
+    /// <summary>The full view is drawn by the program itself (Display > File display, experimental) instead of the DataGrid.</summary>
+    public bool DrawnDetailList => _settings.DrawnDetailList;
+
+    public bool IsFullGrid => IsFull && !DrawnDetailList;
+
+    public bool IsFullDrawn => IsFull && DrawnDetailList;
+
+    /// <summary>The rows of the drawn full view, only while it is shown (see <see cref="BriefItems"/>).</summary>
+    public IReadOnlyList<FileItemViewModel>? DetailItems => IsFullDrawn ? Items : null;
 
     public bool IsThumbnails => ViewMode == PanelViewMode.Thumbnails;
 
@@ -774,7 +785,8 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         UpdateStatus();
         OnPropertyChanged(nameof(ColumnLayout));
         foreach (var name in new[] { nameof(Title), nameof(ShowTabIcon), nameof(TabGlyph), nameof(InvertedSelection), nameof(FlatDriveButtons), nameof(ShowDriveLabels), nameof(ShowDriveButtons), nameof(FolderShortcutItems), nameof(HasFolderShortcuts), nameof(DriveBarItems), nameof(ShowDriveCombo), nameof(ShowPathLine), nameof(ShowPathRow), nameof(ShowBreadcrumbs),
-                     nameof(ShowPathButtons), nameof(ShowColumnHeaders), nameof(ShowStatusBar) })
+                     nameof(ShowPathButtons), nameof(ShowColumnHeaders), nameof(ShowStatusBar), nameof(DrawnDetailList), nameof(IsFullGrid), nameof(IsFullDrawn),
+                     nameof(DetailItems) })
         {
             OnPropertyChanged(name);
         }

@@ -102,7 +102,7 @@ public partial class FilePanelView : UserControl
     {
         InitializeComponent();
 
-        foreach (var list in new Control[] { Grid, Brief, Thumbs })
+        foreach (var list in new Control[] { Grid, Brief, Thumbs, Detail })
         {
             list.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
             list.AddHandler(PointerPressedEvent, (_, e) => CurrentModifiers = e.KeyModifiers, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -122,7 +122,7 @@ public partial class FilePanelView : UserControl
                     return;
                 }
                 // the column headers and the scroll bars have no menu (the system's would be the folder's)
-                if (IsListChrome(e.Source))
+                if (IsListChrome(e.Source) || (list == Detail && e.TryGetPosition(Detail, out var headerAt) && Detail.IsHeader(headerAt)))
                 {
                     e.Handled = true;
                     return;
@@ -160,6 +160,9 @@ public partial class FilePanelView : UserControl
         Thumbs.AddHandler(PointerPressedEvent, (s, e) => OnDrawnListPointerPressed(Thumbs, Thumbs.HitTest(e.GetPosition(Thumbs)), e), RoutingStrategies.Tunnel);
         Thumbs.DoubleTapped += (_, e) => OpenIfHit(Thumbs.HitTest(e.GetPosition(Thumbs)));
         Thumbs.ZoomRequested += OnThumbnailZoom;
+        Detail.AddHandler(PointerPressedEvent, OnDetailPointerPressed, RoutingStrategies.Tunnel);
+        Detail.Tapped += (_, e) => OpenOnSingleClick(Detail.HitTest(e.GetPosition(Detail)), e);
+        Detail.DoubleTapped += (_, e) => OpenIfHit(Detail.HitTest(e.GetPosition(Detail)));
 
         PathBar.Activated += (_, _) => Activated?.Invoke(this, EventArgs.Empty);
         PathBar.Done += (_, _) => FocusList();
@@ -205,7 +208,7 @@ public partial class FilePanelView : UserControl
     {
         PanelViewMode.Brief => Brief,
         PanelViewMode.Thumbnails => Thumbs,
-        _ => Grid,
+        _ => _vm?.IsFullDrawn == true ? Detail : Grid,
     };
 
     /// <summary>
@@ -323,13 +326,14 @@ public partial class FilePanelView : UserControl
             ApplyViewModeBackground();
             Brief.ColumnWidth = _vm.Settings.BriefColumnWidth;
             var sideName = _vm.Name == "right" ? "Right panel" : "Left panel";
-            foreach (var list in new Control[] { Grid, Brief, Thumbs })
+            foreach (var list in new Control[] { Grid, Brief, Thumbs, Detail })
             {
                 Avalonia.Automation.AutomationProperties.SetName(list, sideName);
             }
             Thumbs.TileSize = _vm.Settings.ThumbnailSize;
             Thumbs.Service = _vm.Thumbnails;
             UpdateHeaders();
+            RefreshDetailColumns();
             SyncTree();
             if (_vm.IsActive)
             {
@@ -484,6 +488,10 @@ public partial class FilePanelView : UserControl
         {
             ApplyColumnLayout();
         }
+        if (e.PropertyName is nameof(PanelViewModel.ColumnLayout) or nameof(PanelViewModel.FolderColumnWidths) or nameof(PanelViewModel.DrawnDetailList))
+        {
+            RefreshDetailColumns();
+        }
         else if (e.PropertyName == nameof(PanelViewModel.ViewMode) && _vm.IsActive)
         {
             Dispatcher.UIThread.Post(FocusList, DispatcherPriority.Background);
@@ -524,7 +532,14 @@ public partial class FilePanelView : UserControl
                     Thumbs.ScrollIntoView(item);
                     break;
                 default:
-                    Grid.ScrollIntoView(item, null);
+                    if (_vm.IsFullDrawn)
+                    {
+                        Detail.ScrollIntoView(item);
+                    }
+                    else
+                    {
+                        Grid.ScrollIntoView(item, null);
+                    }
                     break;
             }
         }, DispatcherPriority.Background);
@@ -535,11 +550,28 @@ public partial class FilePanelView : UserControl
         OpenDriveBox();
     }
 
-    private void OnSortChanged(object? sender, EventArgs e) => UpdateHeaders();
+    private void OnSortChanged(object? sender, EventArgs e)
+    {
+        UpdateHeaders();
+        RefreshDetailColumns();
+    }
+
+    /// <summary>The drawn full view's columns and sort arrow, from the same settings as the grid's (only while it is on).</summary>
+    private void RefreshDetailColumns()
+    {
+        if (_vm is not { DrawnDetailList: true } vm)
+        {
+            return;
+        }
+        Detail.Columns = Controls.DetailColumns.For(vm);
+        Detail.SortKey = Controls.DetailColumns.SortKeyOf(vm);
+        Detail.SortDescending = vm.SortDescending;
+    }
 
     private void OnColumnsChanged(object? sender, EventArgs e)
     {
         RebuildCustomColumns();
+        RefreshDetailColumns();
         ApplyViewModeBackground();
     }
 
@@ -718,6 +750,12 @@ public partial class FilePanelView : UserControl
         }
         Dispatcher.UIThread.Post(() =>
         {
+            if (vm.IsFullDrawn)
+            {
+                Detail.ScrollIntoView(vm.Items[Math.Max(0, index - extra)]);
+                Detail.ScrollIntoView(vm.Items[Math.Min(vm.Items.Count - 1, index + extra)]);
+                return;
+            }
             Grid.ScrollIntoView(vm.Items[Math.Max(0, index - extra)], null);
             Grid.ScrollIntoView(vm.Items[Math.Min(vm.Items.Count - 1, index + extra)], null);
         }, DispatcherPriority.Background);
@@ -1043,6 +1081,7 @@ public partial class FilePanelView : UserControl
         var at = e.GetPosition(paint.List);
         var item = paint.List == Brief ? Brief.HitTest(at)
             : paint.List == Thumbs ? Thumbs.HitTest(at)
+            : paint.List == Detail ? Detail.HitTest(at)
             : RowItem(paint.List.InputHitTest(at));
         if (item is null || item == paint.Last)
         {
@@ -1137,6 +1176,26 @@ public partial class FilePanelView : UserControl
         }
     }
 
+    private void OnDetailPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        var at = e.GetPosition(Detail);
+        if (Detail.IsHeader(at))
+        {
+            Activated?.Invoke(this, EventArgs.Empty);
+            Detail.Focus();
+            return;
+        }
+        var item = Detail.HitTest(at);
+        if (item is null && _vm is not null && e.GetCurrentPoint(Detail).Properties.IsLeftButtonPressed)
+        {
+            Activated?.Invoke(this, EventArgs.Empty);
+            _suppressContextMenu = false;
+            BeginRubberBand(e);
+            return;
+        }
+        OnDrawnListPointerPressed(Detail, item, e);
+    }
+
     /// <summary>Brief and thumbnail views draw their rows themselves: hit testing gives the item.</summary>
     private void OnDrawnListPointerPressed(Control list, FileItemViewModel? item, PointerPressedEventArgs e)
     {
@@ -1158,7 +1217,7 @@ public partial class FilePanelView : UserControl
         {
             return;
         }
-        if (HandleIconClick(item, point, list == Brief && Brief.IsOnIcon(e.GetPosition(Brief))))
+        if (HandleIconClick(item, point, (list == Brief && Brief.IsOnIcon(e.GetPosition(Brief))) || (list == Detail && Detail.IsOnIcon(e.GetPosition(Detail)))))
         {
             e.Handled = true;
             return;
@@ -1231,7 +1290,11 @@ public partial class FilePanelView : UserControl
             PanelViewMode.Thumbnails => Thumbs.Columns * Thumbs.VisibleRows,
             _ => 0,
         };
-        var drawn = mode != PanelViewMode.Full;
+        var drawn = mode != PanelViewMode.Full || vm.IsFullDrawn;
+        if (vm.IsFullDrawn)
+        {
+            page = Detail.VisibleRows;
+        }
         switch (e.Key)
         {
             case Key.Enter when mods == KeyModifiers.None:
@@ -1269,6 +1332,9 @@ public partial class FilePanelView : UserControl
             case Key.End when mods == KeyModifiers.None:
                 e.Handled = true;
                 vm.MoveCursorTo(int.MaxValue);
+                break;
+            case Key.Left or Key.Right when mods == KeyModifiers.None && vm.IsFullDrawn:
+                e.Handled = true; // no cell navigation in the full view
                 break;
             case Key.Up when mods == KeyModifiers.None && drawn:
                 e.Handled = true;

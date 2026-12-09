@@ -2170,6 +2170,8 @@
   "Settings.DiskCleanup.ProjectsNotChangedFor.Description": "A project's build output is offered only when none of its files changed for this long.",
   "Settings.DiskCleanup.SayWhenTheDiskIsNearlyFull": "Say when the disk is nearly full",
   "Settings.DiskCleanup.SayWhenTheDiskIsNearlyFull.Description": "A strip in the main window when the home folder's disk is fuller than this, with a button to the disk cleanup.",
+  "Settings.Display.DrawTheFullViewInTheProgramExperimental": "Draw the full view in the program (experimental)",
+  "Settings.Display.DrawTheFullViewInTheProgramExperimental.Description": "The full view drawn by the program itself, as the brief view is: faster to open and to scroll. Sorting and resizing by the column headers, renaming in place and tool tips are not there yet.",
   "Settings.Icons.EditIcons": "Edit icons",
   "Settings.Icons.EditIcons.Description": "Change the style, the corner marks and the colors of an icon pack, or make a new pack from the chosen one. A shipped pack is saved as your own copy.",
   "Settings.Language.Translate": "Translate",

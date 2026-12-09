@@ -90,10 +90,19 @@ public sealed class FileIconControl : Control
         // hit testing on the whole box (Operation > select by clicking the icon), as the panel's transparent background did
         var box = new Rect(Bounds.Size);
         context.FillRectangle(Brushes.Transparent, box);
-        if (Item is not { } item)
+        if (Item is { } item)
         {
-            return;
+            Draw(context, item, box, this, ActualThemeVariant, ref _mark, ref _markBrush);
         }
+    }
+
+    /// <summary>
+    /// The icon of an item in a box: the type or system icon, the link mark and the hidden "!". The full view's cells and
+    /// the drawn detail list both use it; <paramref name="mark"/> keeps the "!" text between calls.
+    /// </summary>
+    internal static void Draw(DrawingContext context, FileItemViewModel item, Rect box, Control host, Avalonia.Styling.ThemeVariant theme,
+        ref FormattedText? mark, ref IBrush? markBrush)
+    {
         if (item.SystemIcon is { } image)
         {
             DrawUniform(context, image, box);
@@ -102,22 +111,22 @@ public sealed class FileIconControl : Control
         {
             DrawUniform(context, geometry, item.IconBrush, item.IconStroke is { } stroke ? new Pen(stroke, 1) : null, box);
         }
-        if (item.IsLink && this.TryFindResource("FmLinkIcon", out var link) && link is Geometry linkGeometry)
+        if (item.IsLink && host.TryFindResource("FmLinkIcon", out var link) && link is Geometry linkGeometry)
         {
-            var accent = Resource("FmActiveAccentBrush") ?? Brushes.SteelBlue;
-            DrawUniform(context, linkGeometry, accent, null, new Rect(0, box.Height - LinkSize, LinkSize, LinkSize));
+            var accent = Resource(host, "FmActiveAccentBrush", theme) ?? Brushes.SteelBlue;
+            DrawUniform(context, linkGeometry, accent, null, new Rect(box.X, box.Bottom - LinkSize, LinkSize, LinkSize));
         }
         if (item.ShowHiddenMark)
         {
-            var brush = Resource("FmMarkedBrush") ?? Brushes.Red;
-            if (_mark is null || !ReferenceEquals(_markBrush, brush))
+            var brush = Resource(host, "FmMarkedBrush", theme) ?? Brushes.Red;
+            if (mark is null || !ReferenceEquals(markBrush, brush))
             {
-                _markBrush = brush;
-                _mark = new FormattedText("!", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, s_markFace, 11, brush);
+                markBrush = brush;
+                mark = new FormattedText("!", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, s_markFace, 11, brush);
             }
             // bottom right, a little outside the box (as the TextBlock with a margin of -3 was; its width rounded up to
             // a whole pixel by the layout)
-            context.DrawText(_mark, new Point(box.Width - Math.Ceiling(_mark.WidthIncludingTrailingWhitespace) + 3, box.Height - _mark.Height + 3));
+            context.DrawText(mark, new Point(box.Right - Math.Ceiling(mark.WidthIncludingTrailingWhitespace) + 3, box.Bottom - mark.Height + 3));
         }
     }
 
@@ -149,5 +158,5 @@ public sealed class FileIconControl : Control
         context.DrawImage(image, new Rect(size), new Rect(box.X + ((box.Width - drawn.Width) / 2), box.Y + ((box.Height - drawn.Height) / 2), drawn.Width, drawn.Height));
     }
 
-    private IBrush? Resource(string key) => this.TryFindResource(key, ActualThemeVariant, out var value) ? value as IBrush : null;
+    private static IBrush? Resource(Control host, string key, Avalonia.Styling.ThemeVariant theme) => host.TryFindResource(key, theme, out var value) ? value as IBrush : null;
 }

@@ -64,6 +64,10 @@ public partial class FilePanelView
         {
             Brief.ScrollIntoView(item);
         }
+        else if (Detail.IsEffectivelyVisible)
+        {
+            Detail.ScrollIntoView(item);
+        }
         else if (Grid.IsEffectivelyVisible)
         {
             Grid.ScrollIntoView(item, null);
@@ -73,6 +77,10 @@ public partial class FilePanelView
     /// <summary>The name of an item in the list, in the coordinates of the list area; null when it cannot be edited there.</summary>
     private Rect? NameArea(FileItemViewModel item)
     {
+        if (Detail.IsEffectivelyVisible)
+        {
+            return Detail.NameRect(item) is { } drawn && Detail.TranslatePoint(drawn.Position, ContentHost) is { } drawnAt ? new Rect(drawnAt, drawn.Size) : null;
+        }
         if (Grid.IsEffectivelyVisible)
         {
             // the name cell of the item's row (the name column runs to the next column)

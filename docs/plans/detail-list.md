@@ -104,6 +104,22 @@ Her adımda program çalışır kalır; yeni kontrol bir ayarla açılan deneyse
 | 4 | Yeniden adlandırma, ipuçları, bırakma hedefi, ekran okuyucu. |
 | 5 | Testlerin taşınması, ölçüm (açılış, `FM_PERF_FILES=20000`), DataGrid'in kaldırılması, belgeler. |
 
+### İlerleme (9 Aralık 2026, dal `feature/detail-list-control`, birleştirilmedi)
+
+- Adım 1 ve 2 yapıldı, deneysel ayar `AppSettings.DrawnDetailList` (Seçenekler › Görünüm › Dosya görünümü, varsayılan kapalı;
+  `PanelViewModel.IsFullGrid` / `IsFullDrawn` / `DetailItems` DataGrid ile çizilen listeyi XAML'de seçer).
+- `Controls/DetailListControl` (başlık satırı, satırlar, imleç, dönüşümlü arka plan, ters seçim, yüksek kontrast, grup başlığı,
+  yatay / dikey kaydırma), `Controls/DetailColumns` (DataGrid ile aynı ayarlardan sütunlar), `FileIconControl.Draw` (simge çizimi
+  ortak), `RenderedItems` sütun başına metin yuvası.
+- Klavye (yukarı / aşağı / PgUp / PgDn / Home / End, sol-sağ yutulur, `KeepLinesAroundCursor`) ve fare (tıklama, Ctrl / Shift,
+  sağ tuşla işaretleme / boyama / basılı tutma, simge tıklaması, çerçeveyle seçme `RowsBetween` ile, sürükleme başlatma,
+  bırakma hedefi, yerinde adlandırma dikdörtgeni `NameRect`) çizilen görünümde çalışıyor.
+- Henüz yok (adım 3-5): başlığa tıklayınca sıralama ve kenarından boyutlandırma (başlık şimdilik sabit; ▲ / ▼ işareti ve
+  çeviri var), ipuçları, ekran okuyucu eşleri denetimi, eski testlerin taşınması, DataGrid ve `RowList`'in kaldırılması.
+  Özel sütunlar diğer hücrelerle aynı renkleri alıyor (açık karar: evet) ve 6 px iç boşluk kullanıyor.
+- Ölçüm: 3.000 dosyalı klasörde çizilen listenin bir karesi ~10 ms (başsız yazılım çizimi); `FrameMs<DataGrid>` yalnızca
+  DataGrid'in kendi çizimini ölçtüğünden karşılaştırılamaz. Simge çizimi her karede geometri kopyalıyor: adım 5'te ölçülecek.
+
 ## Testler
 
 DataGrid'e doğrudan bağlı yaklaşık 37 test satırı (10 dosya): `Phase1Tests` (çerçeve, Ctrl / Shift tık, imleç,

@@ -2170,6 +2170,8 @@
   "Settings.DiskCleanup.ProjectsNotChangedFor.Description": "Bir projenin derleme çıktısı ancak projenin hiçbir dosyası bu kadar süredir değişmemişse önerilir.",
   "Settings.DiskCleanup.SayWhenTheDiskIsNearlyFull": "Disk dolmak üzereyken söyle",
   "Settings.DiskCleanup.SayWhenTheDiskIsNearlyFull.Description": "Ev klasörünün diski bundan daha doluyken ana pencerede, disk temizliğine giden bir düğmeyle bir şerit çıkar.",
+  "Settings.Display.DrawTheFullViewInTheProgramExperimental": "Tam görünümü program çizsin (deneysel)",
+  "Settings.Display.DrawTheFullViewInTheProgramExperimental.Description": "Tam görünümü, kısa görünümde olduğu gibi program kendisi çizer: daha hızlı açılır ve kayar. Sütun başlıklarıyla sıralama ve boyutlandırma, yerinde yeniden adlandırma ve ipuçları henüz yok.",
   "Settings.Icons.EditIcons": "Simgeleri düzenle",
   "Settings.Icons.EditIcons.Description": "Bir simge paketinin stilini, köşe işaretlerini ve renklerini değiştirin ya da seçili paketten yeni bir paket oluşturun. Programla gelen bir paket kendi kopyanız olarak kaydedilir.",
   "Settings.Language.Translate": "Çeviri",

@@ -2170,6 +2170,8 @@
   "Settings.DiskCleanup.ProjectsNotChangedFor.Description": "La sortie de compilation d'un projet n'est proposée que si aucun de ses fichiers n'a changé depuis ce temps.",
   "Settings.DiskCleanup.SayWhenTheDiskIsNearlyFull": "Prévenir quand le disque est presque plein",
   "Settings.DiskCleanup.SayWhenTheDiskIsNearlyFull.Description": "Un bandeau dans la fenêtre principale quand le disque du dossier personnel est plus plein que cela, avec un bouton vers le nettoyage de disque.",
+  "Settings.Display.DrawTheFullViewInTheProgramExperimental": "Dessiner la vue complète dans le programme (expérimental)",
+  "Settings.Display.DrawTheFullViewInTheProgramExperimental.Description": "La vue complète est dessinée par le programme lui-même, comme la vue brève : elle s'ouvre et défile plus vite. Le tri et le redimensionnement par les en-têtes, le renommage sur place et les info-bulles n'y sont pas encore.",
   "Settings.Icons.EditIcons": "Modifier les icônes",
   "Settings.Icons.EditIcons.Description": "Modifiez le style, les marques d'angle et les couleurs d'un pack d'icônes, ou créez un pack à partir de celui choisi. Un pack fourni est enregistré comme votre propre copie.",
   "Settings.Language.Translate": "Traduire",

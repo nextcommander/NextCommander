@@ -12,6 +12,7 @@ public partial class FilePanelView
 {
     private Point? _bandOrigin;
     private Dictionary<FileItemViewModel, bool>? _bandSnapshot;
+    private HashSet<FileItemViewModel> _bandTouched = [];
 
     private static bool IsEmptyListArea(object? source)
     {
@@ -28,10 +29,12 @@ public partial class FilePanelView
         {
             return;
         }
-        Grid.Focus();
+        var list = ActiveList;
+        list.Focus();
         _bandOrigin = e.GetPosition(ContentHost);
         _bandSnapshot = _vm.Items.ToDictionary(i => i, i => i.IsMarked);
-        e.Pointer.Capture(Grid);
+        _bandTouched = [];
+        e.Pointer.Capture(list);
         e.Handled = true;
     }
 
@@ -49,6 +52,28 @@ public partial class FilePanelView
         Band.Width = rect.Width;
         Band.Height = rect.Height;
         Band.IsVisible = rect.Width > 2 || rect.Height > 2;
+
+        if (_vm.IsFullDrawn)
+        {
+            var top = ContentHost.TranslatePoint(new Point(0, rect.Top), Detail)?.Y ?? double.NaN;
+            var bottom = ContentHost.TranslatePoint(new Point(0, rect.Bottom), Detail)?.Y ?? double.NaN;
+            if (!double.IsNaN(top) && !double.IsNaN(bottom))
+            {
+                var touched = new HashSet<FileItemViewModel>(Detail.RowsBetween(top, bottom));
+                foreach (var gone in _bandTouched.Where(i => !touched.Contains(i)))
+                {
+                    _vm.SetMark(gone, _bandSnapshot.TryGetValue(gone, out var was) && was);
+                }
+                foreach (var item in touched)
+                {
+                    _vm.SetMark(item, true);
+                }
+                _bandTouched = touched;
+            }
+            _vm.NotifyMarksChanged();
+            e.Handled = true;
+            return true;
+        }
 
         foreach (var row in Grid.GetVisualDescendants().OfType<DataGridRow>())
         {
@@ -77,6 +102,7 @@ public partial class FilePanelView
         }
         _bandOrigin = null;
         _bandSnapshot = null;
+        _bandTouched = [];
         Band.IsVisible = false;
         e.Pointer.Capture(null);
     }

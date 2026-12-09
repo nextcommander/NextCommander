@@ -139,7 +139,7 @@
 
         <Panel x:Name="ContentHost" Grid.Column="2">
           <!-- Full view -->
-          <DataGrid x:Name="Grid" Classes="files" Classes.inactive="{Binding !IsActive}" Classes.noheaders="{Binding !ShowColumnHeaders}" Classes.invsel="{Binding InvertedSelection}" IsVisible="{Binding IsFull}"
+          <DataGrid x:Name="Grid" Classes="files" Classes.inactive="{Binding !IsActive}" Classes.noheaders="{Binding !ShowColumnHeaders}" Classes.invsel="{Binding InvertedSelection}" IsVisible="{Binding IsFullGrid}"
                     DragDrop.AllowDrop="True"
                     ItemsSource="{Binding GridItems}" SelectedItem="{Binding CursorItem, Mode=TwoWay}">
             <DataGrid.Columns>
@@ -192,6 +192,21 @@
               </DataGridTemplateColumn>
             </DataGrid.Columns>
           </DataGrid>
+
+          <!-- Full view drawn by the program (Display > File display, experimental) -->
+          <DockPanel IsVisible="{Binding IsFullDrawn}">
+            <ScrollBar DockPanel.Dock="Bottom" Orientation="Horizontal" Minimum="0" SmallChange="24" LargeChange="120"
+                       IsVisible="{Binding #Detail.CanScrollHorizontally}" ViewportSize="{Binding #Detail.ViewportWidth}"
+                       Maximum="{Binding #Detail.MaxHorizontalOffset}" Value="{Binding #Detail.HorizontalOffset, Mode=TwoWay}"
+                       AllowAutoHide="False" />
+            <ScrollBar DockPanel.Dock="Right" Orientation="Vertical" Minimum="0" SmallChange="1" LargeChange="3"
+                       ViewportSize="{Binding #Detail.PageRows}" Maximum="{Binding #Detail.MaxFirstRow}"
+                       Value="{Binding #Detail.FirstRow, Mode=TwoWay}" AllowAutoHide="False" />
+            <controls:DetailListControl x:Name="Detail" DragDrop.AllowDrop="True" RowHeight="{DynamicResource FmRowHeight}"
+                                        Items="{Binding DetailItems}" CursorItem="{Binding CursorItem, Mode=TwoWay}"
+                                        IsActivePanel="{Binding IsActive}" InvertedSelection="{Binding InvertedSelection}"
+                                        ShowHeaders="{Binding ShowColumnHeaders}" />
+          </DockPanel>
 
           <!-- Brief view: names in columns (custom drawn, virtualized) -->
           <DockPanel IsVisible="{Binding IsBrief}">

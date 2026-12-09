@@ -2170,6 +2170,8 @@
   "Settings.DiskCleanup.ProjectsNotChangedFor.Description": "Die Build-Ausgabe eines Projekts wird nur angeboten, wenn sich so lange keine seiner Dateien geändert hat.",
   "Settings.DiskCleanup.SayWhenTheDiskIsNearlyFull": "Melden, wenn das Laufwerk fast voll ist",
   "Settings.DiskCleanup.SayWhenTheDiskIsNearlyFull.Description": "Ein Streifen im Hauptfenster, wenn das Laufwerk des Benutzerordners voller ist als dies, mit einer Schaltfläche zur Datenträgerbereinigung.",
+  "Settings.Display.DrawTheFullViewInTheProgramExperimental": "Vollansicht vom Programm selbst zeichnen (experimentell)",
+  "Settings.Display.DrawTheFullViewInTheProgramExperimental.Description": "Die Vollansicht wird wie die Kurzansicht vom Programm selbst gezeichnet: schneller beim Öffnen und Scrollen. Sortieren und Größenändern über die Spaltenköpfe, Umbenennen an Ort und Stelle und Kurzinfos fehlen noch.",
   "Settings.Icons.EditIcons": "Symbole bearbeiten",
   "Settings.Icons.EditIcons.Description": "Stil, Eckmarkierungen und Farben eines Symbolpakets ändern oder aus dem gewählten ein neues Paket erstellen. Ein mitgeliefertes Paket wird als eigene Kopie gespeichert.",
   "Settings.Language.Translate": "Übersetzen",
