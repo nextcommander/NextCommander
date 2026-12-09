@@ -554,7 +554,7 @@ public sealed partial class ListerView : UserControl
                     // LibreOffice reads files: one from an archive or a server is put into the temporary folder first
                     var folder = Path.Combine(Core.Documents.LibreOffice.CacheFolder, "sources", Guid.NewGuid().ToString("N")[..12]);
                     Directory.CreateDirectory(folder);
-                    var copy = Path.Combine(folder, entry.Name);
+                    var copy = Path.Combine(folder, Core.Vfs.EntryNames.Leaf(entry.Name));
                     // piece by piece, not the whole file in memory at once
                     using var output = File.Create(copy);
                     var buffer = new byte[1 << 20];

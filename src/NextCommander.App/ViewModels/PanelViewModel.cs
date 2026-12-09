@@ -1034,7 +1034,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         try
         {
             provider = _registry.Resolve(path);
-            list = await provider.ListAsync(path, cts.Token);
+            list = SafeNames(path, await provider.ListAsync(path, cts.Token));
         }
         catch (OperationCanceledException)
         {
@@ -1291,7 +1291,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         IReadOnlyList<VfsEntry> list;
         try
         {
-            list = await provider.ListAsync(path, CancellationToken.None);
+            list = SafeNames(path, await provider.ListAsync(path, CancellationToken.None));
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException)
         {
@@ -1423,12 +1423,18 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>A server's, archive's or plugin's names are data: one that would leave its folder is not shown.</summary>
+    private static IReadOnlyList<VfsEntry> SafeNames(VfsPath folder, IReadOnlyList<VfsEntry> entries) =>
+        folder.IsLocal
+            ? entries
+            : EntryNames.OnlyListable(entries, e => Log.Warning("Left out the entry {Name} of {Folder}: its name would leave the folder", e.Name, folder));
+
     /// <summary>Copies a file from an archive (or another provider) to a temp folder so other programs can open it.</summary>
     public async Task<string> ExtractToTempAsync(VfsEntry entry)
     {
         var dir = Path.Combine(Path.GetTempPath(), "NextCommander-open", Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(dir);
-        var target = Path.Combine(dir, entry.Name);
+        var target = Path.Combine(dir, EntryNames.Leaf(entry.Name));
         await using var source = await _registry.Resolve(entry.Path).OpenReadAsync(entry.Path, CancellationToken.None);
         await using var output = File.Create(target);
         await source.CopyToAsync(output);
