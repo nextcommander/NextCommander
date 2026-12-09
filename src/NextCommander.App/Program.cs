@@ -20,10 +20,10 @@ internal static class Program
             Environment.ExitCode = Services.CleanupWhileClosed.Run();
             return;
         }
-        if (args.Length == 3 && args[0] == Services.Elevation.Switch)
+        if (args.Length == 4 && args[0] == Services.Elevation.Switch)
         {
             // started with administrator rights for one operation: no window, no single-instance lock
-            Environment.ExitCode = Services.Elevation.Serve(args[1], args[2]);
+            Environment.ExitCode = Services.Elevation.Serve(args[1], args[2], args[3]);
             return;
         }
         args = Services.AppRestart.WaitForPrevious(args); // started again by the previous process (imported settings)
