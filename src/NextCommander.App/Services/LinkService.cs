@@ -125,6 +125,7 @@ public sealed class LinkService : IDisposable
                     Shares = () => _settings.LinkShares,
                     IsTrusted = fingerprint => _settings.LinkTrustedPeers.Exists(p => string.Equals(p.Fingerprint, fingerprint, StringComparison.OrdinalIgnoreCase)),
                     Approve = ApproveAsync,
+                    Remember = Remember,
                     Local = _local,
                     Log = message => Log.Information("{Message}", message),
                 });
@@ -162,23 +163,22 @@ public sealed class LinkService : IDisposable
         }
     }
 
-    /// <summary>Another computer's first connection: this computer's user compares the code and allows it (or not).</summary>
-    private async Task<bool> ApproveAsync(LinkApprovalRequest request)
-    {
-        var allowed = await Dispatcher.UIThread.InvokeAsync(() => _dialogs.ConfirmAsync("PC link",
+    /// <summary>
+    /// Another computer's first connection: this computer's user compares the code and allows it (or not). The computer
+    /// is remembered by <see cref="Remember"/>, only when the other computer's user accepted the code as well.
+    /// </summary>
+    private Task<bool> ApproveAsync(LinkApprovalRequest request) =>
+        Dispatcher.UIThread.InvokeAsync(() => _dialogs.ConfirmAsync("PC link",
             $"\"{request.Name}\" ({request.From.Address}) wants to open the folders this computer shares.\n\nCode: {request.Code}\n\nAllow it only when the other computer shows the same code.",
             "Allow"));
-        if (allowed)
+
+    private void Remember(LinkApprovalRequest request) =>
+        Dispatcher.UIThread.Invoke(() =>
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                _settings.LinkTrustedPeers.RemoveAll(p => string.Equals(p.Fingerprint, request.Fingerprint, StringComparison.OrdinalIgnoreCase));
-                _settings.LinkTrustedPeers.Add(new LinkPeer { Name = request.Name, Fingerprint = request.Fingerprint, Allowed = DateTime.Now });
-                SaveSettings?.Invoke();
-            });
-        }
-        return allowed;
-    }
+            _settings.LinkTrustedPeers.RemoveAll(p => string.Equals(p.Fingerprint, request.Fingerprint, StringComparison.OrdinalIgnoreCase));
+            _settings.LinkTrustedPeers.Add(new LinkPeer { Name = request.Name, Fingerprint = request.Fingerprint, Allowed = DateTime.Now });
+            SaveSettings?.Invoke();
+        });
 
     /// <summary>A line for the settings: how and where this computer shares (the addresses help when typing one).</summary>
     public string Status()

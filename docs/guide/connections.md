@@ -368,7 +368,7 @@ Old transfer cables that only work with their own program (and no network adapte
 **On the computer that connects**
 1. **Net > PC link...** lists the computers that share (they answer within a second or two). Open one: its shared
    folders appear, and everything works as on a local disk — copy, move, delete, view, edit, file times.
-2. The first time, both screens show the **same six-digit code**: accept it here when it matches, and the other
+2. The first time, both screens show the **same eight-digit code**: accept it here when it matches, and the other
    computer's user clicks **Allow**. Both computers remember each other; the next connection asks nothing.
    *Configuration > Operation > PC link > Allowed computers* forgets a computer.
 3. A computer that does not show up in the list can be typed: `link://169.254.12.34/` (its address, shown on its
@@ -400,7 +400,11 @@ When the cable makes a network, both computers show a new network adapter (Windo
 Linux: `ip link`); without one, PC link has nothing to search on.
 
 The connection is encrypted (TLS). Each installation has its own certificate; the code is made from both
-certificates, so a third computer in between would show a different code.
+certificates and from a random number each computer chooses for this connection (the connecting computer commits to
+its number before it sees the other's), so a third computer in between cannot prepare a certificate that gives
+the same code on both screens; it would show different codes. Both users must accept the code, and after five
+refused attempts the sharing computer stops asking for a while. Both computers need the same version of
+NextCommander.
 
 ### rclone remotes
 rclone support is a plugin shipped with the program (`plugins/rclone` next to it; Configuration > Plugins can turn it
