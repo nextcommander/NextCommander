@@ -286,7 +286,7 @@ internal sealed class ArchiveContainer : IAsyncDisposable
             var copies = new List<string>();
             foreach (var volume in remote)
             {
-                var copy = copies.Count == 0 ? first : Path.Combine(Path.GetDirectoryName(first)!, string.Concat(volume.Name.Split(Path.GetInvalidFileNameChars())));
+                var copy = copies.Count == 0 ? first : Path.Combine(Path.GetDirectoryName(first)!, EntryNames.Leaf(volume.Name));
                 await using (var source = await provider.OpenReadAsync(volume, cancellationToken).ConfigureAwait(false))
                 await using (var target = System.IO.File.Create(copy))
                 {

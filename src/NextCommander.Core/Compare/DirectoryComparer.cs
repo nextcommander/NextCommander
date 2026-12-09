@@ -359,7 +359,16 @@ public sealed class SyncJob : FileJob
         {
             return;
         }
-        var target = Combine(toRight ? _rightRoot : _leftRoot, item.RelativePath);
+        VfsPath target;
+        try
+        {
+            target = Combine(toRight ? _rightRoot : _leftRoot, item.RelativePath);
+        }
+        catch (UnsafeEntryNameException ex)
+        {
+            AddError(source.Path.ToDisplayString(), ex.Message);
+            return;
+        }
         var provider = _registry.Resolve(target);
         if (source.IsDirectory)
         {

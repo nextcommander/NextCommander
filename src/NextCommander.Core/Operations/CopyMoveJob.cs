@@ -190,7 +190,18 @@ public sealed class CopyMoveJob : FileJob
         foreach (var source in _sources)
         {
             await CheckpointAsync(ct).ConfigureAwait(false);
-            var destination = _targetDirectory.Combine(MapTopLevelName(source));
+            VfsPath destination;
+            try
+            {
+                destination = _targetDirectory.Combine(MapTopLevelName(source));
+            }
+            catch (UnsafeEntryNameException ex)
+            {
+                AddError(source.Path.ToDisplayString(), ex.Message);
+                Progress.AddCounted(0, 1);
+                Progress.CompleteFile();
+                continue;
+            }
             var sourceProvider = _registry.Resolve(source.Path);
             if (_options.RelativeBase is not null && destination.Parent is { } destinationParent && destinationParent != _targetDirectory)
             {
@@ -341,8 +352,17 @@ public sealed class CopyMoveJob : FileJob
 
         foreach (var child in children)
         {
-            var childName = child.IsDirectory ? child.Name : MapName(child);
-            await CollectAsync(child, destination.Combine(childName), plan, depth + 1, ct).ConfigureAwait(false);
+            VfsPath childDestination;
+            try
+            {
+                childDestination = destination.Combine(child.IsDirectory ? child.Name : MapName(child));
+            }
+            catch (UnsafeEntryNameException ex)
+            {
+                AddError(child.Path.ToDisplayString(), ex.Message);
+                continue;
+            }
+            await CollectAsync(child, childDestination, plan, depth + 1, ct).ConfigureAwait(false);
         }
     }
 

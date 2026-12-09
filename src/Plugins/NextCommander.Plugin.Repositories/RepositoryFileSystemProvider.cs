@@ -698,6 +698,10 @@ public abstract class RepositoryFileSystemProvider : IFileSystemProvider, IPlugi
             return $"The folder does not exist: {folder}";
         }
         s_cloneFolder = folder;
+        if (!NextCommander.Core.Vfs.EntryNames.IsSafe(name))
+        {
+            return $"The repository name '{name}' cannot be used as a folder name.";
+        }
         var target = Path.Combine(folder, name);
         var token = await host.TokenAsync().ConfigureAwait(false);
         await GitCloner.CloneAsync(git, host.CloneUrl(owner, name), target, branch, token is null ? null : (host.CloneUser, token), ct).ConfigureAwait(false);

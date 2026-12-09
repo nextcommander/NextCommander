@@ -193,7 +193,15 @@ public sealed class VfsPath : IEquatable<VfsPath>
         ArgumentException.ThrowIfNullOrEmpty(name);
         if (IsLocal)
         {
+            if (!EntryNames.IsSafeRelative(name))
+            {
+                throw new UnsafeEntryNameException(name);
+            }
             return Local(System.IO.Path.Combine(Path, name));
+        }
+        if (!EntryNames.IsSafeRemoteRelative(name))
+        {
+            throw new UnsafeEntryNameException(name);
         }
         var trimmed = name.Replace('\\', '/').Trim('/');
         return new VfsPath(Scheme, Authority, Path == "/" ? "/" + trimmed : Path + "/" + trimmed);
