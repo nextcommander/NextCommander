@@ -1808,13 +1808,65 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// <summary>The files of a group: the ones after its header up to the next header.</summary>
     public IReadOnlyList<FileItemViewModel> GroupItems(FileItemViewModel header)
     {
-        var start = Items.ToList().IndexOf(header);
-        return start < 0 ? [] : Items.Skip(start + 1).TakeWhile(i => !i.IsGroupHeader).Where(i => i.Entry is not null).ToList();
+        var start = IndexOf(header);
+        if (start < 0)
+        {
+            return [];
+        }
+        var members = new List<FileItemViewModel>();
+        for (var i = start + 1; i < Items.Count && !Items[i].IsGroupHeader; i++)
+        {
+            if (Items[i].Entry is not null)
+            {
+                members.Add(Items[i]);
+            }
+        }
+        return members;
     }
+
+    /// <summary>
+    /// A plain click on a group's header (Explorer): the group's files are the marked ones, nothing else is. A folded
+    /// group's files are not in the list: their marks are kept until the group opens.
+    /// </summary>
+    public void SelectGroup(FileItemViewModel header)
+    {
+        if (!header.IsGroupHeader)
+        {
+            return;
+        }
+        foreach (var item in Items)
+        {
+            if (item.IsMarked)
+            {
+                item.IsMarked = false;
+            }
+        }
+        _marksInFoldedGroups.Clear();
+        if (header.IsCollapsed)
+        {
+            if (header.GroupKey is { } key && _foldedGroupMembers.TryGetValue(key, out var names))
+            {
+                _marksInFoldedGroups.UnionWith(names);
+            }
+        }
+        else
+        {
+            foreach (var member in GroupItems(header))
+            {
+                member.IsMarked = true;
+            }
+        }
+        _workedHere = true;
+        UpdateStatus();
+    }
+
+    /// <summary>The mark keys of the files of each folded group (their rows are not in the list).</summary>
+    private readonly Dictionary<string, List<string>> _foldedGroupMembers = new(StringComparer.Ordinal);
 
     /// <summary>The list with a header before each group; "[..]" and a read error stay on top.</summary>
     private List<FileItemViewModel> Group(List<FileItemViewModel> items)
     {
+        _foldedGroupMembers.Clear();
         if (_panelSettings.Grouping == PanelGrouping.None)
         {
             _marksInFoldedGroups.Clear();
@@ -1853,6 +1905,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             else
             {
                 _marksInFoldedGroups.UnionWith(members.Where(m => m.IsMarked).Select(m => m.FullName));
+                _foldedGroupMembers[group.Key] = members.Select(m => m.FullName).ToList();
             }
         }
         return result;
@@ -2462,11 +2515,28 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         if (item is { IsGroupHeader: true } header)
         {
             // a group's header marks (or unmarks) its files
-            var members = GroupItems(header);
-            var mark = members.Any(m => !m.IsMarked);
-            foreach (var member in members)
+            if (header.IsCollapsed)
             {
-                member.IsMarked = mark;
+                if (header.GroupKey is { } key && _foldedGroupMembers.TryGetValue(key, out var names))
+                {
+                    if (names.Any(n => !_marksInFoldedGroups.Contains(n)))
+                    {
+                        _marksInFoldedGroups.UnionWith(names);
+                    }
+                    else
+                    {
+                        _marksInFoldedGroups.ExceptWith(names);
+                    }
+                }
+            }
+            else
+            {
+                var members = GroupItems(header);
+                var mark = members.Any(m => !m.IsMarked);
+                foreach (var member in members)
+                {
+                    member.IsMarked = mark;
+                }
             }
             _workedHere = true;
         }

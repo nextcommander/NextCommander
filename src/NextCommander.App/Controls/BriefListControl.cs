@@ -113,7 +113,14 @@ public sealed class BriefListControl : Control
     public bool IsOnIcon(Point point)
     {
         var inColumn = point.X - ((int)(point.X / ColumnWidth) * ColumnWidth);
-        return inColumn >= 2 && inColumn <= 8 + IconSize && HitTest(point) is not null;
+        return inColumn >= 2 && inColumn <= 8 + IconSize && HitTest(point) is { IsGroupHeader: false };
+    }
+
+    /// <summary>Whether a point is on the chevron of a group's header (it folds the group).</summary>
+    public bool IsOnChevron(Point point)
+    {
+        var inColumn = point.X - ((int)(point.X / ColumnWidth) * ColumnWidth);
+        return HitTest(point) is { IsGroupHeader: true } && GroupHeaderDrawing.IsOnChevron(inColumn, 0);
     }
 
     /// <summary>Item at a point in control coordinates, or null for empty space.</summary>
@@ -248,12 +255,15 @@ public sealed class BriefListControl : Control
         var marked = Resource("FmMarkedBrush", theme) ?? Brushes.Red;
         var hidden = Resource("FmHiddenBrush", theme) ?? Brushes.Gray;
         var accent = Resource("SystemControlHighlightAccentBrush", theme) ?? Brushes.SteelBlue;
+        var muted = Resource("NcMutedBrush", theme) ?? Brushes.Gray;
+        var groupLine = Resource("NcMwStrokeBrush", theme) ?? muted;
         var cursor = CursorItem;
         // a high-contrast theme: the cursor solid in the theme's cursor color, its text in the cursor text color
         var highContrast = Services.ColorThemes.Current?.HighContrast == true;
         var cursorFill = highContrast ? Resource(IsActivePanel ? "NcMwCursorBrush" : "NcMwCursorInactiveBrush", theme) : null;
         var cursorText = highContrast && IsActivePanel ? Resource("FmCursorTextBrush", theme) : null;
         var bold = new Typeface(Font.FontFamily, FontStyle.Normal, FontWeight.SemiBold);
+        var headerSize = PanelFontSize + GroupHeaderDrawing.FontBoost;
 
         for (var c = 0; ; c++)
         {
@@ -286,6 +296,19 @@ public sealed class BriefListControl : Control
                     }
                 }
 
+                if (item.IsGroupHeader)
+                {
+                    var onCursor = ReferenceEquals(item, cursor);
+                    var headerBrush = onCursor ? cursorText ?? foreground : accent;
+                    GroupHeaderDrawing.DrawChevron(context, x, cell, item.IsCollapsed, onCursor ? headerBrush : muted);
+                    var title = _rendered.Text(item, item.BriefName, Font, headerSize, headerBrush,
+                        Math.Max(1, columnWidth - GroupHeaderDrawing.TextLeft - 8));
+                    title.Draw(context, new Point(x + GroupHeaderDrawing.TextLeft, y + ((rowHeight - title.Height) / 2)));
+                    GroupHeaderDrawing.DrawLine(context, x + GroupHeaderDrawing.TextLeft + title.WidthIncludingTrailingWhitespace + 8,
+                        x + columnWidth - 8, y + (rowHeight / 2), groupLine);
+                    continue;
+                }
+
                 var iconRect = new Rect(x + 6, y + ((rowHeight - IconSize) / 2), IconSize, IconSize);
                 if (item.SystemIcon is { } image)
                 {
@@ -300,11 +323,10 @@ public sealed class BriefListControl : Control
                 }
 
                 var brush = ReferenceEquals(item, cursor) && cursorText is not null ? cursorText
-                    : item.IsGroupHeader ? accent : item.IsMarked ? marked : item.IsDimmed ? hidden : item.RuleBrush ?? foreground;
-                var text = _rendered.Text(item, item.BriefName, item.IsMarked || item.IsGroupHeader ? bold : Font, PanelFontSize, brush,
-                    Math.Max(1, columnWidth - (item.IsGroupHeader ? 12 : 34)));
-                // a group's header (Show > Group by) starts where the icons are
-                text.Draw(context, new Point(item.IsGroupHeader ? x + 6 : x + 10 + IconSize, y + ((rowHeight - text.Height) / 2)));
+                    : item.IsMarked ? marked : item.IsDimmed ? hidden : item.RuleBrush ?? foreground;
+                var text = _rendered.Text(item, item.BriefName, item.IsMarked ? bold : Font, PanelFontSize, brush,
+                    Math.Max(1, columnWidth - 34));
+                text.Draw(context, new Point(x + 10 + IconSize, y + ((rowHeight - text.Height) / 2)));
             }
         }
     }

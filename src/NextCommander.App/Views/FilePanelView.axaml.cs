@@ -597,7 +597,7 @@ public partial class FilePanelView : UserControl
 
     private void OpenOnSingleClick(FileItemViewModel? item, TappedEventArgs e)
     {
-        if (_vm is { Settings.SingleClickOpen: true } && item is not null && e.KeyModifiers == KeyModifiers.None)
+        if (_vm is { Settings.SingleClickOpen: true } && item is { IsGroupHeader: false } && e.KeyModifiers == KeyModifiers.None)
         {
             _vm.CursorItem = item;
             _ = _vm.OpenCursorAsync();
@@ -972,7 +972,7 @@ public partial class FilePanelView : UserControl
 
     private async void OpenIfHit(FileItemViewModel? item)
     {
-        if (_vm is { Settings.SingleClickOpen: false } && item is not null)
+        if (_vm is { Settings.SingleClickOpen: false } && item is { IsGroupHeader: false })
         {
             await _vm.OpenCursorAsync();
         }
@@ -1010,6 +1010,11 @@ public partial class FilePanelView : UserControl
             return;
         }
         var point = e.GetCurrentPoint(list);
+        if (item.IsGroupHeader && point.Properties.IsLeftButtonPressed)
+        {
+            HandleGroupHeaderClick(list, item, e);
+            return;
+        }
         if (point.Properties.IsLeftButtonPressed && HandleClickModifiers(item, e.KeyModifiers))
         {
             e.Handled = true;
@@ -1029,6 +1034,28 @@ public partial class FilePanelView : UserControl
         {
             BeginDragCandidate(item, e);
         }
+    }
+
+    /// <summary>
+    /// A click on a group's header (Show > Group by), like Explorer's: the chevron folds the group, the rest of the header
+    /// selects its files (Ctrl+click adds or removes them, Shift+click marks a range).
+    /// </summary>
+    private void HandleGroupHeaderClick(Control list, FileItemViewModel header, PointerPressedEventArgs e)
+    {
+        var vm = _vm!;
+        var at = e.GetPosition(list);
+        var onChevron = (list == Brief && Brief.IsOnChevron(at)) || (list == Detail && Detail.IsOnChevron(at));
+        if (onChevron)
+        {
+            vm.CursorItem = header;
+            vm.ToggleGroup(header);
+        }
+        else if (!HandleClickModifiers(header, e.KeyModifiers))
+        {
+            vm.SelectGroup(header);
+            vm.CursorItem = header;
+        }
+        e.Handled = true;
     }
 
     /// <summary>Ctrl+click toggles a mark, Shift+click marks a range. Returns true when handled.</summary>
@@ -1136,6 +1163,10 @@ public partial class FilePanelView : UserControl
                 break;
             case Key.Left or Key.Right when mods == KeyModifiers.None && mode == PanelViewMode.Full:
                 e.Handled = true; // no cell navigation in the full view
+                if (vm.CursorItem is { IsGroupHeader: true } header && header.IsCollapsed == (e.Key == Key.Right))
+                {
+                    vm.ToggleGroup(header); // Left folds the group of the header, Right opens it
+                }
                 break;
             case Key.Up when mods == KeyModifiers.None:
                 e.Handled = true;

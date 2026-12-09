@@ -195,10 +195,10 @@ public sealed class PanelToolsTests : IDisposable
         // by date: folders first, newest group first, each with its count
         await vm.ExecuteAsync("nc_GroupByDate");
         Assert.Equal(PanelGrouping.Date, panel.Grouping);
-        Assert.Equal(["▾ Folders (1)", "▾ Today (1)", "▾ Yesterday (1)", "▾ 2019 (2)", "▾ 2018 (1)"], Headers());
+        Assert.Equal(["Folders (1)", "Today (1)", "Yesterday (1)", "2019 (2)", "2018 (1)"], Headers());
         Assert.True(panel.Items[0].IsParent); // [..] stays on top
-        var year = panel.Items.First(i => i.Name == "▾ 2019");
-        Assert.Equal("(2)", year.SizeText);
+        var year = panel.Items.First(i => i.Name == "2019");
+        Assert.Equal(2, year.GroupCount);
         Assert.Equal(["file10.txt", "file2.txt"], panel.GroupItems(year).Select(i => i.FullName).Order());
 
         // a header's mark marks its files; Enter folds them away and back
@@ -207,7 +207,8 @@ public sealed class PanelToolsTests : IDisposable
         Assert.False(ViewModels.PanelViewModel.CanMark(year));
         panel.CursorItem = year;
         await panel.OpenCursorAsync();
-        Assert.Contains("▸ 2019 (2)", Headers());
+        Assert.Contains("2019 (2)", Headers());
+        Assert.True(panel.Items.First(i => i.Name == "2019").IsCollapsed);
         Assert.DoesNotContain(panel.Items, i => i.FullName == "file10.txt");
         Assert.True(panel.CursorItem!.IsGroupHeader);
         await panel.OpenCursorAsync();
@@ -216,7 +217,7 @@ public sealed class PanelToolsTests : IDisposable
 
         // by first letter: digits before letters
         await vm.ExecuteAsync("nc_GroupByName");
-        Assert.Equal(["▾ Folders (1)", "▾ 0–9 (1)", "▾ A (1)", "▾ B (1)", "▾ F (2)"], Headers());
+        Assert.Equal(["Folders (1)", "0–9 (1)", "A (1)", "B (1)", "F (2)"], Headers());
         if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } dir)
         {
             await vm.ExecuteAsync("nc_GroupByDate");
@@ -227,7 +228,7 @@ public sealed class PanelToolsTests : IDisposable
 
         // by type, then no groups
         await vm.ExecuteAsync("nc_GroupByType");
-        Assert.Contains(Headers(), h => h.StartsWith("▾ Other files", StringComparison.Ordinal) || h.StartsWith("▾ Documents", StringComparison.Ordinal));
+        Assert.Contains(Headers(), h => h.StartsWith("Other files", StringComparison.Ordinal) || h.StartsWith("Documents", StringComparison.Ordinal));
         await vm.ExecuteAsync("nc_GroupByNone");
         Assert.Empty(Headers());
     }
