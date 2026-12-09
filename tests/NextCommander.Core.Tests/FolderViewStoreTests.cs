@@ -21,7 +21,7 @@ public sealed class FolderViewStoreTests
             v.SortColumn = SortColumn.Date;
             v.SortDescending = true;
             v.ViewMode = PanelViewMode.Thumbnails;
-            v.Grouping = PanelGrouping.Date;
+            v.GroupBy = GroupKeys.Date;
             v.Widths["Size"] = 140;
         });
         store.Set(music, () => new FolderView(), v => v.SortField = "media.artist");
@@ -32,7 +32,7 @@ public sealed class FolderViewStoreTests
         Assert.Equal(SortColumn.Date, view.SortColumn);
         Assert.True(view.SortDescending);
         Assert.Equal(PanelViewMode.Thumbnails, view.ViewMode);
-        Assert.Equal(PanelGrouping.Date, view.Grouping);
+        Assert.Equal(GroupKeys.Date, view.GroupBy);
         Assert.Equal(140, view.Widths["Size"]);
         Assert.Equal("media.artist", again.Get(music)!.SortField);
 
@@ -45,6 +45,70 @@ public sealed class FolderViewStoreTests
         Assert.Null(again.Get(photos));
         again.Clear();
         Assert.Equal(0, new FolderViewStore(file).Count);
+    }
+
+    [Fact]
+    public void Legacy_grouping_is_read_as_a_column_key()
+    {
+        using var dir = new TempDir();
+        var file = Path.Combine(dir.Root, "folderviews.json");
+        var folder = VfsPath.Local(Path.Combine(dir.Root, "Docs"));
+        File.WriteAllText(file, "{\"" + FolderViewStore.Key(folder).Replace("\\", "\\\\") + "\": {\"Grouping\": \"Type\"}}");
+        var store = new FolderViewStore(file);
+        Assert.Equal("custom:file.kind", store.Get(folder)!.GroupBy);
+
+        store.Set(folder, () => new FolderView(), v => v.SortColumn = SortColumn.Size); // written again
+        Assert.DoesNotContain("\"Grouping\"", File.ReadAllText(file), StringComparison.Ordinal);
+        Assert.Equal("custom:file.kind", new FolderViewStore(file).Get(folder)!.GroupBy);
+    }
+
+    [Fact]
+    public void Columns_and_the_grouping_key_round_trip()
+    {
+        using var dir = new TempDir();
+        var file = Path.Combine(dir.Root, "folderviews.json");
+        var folder = VfsPath.Local(Path.Combine(dir.Root, "Docs"));
+        new FolderViewStore(file).Set(folder, () => new FolderView(), v =>
+        {
+            v.Columns = ["file.created", "tags.names"];
+            v.GroupBy = GroupKeys.Size;
+        });
+        var view = new FolderViewStore(file).Get(folder)!;
+        Assert.Equal(["file.created", "tags.names"], view.Columns);
+        Assert.Equal("Size", view.GroupBy);
+        view.Columns.Add("x"); // a copy
+        Assert.Equal(2, new FolderViewStore(file).Get(folder)!.Columns.Count);
+    }
+
+    [Fact]
+    public void Legacy_grouping_of_a_tab()
+    {
+        Assert.Null(GroupKeys.FromLegacy(PanelGrouping.None));
+        Assert.Equal("Date", GroupKeys.FromLegacy(PanelGrouping.Date));
+        Assert.Equal("Name", GroupKeys.FromLegacy(PanelGrouping.FirstLetter));
+        var tab = System.Text.Json.JsonSerializer.Deserialize<PanelSettings>("{\"Grouping\":2}")!;
+        Assert.Equal("Date", tab.GroupBy);
+        Assert.DoesNotContain("Grouping", System.Text.Json.JsonSerializer.Serialize(tab), StringComparison.Ordinal);
+        tab.Columns.Add("file.created");
+        Assert.Empty(new PanelSettings().Columns);
+        Assert.NotSame(tab.Columns, tab.Clone().Columns);
+    }
+
+    [Fact]
+    public void A_tabs_legacy_grouping_in_settings_json_is_read_and_not_written_again()
+    {
+        using var dir = new TempDir();
+        var store = new SettingsStore(dir.Root);
+        File.WriteAllText(store.FilePath, "{\"SettingsVersion\": 13, \"Left\": {\"Grouping\": \"Type\"}}");
+        var settings = store.Load(backups: false);
+        Assert.Equal(GroupKeys.Kind, settings.Left.GroupBy);
+        settings.Left.Columns.Add("tags.names");
+        store.Save(settings);
+        var text = File.ReadAllText(store.FilePath);
+        Assert.DoesNotContain("\"Grouping\"", text, StringComparison.Ordinal);
+        var again = store.Load(backups: false);
+        Assert.Equal(GroupKeys.Kind, again.Left.GroupBy);
+        Assert.Equal(["tags.names"], again.Left.Columns);
     }
 
     [Fact]

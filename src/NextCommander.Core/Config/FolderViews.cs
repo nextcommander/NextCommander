@@ -19,7 +19,19 @@ public sealed class FolderView
 
     public PanelViewMode ViewMode { get; set; } = PanelViewMode.Full;
 
-    public PanelGrouping Grouping { get; set; }
+    /// <summary>The column key the list is grouped by (<see cref="GroupKeys"/>); null = none.</summary>
+    public string? GroupBy { get; set; }
+
+    /// <summary>The grouping of older versions: read into <see cref="GroupBy"/>, never written.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public PanelGrouping Grouping
+    {
+        get => PanelGrouping.None;
+        set => GroupBy ??= GroupKeys.FromLegacy(value);
+    }
+
+    /// <summary>The extra columns the folder shows (field ids), after the column set's.</summary>
+    public List<string> Columns { get; set; } = [];
 
     /// <summary>Column widths by their key ("Name", "Extension", "Size", "Date", "Attributes", "custom:&lt;field&gt;").</summary>
     public Dictionary<string, double> Widths { get; set; } = new(StringComparer.Ordinal);
@@ -29,7 +41,7 @@ public sealed class FolderView
 
     public FolderView Clone() => new()
     {
-        SortColumn = SortColumn, SortField = SortField, SortDescending = SortDescending, ViewMode = ViewMode, Grouping = Grouping,
+        SortColumn = SortColumn, SortField = SortField, SortDescending = SortDescending, ViewMode = ViewMode, GroupBy = GroupBy, Columns = [.. Columns],
         Widths = new Dictionary<string, double>(Widths, StringComparer.Ordinal), Used = Used,
     };
 }
@@ -57,6 +69,7 @@ public sealed class FolderViewStore
                     if (view is not null)
                     {
                         view.Widths = new Dictionary<string, double>(view.Widths ?? [], StringComparer.Ordinal);
+                        view.Columns ??= [];
                         _views[path] = view;
                     }
                 }

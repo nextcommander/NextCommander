@@ -99,6 +99,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         FolderViewStore.Current = FolderViews;
         CreatePools(store.Directory, registry);
         _tagNames = [.. settings.Tags.Select(t => t.Name)];
+        NextCommander.Core.Columns.FileInfoColumns.KindOf = e => Localizer.T(PanelViewModel.KindTitle(e));
         ColumnValues = new ColumnValueService(new NextCommander.Core.Columns.ColumnRegistry(
         [
             new NextCommander.Core.Columns.FileInfoColumns(), new NextCommander.Core.Columns.TextColumns(), new NextCommander.Core.Columns.CommentColumns(),
@@ -1505,11 +1506,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_SrcThumbs", "Thumbnails view", () => ActivePanel.ViewMode = PanelViewMode.Thumbnails);
         c.Register("nc_SrcByName", "Sort by name", () => ActivePanel.SetSort(SortColumn.Name));
         c.Register("nc_SrcByExt", "Sort by extension", () => ActivePanel.SetSort(SortColumn.Extension));
-        c.Register("nc_GroupByNone", "No groups", () => ActivePanel.SetGrouping(PanelGrouping.None));
+        c.Register("nc_GroupByNone", "No groups", () => ActivePanel.SetGrouping(null));
         c.Register("nc_ForgetFolderView", "Forget this folder's view", () => ActivePanel.ForgetFolderView());
-        c.Register("nc_GroupByType", "Group by type", () => ActivePanel.SetGrouping(PanelGrouping.Type));
-        c.Register("nc_GroupByDate", "Group by date", () => ActivePanel.SetGrouping(PanelGrouping.Date));
-        c.Register("nc_GroupByName", "Group by first letter", () => ActivePanel.SetGrouping(PanelGrouping.FirstLetter));
+        c.Register("nc_GroupByType", "Group by type", () => ActivePanel.SetGrouping(GroupKeys.Kind));
+        c.Register("nc_GroupByColumn", "Group by a column (parameter: the column's key)", key => { ActivePanel.SetGrouping(key); return Task.CompletedTask; });
+        c.Register("nc_ToggleColumn", "Show or hide a column in this folder (parameter: the field)", field =>
+        {
+            ActivePanel.ToggleColumn(field ?? string.Empty);
+            return Task.CompletedTask;
+        });
+        c.Register("nc_GroupByDate", "Group by date", () => ActivePanel.SetGrouping(GroupKeys.Date));
+        c.Register("nc_GroupByName", "Group by first letter", () => ActivePanel.SetGrouping(GroupKeys.Name));
         c.Register("nc_SrcByDateTime", "Sort by date", () => ActivePanel.SetSort(SortColumn.Date));
         c.Register("nc_SrcBySize", "Sort by size", () => ActivePanel.SetSort(SortColumn.Size));
         c.Register("nc_DirBranch", "Branch View (files in all subfolders)", _ => ActivePanel.ToggleBranchViewAsync(selectedOnly: false));

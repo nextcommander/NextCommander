@@ -44,19 +44,25 @@ public partial class PanelViewModel
             return;
         }
         var view = kept ?? DefaultFolderView();
+        var columnsChanged = false;
         _applyingFolderView = true;
         try
         {
             _panelSettings.SortColumn = view.SortColumn;
             _panelSettings.SortField = view.SortField;
             _panelSettings.SortDescending = view.SortDescending;
-            if (_panelSettings.Grouping != view.Grouping)
+            if (_panelSettings.GroupBy != view.GroupBy)
             {
-                _panelSettings.Grouping = view.Grouping;
+                _panelSettings.GroupBy = view.GroupBy;
                 _collapsedGroups.Clear();
             }
             ViewMode = view.ViewMode;
             _folderWidths = view.Widths;
+            if (!_panelSettings.Columns.SequenceEqual(view.Columns, StringComparer.OrdinalIgnoreCase))
+            {
+                _panelSettings.Columns = [.. view.Columns];
+                columnsChanged = true;
+            }
         }
         finally
         {
@@ -64,6 +70,15 @@ public partial class PanelViewModel
         }
         OnPropertyChanged(nameof(Grouping));
         OnPropertyChanged(nameof(FolderColumnWidths));
+        if (_panelSettings.SortField is { } sort && !ShownFields.Contains(sort, StringComparer.OrdinalIgnoreCase))
+        {
+            _panelSettings.SortField = null; // a view kept by an older version, or a column no longer shown
+        }
+        if (columnsChanged)
+        {
+            OnPropertyChanged(nameof(ExtraColumns));
+            ColumnsChanged?.Invoke(this, EventArgs.Empty);
+        }
         SortChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -73,8 +88,9 @@ public partial class PanelViewModel
         SortField = _panelSettings.SortField,
         SortDescending = _panelSettings.SortDescending,
         ViewMode = ViewMode,
-        Grouping = _panelSettings.Grouping,
+        GroupBy = _panelSettings.GroupBy,
         Widths = new Dictionary<string, double>(_folderWidths, StringComparer.Ordinal),
+        Columns = [.. _panelSettings.Columns],
     };
 
     /// <summary>The folder (not a virtual list) whose view a change is kept for; null when none is kept.</summary>
@@ -94,7 +110,8 @@ public partial class PanelViewModel
             view.SortField = _panelSettings.SortField;
             view.SortDescending = _panelSettings.SortDescending;
             view.ViewMode = ViewMode;
-            view.Grouping = _panelSettings.Grouping;
+            view.GroupBy = _panelSettings.GroupBy;
+            view.Columns = [.. _panelSettings.Columns];
         });
     }
 

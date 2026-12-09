@@ -298,4 +298,187 @@ public sealed class GroupHeaderTests(ITestOutputHelper output) : IDisposable
         list.FirstRow = list.MaxFirstRow;
         Assert.NotNull(list.HitTest(new Point(60, list.HeaderHeight + 4)));
     }
+
+    private static string[] Headers(PanelViewModel panel) => [.. panel.Items.Where(i => i.IsGroupHeader).Select(i => i.Name)];
+
+    private static string[] Members(PanelViewModel panel, string header) =>
+        [.. panel.GroupItems(Header(panel, header)).Select(i => i.FullName)];
+
+    [AvaloniaFact]
+    public async Task Groups_by_size_ranges()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        File.WriteAllBytes(_fx.L("empty.bin"), []);
+        File.WriteAllBytes(_fx.L("two.bin"), new byte[2 * 1024 * 1024]);
+        var panel = vm.Left;
+        await panel.RefreshAsync();
+        await vm.ExecuteAsync("nc_GroupByColumn Size");
+        await SettleAsync();
+        Assert.Equal("Size", panel.Grouping);
+        Assert.Equal(["Folders", "Empty (0 bytes)", "Tiny", "Medium"], Headers(panel));
+        Assert.Equal(["empty.bin"], Members(panel, "Empty (0 bytes)"));
+        Assert.Equal(["two.bin"], Members(panel, "Medium"));
+    }
+
+    [AvaloniaFact]
+    public async Task Groups_by_the_combination_of_tags()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        var store = Core.Tags.TagStore.Current!; // the window's
+        store.Toggle([VfsPath.Local(_fx.L("a.txt"))], "Work");
+        store.Toggle([VfsPath.Local(_fx.L("b.log"))], "Work");
+        store.Toggle([VfsPath.Local(_fx.L("b.log"))], "Urgent");
+        var panel = vm.Left;
+        panel.ToggleColumn("tags.names");
+        panel.SetGrouping("custom:tags.names");
+        await SettleAsync();
+        Assert.Equal(["Folders", "Urgent, Work", "Work", "No tags"], Headers(panel));
+        Assert.Equal(["a.txt"], Members(panel, "Work"));
+        Assert.Equal(["b.log"], Members(panel, "Urgent, Work"));
+        Assert.Equal(panel.Items.Count(i => i.Entry is not null), panel.Items.Where(i => i.Entry is not null).Select(i => i.FullName).Distinct().Count());
+
+        store.Toggle([VfsPath.Local(_fx.L("a.txt"))], "Work"); // untagged: in "No tags" after the panels are refreshed
+        await SettleAsync();
+        Assert.Equal(["Folders", "Urgent, Work", "No tags"], Headers(panel));
+        await WaitUntilAsync(() => panel.Items.Single(i => i.FullName == "a.txt").Custom is [""]);
+    }
+
+    [AvaloniaFact]
+    public async Task Groups_by_a_background_field_once_its_values_arrive()
+    {
+        File.WriteAllText(_fx.L("three.txt"), "1\n2\n3\n");
+        var (_, vm) = await _fx.OpenAsync();
+        var panel = vm.Left;
+        await panel.RefreshAsync();
+        panel.Items.Single(i => i.FullName == "a.txt").IsMarked = true;
+        panel.SetGrouping("custom:text.lines"); // a field the panel does not show: loaded for the grouping
+        await WaitUntilAsync(() => Headers(panel) is { Length: > 0 } h && !h.Contains("…"));
+        await SettleAsync();
+        Assert.Equal(["Folders", "1", "3"], Headers(panel));
+        Assert.Equal(["three.txt"], Members(panel, "3"));
+        Assert.True(panel.Items.Single(i => i.FullName == "a.txt").IsMarked);
+        Assert.Empty(panel.ExtraColumns);
+    }
+
+    [AvaloniaFact]
+    public async Task Groups_by_a_date_column_at_once()
+    {
+        DateTheFiles();
+        var (_, vm) = await _fx.OpenAsync();
+        var panel = vm.Left;
+        await panel.RefreshAsync();
+        panel.SetGrouping("custom:file.modified");
+        Assert.Equal(["Folders", "Today", "Yesterday", "2019", "2018"], Headers(panel));
+    }
+
+    [AvaloniaFact]
+    public async Task Hiding_the_grouped_column_ends_the_grouping()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        var panel = vm.Left;
+        panel.ToggleColumn("file.created");
+        Assert.Contains(panel.GroupableColumns, c => c.Key == "custom:file.created" && c.Header == "Created");
+        panel.SetGrouping("custom:file.created");
+        panel.ToggleColumn("file.created");
+        await SettleAsync();
+        Assert.Null(panel.Grouping);
+        Assert.DoesNotContain(panel.Items, i => i.IsGroupHeader);
+    }
+
+    [AvaloniaFact]
+    public async Task The_brief_view_groups_by_kind()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        var panel = vm.Left;
+        panel.ViewMode = PanelViewMode.Brief;
+        await vm.ExecuteAsync("nc_GroupByType");
+        await WaitUntilAsync(() => Headers(panel).Contains("Documents") || Headers(panel).Contains("Code"));
+        Assert.Equal("custom:file.kind", panel.Grouping);
+        Assert.DoesNotContain("…", Headers(panel));
+        Assert.Equal("Folders", Headers(panel)[0]);
+    }
+
+    [AvaloniaFact]
+    public async Task The_header_menu_shows_a_column_and_groups_by_the_one_under_the_pointer()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        var panel = vm.Left;
+        var view = w.GetVisualDescendants().OfType<FilePanelView>().First(p => ReferenceEquals(p.DataContext, panel));
+        var menu = view.HeaderMenu("Size");
+        var items = menu.Items.OfType<MenuItem>().ToList();
+        Assert.Equal(["Created", "Modified", "Kind", "Version", "Comment", "Tags"], items.Take(6).Select(i => i.Header as string));
+        Assert.All(items.Take(6), i => Assert.Equal(MenuItemToggleType.CheckBox, i.ToggleType));
+        items[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        await SettleAsync();
+        Assert.Equal(["file.created"], panel.ExtraColumns);
+        Assert.True(view.HeaderMenu(null).Items.OfType<MenuItem>().First().IsChecked);
+
+        var group = view.HeaderMenu("Size").Items.OfType<MenuItem>().Single(i => i.Header as string == "Group by this column");
+        group.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        await SettleAsync();
+        Assert.Equal("Size", panel.Grouping);
+        Assert.True(view.HeaderMenu("Size").Items.OfType<MenuItem>().Single(i => i.Header as string == "Group by this column").IsChecked);
+        Assert.DoesNotContain(view.HeaderMenu(null).Items.OfType<MenuItem>(), i => i.Header as string == "Group by this column");
+
+        var none = view.HeaderMenu("Size").Items.OfType<MenuItem>().Single(i => i.Header as string == "No groups");
+        none.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        await SettleAsync();
+        Assert.Null(panel.Grouping);
+    }
+
+    [AvaloniaFact]
+    public async Task The_group_by_menu_lists_the_shown_columns()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        vm.Left.ToggleColumn("tags.names");
+        var headers = w.GroupByMenuItems().Select(i => i.Header as string).ToList();
+        Assert.Equal("No groups", headers[0]);
+        Assert.Contains("Tags", headers);
+        Assert.Contains("Size", headers);
+        Assert.Contains("Kind", headers); // the former "Type", also while not shown
+        Assert.Equal(headers.Count, headers.Distinct().Count());
+    }
+
+    [AvaloniaFact]
+    public async Task Hiding_a_sorted_column_does_not_keep_its_sorting_for_the_folder()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        var panel = vm.Left;
+        var folder = panel.CurrentPath!;
+        panel.ToggleColumn("file.created");
+        panel.SetSortField("file.created");
+        panel.ToggleColumn("file.created");
+        Assert.Null(panel.State.SortField);
+        Assert.Null(vm.FolderViews.Get(folder)!.SortField);
+        await panel.NavigateAsync(VfsPath.Local(_fx.L("sub")));
+        await panel.NavigateAsync(folder);
+        await SettleAsync();
+        Assert.Null(panel.State.SortField);
+    }
+
+    [AvaloniaFact]
+    public async Task Grouping_by_kind_reads_nothing_in_the_background()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        var panel = vm.Left;
+        await vm.ExecuteAsync("nc_GroupByType");
+        await SettleAsync();
+        var entry = panel.Items.First(i => i.FullName == "a.txt").Entry!;
+        Assert.False(vm.ColumnValues.TryGet(entry, "file.kind", out _)); // computed at once, not loaded and grouped twice
+        Assert.DoesNotContain("…", Headers(panel));
+    }
+
+    [AvaloniaFact]
+    public async Task A_key_typed_in_another_case_still_groups_and_an_unknown_one_turns_grouping_off()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        var panel = vm.Left;
+        await vm.ExecuteAsync("nc_GroupByColumn size");
+        Assert.Equal("Size", panel.Grouping);
+        Assert.DoesNotContain("…", Headers(panel));
+        await vm.ExecuteAsync("nc_GroupByColumn Custom:file.kind");
+        Assert.Equal("custom:file.kind", panel.Grouping);
+        await vm.ExecuteAsync("nc_GroupByColumn nonsense");
+        Assert.Null(panel.Grouping);
+    }
 }

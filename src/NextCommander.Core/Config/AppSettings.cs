@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+
+
 namespace NextCommander.Core.Config;
 
 /// <summary>How names are compared when sorting (Configuration > Display > Sort method).</summary>
@@ -210,14 +213,30 @@ public sealed class PanelSettings
     /// <summary>Show only the files and folders with this tag (Mark > Tags > Show only ...); null: all.</summary>
     public string? TagFilter { get; set; }
 
-    public PanelSettings Clone() => (PanelSettings)MemberwiseClone();
+    public PanelSettings Clone()
+    {
+        var copy = (PanelSettings)MemberwiseClone();
+        copy.Columns = [.. Columns];
+        return copy;
+    }
 
     public SortColumn SortColumn { get; set; } = SortColumn.Name;
 
     public bool SortDescending { get; set; }
 
-    /// <summary>Show > Group by: groups of this tab's file list.</summary>
-    public PanelGrouping Grouping { get; set; }
+    /// <summary>Show > Group by: the column key the tab's file list is grouped by (<see cref="GroupKeys"/>); null = none.</summary>
+    public string? GroupBy { get; set; }
+
+    /// <summary>The grouping of older versions: read into <see cref="GroupBy"/>, never written.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public PanelGrouping Grouping
+    {
+        get => PanelGrouping.None;
+        set => GroupBy ??= GroupKeys.FromLegacy(value);
+    }
+
+    /// <summary>The extra columns shown (field ids: "file.created", "tags.names" ...), after the column set's.</summary>
+    public List<string> Columns { get; set; } = [];
 
     /// <summary>Custom column set chosen for this tab (null = automatic by path, "" = standard columns).</summary>
     public string? ColumnSet { get; set; }

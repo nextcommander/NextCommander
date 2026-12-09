@@ -44,6 +44,7 @@ public partial class MainWindowViewModel
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             _tagRefreshPosted = false;
+            ColumnValues.Forget("tags.names"); // the tag column shows the new tags
             foreach (var tab in LeftSide.Tabs.Concat(RightSide.Tabs))
             {
                 tab.Reapply();

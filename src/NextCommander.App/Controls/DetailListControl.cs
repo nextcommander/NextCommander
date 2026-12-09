@@ -368,6 +368,20 @@ public sealed class DetailListControl : Control
     public bool IsOnChevron(Point point) =>
         HitTest(point) is { IsGroupHeader: true } && GroupHeaderDrawing.IsOnChevron(point.X, 0);
 
+    /// <summary>The index of the column under a point's x (on the header or a row), or -1.</summary>
+    public int ColumnAt(Point point)
+    {
+        for (var c = 0; c < _xs.Length; c++)
+        {
+            var x = _xs[c] - HorizontalOffset;
+            if (point.X >= x && point.X < x + _ws[c])
+            {
+                return c;
+            }
+        }
+        return -1;
+    }
+
     /// <summary>The row and the column under a point (control coordinates), or null on the header and empty space.</summary>
     public (FileItemViewModel Item, int Column)? CellAt(Point point)
     {

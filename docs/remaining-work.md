@@ -451,6 +451,14 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   or single-click open no longer folds a group by itself. The thumbnail view does not draw group headers specially.
   Tests: `GroupHeaderTests`, `PanelToolsTests`.
 
+## User's request (9 December 2026): extra columns and grouping by any column
+- [x] A right click on the full view's header shows Created, Modified, Kind, Version, Comment and Tags in the folder
+  (kept per folder with its view) and groups by the column under the pointer; Show > Group by lists every column the
+  panel shows (size ranges, extensions, tag combinations, date groups for date columns, any other value). Plan:
+  `docs/plans/folder-columns-grouping.md`. Tests: `FolderViewStoreTests`, `ColumnsAndPluginTests`, `FolderViewTests`,
+  `GroupHeaderTests`.
+- [ ] To be tried by the user: the Version column on Windows (exe / dll) and with real macOS apps.
+
 ## User's report (8 December 2026): Linux, dragging files out does nothing
 - [x] Ubuntu 26.10, Wayland session: a drag from a panel to Nautilus / the desktop did nothing. Avalonia's platform
   detection always takes X11, so the program ran through XWayland, and GNOME did not pass its XDND drag on to native

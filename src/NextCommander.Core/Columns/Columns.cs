@@ -176,7 +176,16 @@ public sealed class FileInfoColumns : IColumnProvider
         new("file.folder", "Parent folder"),
         new("file.type", "Type"),
         new("file.age", "Age (days)", ColumnKind.Number),
+        new("file.modified", "Modified", ColumnKind.Date),
+        new("file.kind", "Kind"),
+        new("file.version", "Version"),
     ];
+
+    /// <summary>
+    /// The kind of an entry as the program names it ("Folder", "Images", "Documents" ...): the classification lives in the
+    /// App with the icons, which sets this at start; null: the field stays empty.
+    /// </summary>
+    public static Func<VfsEntry, string?>? KindOf { get; set; }
 
     public bool Supports(VfsEntry entry) => true;
 
@@ -195,6 +204,9 @@ public sealed class FileInfoColumns : IColumnProvider
                 "file.folder" => entry.Path.Parent?.Name,
                 "file.type" => entry.IsDirectory ? "Folder" : entry.Extension.Length == 0 ? "File" : entry.Extension.ToUpperInvariant() + " file",
                 "file.age" => (long)Math.Max(0, (DateTime.Now - entry.LastWriteTime).TotalDays),
+                "file.modified" => entry.LastWriteTime,
+                "file.kind" => KindOf?.Invoke(entry),
+                "file.version" => FileVersions.Of(entry),
                 _ => null,
             };
         }

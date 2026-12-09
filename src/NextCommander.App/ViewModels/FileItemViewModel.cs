@@ -258,7 +258,7 @@ public sealed partial class FileItemViewModel : ObservableObject
         }
     }
 
-    private static string FormatAttributes(VfsEntry entry)
+    internal static string FormatAttributes(VfsEntry entry)
     {
         if (entry.UnixMode is { } mode)
         {
