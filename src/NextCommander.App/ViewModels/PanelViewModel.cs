@@ -79,11 +79,6 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// </summary>
     public IReadOnlyList<FileItemViewModel>? BriefItems => IsBrief ? Items : null;
 
-    /// <summary>The full view's rows: the same object all the time, its contents follow <see cref="Items"/>.</summary>
-    public RowList GridItems { get; } = new();
-
-    partial void OnItemsChanged(IReadOnlyList<FileItemViewModel> value) => GridItems.Show(value);
-
     /// <summary>The rows for the thumbnail view, only while it is shown (see <see cref="BriefItems"/>).</summary>
     public IReadOnlyList<FileItemViewModel>? ThumbnailItems => IsThumbnails ? Items : null;
 
@@ -178,8 +173,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsBrief))]
     [NotifyPropertyChangedFor(nameof(IsFull))]
     [NotifyPropertyChangedFor(nameof(IsThumbnails))]
-    [NotifyPropertyChangedFor(nameof(IsFullGrid), nameof(IsFullDrawn), nameof(DetailItems))]
-    [NotifyPropertyChangedFor(nameof(BriefItems), nameof(ThumbnailItems))]
+    [NotifyPropertyChangedFor(nameof(BriefItems), nameof(ThumbnailItems), nameof(DetailItems))]
     private PanelViewMode _viewMode;
 
     /// <summary>Title of a virtual list ("Branch view", "List: x.txt"); null for a normal directory.</summary>
@@ -266,15 +260,8 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     public bool IsFull => ViewMode == PanelViewMode.Full;
 
-    /// <summary>The full view is drawn by the program itself (Display > File display, experimental) instead of the DataGrid.</summary>
-    public bool DrawnDetailList => _settings.DrawnDetailList;
-
-    public bool IsFullGrid => IsFull && !DrawnDetailList;
-
-    public bool IsFullDrawn => IsFull && DrawnDetailList;
-
-    /// <summary>The rows of the drawn full view, only while it is shown (see <see cref="BriefItems"/>).</summary>
-    public IReadOnlyList<FileItemViewModel>? DetailItems => IsFullDrawn ? Items : null;
+    /// <summary>The rows of the full view, only while it is shown (see <see cref="BriefItems"/>).</summary>
+    public IReadOnlyList<FileItemViewModel>? DetailItems => IsFull ? Items : null;
 
     public bool IsThumbnails => ViewMode == PanelViewMode.Thumbnails;
 
@@ -785,8 +772,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         UpdateStatus();
         OnPropertyChanged(nameof(ColumnLayout));
         foreach (var name in new[] { nameof(Title), nameof(ShowTabIcon), nameof(TabGlyph), nameof(InvertedSelection), nameof(FlatDriveButtons), nameof(ShowDriveLabels), nameof(ShowDriveButtons), nameof(FolderShortcutItems), nameof(HasFolderShortcuts), nameof(DriveBarItems), nameof(ShowDriveCombo), nameof(ShowPathLine), nameof(ShowPathRow), nameof(ShowBreadcrumbs),
-                     nameof(ShowPathButtons), nameof(ShowColumnHeaders), nameof(ShowStatusBar), nameof(DrawnDetailList), nameof(IsFullGrid), nameof(IsFullDrawn),
-                     nameof(DetailItems) })
+                     nameof(ShowPathButtons), nameof(ShowColumnHeaders), nameof(ShowStatusBar) })
         {
             OnPropertyChanged(name);
         }

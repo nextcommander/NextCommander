@@ -434,9 +434,6 @@ public sealed class AppSettings
     /// <summary>Column headers (tabstop header) of the full view.</summary>
     public bool ShowColumnHeaders { get; set; } = true;
 
-    /// <summary>The full view drawn by the program itself instead of the DataGrid (experimental).</summary>
-    public bool DrawnDetailList { get; set; }
-
     public bool ShowStatusBar { get; set; } = true;
 
     public bool ShowCommandLine { get; set; } = true;

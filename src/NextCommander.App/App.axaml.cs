@@ -355,7 +355,7 @@ public partial class App : Application
         NextCommander.App.Services.MenuIcons.PressedChecks = settings.MenuChecksAsPressed;
     }
 
-    /// <summary>File list font (settings window): DataGrid via resources, brief view via its static typeface.</summary>
+    /// <summary>File list font (settings window): the drawn lists read it from the resources and the static typeface.</summary>
     public static void ApplyPanelFont(AppSettings settings)
     {
         var family = string.IsNullOrWhiteSpace(settings.PanelFontFamily) ? Avalonia.Media.FontFamily.Default : new Avalonia.Media.FontFamily(settings.PanelFontFamily);

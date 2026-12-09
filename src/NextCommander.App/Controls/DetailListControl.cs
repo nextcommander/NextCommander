@@ -8,9 +8,9 @@ using NextCommander.Core.Localization;
 namespace NextCommander.App.Controls;
 
 /// <summary>
-/// The full view drawn by the program (experimental, Display > File display): a header row and the visible rows with
-/// their columns, like the brief view and the thumbnails, instead of about 30 controls per row of a DataGrid. Only the
-/// rows in view are drawn, so a folder of 100k entries costs the same as one of 100.
+/// The full view drawn by the program: a header row and the visible rows with their columns, like the brief view and the
+/// thumbnails (a DataGrid needed about 30 controls per row). Only the rows in view are drawn, so a folder of 100k entries
+/// costs the same as one of 100.
 /// </summary>
 public sealed class DetailListControl : Control
 {
@@ -89,6 +89,12 @@ public sealed class DetailListControl : Control
     private double _dragStartWidth;
     private int _pressedHeader = -1;
     private Cursor? _resizeCursor;
+    private FileItemViewModel? _hot;
+
+    /// <summary>The row under the pointer.</summary>
+    public FileItemViewModel? HotItem => _hot;
+    private Color? _hoverColor;
+    private IBrush? _hoverBrush;
 
     static DetailListControl()
     {
@@ -361,6 +367,7 @@ public sealed class DetailListControl : Control
         base.OnPropertyChanged(change);
         if (change.Property == ItemsProperty)
         {
+            _hot = null;
             _rendered.Clear();
             UpdateScrollRange();
             FirstRow = 0;
@@ -471,6 +478,22 @@ public sealed class DetailListControl : Control
             return;
         }
         Cursor = EdgeAt(at) >= 0 ? _resizeCursor ??= new Cursor(StandardCursorType.SizeWestEast) : null;
+        Hover(HitTest(at));
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        Hover(null);
+    }
+
+    private void Hover(FileItemViewModel? item)
+    {
+        if (!ReferenceEquals(_hot, item))
+        {
+            _hot = item;
+            InvalidateVisual();
+        }
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -602,6 +625,10 @@ public sealed class DetailListControl : Control
             {
                 context.FillRectangle(alternate, rowRect);
             }
+            if (ReferenceEquals(item, _hot) && !isCursor && HoverBrush(theme) is { } hover)
+            {
+                context.FillRectangle(hover, rowRect);
+            }
             if (isCursor)
             {
                 DrawCursor(context, rowRect, cursorFill, cursorLine);
@@ -648,6 +675,24 @@ public sealed class DetailListControl : Control
                 text.Draw(context, new Point(textX, textY));
             }
         }
+    }
+
+    private IBrush? HoverBrush(Avalonia.Styling.ThemeVariant theme)
+    {
+        // the color theme's "Row under the mouse" (FileList.HoverBackground), else the Fluent list color
+        Color? color = this.TryFindResource("DataGridRowHoveredBackgroundColor", theme, out var value)
+            ? value switch { Color c => c, ISolidColorBrush b => b.Color, _ => null }
+            : null;
+        if (color is null)
+        {
+            return Resource("NcMwHoverBrush", theme);
+        }
+        if (_hoverColor != color)
+        {
+            _hoverColor = color;
+            _hoverBrush = new SolidColorBrush(color.Value);
+        }
+        return _hoverBrush;
     }
 
     private void RenderHeader(DrawingContext context, IReadOnlyList<DetailColumn> columns, Avalonia.Styling.ThemeVariant theme)

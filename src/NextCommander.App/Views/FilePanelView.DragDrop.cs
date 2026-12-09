@@ -25,7 +25,7 @@ public partial class FilePanelView
 
     private void InitializeDragDrop()
     {
-        foreach (var target in new Control[] { Grid, Brief, Thumbs, Detail, PathBar })
+        foreach (var target in new Control[] { Brief, Thumbs, Detail, PathBar })
         {
             target.AddHandler(DragDrop.DragOverEvent, OnDragOver);
             target.AddHandler(DragDrop.DropEvent, OnDrop);
@@ -155,11 +155,7 @@ public partial class FilePanelView
             return treeNode;
         }
         FileItemViewModel? item = null;
-        if (visual?.FindAncestorOfType<DataGridRow>(includeSelf: true) is { DataContext: FileItemViewModel rowItem })
-        {
-            item = rowItem;
-        }
-        else if (visual is not null && (visual == Brief || visual.FindAncestorOfType<Controls.BriefListControl>() is not null))
+        if (visual is not null && (visual == Brief || visual.FindAncestorOfType<Controls.BriefListControl>() is not null))
         {
             item = Brief.HitTest(e.GetPosition(Brief));
         }

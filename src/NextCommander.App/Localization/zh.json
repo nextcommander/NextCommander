@@ -2170,8 +2170,6 @@
   "Settings.DiskCleanup.ProjectsNotChangedFor.Description": "仅当项目的所有文件在这么长时间内都未更改时，才会提供其构建输出。",
   "Settings.DiskCleanup.SayWhenTheDiskIsNearlyFull": "磁盘快满时提示",
   "Settings.DiskCleanup.SayWhenTheDiskIsNearlyFull.Description": "主文件夹所在磁盘比此值更满时，在主窗口显示提示条，并带有前往磁盘清理的按钮。",
-  "Settings.Display.DrawTheFullViewInTheProgramExperimental": "由程序自行绘制完整视图（实验性）",
-  "Settings.Display.DrawTheFullViewInTheProgramExperimental.Description": "完整视图由程序自行绘制，与简略视图相同：打开和滚动更快。通过列标题排序和调整大小、原地重命名和提示信息暂未提供。",
   "Settings.Icons.EditIcons": "编辑图标",
   "Settings.Icons.EditIcons.Description": "更改图标包的样式、角标和颜色，或从所选图标包创建新包。自带的图标包会另存为您自己的副本。",
   "Settings.Language.Translate": "翻译",

@@ -8,8 +8,8 @@ using NextCommander.Core.Localization;
 namespace NextCommander.App.Controls;
 
 /// <summary>
-/// What a screen reader is told about the file lists the program draws itself (the brief view, the thumbnails and the
-/// drawn full view; the DataGrid has peers of its own). Accessibility, 7 December 2026: the list is a "list" whose name
+/// What a screen reader is told about the file lists the program draws itself (the full view, the brief view and the
+/// thumbnails). Accessibility, 7 December 2026: the list is a "list" whose name
 /// is the file under the cursor ("photo.jpg, file, 2.4 MB, 7.12.2026 12:25, marked"), said again when the cursor moves.
 /// </summary>
 public sealed class FileListAutomationPeer(Control owner, Func<FileItemViewModel?> cursor, Func<int> count) : ControlAutomationPeer(owner)
