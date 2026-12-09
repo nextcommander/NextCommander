@@ -114,8 +114,13 @@ Her adımda program çalışır kalır; yeni kontrol bir ayarla açılan deneyse
 - Klavye (yukarı / aşağı / PgUp / PgDn / Home / End, sol-sağ yutulur, `KeepLinesAroundCursor`) ve fare (tıklama, Ctrl / Shift,
   sağ tuşla işaretleme / boyama / basılı tutma, simge tıklaması, çerçeveyle seçme `RowsBetween` ile, sürükleme başlatma,
   bırakma hedefi, yerinde adlandırma dikdörtgeni `NameRect`) çizilen görünümde çalışıyor.
-- Henüz yok (adım 3-5): başlığa tıklayınca sıralama ve kenarından boyutlandırma (başlık şimdilik sabit; ▲ / ▼ işareti ve
-  çeviri var), ipuçları, ekran okuyucu eşleri denetimi, eski testlerin taşınması, DataGrid ve `RowList`'in kaldırılması.
+- Adım 3 yapıldı (başlık): tıklayınca sıralama (`HeaderClicked`, `FilePanelView.SortBy`: yerleşik sütun `SetSort`, özel sütun
+  `SetSortField`, ikinci tık ters çevirir), kenarı sürükleyerek boyutlandırma (4 px tutma payı, boyutlandırma imleci, sürüklerken
+  canlı; en küçük Name 120 / özel 30; bırakınca `ColumnResized` ve `RecordColumnWidth` ile klasöre kaydedilir; Name yıldız
+  genişliğinde sürüklenirse klasör için sabit genişliğe döner, sabit sütun sürüklenirse Name dolduruyor), `ShowColumnHeaders`
+  kapalıyken başlık / tutma / tıklama yok, başlıkta menü yok, kaydırılmış sütunlarda tutma kaydırmayı izler. Sütun sırası
+  sürükleme yapılmadı (bugün de kaydedilmiyor).
+- Henüz yok (adım 4-5): ipuçları, ekran okuyucu eşleri denetimi, eski testlerin taşınması, DataGrid ve `RowList`'in kaldırılması.
   Özel sütunlar diğer hücrelerle aynı renkleri alıyor (açık karar: evet) ve 6 px iç boşluk kullanıyor.
 - Ölçüm: 3.000 dosyalı klasörde çizilen listenin bir karesi ~10 ms (başsız yazılım çizimi); `FrameMs<DataGrid>` yalnızca
   DataGrid'in kendi çizimini ölçtüğünden karşılaştırılamaz. Simge çizimi her karede geometri kopyalıyor: adım 5'te ölçülecek.

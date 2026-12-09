@@ -163,6 +163,8 @@ public partial class FilePanelView : UserControl
         Detail.AddHandler(PointerPressedEvent, OnDetailPointerPressed, RoutingStrategies.Tunnel);
         Detail.Tapped += (_, e) => OpenOnSingleClick(Detail.HitTest(e.GetPosition(Detail)), e);
         Detail.DoubleTapped += (_, e) => OpenIfHit(Detail.HitTest(e.GetPosition(Detail)));
+        Detail.HeaderClicked += (_, key) => SortBy(key);
+        Detail.ColumnResized += (_, resized) => OnDetailColumnResized(resized.Key, resized.Width);
 
         PathBar.Activated += (_, _) => Activated?.Invoke(this, EventArgs.Empty);
         PathBar.Done += (_, _) => FocusList();
@@ -716,13 +718,32 @@ public partial class FilePanelView : UserControl
     private void OnGridSorting(object? sender, DataGridColumnEventArgs e)
     {
         e.Handled = true; // we sort ourselves: folders first, natural order
-        if (_vm is not null && e.Column.Tag is string tag && Enum.TryParse<SortColumn>(tag, out var col))
+        SortBy(e.Column.Tag as string);
+    }
+
+    private void SortBy(string? tag)
+    {
+        if (_vm is not null && tag is not null && Enum.TryParse<SortColumn>(tag, out var col))
         {
             _vm.SetSort(col);
         }
-        else if (_vm is not null && e.Column.Tag is string custom && custom.StartsWith(CustomTag, StringComparison.Ordinal))
+        else if (_vm is not null && tag is not null && tag.StartsWith(CustomTag, StringComparison.Ordinal))
         {
-            _vm.SetSortField(custom[CustomTag.Length..]);
+            _vm.SetSortField(tag[CustomTag.Length..]);
+        }
+    }
+
+    private void OnDetailColumnResized(string key, double width)
+    {
+        if (_vm is null)
+        {
+            return;
+        }
+        _vm.RecordColumnWidth(key, Math.Round(width));
+        ApplyColumnLayout();
+        if (_vm.FolderColumnWidths.TryGetValue(key, out var kept) && Math.Abs(kept - Math.Round(width)) < 0.5)
+        {
+            RefreshDetailColumns();
         }
     }
 

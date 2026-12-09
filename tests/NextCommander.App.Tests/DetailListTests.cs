@@ -231,7 +231,7 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
         var cursor = panel.CursorItem;
         w.MouseDown(In(new Point(60, 5)), MouseButton.Left);
         w.MouseUp(In(new Point(60, 5)), MouseButton.Left);
-        Assert.Same(cursor, panel.CursorItem);
+        Assert.Equal(cursor!.FullName, panel.CursorItem!.FullName); // a click on the header is no click on a row
     }
 
     [AvaloniaFact]
@@ -312,5 +312,190 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
         var gridMs = FrameMs(view.FindControl<DataGrid>("Grid")!);
         output.WriteLine($"3,000 files, a frame: drawn list {drawnMs:0.0} ms, DataGrid {gridMs:0.0} ms");
         Assert.True(drawnMs >= 0 && gridMs >= 0);
+    }
+
+    private static (double Edge, double Y) EdgeOf(DetailListControl list, string key)
+    {
+        var column = list.Columns!.Select((c, i) => (c, i)).First(t => t.c.Key == key).i;
+        var rect = list.ColumnRect(column)!.Value;
+        return (rect.Right, 5);
+    }
+
+    [AvaloniaFact]
+    public async Task A_header_click_sorts_by_its_column_and_again_reverses()
+    {
+        var (w, vm, _, list) = await OpenAsync(files: 12);
+        var panel = vm.Left;
+        Point In(double x) => list.TranslatePoint(new Point(x, 5), w)!.Value;
+        var size = list.ColumnRect(list.Columns!.Select((c, i) => (c, i)).First(t => t.c.Key == "Size").i)!.Value;
+        var at = In(size.X + 20);
+        var cursor = panel.CursorItem;
+        w.MouseDown(at, MouseButton.Left);
+        w.MouseUp(at, MouseButton.Left);
+        await SettleAsync();
+        Assert.Equal(SortColumn.Size, panel.SortColumn);
+        Assert.Equal("Size", list.SortKey);
+        Assert.Equal(cursor!.FullName, panel.CursorItem!.FullName); // sorting makes new rows, the cursor stays on its file
+        var descending = panel.SortDescending;
+        w.MouseDown(at, MouseButton.Left);
+        w.MouseUp(at, MouseButton.Left);
+        await SettleAsync();
+        Assert.NotEqual(descending, panel.SortDescending);
+        Assert.Equal(list.SortDescending, panel.SortDescending);
+        Assert.DoesNotContain(panel.Items, i => i.IsMarked);
+    }
+
+    [AvaloniaFact]
+    public async Task A_header_click_sorts_by_a_custom_column_and_its_edge_is_kept_with_the_minimum()
+    {
+        File.WriteAllText(_fx.L("three.txt"), "1\n2\n3\n");
+        var (w, vm, _, list) = await OpenAsync();
+        vm.Left.ChooseColumnSet("Source code");
+        await WaitUntilAsync(() => vm.Left.Items.Single(i => i.FullName == "three.txt").Custom is ["3", _]);
+        await SettleAsync();
+        w.Width = 1400;
+        await SettleAsync();
+        var custom = list.Columns!.First(c => c.Header == "Line count");
+        var index = list.Columns!.ToList().IndexOf(custom);
+        Point In(double x) => list.TranslatePoint(new Point(x, 5), w)!.Value;
+        var rect = list.ColumnRect(index)!.Value;
+        w.MouseDown(In(rect.X + 10), MouseButton.Left);
+        w.MouseUp(In(rect.X + 10), MouseButton.Left);
+        await SettleAsync();
+        Assert.Equal(custom.Key, list.SortKey);
+        Assert.Equal(custom.Key[DetailColumns.CustomPrefix.Length..], vm.Left.SortField);
+
+        var edge = list.ColumnRect(index)!.Value.Right;
+        w.MouseDown(In(edge), MouseButton.Left);
+        w.MouseMove(In(edge - 600));
+        Assert.Equal(DetailColumns.CustomMinWidth, list.ColumnWidthOf(custom.Key));
+        w.MouseUp(In(edge - 600), MouseButton.Left);
+        await SettleAsync();
+        Assert.Equal(DetailColumns.CustomMinWidth, vm.Left.FolderColumnWidths[custom.Key]);
+        Assert.Equal(custom.Key, list.SortKey); // the drag sorted nothing
+    }
+
+    [AvaloniaFact]
+    public async Task Dragging_a_header_edge_resizes_live_and_the_folder_keeps_the_width()
+    {
+        var (w, vm, _, list) = await OpenAsync(files: 12);
+        w.Width = 1400;
+        await SettleAsync();
+        var panel = vm.Left;
+        var resized = new List<(string Key, double Width)>();
+        list.ColumnResized += (_, r) => resized.Add(r);
+        Point In(double x, double y = 5) => list.TranslatePoint(new Point(x, y), w)!.Value;
+
+        Assert.True(list.EdgeAt(new Point(EdgeOf(list, "Size").Edge, 5)) >= 0);
+        Assert.Equal(-1, list.EdgeAt(new Point(EdgeOf(list, "Size").Edge - 30, 5)));
+        var before = list.ColumnWidthOf("Size");
+        var nameBefore = list.ColumnWidthOf("Name");
+        var edge = EdgeOf(list, "Size").Edge;
+        w.MouseDown(In(edge), MouseButton.Left);
+        w.MouseMove(In(edge - 25));
+        Assert.Equal(before - 25, list.ColumnWidthOf("Size"));
+        Assert.Equal(nameBefore + 25, list.ColumnWidthOf("Name"), 1); // the name column still fills the rest
+        Assert.Empty(resized); // nothing is kept until the button is let go
+        w.MouseUp(In(edge - 25), MouseButton.Left);
+        await SettleAsync();
+
+        Assert.Equal([("Size", before - 25)], resized);
+        Assert.Equal(before - 25, panel.FolderColumnWidths["Size"]);
+        Assert.False(panel.FolderColumnWidths.ContainsKey("Name"));
+        Assert.Equal(before - 25, list.ColumnWidthOf("Size"));
+        Assert.True(list.Columns!.First(c => c.Key == "Name").IsStar);
+        Assert.Equal("Name", list.SortKey); // a drag is no click
+
+        // another folder shows the defaults, this one its own width again
+        var other = _fx.L("other");
+        Directory.CreateDirectory(other);
+        File.WriteAllText(Path.Combine(other, "a.txt"), "1");
+        var here = panel.CurrentPath!;
+        await panel.NavigateAsync(VfsPath.Local(other));
+        await SettleAsync();
+        Assert.Equal(before, list.ColumnWidthOf("Size"));
+        await panel.NavigateAsync(here);
+        await SettleAsync();
+        Assert.Equal(before - 25, list.ColumnWidthOf("Size"));
+    }
+
+    [AvaloniaFact]
+    public async Task Dragging_the_name_edge_makes_its_width_fixed_and_respects_the_minimum()
+    {
+        var (w, vm, _, list) = await OpenAsync(files: 12);
+        w.Width = 1400;
+        await SettleAsync();
+        Point In(double x) => list.TranslatePoint(new Point(x, 5), w)!.Value;
+        var name = list.ColumnWidthOf("Name");
+        var edge = EdgeOf(list, "Name").Edge;
+        w.MouseDown(In(edge), MouseButton.Left);
+        w.MouseMove(In(edge - 100));
+        w.MouseUp(In(edge - 100), MouseButton.Left);
+        await SettleAsync();
+        Assert.Equal(name - 100, vm.Left.FolderColumnWidths["Name"]);
+        Assert.False(list.Columns!.First(c => c.Key == "Name").IsStar);
+        Assert.Equal(name - 100, list.ColumnWidthOf("Name"));
+
+        edge = EdgeOf(list, "Name").Edge;
+        w.MouseDown(In(edge), MouseButton.Left);
+        w.MouseMove(In(edge - 900));
+        Assert.Equal(DetailColumns.NameMinWidth, list.ColumnWidthOf("Name"));
+        w.MouseUp(In(edge - 900), MouseButton.Left);
+        await SettleAsync();
+        Assert.Equal(DetailColumns.NameMinWidth, vm.Left.FolderColumnWidths["Name"]);
+    }
+
+    [AvaloniaFact]
+    public async Task A_resized_column_scrolls_horizontally_when_the_columns_no_longer_fit()
+    {
+        var (w, vm, _, list) = await OpenAsync(files: 4);
+        w.Width = 1400;
+        await SettleAsync();
+        Point In(double x) => list.TranslatePoint(new Point(x, 5), w)!.Value;
+        Assert.False(list.CanScrollHorizontally);
+        var edge = EdgeOf(list, "Date").Edge;
+        w.MouseDown(In(edge), MouseButton.Left);
+        w.MouseMove(In(edge + 900));
+        Assert.True(list.CanScrollHorizontally);
+        w.MouseUp(In(edge + 900), MouseButton.Left);
+        await SettleAsync();
+        Assert.True(list.CanScrollHorizontally);
+        Assert.True(list.MaxHorizontalOffset > 0);
+        list.HorizontalOffset = list.MaxHorizontalOffset;
+        var scrolled = EdgeOf(list, "Date").Edge;
+        Assert.True(list.EdgeAt(new Point(scrolled, 5)) >= 0); // the grip follows the scrolled columns
+        Assert.Equal(list.Columns!.Count - 1, list.Columns!.Select(c => c.Key).ToList().IndexOf("Attributes"));
+        Assert.NotNull(vm);
+    }
+
+    [AvaloniaFact]
+    public async Task Without_the_header_nothing_is_a_header_and_rows_start_at_the_top()
+    {
+        var (w, vm, _, list) = await OpenAsync(files: 12);
+        vm.Settings.ShowColumnHeaders = false;
+        vm.Left.NotifyLayoutSettings();
+        await SettleAsync();
+        Assert.False(list.ShowHeaders);
+        Assert.Equal(0, list.HeaderHeight);
+        Assert.False(list.IsHeader(new Point(60, 5)));
+        Assert.Equal(-1, list.EdgeAt(new Point(EdgeOf(list, "Size").Edge, 5)));
+        Assert.Same(vm.Left.Items[0], list.HitTest(new Point(60, 5)));
+        var sort = vm.Left.SortColumn;
+        var at = list.TranslatePoint(new Point(60, 5), w)!.Value;
+        w.MouseDown(at, MouseButton.Left);
+        w.MouseUp(at, MouseButton.Left);
+        Assert.Equal(sort, vm.Left.SortColumn); // a click on the first row, not a header
+        Assert.Same(vm.Left.Items[0], vm.Left.CursorItem);
+    }
+
+    [AvaloniaFact]
+    public async Task The_header_has_no_context_menu()
+    {
+        var (w, _, _, list) = await OpenAsync(files: 12);
+        var at = list.TranslatePoint(new Point(60, 5), w)!.Value;
+        w.MouseDown(at, MouseButton.Right);
+        w.MouseUp(at, MouseButton.Right);
+        await SettleAsync();
+        Assert.False(list.ContextMenu?.IsOpen ?? false);
     }
 }

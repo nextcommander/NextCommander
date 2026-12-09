@@ -18,6 +18,10 @@ public sealed class DetailListControl : Control
 
     private const double CellPadding = 6;
 
+    private const double EdgeGrip = 4;
+
+    private const double ColumnFloor = 16;
+
     public static readonly StyledProperty<IReadOnlyList<FileItemViewModel>?> ItemsProperty =
         AvaloniaProperty.Register<DetailListControl, IReadOnlyList<FileItemViewModel>?>(nameof(Items));
 
@@ -78,6 +82,13 @@ public sealed class DetailListControl : Control
     private double _maxHorizontalOffset;
     private FormattedText? _mark;
     private IBrush? _markBrush;
+    private string? _resizeKey;
+    private double _resizeWidth;
+    private bool _dragging;
+    private double _dragStartX;
+    private double _dragStartWidth;
+    private int _pressedHeader = -1;
+    private Cursor? _resizeCursor;
 
     static DetailListControl()
     {
@@ -105,6 +116,12 @@ public sealed class DetailListControl : Control
         get => GetValue(CursorItemProperty);
         set => SetValue(CursorItemProperty, value);
     }
+
+    /// <summary>A header was clicked (not dragged): the key of its column; the host sorts by it.</summary>
+    public event EventHandler<string>? HeaderClicked;
+
+    /// <summary>The user dragged a column's edge and let go: the column's key and its new width.</summary>
+    public event EventHandler<(string Key, double Width)>? ColumnResized;
 
     public IReadOnlyList<DetailColumn>? Columns
     {
@@ -329,6 +346,10 @@ public sealed class DetailListControl : Control
         }
         else if (change.Property == ColumnsProperty || change.Property == BoundsProperty)
         {
+            if (change.Property == ColumnsProperty && !_dragging)
+            {
+                _resizeKey = null;
+            }
             UpdateScrollRange();
             if (change.Property == BoundsProperty)
             {
@@ -345,6 +366,122 @@ public sealed class DetailListControl : Control
     {
         base.OnDetachedFromVisualTree(e);
         _rendered.Clear();
+    }
+
+    /// <summary>The column whose right edge is at a point of the header, or -1.</summary>
+    public int EdgeAt(Point point)
+    {
+        if (!IsHeader(point))
+        {
+            return -1;
+        }
+        for (var c = 0; c < _xs.Length; c++)
+        {
+            if (Math.Abs(point.X - (_xs[c] - HorizontalOffset + _ws[c])) <= EdgeGrip)
+            {
+                return c;
+            }
+        }
+        return -1;
+    }
+
+    /// <summary>The column under a point of the header, or -1.</summary>
+    public int HeaderColumnAt(Point point)
+    {
+        if (!IsHeader(point))
+        {
+            return -1;
+        }
+        for (var c = 0; c < _xs.Length; c++)
+        {
+            var x = _xs[c] - HorizontalOffset;
+            if (point.X >= x && point.X < x + _ws[c])
+            {
+                return c;
+            }
+        }
+        return -1;
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        var at = e.GetPosition(this);
+        if (!IsHeader(at) || Columns is not { } columns || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+        var edge = EdgeAt(at);
+        if (edge >= 0)
+        {
+            _dragging = true;
+            _resizeKey = columns[edge].Key;
+            _dragStartX = at.X;
+            _dragStartWidth = _resizeWidth = _ws[edge];
+            _pressedHeader = -1;
+        }
+        else
+        {
+            _pressedHeader = HeaderColumnAt(at);
+        }
+        e.Pointer.Capture(this);
+        e.Handled = true;
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        var at = e.GetPosition(this);
+        if (_dragging && Columns is { } columns)
+        {
+            var index = IndexOfKey(columns, _resizeKey);
+            if (index >= 0)
+            {
+                _resizeWidth = Math.Max(Math.Max(columns[index].MinWidth, ColumnFloor), Math.Round(_dragStartWidth + at.X - _dragStartX));
+                UpdateScrollRange();
+            }
+            e.Handled = true;
+            return;
+        }
+        Cursor = EdgeAt(at) >= 0 ? _resizeCursor ??= new Cursor(StandardCursorType.SizeWestEast) : null;
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        var pressed = _pressedHeader;
+        _pressedHeader = -1;
+        if (_dragging)
+        {
+            _dragging = false;
+            e.Pointer.Capture(null);
+            if (_resizeKey is { } key)
+            {
+                ColumnResized?.Invoke(this, (key, _resizeWidth));
+            }
+            e.Handled = true;
+        }
+        else if (pressed >= 0 && Columns is { } columns)
+        {
+            e.Pointer.Capture(null);
+            if (pressed < columns.Count && HeaderColumnAt(e.GetPosition(this)) == pressed)
+            {
+                HeaderClicked?.Invoke(this, columns[pressed].Key);
+            }
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        _pressedHeader = -1;
+        if (_dragging)
+        {
+            _dragging = false;
+            _resizeKey = null;
+            UpdateScrollRange();
+        }
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
@@ -558,7 +695,11 @@ public sealed class DetailListControl : Control
         var starMin = 0.0;
         for (var i = 0; i < count2; i++)
         {
-            if (columns![i].IsStar)
+            if (columns![i].Key == _resizeKey)
+            {
+                fixedSum += _resizeWidth;
+            }
+            else if (columns[i].IsStar)
             {
                 starMin += columns[i].MinWidth;
             }
@@ -572,7 +713,7 @@ public sealed class DetailListControl : Control
         for (var i = 0; i < count2; i++)
         {
             xs[i] = x;
-            ws[i] = columns![i].IsStar ? star : columns[i].Width;
+            ws[i] = columns![i].Key == _resizeKey ? _resizeWidth : columns[i].IsStar ? star : columns[i].Width;
             x += ws[i];
         }
         _xs = xs;
@@ -584,6 +725,18 @@ public sealed class DetailListControl : Control
             HorizontalOffset = MaxHorizontalOffset;
         }
         InvalidateVisual();
+    }
+
+    private static int IndexOfKey(IReadOnlyList<DetailColumn> columns, string? key)
+    {
+        for (var i = 0; i < columns.Count; i++)
+        {
+            if (columns[i].Key == key)
+            {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private static int IndexOf(IReadOnlyList<FileItemViewModel> items, FileItemViewModel item)
