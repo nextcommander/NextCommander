@@ -434,6 +434,8 @@ internal sealed class UnixPseudoTerminal : PseudoTerminal
 
     private static ulong TiocSWinSz => OperatingSystem.IsLinux() ? 0x5414UL : 0x80087467UL;
 
+    private static int OCloExec => OperatingSystem.IsLinux() ? 0x80000 : 0x1000000;
+
     private static short SpawnSetSid => OperatingSystem.IsLinux() ? (short)0x80 : (short)0x400;
 
     public static UnixPseudoTerminal Create(string program, string arguments, string directory, int columns, int rows)
@@ -445,7 +447,11 @@ internal sealed class UnixPseudoTerminal : PseudoTerminal
         }
         var namePointer = ptsname(primary);
         var secondaryName = Marshal.PtrToStringUTF8(namePointer) ?? throw new IOException("ptsname");
-        SetSize(primary, columns, rows);
+        // macOS refuses the window size on the primary side (ENOTTY) until the secondary side has been opened once,
+        // so the shell started at 0 x 0: the prompt at the bottom, ls laid out for another width. It is set through
+        // the secondary side, kept open (close-on-exec) until the shell holds it.
+        var sizing = open(Encoding.UTF8.GetBytes(secondaryName + "\0"), ORdWr | ONoCtty | OCloExec);
+        SetSize(sizing >= 0 ? sizing : primary, columns, rows);
 
         // file actions: the secondary side as fd 0, 1 and 2, the working folder; attributes: a new session
         var actions = Marshal.AllocHGlobal(1024);
@@ -507,6 +513,10 @@ internal sealed class UnixPseudoTerminal : PseudoTerminal
             _ = posix_spawnattr_destroy(attributes);
             Marshal.FreeHGlobal(actions);
             Marshal.FreeHGlobal(attributes);
+            if (sizing >= 0)
+            {
+                _ = close(sizing);
+            }
             foreach (var p in argv.Concat(envp).Where(p => p != IntPtr.Zero))
             {
                 Marshal.FreeCoTaskMem(p);
@@ -525,7 +535,9 @@ internal sealed class UnixPseudoTerminal : PseudoTerminal
     private static void SetSize(int fd, int columns, int rows)
     {
         var size = new WinSize { Rows = (ushort)Math.Max(1, rows), Columns = (ushort)Math.Max(2, columns) };
-        _ = ioctl(fd, TiocSWinSz, ref size);
+        _ = OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64
+            ? ioctl_variadic_arm64(fd, TiocSWinSz, 0, 0, 0, 0, 0, 0, ref size)
+            : ioctl(fd, TiocSWinSz, ref size);
     }
 
     private void Begin()
@@ -616,8 +628,18 @@ internal sealed class UnixPseudoTerminal : PseudoTerminal
     [DllImport("libc", SetLastError = true)]
     private static extern IntPtr ptsname(int fd);
 
+    // open is variadic; without O_CREAT it reads no mode, so the two fixed arguments are all it gets
+    [DllImport("libc", SetLastError = true)]
+    private static extern int open(byte[] path, int flags);
+
     [DllImport("libc", SetLastError = true)]
     private static extern int ioctl(int fd, ulong request, ref WinSize size);
+
+    // ioctl is variadic: Apple's arm64 ABI passes the variadic argument on the stack, never in a register, so the
+    // six unused parameters fill x2..x7 and the pointer lands in the first stack slot, where ioctl reads it
+    // (with the plain declaration the kernel read the size from a garbage address)
+    [DllImport("libc", SetLastError = true, EntryPoint = "ioctl")]
+    private static extern int ioctl_variadic_arm64(int fd, ulong request, nint x2, nint x3, nint x4, nint x5, nint x6, nint x7, ref WinSize size);
 
     [DllImport("libc", SetLastError = true, EntryPoint = "read")]
     private static extern nint read_fd(int fd, byte[] buffer, nint count);
