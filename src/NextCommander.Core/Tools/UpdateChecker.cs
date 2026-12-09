@@ -16,6 +16,10 @@ public static class UpdateChecker
     /// <exception cref="IOException">Address unreachable or the answer is not understood.</exception>
     public static async Task<UpdateInfo?> CheckAsync(Uri address, Version current, HttpClient client, CancellationToken cancellationToken)
     {
+        if (address.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new IOException("The update URL must start with https://.");
+        }
         using var request = new HttpRequestMessage(HttpMethod.Get, address);
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("NextCommander", current.ToString()));
         request.Headers.Accept.ParseAdd("application/json");
@@ -59,8 +63,8 @@ public static class UpdateChecker
                 return null;
             }
             var url = manifestVersion is null
-                ? InstallerAsset(root, platform, architecture) ?? Text(root, "html_url")
-                : Text(root, "url") ?? Text(root, "html_url");
+                ? InstallerAsset(root, platform, architecture) ?? Secure(Text(root, "html_url"))
+                : Secure(Text(root, "url")) ?? Secure(Text(root, "html_url"));
             return new UpdateInfo(version, url, Text(root, "notes") ?? Text(root, "body"));
         }
         catch (JsonException)
@@ -87,11 +91,17 @@ public static class UpdateChecker
             if (Text(asset, "name") is { } name && name.Contains(rid, StringComparison.OrdinalIgnoreCase)
                 && name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
             {
-                return Text(asset, "browser_download_url");
+                return Secure(Text(asset, "browser_download_url"));
             }
         }
         return null;
     }
+
+    /// <summary>An absolute https address: a manifest decides what the program opens, so a file, UNC or custom-scheme address never gets there.</summary>
+    public static bool IsSecureUrl(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
+
+    private static string? Secure(string? url) => IsSecureUrl(url) ? url : null;
 
     /// <summary>"v1.2", "1.2.3-beta", "release-2.0" → 1.2(.0.0) etc.</summary>
     public static Version? ParseVersion(string? text)

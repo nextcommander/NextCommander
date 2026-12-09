@@ -2107,6 +2107,7 @@
   "UiLocalization.Turkish": "土耳其语",
   "UpdateChecker.CouldNotParseUpdateInformation": "无法解析更新信息。",
   "UpdateChecker.CouldNotReachTheUpdate": "无法访问更新 URL：",
+  "UpdateChecker.TheUpdateURLMustStartWith": "更新地址必须以 https:// 开头。",
   "UpdateChecker.UpdateURLDidNotRespond": "更新 URL 没有响应：HTTP {0}",
   "WebDavFileSystemProvider.WrongUserOrPassword": "{0}：用户名或密码错误。",
   "WebProxyConfig.TheProxyServerIsEmpty": "代理服务器为空。",

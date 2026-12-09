@@ -2107,6 +2107,7 @@
   "UiLocalization.Turkish": "Turkish",
   "UpdateChecker.CouldNotParseUpdateInformation": "Could not parse update information.",
   "UpdateChecker.CouldNotReachTheUpdate": "Could not reach the update URL: ",
+  "UpdateChecker.TheUpdateURLMustStartWith": "The update URL must start with https://.",
   "UpdateChecker.UpdateURLDidNotRespond": "Update URL did not respond: HTTP {0}",
   "WebDavFileSystemProvider.WrongUserOrPassword": "{0}: wrong user name or password.",
   "WebProxyConfig.TheProxyServerIsEmpty": "The proxy server is empty.",
