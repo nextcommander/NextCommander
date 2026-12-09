@@ -245,7 +245,7 @@ public static partial class ParameterExpander
 
     private static string WriteTempListFile(IReadOnlyList<string> lines, Encoding encoding)
     {
-        var path = Path.Combine(Path.GetTempPath(), "fm-list-" + Guid.NewGuid().ToString("N")[..8] + ".lst");
+        var path = NextCommander.Core.Config.PrivateTemp.FilePath("fm-list", ".lst");
         File.WriteAllLines(path, lines, encoding);
         return path;
     }

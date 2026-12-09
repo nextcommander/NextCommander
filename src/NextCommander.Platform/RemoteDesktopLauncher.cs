@@ -172,7 +172,7 @@ public static partial class RemoteDesktopLauncher
 
     private static string WriteRdpFile(RemoteConnection connection, string? shared = null)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "NextCommander-rdp");
+        var folder = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "NextCommander-rdp");
         Directory.CreateDirectory(folder);
         var name = string.Concat(connection.Name.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch)).Trim();
         var file = Path.Combine(folder, (name.Length > 0 ? name : connection.Host) + ".rdp");

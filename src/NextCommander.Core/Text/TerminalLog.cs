@@ -42,7 +42,7 @@ public sealed class TerminalLog : IDisposable
     /// <summary>Starts a log in <paramref name="folder"/> (empty: <see cref="DefaultFolder"/>) named after the session and the time.</summary>
     public static TerminalLog Start(string? folder, string title, DateTime? now = null)
     {
-        var dir = string.IsNullOrWhiteSpace(folder) ? DefaultFolder ?? System.IO.Path.GetTempPath() : Environment.ExpandEnvironmentVariables(folder.Trim());
+        var dir = string.IsNullOrWhiteSpace(folder) ? DefaultFolder ?? NextCommander.Core.Config.PrivateTemp.Root : Environment.ExpandEnvironmentVariables(folder.Trim());
         var safe = new string([.. title.Select(c => System.IO.Path.GetInvalidFileNameChars().Contains(c) || c is '/' or '\\' or ':' ? '_' : c)]).Trim();
         var stamp = (now ?? DateTime.Now).ToString("yyyy-MM-dd HHmmss", CultureInfo.InvariantCulture);
         return new TerminalLog(System.IO.Path.Combine(dir, $"{(safe.Length > 0 ? safe : "terminal")} {stamp}.log"), title);

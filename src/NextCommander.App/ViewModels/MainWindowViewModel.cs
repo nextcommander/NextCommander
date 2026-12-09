@@ -2696,7 +2696,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
               .Append(E(item.DateText)).Append("</td><td>").Append(E(item.AttrText)).Append("</td></tr>");
         }
         sb.Append("</table><p>").Append(E(Localizer.T($"{items.Count} items"))).Append("</p></body></html>");
-        var file = Path.Combine(Path.GetTempPath(), "NextCommander-list-" + Guid.NewGuid().ToString("N")[..8] + ".html");
+        var file = NextCommander.Core.Config.PrivateTemp.FilePath("NextCommander-list", ".html");
         File.WriteAllText(file, sb.ToString());
         _platform.OpenWithDefaultApp(file);
         return Task.CompletedTask;

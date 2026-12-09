@@ -86,7 +86,7 @@ public sealed class ThumbnailSources
         {
             return null;
         }
-        var output = Path.Combine(Path.GetTempPath(), "fm-thumb-" + Guid.NewGuid().ToString("N")[..12] + ".png");
+        var output = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "fm-thumb-" + Guid.NewGuid().ToString("N")[..12] + ".png");
         var info = new ProcessStartInfo(ViewerProgram) { UseShellExecute = false, CreateNoWindow = true };
         var sizeText = size.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (Path.GetFileNameWithoutExtension(ViewerProgram).Contains("nconvert", StringComparison.OrdinalIgnoreCase))

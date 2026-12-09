@@ -287,7 +287,7 @@ public partial class FilePanelView
     }
 
     /// <summary>The temp folder dropped virtual files are written to (a folder per drop below it).</summary>
-    internal static string VirtualDropFolder => Path.Combine(Path.GetTempPath(), "NextCommander", "drops");
+    internal static string VirtualDropFolder => Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "NextCommander", "drops");
 
     /// <summary>
     /// Writes dropped files that have no path of their own (virtual files: Outlook's and other mail programs'

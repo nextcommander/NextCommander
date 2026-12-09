@@ -31,7 +31,7 @@ public sealed class ExecutableViewer : IViewerPlugin
         {
             if (path is null)
             {
-                temp = Path.Combine(Path.GetTempPath(), "nc-exe-" + Guid.NewGuid().ToString("N") + Path.GetExtension(fileName));
+                temp = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "nc-exe-" + Guid.NewGuid().ToString("N") + Path.GetExtension(fileName));
                 await using (var copy = File.Create(temp))
                 {
                     await content.CopyToAsync(copy, cancellationToken).ConfigureAwait(false);

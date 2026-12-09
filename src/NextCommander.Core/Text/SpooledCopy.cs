@@ -21,7 +21,7 @@ public static class SpooledCopy
             if (memory.Length + read > memoryLimit)
             {
                 // too big for memory: what came so far and the rest into a temp file
-                var file = new FileStream(Path.Combine(Path.GetTempPath(), "nc-spool-" + Guid.NewGuid().ToString("N") + ".tmp"),
+                var file = new FileStream(Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "nc-spool-" + Guid.NewGuid().ToString("N") + ".tmp"),
                     FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose | FileOptions.Asynchronous);
                 try
                 {

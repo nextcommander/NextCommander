@@ -41,11 +41,14 @@ public static partial class CleanupCatalog
 
     private static bool IsOwnTemp(string name) => OwnTempPrefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
+    private static string[] OwnTempRoots(CleanupEnvironment environment) =>
+        string.IsNullOrEmpty(environment.OwnTemp) || string.Equals(environment.OwnTemp, environment.Temp, StringComparison.Ordinal) ? [environment.Temp] : [environment.Temp, environment.OwnTemp];
+
     private static void AddOwn(CleanupEnvironment environment, List<CleanupRule> rules)
     {
         rules.Add(new PathRule("app.temp", CleanupCategory.AppOwn, "NextCommander's temp files", "Copies the program made to open, edit or preview files, older than a day.")
         {
-            Roots = [environment.Temp],
+            Roots = OwnTempRoots(environment),
             Include = IsOwnTemp,
             OlderThan = TimeSpan.FromDays(1),
         });
@@ -195,7 +198,7 @@ public static partial class CleanupCatalog
         rules.Add(new PathRule("linux.cache", CleanupCategory.AppCache, "App caches", "Files apps keep to start and work faster (~/.cache), thumbnails too; made again when needed.")
         {
             Roots = [environment.CacheHome],
-            Exclude = [.. s_linuxBrowserCaches, .. s_linuxDeveloperCaches],
+            Exclude = [.. s_linuxBrowserCaches, .. s_linuxDeveloperCaches, "NextCommander"],
         });
     }
 }

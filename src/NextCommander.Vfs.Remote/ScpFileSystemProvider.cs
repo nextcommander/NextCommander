@@ -131,7 +131,7 @@ public sealed partial class ScpFileSystemProvider(RemoteHooks hooks) : RemotePro
     public override Task<Stream> OpenReadAsync(VfsPath path, CancellationToken cancellationToken) =>
         UseAsync<Stream>(path, session => Task.Run<Stream>(() =>
         {
-            var temp = new FileStream(Path.Combine(Path.GetTempPath(), "fm-scp-" + Guid.NewGuid().ToString("N")), FileMode.CreateNew, FileAccess.ReadWrite,
+            var temp = new FileStream(Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "fm-scp-" + Guid.NewGuid().ToString("N")), FileMode.CreateNew, FileAccess.ReadWrite,
                 FileShare.None, 81920, FileOptions.DeleteOnClose);
             try
             {

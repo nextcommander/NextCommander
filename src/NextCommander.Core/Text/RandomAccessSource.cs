@@ -46,7 +46,7 @@ public static class RandomAccessSource
                 return new MemorySource(head.ToArray());
             }
         }
-        var temp = Path.Combine(Path.GetTempPath(), "fm-lister-" + Guid.NewGuid().ToString("N") + Path.GetExtension(entry.Name));
+        var temp = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "fm-lister-" + Guid.NewGuid().ToString("N") + Path.GetExtension(entry.Name));
         try
         {
             await using (var output = File.Create(temp))
