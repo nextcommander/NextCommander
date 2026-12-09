@@ -31,6 +31,30 @@ public sealed class UpdateCheckerTests
         Assert.Null(UpdateChecker.Parse("not json"));
     }
 
+    private const string GitHubRelease = """
+        {
+          "url": "https://api.github.com/repos/nextcommander/NextCommander/releases/1",
+          "html_url": "https://github.com/nextcommander/NextCommander/releases/tag/v26.12.200",
+          "tag_name": "v26.12.200",
+          "assets": [
+            { "name": "NextCommander-26.12.200-win-x64.zip", "browser_download_url": "https://github.com/dl/win-x64.zip" },
+            { "name": "NextCommander-26.12.200-win-x64-setup.exe", "browser_download_url": "https://github.com/dl/win-x64-setup.exe" },
+            { "name": "NextCommander-26.12.200-win-arm64-setup.exe", "browser_download_url": "https://github.com/dl/win-arm64-setup.exe" },
+            { "name": "NextCommander-26.12.200-osx-arm64.dmg", "browser_download_url": "https://github.com/dl/osx-arm64.dmg" },
+            { "name": "NextCommander-26.12.200-linux-x64.deb", "browser_download_url": "https://github.com/dl/linux-x64.deb" }
+          ]
+        }
+        """;
+
+    [Theory]
+    [InlineData("win", "x64", "https://github.com/dl/win-x64-setup.exe")]
+    [InlineData("win", "arm64", "https://github.com/dl/win-arm64-setup.exe")]
+    [InlineData("osx", "arm64", "https://github.com/dl/osx-arm64.dmg")]
+    [InlineData("osx", "x64", "https://github.com/nextcommander/NextCommander/releases/tag/v26.12.200")]
+    [InlineData("linux", "x64", "https://github.com/nextcommander/NextCommander/releases/tag/v26.12.200")]
+    public void A_github_release_gives_the_installer_or_its_page_never_the_api_address(string platform, string architecture, string expected) =>
+        Assert.Equal(expected, UpdateChecker.Parse(GitHubRelease, platform, architecture)!.DownloadUrl);
+
     [Fact]
     public async Task Reports_only_newer_versions()
     {
