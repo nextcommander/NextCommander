@@ -1,4 +1,9 @@
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using NextCommander.Core.Operations;
 using NextCommander.Core.Vfs;
 using NextCommander.Platform;
@@ -20,7 +25,7 @@ public enum ElevatedOperation
     Cleanup,
 }
 
-/// <summary>A file operation for the elevated helper (written as JSON next to its result).</summary>
+/// <summary>A file operation for the elevated helper (written as JSON into a private folder, next to its result).</summary>
 public sealed record ElevatedRequest(ElevatedOperation Operation, IReadOnlyList<string> Sources, string? Target = null, string? NewName = null);
 
 /// <summary>
@@ -31,8 +36,15 @@ public sealed record ElevatedRequest(ElevatedOperation Operation, IReadOnlyList<
 /// </summary>
 public static class Elevation
 {
-    /// <summary>The command line switch of the helper: <c>--elevated request.json result.json</c>.</summary>
+    /// <summary>The command line switch of the helper: <c>--elevated request.json result.json sha256-of-the-request</c>.</summary>
     public const string Switch = "--elevated";
+
+    private const long MaxRequestBytes = 16 * 1024 * 1024;
+
+    private const UnixFileMode GroupAndOthers = UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute
+        | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+
+    private static readonly Regex s_ruleId = new("^[A-Za-z0-9._-]{1,80}$", RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     /// <summary>Whether an error means missing rights.</summary>
     public static bool IsAccessDenied(Exception ex) =>
@@ -50,12 +62,7 @@ public static class Elevation
         {
             return null;
         }
-        var folder = Path.Combine(Path.GetTempPath(), "NextCommander-elevated");
-        Directory.CreateDirectory(folder);
-        var id = Guid.NewGuid().ToString("N")[..12];
-        var requestFile = Path.Combine(folder, id + ".json");
-        var resultFile = Path.Combine(folder, id + ".result.json");
-        await File.WriteAllTextAsync(requestFile, JsonSerializer.Serialize(request));
+        var (requestFile, resultFile, hash) = WriteRequest(request);
         try
         {
             // a "dotnet NextCommander.dll" run has no own executable: the host runs the dll
@@ -65,12 +72,12 @@ public static class Elevation
             {
                 arguments.Add(dll);
             }
-            arguments.AddRange([Switch, requestFile, resultFile]);
+            arguments.AddRange([Switch, requestFile, resultFile, hash]);
             if (!await platform.RunElevatedAsync(program, arguments))
             {
                 return null;
             }
-            return File.Exists(resultFile)
+            return File.Exists(resultFile) && new FileInfo(resultFile) is { Length: <= MaxRequestBytes, LinkTarget: null }
                 ? JsonSerializer.Deserialize<List<string>>(await File.ReadAllTextAsync(resultFile)) ?? []
                 : ["The operation with administrator rights did not report back."];
         }
@@ -84,35 +91,203 @@ public static class Elevation
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    // left in the temp folder
+                    // left in the private folder
                 }
             }
         }
     }
 
-    /// <summary>The helper itself (started with administrator rights): does the request and writes the errors; returns the exit code.</summary>
-    public static int Serve(string requestFile, string resultFile)
+    /// <summary>The request in a new file of the private folder, where its result will be, and the SHA-256 the helper is given.</summary>
+    internal static (string Request, string Result, string Hash) WriteRequest(ElevatedRequest request)
+    {
+        var folder = PrivateFolder();
+        var id = Guid.NewGuid().ToString("N");
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(request);
+        var requestFile = Path.Combine(folder, id + ".json");
+        WriteNew(requestFile, bytes, shared: false);
+        return (requestFile, Path.Combine(folder, id + ".result.json"), Convert.ToHexStringLower(SHA256.HashData(bytes)));
+    }
+
+    /// <summary>
+    /// The helper itself (started with administrator rights): does the request the user approved and writes the errors; returns
+    /// the exit code. It acts only on the bytes whose SHA-256 came on its own command line, and creates the result file itself.
+    /// </summary>
+    public static int Serve(string requestFile, string resultFile, string expectedHash)
     {
         var errors = new List<string>();
         try
         {
-            var request = JsonSerializer.Deserialize<ElevatedRequest>(File.ReadAllText(requestFile))
-                ?? throw new InvalidDataException("Empty request.");
+            if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(requestFile)), Path.GetDirectoryName(Path.GetFullPath(resultFile)), StringComparison.Ordinal))
+            {
+                throw new InvalidDataException("The request and its result must be in the same folder.");
+            }
+            var bytes = ReadRequest(requestFile);
+            if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(bytes), Convert.FromHexString(expectedHash)))
+            {
+                throw new InvalidDataException("The request is not the one that was approved.");
+            }
+            var request = JsonSerializer.Deserialize<ElevatedRequest>(bytes) ?? throw new InvalidDataException("Empty request.");
+            Validate(request);
             errors.AddRange(Task.Run(() => Execute(request)).GetAwaiter().GetResult()); // no synchronization context to wait on
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or NotSupportedException or FormatException or ArgumentException)
         {
             errors.Add(ex.Message);
         }
         try
         {
-            File.WriteAllText(resultFile, JsonSerializer.Serialize(errors));
+            WriteNew(resultFile, JsonSerializer.SerializeToUtf8Bytes(errors), shared: true);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             return 2;
         }
         return errors.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// A folder only this user (on Windows also the administrators and the system) can enter, not the shared temp folder: other
+    /// users can neither plant a request nor a link where the elevated helper reads and writes.
+    /// </summary>
+    private static string PrivateFolder()
+    {
+        var runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+        var folder = !OperatingSystem.IsWindows() && !string.IsNullOrEmpty(runtime) && Directory.Exists(runtime)
+            ? Path.Combine(runtime, "nextcommander-elevated")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NextCommander", "elevated");
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(folder);
+            RestrictToUser(folder);
+        }
+        else
+        {
+            const UnixFileMode owner = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            Directory.CreateDirectory(folder, owner);
+            File.SetUnixFileMode(folder, owner);
+        }
+        return folder;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void RestrictToUser(string folder)
+    {
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(true, false);
+        var user = WindowsIdentity.GetCurrent().User ?? throw new IOException("No user to give the folder to.");
+        foreach (var sid in new[] { user, new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null) })
+        {
+            security.AddAccessRule(new FileSystemAccessRule(sid, FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        }
+        new DirectoryInfo(folder).SetAccessControl(security);
+    }
+
+    /// <summary>
+    /// Creates the file and fails when anything is there, a link included. The result is made by the helper (root, an
+    /// administrator): the user must be able to read it, which its private folder keeps everybody else from.
+    /// </summary>
+    private static void WriteNew(string path, byte[] bytes, bool shared)
+    {
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = shared
+                ? UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead
+                : UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+        using var stream = new FileStream(path, options);
+        stream.Write(bytes);
+    }
+
+    private static byte[] ReadRequest(string path)
+    {
+        var plain = new FileInfo(path);
+        if (!plain.Exists || plain.LinkTarget is not null || plain.Attributes.HasFlag(FileAttributes.ReparsePoint) || plain.Length > MaxRequestBytes)
+        {
+            throw new IOException("The request is not a plain file of the expected size.");
+        }
+        if (!OperatingSystem.IsWindows())
+        {
+            var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
+            if ((File.GetUnixFileMode(path) & GroupAndOthers) != 0 || (File.GetUnixFileMode(folder) & GroupAndOthers) != 0)
+            {
+                throw new IOException("The request or its folder is open to other users.");
+            }
+        }
+        return File.ReadAllBytes(path);
+    }
+
+    private static void Validate(ElevatedRequest request)
+    {
+        if (!Enum.IsDefined(request.Operation) || request.Sources is null)
+        {
+            throw new InvalidDataException("Unknown operation.");
+        }
+        if (request.Operation != ElevatedOperation.Cleanup)
+        {
+            foreach (var path in request.Sources)
+            {
+                RequirePath(path);
+                if (request.Operation != ElevatedOperation.Copy && IsRoot(path))
+                {
+                    throw new InvalidDataException("A drive's root cannot be changed this way.");
+                }
+            }
+        }
+        switch (request.Operation)
+        {
+            case ElevatedOperation.Cleanup:
+                if (request.Sources.Count == 0 || request.Sources.Any(id => !s_ruleId.IsMatch(id)))
+                {
+                    throw new InvalidDataException("A cleanup request names rules.");
+                }
+                if (request.Target is not null)
+                {
+                    RequirePath(request.Target);
+                }
+                break;
+            case ElevatedOperation.CreateFolder:
+                if (request.Sources.Count != 0)
+                {
+                    throw new InvalidDataException("A new folder has no sources.");
+                }
+                RequirePath(request.Target);
+                break;
+            case ElevatedOperation.Rename:
+                if (request.Sources.Count != 1 || string.IsNullOrEmpty(request.NewName) || request.NewName is "." or ".."
+                    || request.NewName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                {
+                    throw new InvalidDataException("A rename names one item and a plain new name.");
+                }
+                break;
+            case ElevatedOperation.Copy or ElevatedOperation.Move:
+                if (request.Sources.Count == 0)
+                {
+                    throw new InvalidDataException("Nothing to copy or move.");
+                }
+                RequirePath(request.Target);
+                break;
+            default:
+                if (request.Sources.Count == 0)
+                {
+                    throw new InvalidDataException("Nothing to delete.");
+                }
+                break;
+        }
+    }
+
+    private static bool IsRoot(string path) =>
+        Path.GetPathRoot(path) is { } root
+        && string.Equals(Path.TrimEndingDirectorySeparator(root), Path.TrimEndingDirectorySeparator(path), StringComparison.Ordinal);
+
+    private static void RequirePath(string? path)
+    {
+        if (string.IsNullOrEmpty(path) || path.Contains('\0', StringComparison.Ordinal) || !Path.IsPathFullyQualified(path)
+            || !string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)), Path.TrimEndingDirectorySeparator(path), StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("A path in the request is not a full, plain path.");
+        }
     }
 
     private static async Task<IReadOnlyList<string>> Execute(ElevatedRequest request)
