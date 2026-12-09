@@ -110,7 +110,7 @@ public abstract class PlatformServiceBase : IPlatformService
     public abstract void RunCommandLine(string commandLine, string workingDirectory, bool keepTerminalOpen);
 
     /// <summary>CUPS (Linux, macOS): lp prints text, PDF and images directly.</summary>
-    public virtual void PrintFile(string path) => StartProgram("lp", "\"" + path + "\"", Path.GetDirectoryName(path) ?? HomeDirectory);
+    public virtual void PrintFile(string path) => StartProgram("lp", NextCommander.Core.Commands.ParameterExpander.QuoteArgument(path),Path.GetDirectoryName(path) ?? HomeDirectory);
 
     public abstract void OpenTerminal(string directory);
 

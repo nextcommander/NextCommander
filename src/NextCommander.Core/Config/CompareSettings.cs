@@ -119,5 +119,5 @@ public sealed class CompareSettings
 
     /// <summary>The program and its parameters for two files (%1 / %2 replaced).</summary>
     public (string Program, string Arguments) ExternalCommand(string left, string right) =>
-        (ExternalProgram, ExternalArguments.Replace("%1", left, StringComparison.Ordinal).Replace("%2", right, StringComparison.Ordinal));
+        (ExternalProgram, NextCommander.Core.Commands.ParameterExpander.FillArguments(ExternalArguments, ("%1", left), ("%2", right)));
 }

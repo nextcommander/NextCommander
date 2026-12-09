@@ -33,6 +33,25 @@ public sealed record ParameterContext
     public char Separator { get; init; } = Path.DirectorySeparatorChar;
 }
 
+/// <summary>Who reads the expanded text; decides how a substituted file name, clipboard text or variable is quoted.</summary>
+public enum ArgumentQuoting
+{
+    /// <summary>A program started directly (CommandLineToArgvW / .NET rules): quotes and trailing backslashes are escaped.</summary>
+    Direct,
+
+    /// <summary>A POSIX shell reads it (<c>sh -c</c>, elevated launches): every value is single-quoted.</summary>
+    Posix,
+
+    /// <summary>A .bat / .cmd file on Windows (cmd.exe parses the line): metacharacters are quoted, values cmd cannot quote are refused.</summary>
+    CmdBatch,
+
+    /// <summary>Internal command chains (split at commas): a value holding a comma is refused.</summary>
+    Command,
+
+    /// <summary>Plain text (a working folder): nothing is quoted.</summary>
+    None,
+}
+
 /// <summary>
 /// Expands the parameters of user commands:
 /// <list type="bullet">
@@ -47,7 +66,8 @@ public sealed record ParameterContext
 /// <item><c>:~start,len</c> substring after a single-value parameter: <c>%N:~0,3</c></item>
 /// <item>Leading <c>?</c>: ask the user (see <see cref="NeedsPrompt"/>)</item>
 /// </list>
-/// Values containing spaces are quoted automatically unless the token is already quoted or %Q is used.
+/// Substituted values (names, paths, clipboard, variables) are quoted for the reader of the result
+/// (<see cref="ArgumentQuoting"/>) unless %Q is used; the text the user wrote in the template stays as it is.
 /// </summary>
 public static partial class ParameterExpander
 {
@@ -68,34 +88,174 @@ public static partial class ParameterExpander
     }
 
     /// <param name="writeListFile">Creates a list file (lines, encoding) and returns its path.</param>
-    public static string Expand(string? template, ParameterContext context, Func<IReadOnlyList<string>, Encoding, string>? writeListFile = null)
+    /// <param name="quoting">The reader of the result: substituted values are quoted so that each stays one argument there.</param>
+    /// <exception cref="InvalidOperationException">A value cannot be passed safely to the target (see <see cref="ArgumentQuoting"/>).</exception>
+    public static string Expand(string? template, ParameterContext context, Func<IReadOnlyList<string>, Encoding, string>? writeListFile = null,
+        ArgumentQuoting quoting = ArgumentQuoting.Direct)
     {
         if (string.IsNullOrEmpty(template))
         {
             return string.Empty;
         }
-        var autoQuote = !template.Contains("%Q", StringComparison.Ordinal);
+        var autoQuote = !template.Contains("%Q", StringComparison.Ordinal) && quoting != ArgumentQuoting.None;
         var emptyWhenNothingMarked = template.Contains("%Z", StringComparison.Ordinal);
         writeListFile ??= WriteTempListFile;
+        var posix = autoQuote && quoting == ArgumentQuoting.Posix;
 
         var output = new StringBuilder();
-        foreach (var (token, separator, quoted) in Tokenize(template))
+        foreach (var (token, separator, wasQuoted) in Tokenize(template))
         {
-            var expanded = PlaceholderRegex().Replace(token, m => Evaluate(m, context, emptyWhenNothingMarked, writeListFile));
-            var hadPlaceholder = expanded != token;
-            if (autoQuote && hadPlaceholder && !quoted && expanded.Contains(' ', StringComparison.Ordinal) && !IsMultiValueToken(token))
+            var matches = PlaceholderRegex().Matches(token);
+            if (matches.Count == 0)
             {
-                expanded = "\"" + expanded + "\"";
+                output.Append(wasQuoted ? "\"" + token + "\"" : token).Append(separator);
+                continue;
             }
-            output.Append(quoted ? "\"" + expanded + "\"" : expanded).Append(separator);
+            var values = matches.Select(m => Evaluate(m, context, emptyWhenNothingMarked, writeListFile)).ToList(); // once: list files
+            var multi = IsMultiValueToken(token);
+            var quoted = wasQuoted && !(multi && autoQuote); // "%S": the names bring their own quotes
+            var wrap = autoQuote && !quoted && !multi && !posix
+                && NeedsWrap(Assemble(token, matches, values, (v, _) => string.Join(' ', v), null), quoting);
+            var inQuotes = quoted || wrap;
+            var text = Assemble(token, matches, values,
+                (v, atEnd) => autoQuote ? Format(v, multi, quoting, inQuotes, atEnd) : string.Join(' ', v),
+                posix && quoted ? literal => PosixQuote(literal, always: true) : null);
+            output.Append(inQuotes && !posix ? "\"" + text + "\"" : text).Append(separator);
         }
         return output.ToString();
+    }
+
+    /// <summary>The token with its placeholders replaced by <paramref name="value"/>'s text (the literal parts through <paramref name="literal"/>).</summary>
+    private static string Assemble(string token, MatchCollection matches, List<IReadOnlyList<string>> values,
+        Func<IReadOnlyList<string>, bool, string> value, Func<string, string>? literal)
+    {
+        var sb = new StringBuilder();
+        var last = 0;
+        for (var i = 0; i < matches.Count; i++)
+        {
+            var m = matches[i];
+            var before = token[last..m.Index];
+            sb.Append(literal is null || before.Length == 0 ? before : literal(before));
+            sb.Append(value(values[i], m.Index + m.Length == token.Length));
+            last = m.Index + m.Length;
+        }
+        var rest = token[last..];
+        return sb.Append(literal is null || rest.Length == 0 ? rest : literal(rest)).ToString();
     }
 
     private static bool IsMultiValueToken(string token) =>
         Regex.IsMatch(token, @"^%[SR](\d+-\d+)?$", RegexOptions.CultureInvariant);
 
-    private static string Evaluate(Match m, ParameterContext c, bool emptyWhenNothingMarked, Func<IReadOnlyList<string>, Encoding, string> writeListFile)
+    private static readonly System.Buffers.SearchValues<char> s_cmdMetacharacters = System.Buffers.SearchValues.Create("&|<>^()!,;=");
+
+    private static readonly System.Buffers.SearchValues<char> s_batchForbidden = System.Buffers.SearchValues.Create("\"%\r\n\0");
+
+    private static bool NeedsWrap(string text, ArgumentQuoting quoting) =>
+        text.Contains(' ', StringComparison.Ordinal) || text.Contains('\t', StringComparison.Ordinal)
+        || quoting == ArgumentQuoting.CmdBatch && text.AsSpan().IndexOfAny(s_cmdMetacharacters) >= 0;
+
+    /// <summary>One value, or the names of a selection (each its own argument).</summary>
+    private static string Format(IReadOnlyList<string> values, bool multi, ArgumentQuoting quoting, bool inQuotes, bool atEnd)
+    {
+        foreach (var v in values)
+        {
+            Check(v, quoting);
+        }
+        if (multi || values.Count != 1)
+        {
+            return string.Join(' ', values.Select(v => Word(v, quoting)));
+        }
+        var value = values[0];
+        return quoting switch
+        {
+            ArgumentQuoting.Posix => value.Length == 0 ? string.Empty : PosixQuote(value),
+            ArgumentQuoting.CmdBatch or ArgumentQuoting.None => value,
+            _ => EscapeForArguments(value, inQuotes && atEnd),
+        };
+    }
+
+    /// <summary>One file name or path as an argument for a program started directly (quotes and backslashes escaped).</summary>
+    public static string QuoteArgument(string value) => Word(value, ArgumentQuoting.Direct);
+
+    /// <summary>
+    /// Replaces the %1 / %2 style markers of a hand-written argument template with values, in one pass (a value is
+    /// never searched for markers): inside the template's own quotes a value is only escaped, elsewhere it is quoted.
+    /// </summary>
+    public static string FillArguments(string template, params (string Marker, string Value)[] values)
+    {
+        var sb = new StringBuilder();
+        var inQuotes = false;
+        for (var i = 0; i < template.Length; i++)
+        {
+            var hit = values.FirstOrDefault(v => v.Marker.Length > 0 && string.CompareOrdinal(template, i, v.Marker, 0, v.Marker.Length) == 0);
+            if (hit.Marker is { Length: > 0 })
+            {
+                var end = i + hit.Marker.Length;
+                sb.Append(inQuotes ? EscapeForArguments(hit.Value, end < template.Length && template[end] == '"') : QuoteArgument(hit.Value));
+                i = end - 1;
+                continue;
+            }
+            if (template[i] == '"')
+            {
+                inQuotes = !inQuotes;
+            }
+            sb.Append(template[i]);
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>A value that is an argument of its own (a name of a selection).</summary>
+    private static string Word(string value, ArgumentQuoting quoting) => quoting switch
+    {
+        ArgumentQuoting.Posix => PosixQuote(value),
+        ArgumentQuoting.None => value,
+        ArgumentQuoting.CmdBatch => NeedsWrap(value, quoting) ? "\"" + value + "\"" : value,
+        _ => NeedsWrap(value, quoting) || value.Contains('"', StringComparison.Ordinal)
+            ? "\"" + EscapeForArguments(value, true) + "\""
+            : value,
+    };
+
+    private static void Check(string value, ArgumentQuoting quoting)
+    {
+        if (quoting == ArgumentQuoting.Command && value.Contains(',', StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"\"{value}\" contains a comma, which would split the command.");
+        }
+        if (quoting == ArgumentQuoting.CmdBatch && value.AsSpan().IndexOfAny(s_batchForbidden) >= 0)
+        {
+            throw new InvalidOperationException($"\"{value}\" contains a quote, a % sign or a line break, which cannot be passed safely to a batch file.");
+        }
+    }
+
+    /// <summary>CommandLineToArgvW rules: a quote gets a backslash (backslashes before it double); trailing ones double before a closing quote.</summary>
+    private static string EscapeForArguments(string value, bool endsQuotedRun)
+    {
+        var sb = new StringBuilder(value.Length + 2);
+        var backslashes = 0;
+        foreach (var c in value)
+        {
+            if (c == '\\')
+            {
+                backslashes++;
+                continue;
+            }
+            sb.Append('\\', c == '"' ? backslashes * 2 + 1 : backslashes).Append(c);
+            backslashes = 0;
+        }
+        return sb.Append('\\', endsQuotedRun ? backslashes * 2 : backslashes).ToString();
+    }
+
+    /// <summary>POSIX single quotes (a quote inside is closed, escaped and opened again); plain safe text stays as it is.</summary>
+    public static string PosixQuote(string value, bool always = false)
+    {
+        if (!always && value.Length > 0 && value.All(c => char.IsAsciiLetterOrDigit(c) || "_@%+=:,./-".Contains(c, StringComparison.Ordinal)))
+        {
+            return value;
+        }
+        return "'" + value.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+    }
+
+    private static IReadOnlyList<string> Evaluate(Match m, ParameterContext c, bool emptyWhenNothingMarked, Func<IReadOnlyList<string>, Encoding, string> writeListFile)
     {
         // %$CLIPBOARD% / %$DATE+1D%
         if (m.Groups[1].Success)
@@ -103,7 +263,7 @@ public static partial class ParameterExpander
             var kind = m.Groups[1].Value;
             if (kind == "CLIPBOARD")
             {
-                return c.ClipboardText ?? string.Empty;
+                return [c.ClipboardText ?? string.Empty];
             }
             var when = c.Now;
             if (m.Groups[2].Success)
@@ -119,12 +279,12 @@ public static partial class ParameterExpander
                     _ => when.AddSeconds(amount),
                 };
             }
-            return when.ToString(kind == "DATE" ? "yyyy-MM-dd" : "HH-mm-ss", CultureInfo.InvariantCulture);
+            return [when.ToString(kind == "DATE" ? "yyyy-MM-dd" : "HH-mm-ss", CultureInfo.InvariantCulture)];
         }
         // %|ENV|
         if (m.Groups[4].Success)
         {
-            return Environment.GetEnvironmentVariable(m.Groups[4].Value) ?? string.Empty;
+            return [Environment.GetEnvironmentVariable(m.Groups[4].Value) ?? string.Empty];
         }
 
         var code = m.Groups[5].Value;
@@ -134,7 +294,7 @@ public static partial class ParameterExpander
         {
             case "Q":
             case "Z":
-                return string.Empty;
+                return [string.Empty];
             case "P":
                 value = WithSeparator(c.SourceDirectory, c.Separator);
                 break;
@@ -165,7 +325,7 @@ public static partial class ParameterExpander
             {
                 var names = Effective(code == "S" ? c.Selected : c.TargetSelected, code == "S" ? c.CursorName : c.TargetCursorName, emptyWhenNothingMarked);
                 names = Slice(names, arg);
-                return string.Join(' ', names.Select(Quote));
+                return names;
             }
             default:
             {
@@ -174,7 +334,7 @@ public static partial class ParameterExpander
                 var full = code.EndsWith('L');
                 var lines = full ? names.Select(n => Join(c.SourceDirectory, n, c.Separator)).ToList() : names.ToList();
                 var encoding = code.StartsWith('W') ? Encoding.Unicode : new UTF8Encoding(code.StartsWith('U'));
-                return writeListFile(lines, encoding);
+                return [writeListFile(lines, encoding)];
             }
         }
 
@@ -183,7 +343,7 @@ public static partial class ParameterExpander
             value = Substring(value, int.Parse(m.Groups[8].Value, CultureInfo.InvariantCulture),
                 m.Groups[9].Success ? int.Parse(m.Groups[9].Value, CultureInfo.InvariantCulture) : null);
         }
-        return value;
+        return [value];
     }
 
     private static IReadOnlyList<string> Effective(IReadOnlyList<string> marked, string? cursor, bool emptyWhenNothingMarked) =>
@@ -240,8 +400,6 @@ public static partial class ParameterExpander
 
     private static string WithSeparator(string dir, char separator) =>
         dir.EndsWith('/') || dir.EndsWith('\\') ? dir : dir + separator;
-
-    private static string Quote(string s) => s.Contains(' ', StringComparison.Ordinal) ? "\"" + s + "\"" : s;
 
     private static string WriteTempListFile(IReadOnlyList<string> lines, Encoding encoding)
     {
