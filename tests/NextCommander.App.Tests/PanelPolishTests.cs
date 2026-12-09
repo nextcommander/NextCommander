@@ -16,37 +16,23 @@ namespace NextCommander.App.Tests;
 public sealed class PanelPolishTests
 {
     [AvaloniaFact]
-    public async Task A_right_click_on_a_column_header_opens_no_menu()
-    {
-        using var fx = new UiFixture();
-        var (w, vm) = await fx.OpenAsync();
-        var panel = w.LeftPanel;
-        var header = panel.GetVisualDescendants().OfType<DataGridColumnHeader>().First(h => h.IsEffectivelyVisible && h.Bounds.Width > 20);
-        var args = new ContextRequestedEventArgs();
-        header.RaiseEvent(args);
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(args.Handled);
-        var list = panel.GetVisualDescendants().OfType<DataGrid>().First(g => g.Name == "Grid");
-        Assert.False(list.ContextMenu?.IsOpen == true);
-        vm.Dispose();
-    }
-
-    [AvaloniaFact]
     public async Task The_inactive_panel_keeps_a_faded_cursor()
     {
         using var fx = new UiFixture();
         var (w, vm) = await fx.OpenAsync();
         vm.ActivateSide(vm.LeftSide);
         await SettleAsync(3);
-        var right = w.RightPanel.GetVisualDescendants().OfType<DataGrid>().First(g => g.Name == "Grid");
-        Assert.Contains("inactive", right.Classes);
-        var row = right.GetVisualDescendants().OfType<DataGridRow>().First(r => r.IsSelected);
-        var background = row.GetVisualDescendants().OfType<Rectangle>().First(r => r.Name == "BackgroundRectangle");
+        var right = w.RightPanel.GetVisualDescendants().OfType<Controls.DetailListControl>().First(l => l.IsEffectivelyVisible);
+        Assert.False(right.IsActivePanel);
+        Assert.NotNull(right.CursorItem);
         Assert.True(w.TryFindResource("NcMwCursorInactiveBrush", w.ActualThemeVariant, out var resource), "no NcMwCursorInactiveBrush");
         Assert.NotNull(resource);
-        var fill = Assert.IsAssignableFrom<ISolidColorBrush>(background.Fill);
-        Assert.NotEqual(Colors.Transparent, fill.Color);
+        var fill = Assert.IsAssignableFrom<ISolidColorBrush>(resource);
         Assert.True(fill.Color.A > 0);
+        Point Edge(Rect row) => right.TranslatePoint(new Point(right.Bounds.Width - 2, row.Center.Y), w)!.Value;
+        var cursorRow = right.RowRect(right.CursorItem!)!.Value;
+        var below = new Point(right.Bounds.Width - 2, right.Bounds.Height - 4);
+        Assert.NotEqual(ConfigViewModeTests.PixelAt(w, right.TranslatePoint(below, w)!.Value), ConfigViewModeTests.PixelAt(w, Edge(cursorRow)));
         vm.Dispose();
     }
 

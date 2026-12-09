@@ -46,11 +46,11 @@ public sealed class ConfigFormatsTests : IDisposable
     public async Task Extension_in_name_and_column_layout()
     {
         var (w, vm) = await _fx.OpenAsync();
-        var grid = w.LeftPanel.GetVisualDescendants().OfType<DataGrid>().First();
-        DataGridColumn Column(string tag) => grid.Columns.First(c => Equals(c.Tag, tag));
-        Assert.True(Column("Extension").IsVisible);
+        var list = w.LeftPanel.GetVisualDescendants().OfType<Controls.DetailListControl>().First(l => l.IsEffectivelyVisible);
+        Controls.DetailColumn? Column(string key) => list.Columns!.FirstOrDefault(c => c.Key == key);
+        Assert.NotNull(Column("Extension"));
         Assert.Equal("a", vm.Left.Items.First(i => i.FullName == "a.txt").ShownName);
-        Assert.True(Column("Name").Width.IsStar);
+        Assert.True(Column("Name")!.IsStar);
 
         vm.Settings.ExtensionInName = true;
         vm.Settings.FitColumnsToWidth = false;
@@ -58,12 +58,12 @@ public sealed class ConfigFormatsTests : IDisposable
         vm.Settings.SizeColumnWidth = 77;
         vm.ApplySettings();
         await SettleAsync();
-        Assert.False(Column("Extension").IsVisible);
+        Assert.Null(Column("Extension"));
         Assert.Equal("a.txt", vm.Left.Items.First(i => i.FullName == "a.txt").ShownName);
         Assert.Equal("[sub]", vm.Left.Items.First(i => i.FullName == "sub").ShownName); // folders unchanged
-        Assert.Equal(250, Column("Name").Width.Value);
-        Assert.False(Column("Name").Width.IsStar);
-        Assert.Equal(77, Column("Size").Width.Value);
+        Assert.Equal(250, Column("Name")!.Width);
+        Assert.False(Column("Name")!.IsStar);
+        Assert.Equal(77, Column("Size")!.Width);
     }
 
     [AvaloniaFact]

@@ -19,7 +19,7 @@ using static NextCommander.App.Tests.UiFixture;
 
 namespace NextCommander.App.Tests;
 
-/// <summary>The full view drawn by the program (Display > File display, experimental): steps 1 to 4 of docs/plans/detail-list.md.</summary>
+/// <summary>The full view drawn by the program: steps 1 to 5 of docs/plans/detail-list.md.</summary>
 [Collection("Appearance")]
 public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
 {
@@ -32,7 +32,7 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
         _fx.Dispose();
     }
 
-    private async Task<(MainWindow Window, MainWindowViewModel Vm, FilePanelView View, DetailListControl List)> OpenAsync(int files = 0, bool drawn = true)
+    private async Task<(MainWindow Window, MainWindowViewModel Vm, FilePanelView View, DetailListControl List)> OpenAsync(int files = 0)
     {
         if (files > 0)
         {
@@ -42,7 +42,6 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
                 File.WriteAllText(_fx.L("many", $"f{i:0000}.txt"), "x");
             }
         }
-        _fx.Configure = s => s.DrawnDetailList = drawn;
         var (w, vm) = await _fx.OpenAsync();
         if (files > 0)
         {
@@ -57,18 +56,9 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
         new(x, list.HeaderHeight + (row * list.RowHeight) + (list.RowHeight / 2));
 
     [AvaloniaFact]
-    public async Task The_setting_swaps_the_grid_for_the_drawn_list()
+    public async Task The_list_is_the_full_view_and_only_that()
     {
-        var (_, vm, view, list) = await OpenAsync(drawn: false);
-        var grid = view.FindControl<DataGrid>("Grid")!;
-        Assert.True(grid.IsEffectivelyVisible);
-        Assert.False(list.IsEffectivelyVisible);
-        Assert.Null(vm.Left.DetailItems);
-
-        vm.Settings.DrawnDetailList = true;
-        vm.Left.NotifyLayoutSettings();
-        await SettleAsync();
-        Assert.False(grid.IsEffectivelyVisible);
+        var (_, vm, _, list) = await OpenAsync();
         Assert.True(list.IsEffectivelyVisible);
         Assert.Equal(vm.Left.Items.Count, list.Items!.Count);
         Assert.NotEmpty(list.Columns!);
@@ -77,6 +67,44 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
         await SettleAsync();
         Assert.False(list.IsEffectivelyVisible);
         Assert.Null(vm.Left.DetailItems);
+        vm.Left.ViewMode = PanelViewMode.Full;
+        await SettleAsync();
+        Assert.True(list.IsEffectivelyVisible);
+        Assert.NotNull(vm.Left.DetailItems);
+    }
+
+    [AvaloniaFact]
+    public async Task The_row_under_the_pointer_is_hovered_but_not_the_cursor_row()
+    {
+        var (w, vm, _, list) = await OpenAsync(files: 12);
+        w.CaptureRenderedFrame();
+        Point In(Point p) => list.TranslatePoint(p, w)!.Value;
+        w.MouseMove(In(Row(list, 4)));
+        Assert.Same(vm.Left.Items[4], list.HotItem);
+        w.MouseMove(In(Row(list, 6)));
+        Assert.Same(vm.Left.Items[6], list.HotItem);
+        w.MouseMove(In(new Point(60, 5)));
+        Assert.Null(list.HotItem);
+        w.MouseMove(In(Row(list, 2)));
+        Assert.NotNull(list.HotItem);
+        w.MouseMove(new Point(w.Width + 50, 5));
+        Assert.Null(list.HotItem);
+    }
+
+    [AvaloniaFact]
+    public async Task Extra_lines_around_the_cursor_keep_it_off_the_edge()
+    {
+        var (w, vm, view, list) = await OpenAsync(files: 80);
+        vm.Settings.ExtraLinesAroundCursor = 3;
+        view.FocusList();
+        await SettleAsync();
+        for (var i = 0; i < list.VisibleRows + 5; i++)
+        {
+            Press(w, Key.Down);
+        }
+        await SettleAsync();
+        var cursor = vm.Left.IndexOf(vm.Left.CursorItem!);
+        Assert.True(cursor - list.FirstRow <= list.VisibleRows - 1 - 3);
     }
 
     [AvaloniaFact]
@@ -112,12 +140,11 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Columns_follow_the_options_the_folder_and_the_grid()
+    public async Task Columns_follow_the_options_and_the_folder()
     {
-        var (w, vm, view, list) = await OpenAsync(files: 12);
+        var (w, vm, _, list) = await OpenAsync(files: 12);
         w.Width = 1400;
         await SettleAsync();
-        var grid = view.FindControl<DataGrid>("Grid")!;
         var layout = vm.Left.ColumnLayout;
         var fixedWidths = layout.Extension + layout.Size + layout.Date + layout.Attributes;
         Assert.True(layout.Fit);
@@ -125,29 +152,15 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(list.Bounds.Width, list.ColumnsWidth, 1);
         Assert.False(list.CanScrollHorizontally);
 
-        // the same columns, in the same order, with the same widths as the grid's
-        void SameAsGrid()
-        {
-            var shown = grid.Columns.Where(c => c.IsVisible).Select(c => (string)c.Tag!).ToList();
-            Assert.Equal(shown, list.Columns!.Select(c => c.Key));
-            foreach (var column in grid.Columns.Where(c => c.IsVisible && c.Width.IsAbsolute))
-            {
-                Assert.Equal(column.Width.Value, list.Columns!.Single(c => c.Key == (string)column.Tag!).Width);
-            }
-        }
-        SameAsGrid();
-
         vm.Settings.FitColumnsToWidth = false;
         vm.Left.NotifyLayoutSettings();
         await SettleAsync();
         Assert.Equal(layout.Name, list.ColumnWidthOf("Name"));
-        SameAsGrid();
 
         vm.Settings.ExtensionInName = true;
         vm.Left.NotifyLayoutSettings();
         await SettleAsync();
         Assert.DoesNotContain(list.Columns!, c => c.Key == "Extension");
-        SameAsGrid();
         vm.Settings.ExtensionInName = false;
         vm.Settings.FitColumnsToWidth = true;
         vm.Left.NotifyLayoutSettings();
@@ -161,7 +174,6 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
         await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()));
         await SettleAsync();
         Assert.Equal(201, list.ColumnWidthOf("Size"));
-        SameAsGrid();
 
         // the name column keeping a width stops filling
         vm.Left.RecordColumnWidth("Name", 333);
@@ -169,21 +181,18 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
         await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()));
         await SettleAsync();
         Assert.Equal(333, list.ColumnWidthOf("Name"));
-        SameAsGrid();
     }
 
     [AvaloniaFact]
     public async Task A_custom_column_set_and_a_narrow_window_scroll_sideways()
     {
         File.WriteAllText(_fx.L("three.txt"), "1\n2\n3\n");
-        var (w, vm, view, list) = await OpenAsync();
+        var (w, vm, _, list) = await OpenAsync();
         vm.Left.ChooseColumnSet("Source code");
         await WaitUntilAsync(() => vm.Left.Items.Single(i => i.FullName == "three.txt").Custom is ["3", _]);
         await SettleAsync();
-        var grid = view.FindControl<DataGrid>("Grid")!;
         var custom = list.Columns!.Where(c => c.Key.StartsWith(DetailColumns.CustomPrefix, StringComparison.Ordinal)).ToList();
         Assert.Contains(custom, c => c.Header == "Line count");
-        Assert.Equal(grid.Columns.Where(c => c.IsVisible).Select(c => (string)c.Tag!), list.Columns!.Select(c => c.Key));
         var item = vm.Left.Items.Single(i => i.FullName == "three.txt");
         Assert.Equal("3", list.Columns!.First(c => c.Header == "Line count").Text(item));
         Assert.True(list.Columns!.First(c => c.Header == "Line count").RightAligned);
@@ -271,11 +280,11 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Both_views_draw_and_a_frame_costs_little()
+    public async Task The_list_draws_and_a_frame_costs_little()
     {
         File.WriteAllText(_fx.L("Program.cs"), "c");
         File.WriteAllText(_fx.L("photo.jpg"), "j");
-        var (w, vm, view, list) = await OpenAsync();
+        var (w, vm, _, list) = await OpenAsync();
         Press(w, Key.Down);
         Press(w, Key.Down);
         Press(w, Key.Insert);
@@ -285,14 +294,7 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
         if (!string.IsNullOrEmpty(dir))
         {
             Directory.CreateDirectory(dir);
-            w.CaptureRenderedFrame()!.SavePng(Path.Combine(dir, "detail-drawn.png"));
-            vm.Settings.DrawnDetailList = false;
-            vm.Left.NotifyLayoutSettings();
-            await SettleAsync();
-            w.CaptureRenderedFrame()!.SavePng(Path.Combine(dir, "detail-grid.png"));
-            vm.Settings.DrawnDetailList = true;
-            vm.Left.NotifyLayoutSettings();
-            await SettleAsync();
+            w.CaptureRenderedFrame()!.SavePng(Path.Combine(dir, "detail-list.png"));
         }
         Assert.True(list.WatchedItems > 0);
 
@@ -316,12 +318,8 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
             return sw.Elapsed.TotalMilliseconds / 10;
         }
         var drawnMs = FrameMs(list);
-        vm.Settings.DrawnDetailList = false;
-        vm.Left.NotifyLayoutSettings();
-        await SettleAsync();
-        var gridMs = FrameMs(view.FindControl<DataGrid>("Grid")!);
-        output.WriteLine($"3,000 files, a frame: drawn list {drawnMs:0.0} ms, DataGrid {gridMs:0.0} ms");
-        Assert.True(drawnMs >= 0 && gridMs >= 0);
+        output.WriteLine($"3,000 files, a frame: {drawnMs:0.0} ms");
+        Assert.True(drawnMs >= 0);
     }
 
     private static (double Edge, double Y) EdgeOf(DetailListControl list, string key)
