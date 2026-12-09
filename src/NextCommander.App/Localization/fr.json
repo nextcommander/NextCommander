@@ -2107,6 +2107,7 @@
   "UiLocalization.Turkish": "Turc",
   "UpdateChecker.CouldNotParseUpdateInformation": "Impossible d'interpréter les informations de mise à jour.",
   "UpdateChecker.CouldNotReachTheUpdate": "Impossible d'atteindre l'URL de mise à jour : ",
+  "UpdateChecker.TheUpdateURLMustStartWith": "L'adresse de mise à jour doit commencer par https://.",
   "UpdateChecker.UpdateURLDidNotRespond": "L'URL de mise à jour n'a pas répondu : HTTP {0}",
   "WebDavFileSystemProvider.WrongUserOrPassword": "{0} : nom d'utilisateur ou mot de passe incorrect.",
   "WebProxyConfig.TheProxyServerIsEmpty": "Le serveur proxy est vide.",

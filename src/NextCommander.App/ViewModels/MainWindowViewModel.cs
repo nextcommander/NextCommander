@@ -240,7 +240,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         AddBackForwardButtons();
         ApplyOperationSettings();
-        Views.Dialogs.SettingsView.OpenUrl = _platform.OpenWithDefaultApp; // a secret setting's Get a token... button
+        Views.Dialogs.SettingsView.OpenUrl = url => _platform.OpenWebAddress(url); // a secret setting's Get a token... button
         var sides = new[] { LeftSide, RightSide };
         var drivesRead = RefreshDriveListsAsync(); // the letters now, labels / free space / phones when a worker has read them
         Services.StartupTiming.Mark("drives");
@@ -318,13 +318,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 return;
             }
             var notes = string.IsNullOrWhiteSpace(update.Notes) ? string.Empty : "\n\n" + (update.Notes.Length > 600 ? update.Notes[..600] + "..." : update.Notes);
-            if (update.DownloadUrl is { } url && await _dialogs.ConfirmAsync("Updates",
+            var downloadUrl = UpdateChecker.IsSecureUrl(update.DownloadUrl) ? update.DownloadUrl : null;
+            if (downloadUrl is { } url && await _dialogs.ConfirmAsync("Updates",
                     $"A new version is available: {update.Version} (current: {current}){notes}\n\nNextCommander will close so you can install the update.", "Download update"))
             {
                 _platform.OpenWithDefaultApp(url);
                 ExitRequested?.Invoke(this, EventArgs.Empty);
             }
-            else if (update.DownloadUrl is null)
+            else if (downloadUrl is null)
             {
                 await _dialogs.ShowMessageAsync("Updates", $"A new version is available: {update.Version} (current: {current}){notes}");
             }
@@ -3304,7 +3305,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             host = authority.StartsWith('[') ? authority[1..authority.IndexOf(']')] : authority.Split(':')[0];
         }
         _dialogs.ShowNetworkTools(new Views.Tools.NetworkToolsRequest(host, _settings, SaveSettings,
-            OpenAddressAsync, url => _platform.OpenWithDefaultApp(url)));
+            OpenAddressAsync, url => _platform.OpenWebAddress(url)));
     }
 
     /// <summary>PC link sharing on this computer (null in tests without it).</summary>
@@ -3424,7 +3425,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             RevealConnection = reveal,
             PickSaveFile = _dialogs.PickSaveFileAsync,
             HasSecret = id => Remote?.Secrets.Contains(id) == true,
-            OpenUrl = _platform.OpenWithDefaultApp,
+            OpenUrl = url => _platform.OpenWebAddress(url),
             LoadClientSecret = async c => Remote?.Secrets is { } store && store.Contains(c.ClientSecretId) ? await store.GetAsync(c.ClientSecretId) : null,
             StoreSecret = async (id, value) =>
             {

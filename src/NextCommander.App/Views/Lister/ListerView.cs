@@ -111,7 +111,10 @@ public sealed partial class ListerView : UserControl
         _editor.Options.RequireControlModifierForHyperlinkClick = false;
         _editor.TextArea.AddHandler(VisualLineLinkText.OpenUriEvent, (_, e) =>
         {
-            context.Platform.OpenWithDefaultApp(e.Uri.ToString());
+            if (e.Uri.Scheme is "http" or "https" or "mailto")
+            {
+                context.Platform.OpenWithDefaultApp(e.Uri.ToString());
+            }
             e.Handled = true;
         });
         _editor.TextArea.Caret.PositionChanged += (_, _) => UpdateStatus();

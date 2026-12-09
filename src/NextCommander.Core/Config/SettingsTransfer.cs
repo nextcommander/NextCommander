@@ -40,9 +40,17 @@ public static class SettingsTransfer
             throw new FileNotFoundException("There are no settings to export yet.", settings);
         }
         var folder = Path.GetDirectoryName(Path.GetFullPath(zipPath))!;
-        Directory.CreateDirectory(folder);
+        var sensitive = includePasswords || includeMachineKey; // the passwords or the key to them: for their owner only, from the first byte
+        if (sensitive)
+        {
+            PrivateFiles.CreateDirectory(folder);
+        }
+        else
+        {
+            Directory.CreateDirectory(folder);
+        }
         var temporary = zipPath + ".part";
-        using (var zip = ZipFile.Open(temporary, ZipArchiveMode.Create))
+        using (var zip = new ZipArchive(sensitive ? PrivateFiles.Create(temporary) : new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None), ZipArchiveMode.Create))
         {
             var manifest = new Manifest(1, DateTime.UtcNow, Environment.MachineName, Environment.OSVersion.ToString());
             using (var writer = new StreamWriter(zip.CreateEntry(ManifestName).Open()))
@@ -85,6 +93,10 @@ public static class SettingsTransfer
             }
         }
         File.Move(temporary, zipPath, overwrite: true);
+        if (sensitive)
+        {
+            PrivateFiles.Restrict(zipPath);
+        }
     }
 
     /// <summary>Reads what an export holds; <see cref="InvalidDataException"/> when the file is not a settings export.</summary>
@@ -140,7 +152,16 @@ public static class SettingsTransfer
                 continue; // "../" in a name: never outside the settings folder
             }
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            entry.ExtractToFile(target, overwrite: true);
+            if (name is SecretsFile or SecretsKeyFile)
+            {
+                using var input = entry.Open();
+                using var output = PrivateFiles.Create(target);
+                input.CopyTo(output);
+            }
+            else
+            {
+                entry.ExtractToFile(target, overwrite: true);
+            }
         }
         if (zip.GetEntry(SecretsFile) is not null && zip.GetEntry(SecretsKeyFile) is null)
         {

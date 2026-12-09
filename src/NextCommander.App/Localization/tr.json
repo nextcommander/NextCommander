@@ -2107,6 +2107,7 @@
   "UiLocalization.Turkish": "Türkçe",
   "UpdateChecker.CouldNotParseUpdateInformation": "Güncelleme bilgisi anlaşılamadı.",
   "UpdateChecker.CouldNotReachTheUpdate": "Güncelleme adresine ulaşılamadı: ",
+  "UpdateChecker.TheUpdateURLMustStartWith": "Güncelleme adresi https:// ile başlamalıdır.",
   "UpdateChecker.UpdateURLDidNotRespond": "Güncelleme adresi yanıt vermedi: HTTP {0}",
   "WebDavFileSystemProvider.WrongUserOrPassword": "{0}: kullanıcı adı ya da parola yanlış.",
   "WebProxyConfig.TheProxyServerIsEmpty": "Proxy sunucusu boş.",

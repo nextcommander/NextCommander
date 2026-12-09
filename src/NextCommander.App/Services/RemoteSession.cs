@@ -59,8 +59,7 @@ public sealed class RemoteSession
                     throw new IOException("Cannot open the browser to sign in.");
                 }
                 Serilog.Log.Information("Opening cloud sign-in in the browser: {Host}", uri.Host);
-                platform.OpenWithDefaultApp(uri.AbsoluteUri);
-                return Task.CompletedTask;
+                return platform.OpenWebAddress(uri.AbsoluteUri) ? Task.CompletedTask : throw new IOException("Cannot open the browser to sign in.");
             },
         };
         // the connections' own proxies: their passwords from the password store; an SSH proxy checks its key with these hooks
