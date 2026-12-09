@@ -67,54 +67,50 @@ public sealed class FolderViewTests : IDisposable
         Assert.NotNull(w);
     }
 
-    [AvaloniaFact]
-    public async Task A_dragged_column_width_is_kept_for_the_folder()
-    {
-        var (w, vm) = await _fx.OpenAsync();
-        var (a, b) = MakeFolders();
-        var panel = vm.Left;
-        await panel.NavigateAsync(a);
-        await SettleAsync();
-        var view = w.GetVisualDescendants().OfType<FilePanelView>().First(p => ReferenceEquals(p.DataContext, panel));
-        var grid = view.FindControl<DataGrid>("Grid")!;
-        var size = grid.Columns.First(c => (string?)c.Tag == "Size");
-        var standard = size.Width.Value;
-
-        // a width the program sets is not the user's
-        size.Width = new DataGridLength(standard + 50);
-        view.RecordDraggedWidths();
-        Assert.Equal(0, vm.FolderViews.Count);
-
-        // a drag: the header pressed, the width changed, the pointer released
-        view.BeginColumnDrag();
-        size.Width = new DataGridLength(201);
-        view.RecordDraggedWidths();
-        Assert.Equal(201, vm.FolderViews.Get(a)!.Widths["Size"]);
-
-        await panel.NavigateAsync(b);
-        await SettleAsync();
-        Assert.Equal(standard, size.Width.Value); // the options' width elsewhere
-        await panel.NavigateAsync(a);
-        await SettleAsync();
-        Assert.Equal(201, size.Width.Value);
-
-        // the options' Forget all
-        vm.FolderViews.Clear();
-        Assert.Equal(0, vm.FolderViews.Count);
-    }
-
     /// <summary>Drags the right edge of a column's header by <paramref name="by"/> pixels with the mouse.</summary>
-    private static async Task DragEdgeAsync(Window w, DataGrid grid, DataGridColumn column, double by)
+    private static async Task DragEdgeAsync(Window w, Controls.DetailListControl list, string key, double by)
     {
-        var header = grid.GetVisualDescendants().OfType<DataGridColumnHeader>()
-            .First(h => h.IsEffectivelyVisible && h.Content?.ToString() == column.Header?.ToString());
-        var edge = header.TranslatePoint(new Avalonia.Point(header.Bounds.Width - 2, header.Bounds.Height / 2), w)!.Value;
+        var index = list.Columns!.Select((c, i) => (c, i)).First(t => t.c.Key == key).i;
+        var edge = list.TranslatePoint(new Avalonia.Point(list.ColumnRect(index)!.Value.Right, 5), w)!.Value;
         w.MouseMove(edge);
         w.MouseDown(edge, Avalonia.Input.MouseButton.Left);
         w.MouseMove(edge + new Avalonia.Point(by / 2, 0), Avalonia.Input.RawInputModifiers.LeftMouseButton);
         w.MouseMove(edge + new Avalonia.Point(by, 0), Avalonia.Input.RawInputModifiers.LeftMouseButton);
         w.MouseUp(edge + new Avalonia.Point(by, 0), Avalonia.Input.MouseButton.Left);
         await SettleAsync();
+    }
+
+    private static Controls.DetailListControl ListOf(Window w, ViewModels.PanelViewModel panel) =>
+        w.GetVisualDescendants().OfType<FilePanelView>().First(p => ReferenceEquals(p.DataContext, panel))
+            .GetVisualDescendants().OfType<Controls.DetailListControl>().First();
+
+    [AvaloniaFact]
+    public async Task A_dragged_column_width_is_kept_for_the_folder()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        w.Width = 1400;
+        var (a, b) = MakeFolders();
+        var panel = vm.Left;
+        panel.ChooseColumnSet(string.Empty); // no automatic media columns for these folder names
+        await panel.NavigateAsync(a);
+        await SettleAsync();
+        var list = ListOf(w, panel);
+        var standard = list.ColumnWidthOf("Size");
+        Assert.Equal(0, vm.FolderViews.Count); // the program's own widths are not the user's
+
+        await DragEdgeAsync(w, list, "Size", -29);
+        Assert.Equal(standard - 29, vm.FolderViews.Get(a)!.Widths["Size"]);
+
+        await panel.NavigateAsync(b);
+        await SettleAsync();
+        Assert.Equal(standard, list.ColumnWidthOf("Size")); // the options' width elsewhere
+        await panel.NavigateAsync(a);
+        await SettleAsync();
+        Assert.Equal(standard - 29, list.ColumnWidthOf("Size"));
+
+        // the options' Forget all
+        vm.FolderViews.Clear();
+        Assert.Equal(0, vm.FolderViews.Count);
     }
 
     [AvaloniaFact]
@@ -124,32 +120,30 @@ public sealed class FolderViewTests : IDisposable
         w.Width = 2000;
         var (a, b) = MakeFolders();
         var panel = vm.Left;
+        panel.ChooseColumnSet(string.Empty);
         Assert.True(vm.Settings.FitColumnsToWidth);
         await panel.NavigateAsync(a);
         await SettleAsync();
-        var view = w.GetVisualDescendants().OfType<FilePanelView>().First(p => ReferenceEquals(p.DataContext, panel));
-        var grid = view.FindControl<DataGrid>("Grid")!;
-        var name = grid.Columns.First(c => (string?)c.Tag == "Name");
-        var size = grid.Columns.First(c => (string?)c.Tag == "Size");
-        var drawn = name.ActualWidth;
+        var list = ListOf(w, panel);
+        var drawn = list.ColumnWidthOf("Name");
 
         // a fixed column dragged: the name column keeps filling the width
-        await DragEdgeAsync(w, grid, size, -30);
-        Assert.Equal(size.Width.Value, vm.FolderViews.Get(a)!.Widths["Size"]);
+        await DragEdgeAsync(w, list, "Size", -30);
+        Assert.Equal(list.ColumnWidthOf("Size"), vm.FolderViews.Get(a)!.Widths["Size"]);
         Assert.False(vm.FolderViews.Get(a)!.Widths.ContainsKey("Name"));
 
         // the name column's own edge: kept as its width
-        await DragEdgeAsync(w, grid, name, -60);
+        await DragEdgeAsync(w, list, "Name", -60);
         var kept = vm.FolderViews.Get(a)!.Widths["Name"];
-        Assert.InRange(kept, drawn - 70, drawn - 50);
+        Assert.InRange(kept, drawn - 10 - 70, drawn + 30 - 50);
 
         await panel.NavigateAsync(b);
         await SettleAsync();
-        Assert.True(name.Width.IsStar); // filling elsewhere
+        Assert.True(list.Columns!.First(c => c.Key == "Name").IsStar); // filling elsewhere
         await panel.NavigateAsync(a);
         await SettleAsync();
-        Assert.True(name.Width.IsAbsolute);
-        Assert.Equal(kept, name.Width.Value);
+        Assert.False(list.Columns!.First(c => c.Key == "Name").IsStar);
+        Assert.Equal(kept, list.ColumnWidthOf("Name"));
     }
 
     [AvaloniaFact]

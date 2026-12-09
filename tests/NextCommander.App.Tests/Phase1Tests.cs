@@ -173,13 +173,12 @@ public sealed class Phase1Tests : IDisposable
     {
         var (w, vm) = await _fx.OpenAsync();
         await SettleAsync();
-        var grid = w.GetVisualDescendants().OfType<DataGrid>().First();
-        var rows = grid.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsVisible && r.DataContext is FileItemViewModel).ToList();
-        var last = rows.OrderBy(r => r.TranslatePoint(default, w)!.Value.Y).Last();
-        var firstFile = rows.Single(r => ((FileItemViewModel)r.DataContext!).FullName == "a.txt");
+        var list = w.GetVisualDescendants().OfType<Controls.DetailListControl>().First(l => l.IsEffectivelyVisible);
+        var last = list.RowRect(vm.Left.Items[^1])!.Value;
+        var firstFile = list.RowRect(vm.Left.Items.Single(i => i.FullName == "a.txt"))!.Value;
 
-        var start = last.TranslatePoint(new Point(200, last.Bounds.Height + 60), w)!.Value;
-        var end = firstFile.TranslatePoint(new Point(200, firstFile.Bounds.Height / 2), w)!.Value;
+        var start = list.TranslatePoint(new Point(200, last.Bottom + 60), w)!.Value;
+        var end = list.TranslatePoint(new Point(200, firstFile.Center.Y), w)!.Value;
         w.MouseDown(start, MouseButton.Left);
         w.MouseMove(new Point(start.X, (start.Y + end.Y) / 2), RawInputModifiers.LeftMouseButton);
         w.MouseMove(end, RawInputModifiers.LeftMouseButton);
@@ -195,12 +194,9 @@ public sealed class Phase1Tests : IDisposable
         var (w, vm) = await _fx.OpenAsync();
         await SettleAsync();
         w.LeftPanel.MacClicksOverride = false; // the classic clicks (on macOS Ctrl+click opens the menu, Cmd+click marks)
-        var grid = w.GetVisualDescendants().OfType<DataGrid>().First();
-        Point RowPoint(string name)
-        {
-            var row = grid.GetVisualDescendants().OfType<DataGridRow>().Single(r => (r.DataContext as FileItemViewModel)?.FullName == name);
-            return row.TranslatePoint(new Point(60, row.Bounds.Height / 2), w)!.Value;
-        }
+        var list = w.GetVisualDescendants().OfType<Controls.DetailListControl>().First(l => l.IsEffectivelyVisible);
+        Point RowPoint(string name) =>
+            list.TranslatePoint(new Point(60, list.RowRect(vm.Left.Items.Single(i => i.FullName == name))!.Value.Center.Y), w)!.Value;
         w.MouseDown(RowPoint("a.txt"), MouseButton.Left, RawInputModifiers.Control);
         w.MouseUp(RowPoint("a.txt"), MouseButton.Left, RawInputModifiers.Control);
         Dispatcher.UIThread.RunJobs();
@@ -399,7 +395,7 @@ public sealed class PerformanceTests(ITestOutputHelper output) : IDisposable
     /// another folder, a refresh and a sort it shows the panel's current rows, none of the old ones.
     /// </summary>
     [AvaloniaFact]
-    public async Task The_grid_shows_the_current_rows_after_each_list()
+    public async Task The_list_shows_the_current_rows_after_each_list()
     {
         Directory.CreateDirectory(_fx.L("one"));
         Directory.CreateDirectory(_fx.L("two"));
@@ -409,16 +405,18 @@ public sealed class PerformanceTests(ITestOutputHelper output) : IDisposable
             File.WriteAllText(_fx.L("two", $"second{i:00}.txt"), "2");
         }
         var (w, vm) = await _fx.OpenAsync();
-        var grid = w.GetVisualDescendants().OfType<DataGrid>().First(g => g.Name == "Grid" && ReferenceEquals(g.DataContext, vm.Left));
+        var list = w.GetVisualDescendants().OfType<Views.FilePanelView>().First(p => ReferenceEquals(p.DataContext, vm.Left))
+            .GetVisualDescendants().OfType<Controls.DetailListControl>().First();
+        List<FileItemViewModel> Shown() => list.RowsBetween(list.HeaderHeight, list.Bounds.Height).ToList();
 
         void AssertShowsCurrentRows(string prefix)
         {
             w.CaptureRenderedFrame();
-            var shown = grid.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsVisible).Select(r => r.DataContext).OfType<FileItemViewModel>().ToList();
+            var shown = Shown();
             Assert.NotEmpty(shown);
             Assert.All(shown, row => Assert.Contains(row, vm.Left.Items));
             Assert.Contains(shown, row => row.Name.StartsWith(prefix, StringComparison.Ordinal));
-            Assert.Same(vm.Left.CursorItem, grid.SelectedItem);
+            Assert.Same(vm.Left.CursorItem, list.CursorItem);
         }
 
         await vm.Left.NavigateAsync(VfsPath.Local(_fx.L("one")));
@@ -429,8 +427,7 @@ public sealed class PerformanceTests(ITestOutputHelper output) : IDisposable
         AssertShowsCurrentRows("second");
         vm.Left.ReverseSort();
         AssertShowsCurrentRows("second");
-        Assert.Equal("second29", grid.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsVisible)
-            .OrderBy(r => r.Bounds.Top).Select(r => r.DataContext).OfType<FileItemViewModel>().First(i => !i.IsParent).Name);
+        Assert.Equal("second29", Shown().First(i => !i.IsParent).Name);
     }
 
     /// <summary>A real folder on the disk (the memory provider skips the per-file system calls): FM_PERF_FILES=20000
@@ -506,7 +503,7 @@ public sealed class PerformanceTests(ITestOutputHelper output) : IDisposable
             var thumbnailFrameMs = FrameMs<Controls.ThumbnailListControl>();
             vm.Left.ViewMode = PanelViewMode.Full;
             Dispatcher.UIThread.RunJobs();
-            var fullFrameMs = FrameMs<DataGrid>();
+            var fullFrameMs = FrameMs<Controls.DetailListControl>();
             times.Add($"round {round}: rebuild's UI jobs (full view) {rebuildJobsMs} ms, rebuild + jobs in the brief view {briefRebuildMs} ms, "
                 + $"a frame: brief {briefFrameMs:0.0} ms, thumbnails {thumbnailFrameMs:0.0} ms, full {fullFrameMs:0.0} ms");
             sw.Restart();

@@ -139,59 +139,19 @@
 
         <Panel x:Name="ContentHost" Grid.Column="2">
           <!-- Full view -->
-          <DataGrid x:Name="Grid" Classes="files" Classes.inactive="{Binding !IsActive}" Classes.noheaders="{Binding !ShowColumnHeaders}" Classes.invsel="{Binding InvertedSelection}" IsVisible="{Binding IsFull}"
-                    DragDrop.AllowDrop="True"
-                    ItemsSource="{Binding GridItems}" SelectedItem="{Binding CursorItem, Mode=TwoWay}">
-            <DataGrid.Columns>
-              <DataGridTemplateColumn Header="Name" Width="*" MinWidth="120" SortMemberPath="Name" Tag="Name">
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:FileItemViewModel">
-                    <DockPanel>
-                      <!-- the icon, the link mark and the hidden "!" drawn by one control (fewer controls per row) -->
-                      <controls:FileIconControl DockPanel.Dock="Left" Classes="fileicon" Width="{DynamicResource FmIconSize}" Height="{DynamicResource FmIconSize}"
-                                                Margin="{DynamicResource FmIconMargin}" IsVisible="{Binding ShowIcon}" Item="{Binding}" />
-                      <TextBlock Classes="cell" Classes.colored="{Binding HasRuleColor}" Classes.marked="{Binding IsMarked}"
-                                 Classes.hidden="{Binding IsDimmed}" Text="{Binding ShownName}" />
-                    </DockPanel>
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Extension" Width="88" SortMemberPath="Extension" Tag="Extension">
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:FileItemViewModel">
-                    <TextBlock Classes="cell" Classes.colored="{Binding HasRuleColor}" Classes.marked="{Binding IsMarked}"
-                               Classes.hidden="{Binding IsDimmed}" Text="{Binding Extension}" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Size" Width="108" SortMemberPath="SizeValue" Tag="Size">
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:FileItemViewModel">
-                    <TextBlock Classes="cell right" Classes.colored="{Binding HasRuleColor}" Classes.marked="{Binding IsMarked}"
-                               Classes.hidden="{Binding IsDimmed}" Text="{Binding SizeText}" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Date" Width="128" SortMemberPath="DateText" Tag="Date">
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:FileItemViewModel">
-                    <TextBlock Classes="cell" Classes.colored="{Binding HasRuleColor}" Classes.marked="{Binding IsMarked}"
-                               Classes.hidden="{Binding IsDimmed}" Text="{Binding DateText}" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Attribute" Width="84" SortMemberPath="AttrText" Tag="Attributes">
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:FileItemViewModel">
-                    <TextBlock Classes="cell" Classes.colored="{Binding HasRuleColor}" Classes.marked="{Binding IsMarked}"
-                               Classes.hidden="{Binding IsDimmed}"
-                               FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace" FontSize="12"
-                               Text="{Binding AttrText}" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-            </DataGrid.Columns>
-          </DataGrid>
+          <DockPanel IsVisible="{Binding IsFull}">
+            <ScrollBar DockPanel.Dock="Bottom" Orientation="Horizontal" Minimum="0" SmallChange="24" LargeChange="120"
+                       IsVisible="{Binding #Detail.CanScrollHorizontally}" ViewportSize="{Binding #Detail.ViewportWidth}"
+                       Maximum="{Binding #Detail.MaxHorizontalOffset}" Value="{Binding #Detail.HorizontalOffset, Mode=TwoWay}"
+                       AllowAutoHide="False" />
+            <ScrollBar DockPanel.Dock="Right" Orientation="Vertical" Minimum="0" SmallChange="1" LargeChange="3"
+                       ViewportSize="{Binding #Detail.PageRows}" Maximum="{Binding #Detail.MaxFirstRow}"
+                       Value="{Binding #Detail.FirstRow, Mode=TwoWay}" AllowAutoHide="False" />
+            <controls:DetailListControl x:Name="Detail" DragDrop.AllowDrop="True" RowHeight="{DynamicResource FmRowHeight}"
+                                        Items="{Binding DetailItems}" CursorItem="{Binding CursorItem, Mode=TwoWay}"
+                                        IsActivePanel="{Binding IsActive}" InvertedSelection="{Binding InvertedSelection}"
+                                        ShowHeaders="{Binding ShowColumnHeaders}" />
+          </DockPanel>
 
           <!-- Brief view: names in columns (custom drawn, virtualized) -->
           <DockPanel IsVisible="{Binding IsBrief}">

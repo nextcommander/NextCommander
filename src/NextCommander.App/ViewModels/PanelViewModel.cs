@@ -70,7 +70,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private IReadOnlyList<BreadcrumbSegment> _breadcrumbs = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BriefItems), nameof(ThumbnailItems))]
+    [NotifyPropertyChangedFor(nameof(BriefItems), nameof(ThumbnailItems), nameof(DetailItems))]
     private IReadOnlyList<FileItemViewModel> _items = [];
 
     /// <summary>
@@ -78,11 +78,6 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// new list and drew again on every change.
     /// </summary>
     public IReadOnlyList<FileItemViewModel>? BriefItems => IsBrief ? Items : null;
-
-    /// <summary>The full view's rows: the same object all the time, its contents follow <see cref="Items"/>.</summary>
-    public RowList GridItems { get; } = new();
-
-    partial void OnItemsChanged(IReadOnlyList<FileItemViewModel> value) => GridItems.Show(value);
 
     /// <summary>The rows for the thumbnail view, only while it is shown (see <see cref="BriefItems"/>).</summary>
     public IReadOnlyList<FileItemViewModel>? ThumbnailItems => IsThumbnails ? Items : null;
@@ -178,7 +173,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsBrief))]
     [NotifyPropertyChangedFor(nameof(IsFull))]
     [NotifyPropertyChangedFor(nameof(IsThumbnails))]
-    [NotifyPropertyChangedFor(nameof(BriefItems), nameof(ThumbnailItems))]
+    [NotifyPropertyChangedFor(nameof(BriefItems), nameof(ThumbnailItems), nameof(DetailItems))]
     private PanelViewMode _viewMode;
 
     /// <summary>Title of a virtual list ("Branch view", "List: x.txt"); null for a normal directory.</summary>
@@ -264,6 +259,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     public bool IsBrief => ViewMode == PanelViewMode.Brief;
 
     public bool IsFull => ViewMode == PanelViewMode.Full;
+
+    /// <summary>The rows of the full view, only while it is shown (see <see cref="BriefItems"/>).</summary>
+    public IReadOnlyList<FileItemViewModel>? DetailItems => IsFull ? Items : null;
 
     public bool IsThumbnails => ViewMode == PanelViewMode.Thumbnails;
 

@@ -104,6 +104,35 @@ Her adımda program çalışır kalır; yeni kontrol bir ayarla açılan deneyse
 | 4 | Yeniden adlandırma, ipuçları, bırakma hedefi, ekran okuyucu. |
 | 5 | Testlerin taşınması, ölçüm (açılış, `FM_PERF_FILES=20000`), DataGrid'in kaldırılması, belgeler. |
 
+### İlerleme (9 Aralık 2026, dal `feature/detail-list-control`, birleştirilmedi)
+
+- Adım 1 ve 2 yapıldı, deneysel ayar `AppSettings.DrawnDetailList` (Seçenekler › Görünüm › Dosya görünümü, varsayılan kapalı;
+  `PanelViewModel.IsFullGrid` / `IsFullDrawn` / `DetailItems` DataGrid ile çizilen listeyi XAML'de seçer).
+- `Controls/DetailListControl` (başlık satırı, satırlar, imleç, dönüşümlü arka plan, ters seçim, yüksek kontrast, grup başlığı,
+  yatay / dikey kaydırma), `Controls/DetailColumns` (DataGrid ile aynı ayarlardan sütunlar), `FileIconControl.Draw` (simge çizimi
+  ortak), `RenderedItems` sütun başına metin yuvası.
+- Klavye (yukarı / aşağı / PgUp / PgDn / Home / End, sol-sağ yutulur, `KeepLinesAroundCursor`) ve fare (tıklama, Ctrl / Shift,
+  sağ tuşla işaretleme / boyama / basılı tutma, simge tıklaması, çerçeveyle seçme `RowsBetween` ile, sürükleme başlatma,
+  bırakma hedefi, yerinde adlandırma dikdörtgeni `NameRect`) çizilen görünümde çalışıyor.
+- Adım 3 yapıldı (başlık): tıklayınca sıralama (`HeaderClicked`, `FilePanelView.SortBy`: yerleşik sütun `SetSort`, özel sütun
+  `SetSortField`, ikinci tık ters çevirir), kenarı sürükleyerek boyutlandırma (4 px tutma payı, boyutlandırma imleci, sürüklerken
+  canlı; en küçük Name 120 / özel 30; bırakınca `ColumnResized` ve `RecordColumnWidth` ile klasöre kaydedilir; Name yıldız
+  genişliğinde sürüklenirse klasör için sabit genişliğe döner, sabit sütun sürüklenirse Name dolduruyor), `ShowColumnHeaders`
+  kapalıyken başlık / tutma / tıklama yok, başlıkta menü yok, kaydırılmış sütunlarda tutma kaydırmayı izler. Sütun sırası
+  sürükleme yapılmadı (bugün de kaydedilmiyor).
+- Adım 4 yapıldı: yerinde adlandırma (Shift+F6) ve tıklayıp adlandırma çizilen adın `NameRect`'iyle uçtan uca çalışıyor (görünüm
+  dışındaki satır için önce kaydırılır); ipuçları (`DetailListControl.CellAt` / `IsTruncated` ← `RenderedItems.IsTrimmed`: TextLayout'un
+  kesilip kesilmediği, `FilePanelView.TipAt` / `TipText`; DataGrid'in `TipFor(TextBlock, item)` imzası aynı kaldı, ikisi aynı
+  `TipText`'i kullanıyor; hücre değişince yeniden hesaplanır); çeviri (çizilen metin `TextBlock` kancasından geçmez: başlıklar
+  `HeaderText` ile `Localizer.T`'den, dosya adları ham kalır); ekran okuyucu (`FileListAutomationPeer` çizilen listede, imleç
+  hareketinde `CursorMoved`, adı kısa görünümdeki gibi).
+- Adım 5 yapıldı (9 Aralık 2026): çizilen liste tek tam görünüm; DataGrid, `RowList`, deneysel `DrawnDetailList` ayarı ve DataGrid stilleri kaldırıldı
+  (eski ayar dosyaları yüklenmeye devam eder); testler yeni API'ye taşındı; fare üstü satırı ve `ExtraLinesAroundCursor` çizilen listeye eklendi.
+  DataGrid paketi ve teması Viewers eklentisinin `TableViewer`'ı için kalıyor.
+  Özel sütunlar diğer hücrelerle aynı renkleri alıyor (açık karar: evet) ve 6 px iç boşluk kullanıyor.
+- Ölçüm: 3.000 dosyalı klasörde çizilen listenin bir karesi ~10 ms (başsız yazılım çizimi); tam görünümün 20.000 dosyada bir karesi 8-12 ms (kısa görünüm 6-9 ms).
+  Simgenin geometri kopyası kare süresini belirgin etkilemiyor; değiştirilmedi (PushTransform kalem kalınlığını da ölçeklerdi).
+
 ## Testler
 
 DataGrid'e doğrudan bağlı yaklaşık 37 test satırı (10 dosya): `Phase1Tests` (çerçeve, Ctrl / Shift tık, imleç,

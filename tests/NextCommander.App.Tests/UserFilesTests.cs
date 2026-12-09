@@ -349,12 +349,9 @@ public sealed class UserFilesTests : IDisposable
         await SettleAsync();
         Assert.True(vm.Settings.RightButtonSelects);
         w.LeftPanel.MacClicksOverride = false; // the classic clicks (on macOS the secondary click opens the menu at once, as in Finder)
-        var grid = w.LeftPanel.GetVisualDescendants().OfType<DataGrid>().First();
-        Point RowPoint(string name)
-        {
-            var row = grid.GetVisualDescendants().OfType<DataGridRow>().Single(r => (r.DataContext as ViewModels.FileItemViewModel)?.FullName == name);
-            return row.TranslatePoint(new Point(60, row.Bounds.Height / 2), w)!.Value;
-        }
+        var grid = w.LeftPanel.GetVisualDescendants().OfType<Controls.DetailListControl>().First(l => l.IsEffectivelyVisible);
+        Point RowPoint(string name) =>
+            grid.TranslatePoint(new Point(60, grid.RowRect(vm.Left.Items.Single(i => i.FullName == name))!.Value.Center.Y), w)!.Value;
         var menu = grid.ContextMenu!;
 
         // a short right click marks, no menu
@@ -387,12 +384,9 @@ public sealed class UserFilesTests : IDisposable
         w.LeftPanel.MacClicksOverride = true;
         await SettleAsync();
         Assert.True(vm.Settings.RightButtonSelects); // the Windows setting does not apply on a Mac
-        var grid = w.LeftPanel.GetVisualDescendants().OfType<DataGrid>().First();
-        Point RowPoint(string name)
-        {
-            var row = grid.GetVisualDescendants().OfType<DataGridRow>().Single(r => (r.DataContext as ViewModels.FileItemViewModel)?.FullName == name);
-            return row.TranslatePoint(new Point(60, row.Bounds.Height / 2), w)!.Value;
-        }
+        var grid = w.LeftPanel.GetVisualDescendants().OfType<Controls.DetailListControl>().First(l => l.IsEffectivelyVisible);
+        Point RowPoint(string name) =>
+            grid.TranslatePoint(new Point(60, grid.RowRect(vm.Left.Items.Single(i => i.FullName == name))!.Value.Center.Y), w)!.Value;
         var menu = grid.ContextMenu!;
 
         // right button (or a two-finger click): the menu at once, on the clicked file, nothing marked

@@ -12,15 +12,6 @@ namespace NextCommander.App.Views;
 
 public partial class FilePanelView : UserControl
 {
-    private static readonly Dictionary<SortColumn, string> s_headers = new()
-    {
-        [SortColumn.Name] = "Name",
-        [SortColumn.Extension] = "Extension",
-        [SortColumn.Size] = "Size",
-        [SortColumn.Date] = "Date",
-        [SortColumn.Attributes] = "Attribute",
-    };
-
     private static readonly (string Header, string? Gesture, string Command)[] s_menu =
     [
         ("Open", "Enter", "nc_Open"),
@@ -102,7 +93,7 @@ public partial class FilePanelView : UserControl
     {
         InitializeComponent();
 
-        foreach (var list in new Control[] { Grid, Brief, Thumbs })
+        foreach (var list in new Control[] { Brief, Thumbs, Detail })
         {
             list.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
             list.AddHandler(PointerPressedEvent, (_, e) => CurrentModifiers = e.KeyModifiers, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -122,7 +113,7 @@ public partial class FilePanelView : UserControl
                     return;
                 }
                 // the column headers and the scroll bars have no menu (the system's would be the folder's)
-                if (IsListChrome(e.Source))
+                if (IsListChrome(e.Source) || (list == Detail && e.TryGetPosition(Detail, out var headerAt) && Detail.IsHeader(headerAt)))
                 {
                     e.Handled = true;
                     return;
@@ -135,31 +126,20 @@ public partial class FilePanelView : UserControl
             };
             list.ContextMenu = BuildContextMenu();
         }
-        Grid.AddHandler(PointerPressedEvent, OnGridPointerPressed, RoutingStrategies.Tunnel);
-        Grid.AddHandler(PointerMovedEvent, OnGridPointerMovedForTip, RoutingStrategies.Bubble, handledEventsToo: true);
-        Grid.LoadingRow += (_, e) =>
-        {
-            var header = e.Row.DataContext is FileItemViewModel { IsGroupHeader: true };
-            e.Row.Classes.Set("alt", e.Row.Index % 2 == 1 && !header); // Color > background 2
-            e.Row.Classes.Set("group", header); // Show > Group by: a group's header
-        };
-        Grid.DoubleTapped += OnGridDoubleTapped;
-        Grid.Tapped += (_, e) =>
-        {
-            if (_vm is { Settings.SingleClickOpen: true } && e.KeyModifiers == KeyModifiers.None && RowItem(e.Source) is not null)
-            {
-                _ = _vm.OpenCursorAsync();
-            }
-        };
         Brief.Tapped += (_, e) => OpenOnSingleClick(Brief.HitTest(e.GetPosition(Brief)), e);
         Thumbs.Tapped += (_, e) => OpenOnSingleClick(Thumbs.HitTest(e.GetPosition(Thumbs)), e);
-        Grid.SelectionChanged += (_, _) => KeepLinesAroundCursor();
-        Grid.Sorting += OnGridSorting;
         Brief.AddHandler(PointerPressedEvent, (s, e) => OnDrawnListPointerPressed(Brief, Brief.HitTest(e.GetPosition(Brief)), e), RoutingStrategies.Tunnel);
         Brief.DoubleTapped += (_, e) => OpenIfHit(Brief.HitTest(e.GetPosition(Brief)));
         Thumbs.AddHandler(PointerPressedEvent, (s, e) => OnDrawnListPointerPressed(Thumbs, Thumbs.HitTest(e.GetPosition(Thumbs)), e), RoutingStrategies.Tunnel);
         Thumbs.DoubleTapped += (_, e) => OpenIfHit(Thumbs.HitTest(e.GetPosition(Thumbs)));
         Thumbs.ZoomRequested += OnThumbnailZoom;
+        Detail.AddHandler(PointerPressedEvent, OnDetailPointerPressed, RoutingStrategies.Tunnel);
+        Detail.Tapped += (_, e) => OpenOnSingleClick(Detail.HitTest(e.GetPosition(Detail)), e);
+        Detail.DoubleTapped += (_, e) => OpenIfHit(Detail.HitTest(e.GetPosition(Detail)));
+        Detail.AddHandler(PointerMovedEvent, OnDetailPointerMovedForTip, RoutingStrategies.Bubble, handledEventsToo: true);
+        Detail.PointerExited += (_, _) => _detailTipCell = null;
+        Detail.HeaderClicked += (_, key) => SortBy(key);
+        Detail.ColumnResized += (_, resized) => OnDetailColumnResized(resized.Key, resized.Width);
 
         PathBar.Activated += (_, _) => Activated?.Invoke(this, EventArgs.Empty);
         PathBar.Done += (_, _) => FocusList();
@@ -182,7 +162,6 @@ public partial class FilePanelView : UserControl
         }
 
         InitializeDragDrop();
-        InitializeColumnMemory();
         InitializeQuickSearch();
         InitializeTree();
     }
@@ -205,7 +184,7 @@ public partial class FilePanelView : UserControl
     {
         PanelViewMode.Brief => Brief,
         PanelViewMode.Thumbnails => Thumbs,
-        _ => Grid,
+        _ => Detail,
     };
 
     /// <summary>
@@ -237,34 +216,40 @@ public partial class FilePanelView : UserControl
 
     public void BeginEditPath() => PathBar.BeginEdit();
 
-    /// <summary>
-    /// Display > tool tips in the file list: the whole text of a cell that does not fit, and the descript.ion comment on
-    /// the name. Computed when the mouse enters a cell (the tip text is kept until the row changes).
-    /// </summary>
-    private void OnGridPointerMovedForTip(object? sender, PointerEventArgs e)
+    /// <summary>The cell the tool tip was made for, so it is made again only when the mouse enters another.</summary>
+    private (FileItemViewModel Item, int Column)? _detailTipCell;
+
+    private void OnDetailPointerMovedForTip(object? sender, PointerEventArgs e)
     {
-        if (_vm is null || e.Source is not TextBlock { DataContext: FileItemViewModel item } cell || !cell.Classes.Contains("cell")
-            || ReferenceEquals(cell.Tag, item))
+        var at = e.GetPosition(Detail);
+        var cell = Detail.CellAt(at);
+        if (cell == _detailTipCell)
         {
             return;
         }
-        cell.Tag = item;
-        ToolTip.SetTip(cell, TipFor(cell, item));
+        _detailTipCell = cell;
+        ToolTip.SetTip(Detail, TipAt(at));
     }
 
-    /// <summary>Tool tip text of a file list cell, or null.</summary>
-    public string? TipFor(TextBlock cell, FileItemViewModel item)
+    /// <summary>
+    /// Display > tool tips in the file list: the whole text of a cell that does not fit, and the descript.ion comment on
+    /// the name. The text for the cell under a point (the list's coordinates), or null.
+    /// </summary>
+    public string? TipAt(Point point)
     {
-        if (_vm is null)
+        if (_vm is null || Detail.CellAt(point) is not { } cell || Detail.Columns is not { } columns)
         {
             return null;
         }
+        var column = columns[cell.Column];
+        var item = cell.Item;
+        var isName = column.Key == "Name";
+        var text = column.Text(item);
         var settings = _vm.Settings;
-        var isName = cell.Text == item.ShownName;
         var lines = new List<string>();
-        if (settings.ShowTruncatedNameTips && cell.TextLayout.TextLines.Any(l => l.HasCollapsed))
+        if (settings.ShowTruncatedNameTips && Detail.IsTruncated(item, cell.Column))
         {
-            lines.Add(isName ? item.FullName : cell.Text ?? string.Empty);
+            lines.Add(isName ? item.FullName : text);
         }
         if (settings.ShowCommentTips && isName && _vm.CommentOf(item) is { Length: > 0 } comment)
         {
@@ -318,18 +303,16 @@ public partial class FilePanelView : UserControl
             _vm.ColumnsChanged += OnColumnsChanged;
             MarkCurrentDrive(); // another tab: its drive
             UpdateFavoriteButton();
-            RebuildCustomColumns();
-            ApplyColumnLayout();
             ApplyViewModeBackground();
             Brief.ColumnWidth = _vm.Settings.BriefColumnWidth;
             var sideName = _vm.Name == "right" ? "Right panel" : "Left panel";
-            foreach (var list in new Control[] { Grid, Brief, Thumbs })
+            foreach (var list in new Control[] { Brief, Thumbs, Detail })
             {
                 Avalonia.Automation.AutomationProperties.SetName(list, sideName);
             }
             Thumbs.TileSize = _vm.Settings.ThumbnailSize;
             Thumbs.Service = _vm.Thumbnails;
-            UpdateHeaders();
+            RefreshDetailColumns();
             SyncTree();
             if (_vm.IsActive)
             {
@@ -480,9 +463,13 @@ public partial class FilePanelView : UserControl
         {
             FocusList();
         }
-        else if (e.PropertyName is nameof(PanelViewModel.ColumnLayout) or nameof(PanelViewModel.FolderColumnWidths))
+        if (e.PropertyName is nameof(PanelViewModel.ColumnLayout) or nameof(PanelViewModel.FolderColumnWidths))
         {
-            ApplyColumnLayout();
+            RefreshDetailColumns();
+        }
+        else if (e.PropertyName == nameof(PanelViewModel.CursorItem))
+        {
+            KeepLinesAroundCursor();
         }
         else if (e.PropertyName == nameof(PanelViewModel.ViewMode) && _vm.IsActive)
         {
@@ -524,7 +511,7 @@ public partial class FilePanelView : UserControl
                     Thumbs.ScrollIntoView(item);
                     break;
                 default:
-                    Grid.ScrollIntoView(item, null);
+                    Detail.ScrollIntoView(item);
                     break;
             }
         }, DispatcherPriority.Background);
@@ -535,11 +522,24 @@ public partial class FilePanelView : UserControl
         OpenDriveBox();
     }
 
-    private void OnSortChanged(object? sender, EventArgs e) => UpdateHeaders();
+    private void OnSortChanged(object? sender, EventArgs e) => RefreshDetailColumns();
+
+    /// <summary>The full view's columns and sort arrow, from the Data formats options, the folder's own widths and the active column set.</summary>
+    private void RefreshDetailColumns()
+    {
+        if (_vm is not { } vm)
+        {
+            return;
+        }
+        _detailTipCell = null;
+        Detail.Columns = Controls.DetailColumns.For(vm);
+        Detail.SortKey = Controls.DetailColumns.SortKeyOf(vm);
+        Detail.SortDescending = vm.SortDescending;
+    }
 
     private void OnColumnsChanged(object? sender, EventArgs e)
     {
-        RebuildCustomColumns();
+        RefreshDetailColumns();
         ApplyViewModeBackground();
     }
 
@@ -559,117 +559,6 @@ public partial class FilePanelView : UserControl
         }
     }
 
-    private const string CustomTag = "custom:";
-
-    /// <summary>Custom column set: extra text columns bound to Custom[i]; size / date / attributes hidden when the set says so.</summary>
-    /// <summary>Data formats: extension column on/off, column widths (tabstops), name column filling the width.</summary>
-    private void ApplyColumnLayout()
-    {
-        if (_vm is null)
-        {
-            return;
-        }
-        var layout = _vm.ColumnLayout;
-        var kept = _vm.FolderColumnWidths; // the folder's own widths over the options'
-        DataGridLength Width(string key, double fallback) => new(kept.TryGetValue(key, out var width) ? width : fallback);
-        foreach (var column in Grid.Columns)
-        {
-            switch (column.Tag)
-            {
-                case "Name":
-                    // filling the width unless the folder keeps a width the user dragged
-                    column.Width = layout.Fit && !kept.ContainsKey("Name") ? new DataGridLength(1, DataGridLengthUnitType.Star) : Width("Name", layout.Name);
-                    break;
-                case "Extension":
-                    column.IsVisible = layout.ExtensionColumn;
-                    column.Width = Width("Extension", layout.Extension);
-                    break;
-                case "Size":
-                    column.Width = Width("Size", layout.Size);
-                    break;
-                case "Date":
-                    column.Width = Width("Date", layout.Date);
-                    break;
-                case "Attributes":
-                    column.Width = Width("Attributes", layout.Attributes);
-                    break;
-                case string tag when tag.StartsWith(CustomTag, StringComparison.Ordinal) && kept.TryGetValue(tag, out var custom):
-                    column.Width = new DataGridLength(Math.Max(30, custom));
-                    break;
-            }
-        }
-    }
-
-    private void RebuildCustomColumns()
-    {
-        foreach (var old in Grid.Columns.Where(c => c.Tag is string t && t.StartsWith(CustomTag, StringComparison.Ordinal)).ToList())
-        {
-            Grid.Columns.Remove(old);
-        }
-        var set = _vm?.ActiveColumnSet;
-        foreach (var column in Grid.Columns)
-        {
-            if (column.Tag is string tag && tag is "Size" or "Date" or "Attributes")
-            {
-                column.IsVisible = set?.KeepStandardColumns != false;
-            }
-        }
-        if (set is not null && _vm is not null)
-        {
-            for (var i = 0; i < set.Columns.Count; i++)
-            {
-                var spec = set.Columns[i];
-                var index = i; // the template is built later: capture this column's index
-                var field = _vm.ColumnValues?.Columns.Find(spec.Field);
-                var numeric = field?.Kind is NextCommander.Core.Columns.ColumnKind.Number or NextCommander.Core.Columns.ColumnKind.Size;
-                var column = new DataGridTemplateColumn
-                {
-                    Header = string.IsNullOrWhiteSpace(spec.Header) ? field?.DisplayName ?? spec.Field : spec.Header,
-                    Width = new DataGridLength(Math.Max(30, _vm.FolderColumnWidths.TryGetValue(CustomTag + spec.Field, out var kept) ? kept : spec.Width)),
-                    Tag = CustomTag + spec.Field,
-                    SortMemberPath = spec.Field,
-                    CanUserSort = true,
-                    CellTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<NextCommander.App.ViewModels.FileItemViewModel>((_, _) =>
-                    {
-                        var text = new TextBlock
-                        {
-                            TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis,
-                            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-                            Margin = new Thickness(4, 0),
-                            HorizontalAlignment = numeric ? Avalonia.Layout.HorizontalAlignment.Right : Avalonia.Layout.HorizontalAlignment.Left,
-                        };
-                        text.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding($"Custom[{index}]"));
-                        return text;
-                    }),
-                };
-                Grid.Columns.Insert(Math.Min(Grid.Columns.Count, 2 + i), column);
-            }
-        }
-        UpdateHeaders();
-    }
-
-    private void UpdateHeaders()
-    {
-        if (_vm is null)
-        {
-            return;
-        }
-        foreach (var column in Grid.Columns)
-        {
-            if (column.Tag is string tag && Enum.TryParse<SortColumn>(tag, out var col))
-            {
-                var arrow = _vm.SortField is null && col == _vm.SortColumn ? (_vm.SortDescending ? " ▼" : " ▲") : string.Empty;
-                column.Header = s_headers[col] + arrow;
-            }
-            else if (column.Tag is string custom && custom.StartsWith(CustomTag, StringComparison.Ordinal))
-            {
-                var field = custom[CustomTag.Length..];
-                var header = (column.Header as string ?? string.Empty).TrimEnd(' ', '▲', '▼');
-                column.Header = header + (_vm.SortField == field ? (_vm.SortDescending ? " ▼" : " ▲") : string.Empty);
-            }
-        }
-    }
-
     private void OnThumbnailZoom(object? sender, int direction)
     {
         if (_vm is null)
@@ -681,16 +570,28 @@ public partial class FilePanelView : UserControl
         Thumbs.TileSize = size;
     }
 
-    private void OnGridSorting(object? sender, DataGridColumnEventArgs e)
+    private void SortBy(string? tag)
     {
-        e.Handled = true; // we sort ourselves: folders first, natural order
-        if (_vm is not null && e.Column.Tag is string tag && Enum.TryParse<SortColumn>(tag, out var col))
+        if (_vm is not null && tag is not null && Enum.TryParse<SortColumn>(tag, out var col))
         {
             _vm.SetSort(col);
         }
-        else if (_vm is not null && e.Column.Tag is string custom && custom.StartsWith(CustomTag, StringComparison.Ordinal))
+        else if (_vm is not null && tag is not null && tag.StartsWith(Controls.DetailColumns.CustomPrefix, StringComparison.Ordinal))
         {
-            _vm.SetSortField(custom[CustomTag.Length..]);
+            _vm.SetSortField(tag[Controls.DetailColumns.CustomPrefix.Length..]);
+        }
+    }
+
+    private void OnDetailColumnResized(string key, double width)
+    {
+        if (_vm is null)
+        {
+            return;
+        }
+        _vm.RecordColumnWidth(key, Math.Round(width));
+        if (_vm.FolderColumnWidths.TryGetValue(key, out var kept) && Math.Abs(kept - Math.Round(width)) < 0.5)
+        {
+            RefreshDetailColumns();
         }
     }
 
@@ -718,8 +619,8 @@ public partial class FilePanelView : UserControl
         }
         Dispatcher.UIThread.Post(() =>
         {
-            Grid.ScrollIntoView(vm.Items[Math.Max(0, index - extra)], null);
-            Grid.ScrollIntoView(vm.Items[Math.Min(vm.Items.Count - 1, index + extra)], null);
+            Detail.ScrollIntoView(vm.Items[Math.Max(0, index - extra)]);
+            Detail.ScrollIntoView(vm.Items[Math.Min(vm.Items.Count - 1, index + extra)]);
         }, DispatcherPriority.Background);
     }
 
@@ -756,9 +657,7 @@ public partial class FilePanelView : UserControl
     /// (the user's request, 22 November 2026: only on the files and the empty space of the list).
     /// </summary>
     internal static bool IsListChrome(object? source) =>
-        source is Visual visual
-        && (visual.FindAncestorOfType<DataGridColumnHeader>(includeSelf: true) is not null
-            || visual.FindAncestorOfType<Avalonia.Controls.Primitives.ScrollBar>(includeSelf: true) is not null);
+        source is Visual visual && visual.FindAncestorOfType<Avalonia.Controls.Primitives.ScrollBar>(includeSelf: true) is not null;
 
     /// <summary>Mac clicks: the secondary click opens the context menu, Cmd+click marks (tests set it on other systems).</summary>
     public bool? MacClicksOverride { get; set; }
@@ -1043,7 +942,7 @@ public partial class FilePanelView : UserControl
         var at = e.GetPosition(paint.List);
         var item = paint.List == Brief ? Brief.HitTest(at)
             : paint.List == Thumbs ? Thumbs.HitTest(at)
-            : RowItem(paint.List.InputHitTest(at));
+            : Detail.HitTest(at);
         if (item is null || item == paint.Last)
         {
             return;
@@ -1071,14 +970,6 @@ public partial class FilePanelView : UserControl
         e.Handled = true;
     }
 
-    private async void OnGridDoubleTapped(object? sender, TappedEventArgs e)
-    {
-        if (_vm is { Settings.SingleClickOpen: false } && (e.Source as Visual)?.FindAncestorOfType<DataGridRow>() is not null)
-        {
-            await _vm.OpenCursorAsync();
-        }
-    }
-
     private async void OpenIfHit(FileItemViewModel? item)
     {
         if (_vm is { Settings.SingleClickOpen: false } && item is not null)
@@ -1087,54 +978,24 @@ public partial class FilePanelView : UserControl
         }
     }
 
-    private static FileItemViewModel? RowItem(object? source) =>
-        (source as Visual)?.FindAncestorOfType<DataGridRow>(includeSelf: true)?.DataContext as FileItemViewModel;
-
-    private void OnGridPointerPressed(object? sender, PointerPressedEventArgs e)
+    private void OnDetailPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        Activated?.Invoke(this, EventArgs.Empty);
-        _suppressContextMenu = false;
-        if (_vm is null)
+        var at = e.GetPosition(Detail);
+        if (Detail.IsHeader(at))
         {
+            Activated?.Invoke(this, EventArgs.Empty);
+            Detail.Focus();
             return;
         }
-        var point = e.GetCurrentPoint(Grid);
-        var item = RowItem(e.Source);
-        NoteClickForRename(item, e);
-        if (HandleMacContextClick(Grid, item, e))
+        var item = Detail.HitTest(at);
+        if (item is null && _vm is not null && e.GetCurrentPoint(Detail).Properties.IsLeftButtonPressed)
         {
-            Grid.Focus();
+            Activated?.Invoke(this, EventArgs.Empty);
+            _suppressContextMenu = false;
+            BeginRubberBand(e);
             return;
         }
-        if (item is null)
-        {
-            if (point.Properties.IsLeftButtonPressed && IsEmptyListArea(e.Source))
-            {
-                BeginRubberBand(e);
-            }
-            return;
-        }
-        if (point.Properties.IsLeftButtonPressed && HandleClickModifiers(item, e.KeyModifiers))
-        {
-            Grid.Focus();
-            e.Handled = true;
-            return;
-        }
-        if (HandleRightButtonSelect(Grid, item, e))
-        {
-            Grid.Focus();
-            return;
-        }
-        if (HandleIconClick(item, point, (e.Source as Visual)?.FindAncestorOfType<Controls.FileIconControl>(includeSelf: true) is not null))
-        {
-            Grid.Focus();
-            e.Handled = true;
-            return;
-        }
-        if (point.Properties.IsLeftButtonPressed)
-        {
-            BeginDragCandidate(item, e);
-        }
+        OnDrawnListPointerPressed(Detail, item, e);
     }
 
     /// <summary>Brief and thumbnail views draw their rows themselves: hit testing gives the item.</summary>
@@ -1158,7 +1019,7 @@ public partial class FilePanelView : UserControl
         {
             return;
         }
-        if (HandleIconClick(item, point, list == Brief && Brief.IsOnIcon(e.GetPosition(Brief))))
+        if (HandleIconClick(item, point, (list == Brief && Brief.IsOnIcon(e.GetPosition(Brief))) || (list == Detail && Detail.IsOnIcon(e.GetPosition(Detail)))))
         {
             e.Handled = true;
             return;
@@ -1231,7 +1092,10 @@ public partial class FilePanelView : UserControl
             PanelViewMode.Thumbnails => Thumbs.Columns * Thumbs.VisibleRows,
             _ => 0,
         };
-        var drawn = mode != PanelViewMode.Full;
+        if (mode == PanelViewMode.Full)
+        {
+            page = Detail.VisibleRows;
+        }
         switch (e.Key)
         {
             case Key.Enter when mods == KeyModifiers.None:
@@ -1270,32 +1134,32 @@ public partial class FilePanelView : UserControl
                 e.Handled = true;
                 vm.MoveCursorTo(int.MaxValue);
                 break;
-            case Key.Up when mods == KeyModifiers.None && drawn:
+            case Key.Left or Key.Right when mods == KeyModifiers.None && mode == PanelViewMode.Full:
+                e.Handled = true; // no cell navigation in the full view
+                break;
+            case Key.Up when mods == KeyModifiers.None:
                 e.Handled = true;
                 vm.MoveCursorBy(-vertical);
                 break;
-            case Key.Down when mods == KeyModifiers.None && drawn:
+            case Key.Down when mods == KeyModifiers.None:
                 e.Handled = true;
                 vm.MoveCursorBy(vertical);
                 break;
-            case Key.Left when mods == KeyModifiers.None && drawn:
+            case Key.Left when mods == KeyModifiers.None:
                 e.Handled = true;
                 vm.MoveCursorBy(-horizontal);
                 break;
-            case Key.Right when mods == KeyModifiers.None && drawn:
+            case Key.Right when mods == KeyModifiers.None:
                 e.Handled = true;
                 vm.MoveCursorBy(horizontal);
                 break;
-            case Key.PageUp when mods == KeyModifiers.None && drawn:
+            case Key.PageUp when mods == KeyModifiers.None:
                 e.Handled = true;
                 vm.MoveCursorBy(-page);
                 break;
-            case Key.PageDown when mods == KeyModifiers.None && drawn:
+            case Key.PageDown when mods == KeyModifiers.None:
                 e.Handled = true;
                 vm.MoveCursorBy(page);
-                break;
-            case Key.Left or Key.Right when mods == KeyModifiers.None:
-                e.Handled = true; // no cell navigation in the full view
                 break;
         }
         LastKeyHandled = e.Handled;

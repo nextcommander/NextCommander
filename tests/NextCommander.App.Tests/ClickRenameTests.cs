@@ -23,9 +23,10 @@ public sealed class ClickRenameTests : IDisposable
 
     private static Point NameOf(MainWindow w, string name)
     {
-        var text = w.LeftPanel.GetVisualDescendants().OfType<TextBlock>()
-            .First(t => t.Classes.Contains("cell") && t.DataContext is FileItemViewModel item && item.FullName == name && t.Text == item.ShownName);
-        return text.TranslatePoint(new Point(3, text.Bounds.Height / 2), w)!.Value;
+        var list = w.LeftPanel.GetVisualDescendants().OfType<Controls.DetailListControl>().First(l => l.IsEffectivelyVisible);
+        var item = w.LeftPanel.DataContext is PanelViewModel panel ? panel.Items.First(i => i.FullName == name) : throw new InvalidOperationException();
+        var rect = list.NameRect(item)!.Value;
+        return list.TranslatePoint(new Point(rect.X + 3, rect.Center.Y), w)!.Value;
     }
 
     private static async Task<(MainWindow, MainWindowViewModel)> CurrentAsync(UiFixture fx, string name)

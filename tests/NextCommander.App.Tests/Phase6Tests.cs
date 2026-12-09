@@ -165,19 +165,19 @@ public sealed class Phase6Tests : IDisposable
         await vm.Left.RefreshAsync();
         vm.Left.ChooseColumnSet("Source code");
         Assert.Equal("Source code", vm.Left.ActiveColumnSet!.Name);
-        var grid = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w.LeftPanel).OfType<Avalonia.Controls.DataGrid>().First();
-        Assert.Contains(grid.Columns, c => c.Header as string == "Line count");
+        var list = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(w.LeftPanel).OfType<Controls.DetailListControl>().First(l => l.IsEffectivelyVisible);
+        Assert.Contains(list.Columns!, c => c.Header == "Line count");
         await WaitUntilAsync(() => vm.Left.Items.Single(i => i.FullName == "three.txt").Custom is [ "3", _ ]);
         Assert.Equal(["3", "UTF-8"], vm.Left.Items.Single(i => i.FullName == "three.txt").Custom);
 
         vm.Left.SetSortField("text.lines");
         await WaitUntilAsync(() => vm.Left.Items.Where(i => !i.IsDirectory && !i.IsParent).Last().FullName == "three.txt");
         Assert.Equal("three.txt", vm.Left.Items.Where(i => !i.IsDirectory && !i.IsParent).Last().FullName);
-        Assert.EndsWith("▲", grid.Columns.Single(c => (c.Header as string)?.StartsWith("Line", StringComparison.Ordinal) == true).Header as string, StringComparison.Ordinal);
+        Assert.EndsWith("▲", list.HeaderText(list.Columns!.Select(c => c.Header).ToList().IndexOf("Line count")), StringComparison.Ordinal);
 
         vm.Left.ChooseColumnSet(string.Empty);
         Assert.Null(vm.Left.ActiveColumnSet);
-        Assert.DoesNotContain(grid.Columns, c => c.Header as string == "Line count");
+        Assert.DoesNotContain(list.Columns!, c => c.Header == "Line count");
 
         // Automatic: a folder called Pictures gets the photo columns.
         Directory.CreateDirectory(_fx.L("Pictures"));
