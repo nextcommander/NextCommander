@@ -16,6 +16,9 @@ public sealed class DetailListControl : Control
 {
     public const double HeaderRowHeight = 28;
 
+    /// <summary>The space above a group's header row (Show > Group by), on top of the row's own height.</summary>
+    public const double GroupGap = 12;
+
     private const double CellPadding = 6;
 
     private const double EdgeGrip = 4;
@@ -77,6 +80,7 @@ public sealed class DetailListControl : Control
     private double[] _xs = [];
     private double[] _ws = [];
     private double _total;
+    private int[] _groups = [];
     private int _maxFirstRow;
     private int _pageRows = 1;
     private double _maxHorizontalOffset;
@@ -218,6 +222,100 @@ public sealed class DetailListControl : Control
     /// <summary>The rows that fit whole below the header (the step of Page Up / Page Down).</summary>
     public int VisibleRows => PageRows;
 
+    private int HeadersBefore(int index)
+    {
+        var low = 0;
+        var high = _groups.Length;
+        while (low < high)
+        {
+            var mid = (low + high) / 2;
+            if (_groups[mid] < index)
+            {
+                low = mid + 1;
+            }
+            else
+            {
+                high = mid;
+            }
+        }
+        return low;
+    }
+
+    private double RowTop(int index) => (index * RowHeight) + (HeadersBefore(index) * GroupGap);
+
+    private double HeightOf(int index) => RowHeight + (Items is { } items && index >= 0 && index < items.Count && items[index].IsGroupHeader ? GroupGap : 0);
+
+    private double ViewHeight => Math.Max(0, Bounds.Height - HeaderHeight);
+
+    /// <summary>The row at a distance below the top of the first row shown; the last row for a distance beyond the end.</summary>
+    private int IndexAtOffset(double offset)
+    {
+        var count = Items?.Count ?? 0;
+        if (count == 0)
+        {
+            return 0;
+        }
+        var target = RowTop(FirstRow) + offset;
+        var low = 0;
+        var high = count - 1;
+        while (low < high)
+        {
+            var mid = (low + high + 1) / 2;
+            if (RowTop(mid) <= target)
+            {
+                low = mid;
+            }
+            else
+            {
+                high = mid - 1;
+            }
+        }
+        return low;
+    }
+
+    /// <summary>The first row to show for the row <paramref name="last"/> to be the last one that fits whole (or the nearest to it).</summary>
+    private int FirstShowing(int last)
+    {
+        if (last <= 0)
+        {
+            return 0;
+        }
+        var bottom = RowTop(last) + HeightOf(last);
+        var low = 0;
+        var high = last;
+        while (low < high)
+        {
+            var mid = (low + high) / 2;
+            if (bottom - RowTop(mid) <= ViewHeight)
+            {
+                high = mid;
+            }
+            else
+            {
+                low = mid + 1;
+            }
+        }
+        return low;
+    }
+
+    private void FindGroups()
+    {
+        if (Items is not { Count: > 0 } items)
+        {
+            _groups = [];
+            return;
+        }
+        List<int>? found = null;
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i].IsGroupHeader)
+            {
+                (found ??= []).Add(i);
+            }
+        }
+        _groups = found?.ToArray() ?? [];
+    }
+
     public int ColumnCount => _xs.Length;
 
     /// <summary>The columns' own width in total (the name column's share included).</summary>
@@ -252,9 +350,23 @@ public sealed class DetailListControl : Control
         {
             return null;
         }
-        var index = FirstRow + (int)((point.Y - HeaderHeight) / RowHeight);
-        return index >= 0 && index < items.Count ? items[index] : null;
+        var offset = point.Y - HeaderHeight;
+        var index = IndexAtOffset(offset);
+        if (index >= items.Count)
+        {
+            return null;
+        }
+        var inRow = RowTop(FirstRow) + offset - RowTop(index);
+        if (inRow < 0 || inRow >= HeightOf(index))
+        {
+            return null;
+        }
+        return items[index].IsGroupHeader && inRow < GroupGap ? null : items[index];
     }
+
+    /// <summary>Whether a point is on the chevron of a group's header (it folds the group).</summary>
+    public bool IsOnChevron(Point point) =>
+        HitTest(point) is { IsGroupHeader: true } && GroupHeaderDrawing.IsOnChevron(point.X, 0);
 
     /// <summary>The row and the column under a point (control coordinates), or null on the header and empty space.</summary>
     public (FileItemViewModel Item, int Column)? CellAt(Point point)
@@ -286,7 +398,7 @@ public sealed class DetailListControl : Control
     /// <summary>Whether a point is on the icon of an item (Operation > select by clicking the icon).</summary>
     public bool IsOnIcon(Point point)
     {
-        if (HitTest(point) is not { ShowIcon: true } || _xs.Length == 0)
+        if (HitTest(point) is not { ShowIcon: true, IsGroupHeader: false } || _xs.Length == 0)
         {
             return false;
         }
@@ -302,7 +414,8 @@ public sealed class DetailListControl : Control
         {
             return null;
         }
-        return new Rect(0, HeaderHeight + ((index - FirstRow) * RowHeight), Bounds.Width, RowHeight);
+        var top = HeaderHeight + RowTop(index) - RowTop(FirstRow);
+        return new Rect(0, items[index].IsGroupHeader ? top + GroupGap : top, Bounds.Width, RowHeight);
     }
 
     /// <summary>The items whose rows touch the vertical span (control coordinates): the rubber band.</summary>
@@ -312,8 +425,8 @@ public sealed class DetailListControl : Control
         {
             yield break;
         }
-        var first = Math.Max(0, FirstRow + (int)Math.Floor((top - HeaderHeight) / RowHeight));
-        var last = Math.Min(items.Count - 1, FirstRow + (int)Math.Ceiling((bottom - HeaderHeight) / RowHeight) - 1);
+        var first = top - HeaderHeight < -RowTop(FirstRow) ? 0 : IndexAtOffset(top - HeaderHeight);
+        var last = IndexAtOffset(bottom - HeaderHeight - 0.001);
         for (var i = first; i <= last; i++)
         {
             yield return items[i];
@@ -327,14 +440,14 @@ public sealed class DetailListControl : Control
         {
             return null;
         }
-        var row = index - FirstRow;
-        if (row < 0 || row > PageRows)
+        var y = HeaderHeight + RowTop(index) - RowTop(FirstRow) + (item.IsGroupHeader ? GroupGap : 0);
+        if (y < HeaderHeight || y >= Bounds.Height)
         {
             return null;
         }
         var x = _xs[0] - HorizontalOffset;
         var textX = x + NameTextOffset(item);
-        return new Rect(textX, HeaderHeight + (row * RowHeight), Math.Max(40, x + _ws[0] - textX - 4), RowHeight);
+        return new Rect(textX, y, Math.Max(40, x + _ws[0] - textX - 4), RowHeight);
     }
 
     public void ScrollIntoView(FileItemViewModel? item)
@@ -352,9 +465,9 @@ public sealed class DetailListControl : Control
         {
             FirstRow = index;
         }
-        else if (index >= FirstRow + PageRows)
+        else if (RowTop(index) + HeightOf(index) - RowTop(FirstRow) > ViewHeight)
         {
-            FirstRow = index - PageRows + 1;
+            FirstRow = FirstShowing(index);
         }
         InvalidateVisual();
     }
@@ -369,6 +482,7 @@ public sealed class DetailListControl : Control
         {
             _hot = null;
             _rendered.Clear();
+            FindGroups();
             UpdateScrollRange();
             FirstRow = 0;
             ScrollIntoView(CursorItem);
@@ -585,7 +699,9 @@ public sealed class DetailListControl : Control
         var marked = Resource("FmMarkedBrush", theme) ?? Brushes.Red;
         var hidden = Resource("FmHiddenBrush", theme) ?? Brushes.Gray;
         var alternate = Resource("FmListBackground2Brush", theme);
-        var groupBackground = Resource("FmPanelHeaderBrush", theme);
+        var accent = Resource("SystemControlHighlightAccentBrush", theme) ?? Brushes.SteelBlue;
+        var muted = Resource("NcMutedBrush", theme) ?? Brushes.Gray;
+        var groupLine = Resource("NcMwStrokeBrush", theme) ?? muted;
         var onMark = Resource("SystemControlBackgroundAltHighBrush", theme) ?? Brushes.White;
         var highContrast = Services.ColorThemes.Current?.HighContrast == true;
         var cursorText = highContrast && IsActivePanel ? Resource("FmCursorTextBrush", theme) : null;
@@ -605,23 +721,31 @@ public sealed class DetailListControl : Control
         }
 
         var rowHeight = RowHeight;
-        for (var r = 0; ; r++)
+        var y = HeaderHeight;
+        for (var index = FirstRow; index < items.Count && y < bounds.Height; index++)
         {
-            var index = FirstRow + r;
-            var y = HeaderHeight + (r * rowHeight);
-            if (index >= items.Count || y >= bounds.Height)
-            {
-                break;
-            }
             var item = items[index];
-            var rowRect = new Rect(0, y, bounds.Width, rowHeight);
             var isCursor = ReferenceEquals(item, cursor);
-
-            if (item.IsGroupHeader && groupBackground is not null)
+            if (item.IsGroupHeader)
             {
-                context.FillRectangle(groupBackground, rowRect);
+                var headerRow = new Rect(0, y + GroupGap, bounds.Width, rowHeight);
+                if (isCursor)
+                {
+                    DrawCursor(context, headerRow, cursorFill, cursorLine);
+                }
+                var headerBrush = isCursor ? cursorText ?? foreground : accent;
+                GroupHeaderDrawing.DrawChevron(context, 0, headerRow, item.IsCollapsed, isCursor ? headerBrush : muted);
+                var title = _rendered.Text(item, 0, item.BriefName, normal, size + GroupHeaderDrawing.FontBoost, headerBrush,
+                    Math.Max(1, bounds.Width - GroupHeaderDrawing.TextLeft - 12));
+                title.Draw(context, new Point(GroupHeaderDrawing.TextLeft, headerRow.Y + ((rowHeight - title.Height) / 2)));
+                GroupHeaderDrawing.DrawLine(context, GroupHeaderDrawing.TextLeft + title.WidthIncludingTrailingWhitespace + 10, bounds.Width - 8,
+                    headerRow.Y + (rowHeight / 2), groupLine);
+                y += rowHeight + GroupGap;
+                continue;
             }
-            else if (index % 2 == 1 && alternate is not null)
+            var rowRect = new Rect(0, y, bounds.Width, rowHeight);
+
+            if (index % 2 == 1 && alternate is not null)
             {
                 context.FillRectangle(alternate, rowRect);
             }
@@ -636,7 +760,7 @@ public sealed class DetailListControl : Control
 
             var brush = isCursor && cursorText is not null ? cursorText
                 : item.IsMarked ? marked : item.IsDimmed ? hidden : item.RuleBrush ?? foreground;
-            var emphasized = item.IsMarked || item.IsGroupHeader;
+            var emphasized = item.IsMarked;
             var invert = InvertedSelection && item.IsMarked && !(isCursor && cursorText is not null);
             if (invert)
             {
@@ -674,6 +798,7 @@ public sealed class DetailListControl : Control
                 }
                 text.Draw(context, new Point(textX, textY));
             }
+            y += rowHeight;
         }
     }
 
@@ -752,8 +877,8 @@ public sealed class DetailListControl : Control
     private void UpdateScrollRange()
     {
         var count = Items?.Count ?? 0;
-        PageRows = Math.Max(1, (int)Math.Floor(Math.Max(0, Bounds.Height - HeaderHeight) / RowHeight));
-        MaxFirstRow = Math.Max(0, count - PageRows);
+        PageRows = Math.Max(1, (int)Math.Floor(ViewHeight / RowHeight));
+        MaxFirstRow = count == 0 ? 0 : FirstShowing(count - 1);
         if (FirstRow > MaxFirstRow)
         {
             FirstRow = MaxFirstRow;

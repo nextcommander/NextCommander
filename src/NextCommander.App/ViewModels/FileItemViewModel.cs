@@ -128,12 +128,11 @@ public sealed partial class FileItemViewModel : ObservableObject
     public static FileItemViewModel CreateError(string message) => new(FileKind.Error, "<Read error!>", message);
 
     /// <summary>
-    /// The header of a group (Show > Group by): "▾ Today", folded "▸ Today", the number of its files in the size column
-    /// (the brief view: "▾ Today (12)"); <paramref name="title"/> is shown as given (the name column is not translated
-    /// by the text hook: translate it first).
+    /// The header of a group (Show > Group by): the title as given (the lists draw the chevron and "(12)" themselves, like
+    /// Explorer); <paramref name="title"/> is not translated by the text hook: translate it first.
     /// </summary>
     public static FileItemViewModel CreateGroupHeader(string key, string title, int count, bool collapsed) =>
-        new(FileKind.GroupHeader, (collapsed ? "▸ " : "▾ ") + title)
+        new(FileKind.GroupHeader, title)
         {
             GroupKey = key,
             IsCollapsed = collapsed,
@@ -246,10 +245,6 @@ public sealed partial class FileItemViewModel : ObservableObject
             if (IsParent)
             {
                 return "<UP>";
-            }
-            if (IsGroupHeader)
-            {
-                return "(" + GroupCount.ToString(CultureInfo.CurrentCulture) + ")";
             }
             if (Entry is null)
             {
