@@ -5415,6 +5415,7 @@
   "DiskCleanupView.Deleting": "Siliniyor…",
   "DiskCleanupView.DeveloperFiles": "Geliştirici dosyaları",
   "DiskCleanupView.DiskCleanup": "Disk temizliği",
+  "DiskCleanupView.DockerDidNotLetYou": "Docker erişime izin vermedi: kendinizi docker grubuna ekleyin (sudo usermod -aG docker $USER), sonra oturumu kapatıp yeniden açın.",
   "DiskCleanupView.DuplicateFilesOverThe": "Ev klasöründe, bu boyuttaki ve daha büyük dosyalar arasında kopya dosyalar.",
   "DiskCleanupView.EmptyingTheTrash": "Çöp kutusu boşaltılıyor…",
   "DiskCleanupView.EverythingIn": "{0} içindekilerin tümü",

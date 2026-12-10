@@ -5415,6 +5415,7 @@
   "DiskCleanupView.Deleting": "正在删除…",
   "DiskCleanupView.DeveloperFiles": "开发者文件",
   "DiskCleanupView.DiskCleanup": "磁盘清理",
+  "DiskCleanupView.DockerDidNotLetYou": "Docker 拒绝了访问：请将自己加入 docker 组（sudo usermod -aG docker $USER），然后重新登录。",
   "DiskCleanupView.DuplicateFilesOverThe": "在主文件夹中查找重复文件，仅限此大小及以上的文件。",
   "DiskCleanupView.EmptyingTheTrash": "正在清空废纸篓…",
   "DiskCleanupView.EverythingIn": "{0} 中的全部",

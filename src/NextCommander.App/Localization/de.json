@@ -5415,6 +5415,7 @@
   "DiskCleanupView.Deleting": "Wird gelöscht…",
   "DiskCleanupView.DeveloperFiles": "Entwicklerdateien",
   "DiskCleanupView.DiskCleanup": "Datenträgerbereinigung",
+  "DiskCleanupView.DockerDidNotLetYou": "Docker hat den Zugriff verweigert: Fügen Sie sich der Gruppe docker hinzu (sudo usermod -aG docker $USER) und melden Sie sich danach neu an.",
   "DiskCleanupView.DuplicateFilesOverThe": "Doppelte Dateien im Benutzerordner, nur Dateien dieser Größe und größer.",
   "DiskCleanupView.EmptyingTheTrash": "Papierkorb wird geleert…",
   "DiskCleanupView.EverythingIn": "Alles in {0}",

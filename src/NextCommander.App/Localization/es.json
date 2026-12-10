@@ -5415,6 +5415,7 @@
   "DiskCleanupView.Deleting": "Eliminando…",
   "DiskCleanupView.DeveloperFiles": "Archivos de desarrollo",
   "DiskCleanupView.DiskCleanup": "Limpieza de disco",
+  "DiskCleanupView.DockerDidNotLetYou": "Docker no le ha dado acceso: añádase al grupo docker (sudo usermod -aG docker $USER) y vuelva a iniciar sesión.",
   "DiskCleanupView.DuplicateFilesOverThe": "Archivos duplicados en la carpeta personal, los de este tamaño o mayores.",
   "DiskCleanupView.EmptyingTheTrash": "Vaciando la papelera…",
   "DiskCleanupView.EverythingIn": "Todo en {0}",

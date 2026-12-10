@@ -260,6 +260,35 @@ public sealed class DiskCleanupTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_rule_that_could_not_measure_says_why()
+    {
+        var rules = new CleanupRule[]
+        {
+            new CommandRule("dev.docker", CleanupCategory.Developer, "Docker's unused data", "x")
+            {
+                Measure = (_, _) => Task.FromResult(new CleanupFinding(null!, []) { Problem = CleanupCatalog.DockerPermissionProblem }),
+                Clean = (_, _, _) => throw new InvalidOperationException("Nothing is cleaned."),
+            },
+        };
+        var options = new CleanupOptions { Choices = { ["dev.docker"] = true } };
+        var view = new DiskCleanupView(new DiskCleanupRequest(new ProviderRegistry([new LocalFileSystemProvider()]), Environment(), options, _ => Task.CompletedTask)
+        {
+            Rules = rules,
+        })
+        { Confirm = false };
+        var host = _fx.Track(new Window { Content = view, Width = 900, Height = 700 });
+        host.Closed += (_, _) => view.Release();
+        host.Show();
+        await WaitUntilAsync(() => view.Findings.Count == 1 && !view.Busy);
+
+        // the row is there with the reason, its switch cannot be turned on, and there is nothing to clean
+        var texts = view.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        Assert.Contains(CleanupCatalog.DockerPermissionProblem, texts);
+        Assert.DoesNotContain("Nothing to clean: no caches, temp files or logs were found.", texts);
+        Assert.All(view.GetVisualDescendants().OfType<CheckBox>().Where(c => c.IsVisible), c => Assert.False(c.IsEnabled));
+    }
+
+    [AvaloniaFact]
     public async Task Items_switched_off_in_the_list_stay()
     {
         var keep = Write("Movies/keep.mov", 3000);
