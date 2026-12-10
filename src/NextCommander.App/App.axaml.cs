@@ -36,6 +36,7 @@ public partial class App : Application
         {
             NextCommander.App.Services.ColorThemes.Track(window); // the class "highcontrast" of a high-contrast theme
             NextCommander.App.Services.LinuxBackend.Observe(window); // X11 or Wayland: logged, RDP tabs need X11
+            NextCommander.App.Services.LinuxBackend.GuardKeyRepeat(window); // Wayland: a held key repeated into dialogs
             if (OperatingSystem.IsWindows())
             {
                 NextCommander.Platform.Windows.WindowClassIcon.Apply(window.TryGetPlatformHandle()?.Handle ?? 0);

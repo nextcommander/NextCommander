@@ -1395,6 +1395,10 @@ public partial class MainWindow : Window
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        if (Services.LinuxBackend.DropRepeatOfInactive(this, e))
+        {
+            return; // Wayland: a held key repeating while a dialog it opened has the keyboard
+        }
         _suppressTextInput = false;
         if (_vm is null)
         {

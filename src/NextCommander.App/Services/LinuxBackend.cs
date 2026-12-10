@@ -1,5 +1,8 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using NextCommander.Core.Config;
 using Serilog;
 
@@ -52,7 +55,9 @@ internal static class LinuxBackend
             return;
         }
         HandleKind = window.TryGetPlatformHandle()?.HandleDescriptor ?? string.Empty;
-        IsWayland = HandleKind != "XID";
+        // only a start that asked for it can be Wayland (Avalonia's own detection takes X11); headless windows of the
+        // tests, neither X11 nor Wayland, are not taken for Wayland
+        IsWayland = Requested && HandleKind != "XID";
         NextCommander.Platform.RemoteDesktopLauncher.WindowsAreX11 = !IsWayland;
         Log.Information("Windowing backend: {Backend} (handle {Handle}; Wayland asked: {Requested}, session: {Session})",
             IsWayland ? "Wayland" : "X11", HandleKind, Requested, Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") ?? "?");
@@ -60,5 +65,68 @@ internal static class LinuxBackend
         {
             Log.Warning("The native Wayland backend did not start; X11 (XWayland) is used");
         }
+    }
+
+    /// <summary>
+    /// Wayland's key repeat (user's report, 10 December 2026: one Shift+Del opened the delete question 300 times, and
+    /// after the deleting one more said the files were gone). Avalonia.Wayland repeats a held key with a timer of the
+    /// window that got it, stopped only by that key's release in the same window; losing the keyboard to a dialog the
+    /// key opened does not stop it, so the window kept getting the key: while the dialog was open and after. The
+    /// repeat is stopped when a window loses the activation, and a key reaching a window that is not active is dropped.
+    /// </summary>
+    public static void GuardKeyRepeat(Window window)
+    {
+        if (!IsWayland)
+        {
+            return;
+        }
+        window.Deactivated += (_, _) => StopKeyRepeat(window);
+        window.AddHandler(InputElement.KeyDownEvent, (_, e) => DropRepeatOfInactive(window, e), RoutingStrategies.Tunnel, handledEventsToo: true);
+    }
+
+    /// <summary>
+    /// A key going to a window that is not active (a repeat left running): stopped and marked handled. True when
+    /// dropped; the main window asks first in its own key handler, which runs before the one added at opening.
+    /// </summary>
+    public static bool DropRepeatOfInactive(Window window, KeyEventArgs e)
+    {
+        if (!IsWayland || window.IsActive)
+        {
+            return false;
+        }
+        e.Handled = true;
+        StopKeyRepeat(window);
+        return true;
+    }
+
+    private static bool s_repeatUnreachable;
+
+    /// <summary>Avalonia.Wayland's own StopKeyRepeat of the window's surface (12.1.6: WindowBaseImpl.CurrentSink).</summary>
+    internal static bool StopKeyRepeat(TopLevel window)
+    {
+        const BindingFlags all = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        try
+        {
+            var impl = typeof(TopLevel).GetProperty("PlatformImpl", all)?.GetValue(window);
+            var sink = impl?.GetType().GetProperty("CurrentSink", all)?.GetValue(impl);
+            for (var type = sink?.GetType(); type is not null; type = type.BaseType)
+            {
+                if (type.GetMethod("StopKeyRepeat", all | BindingFlags.DeclaredOnly, Type.EmptyTypes) is { } stop)
+                {
+                    stop.Invoke(sink, null);
+                    return true;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is TargetInvocationException or MemberAccessException or InvalidOperationException)
+        {
+            Log.Warning(ex, "Could not stop Wayland's key repeat");
+        }
+        if (!s_repeatUnreachable)
+        {
+            s_repeatUnreachable = true;
+            Log.Warning("Wayland's key repeat cannot be stopped (Avalonia.Wayland changed); held keys may repeat into other windows");
+        }
+        return false;
     }
 }
