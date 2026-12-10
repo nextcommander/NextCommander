@@ -412,7 +412,8 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
     twice, and closing that window locked the program; an mp3 showed a large empty video area. Now Wayland draws VLC's
     frames in the Lister (`Views/Lister/VideoFrames`: RV32 callbacks into a bitmap, at most 1920 × 1080) and an audio
     file shows its name instead of the video area. mp3 played fine.
-  - [ ] To be tried by the user on Wayland: a video in the Lister (one picture, in the window; seeking, pause, closing).
+  - [x] Tried by the user on Wayland (26.12.454, 10 December 2026): the video plays inside the Lister, no window of
+    VLC's own; an mp3 shows its name.
 - [x] macOS checked by the user (3 December 2026): the app and its terminal, the application menu, the DMG, Spotlight,
   the folder and Trash icons, the Samsung phone over MTP, reading .dmg images and the trash in a panel all work.
 - [x] DMG packaging on a Mac (3 December 2026, macOS 27.2, Apple silicon): `publish.ps1 -Rid osx-arm64` made the .app,
