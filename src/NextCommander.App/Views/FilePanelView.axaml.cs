@@ -1194,6 +1194,10 @@ public partial class FilePanelView : UserControl
                 e.Handled = true;
                 vm.MoveCursorBy(horizontal);
                 break;
+            case Key.PageUp or Key.PageDown when mods == KeyModifiers.Shift:
+                e.Handled = true;
+                vm.MarkByPage(e.Key == Key.PageUp ? -page : page);
+                break;
             case Key.PageUp when mods == KeyModifiers.None:
                 e.Handled = true;
                 vm.MoveCursorBy(-page);
