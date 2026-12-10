@@ -77,7 +77,7 @@ public sealed class ChangeAttributesJob : FileJob
     {
         IReadOnlyList<VfsEntry> children = [];
         await WithErrorHandlingAsync(dir.ToDisplayString(), async () =>
-            children = await _registry.Resolve(dir).ListAsync(dir, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+            children = await _registry.Resolve(dir).ListListableAsync(dir, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
         foreach (var child in children)
         {
             all.Add(child);

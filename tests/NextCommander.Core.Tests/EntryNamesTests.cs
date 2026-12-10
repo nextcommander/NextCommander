@@ -147,6 +147,19 @@ public sealed class EntryNamesTests : IDisposable
         Assert.Same(clean, EntryNames.OnlyListable(clean, null));
     }
 
+    [Fact]
+    public async Task A_walk_over_a_folder_leaves_out_names_that_would_leave_it()
+    {
+        var evil = new EvilProvider(["good.txt", "..", "a/b", "../escape.txt"]);
+        var registry = new ProviderRegistry([evil]);
+        var folder = VfsPath.Create("evil", "host", "/dir");
+        var root = new VfsEntry { Name = "dir", Path = folder, IsDirectory = true };
+
+        var files = await BranchLister.ListAsync(registry, [root]);
+
+        Assert.Equal(["good.txt"], files.Select(f => f.Name));
+    }
+
     private sealed class EvilProvider(IReadOnlyList<string> names) : IFileSystemProvider
     {
         public string Scheme => "evil";

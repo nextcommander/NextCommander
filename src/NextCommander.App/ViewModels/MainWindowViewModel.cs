@@ -1290,7 +1290,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         IReadOnlyList<VfsEntry> entries;
         try
         {
-            entries = await _registry.Resolve(dir).ListAsync(dir, CancellationToken.None);
+            entries = await _registry.Resolve(dir).ListListableAsync(dir, CancellationToken.None);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -2607,7 +2607,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             }
             try
             {
-                foreach (var child in await _registry.Resolve(entry.Path).ListAsync(entry.Path, cancellationToken))
+                foreach (var child in await _registry.Resolve(entry.Path).ListListableAsync(entry.Path, cancellationToken))
                 {
                     pending.Push(child);
                 }
@@ -4394,7 +4394,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             IReadOnlyList<VfsEntry> top;
             try
             {
-                top = await _registry.Resolve(root).ListAsync(root, CancellationToken.None);
+                top = await _registry.Resolve(root).ListListableAsync(root, CancellationToken.None);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
             {
@@ -5175,7 +5175,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             IReadOnlyList<VfsEntry> children;
             try
             {
-                children = await _registry.Resolve(entry.Path).ListAsync(entry.Path, ct);
+                children = await _registry.Resolve(entry.Path).ListListableAsync(entry.Path, ct);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
             {

@@ -164,7 +164,7 @@ public static class DiskUsage
         IReadOnlyList<VfsEntry> entries;
         try
         {
-            entries = await registry.Resolve(folder.Path).ListAsync(folder.Path, ct).ConfigureAwait(false);
+            entries = await registry.Resolve(folder.Path).ListListableAsync(folder.Path, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

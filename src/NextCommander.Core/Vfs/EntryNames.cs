@@ -131,4 +131,8 @@ public static class EntryNames
         }
         return kept ?? entries;
     }
+
+    /// <summary>A folder's listing for a walk: entries whose names would leave it are left out, as in the panels.</summary>
+    public static async Task<IReadOnlyList<VfsEntry>> ListListableAsync(this IFileSystemProvider provider, VfsPath directory, CancellationToken cancellationToken) =>
+        OnlyListable(await provider.ListAsync(directory, cancellationToken).ConfigureAwait(false));
 }

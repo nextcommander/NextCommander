@@ -1693,7 +1693,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     {
         try
         {
-            var all = await _registry.Resolve(path).ListAsync(path, CancellationToken.None);
+            var all = await _registry.Resolve(path).ListListableAsync(path, CancellationToken.None);
             return all.Where(e => e.IsDirectory && (_settings.ShowHidden || !e.IsHidden))
                 .OrderBy(e => e.Name, NaturalStringComparer.Instance)
                 .Take(max)
@@ -3070,7 +3070,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private static async Task<long> SumAsync(IFileSystemProvider provider, VfsPath dir, CancellationToken ct)
     {
         long sum = 0;
-        foreach (var e in await provider.ListAsync(dir, ct))
+        foreach (var e in await provider.ListListableAsync(dir, ct))
         {
             sum += e.IsDirectory ? (e.IsLink ? 0 : await SumAsync(provider, e.Path, ct)) : e.Size;
         }
