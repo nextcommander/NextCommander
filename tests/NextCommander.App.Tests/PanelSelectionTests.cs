@@ -116,6 +116,29 @@ public sealed class PanelSelectionTests : IDisposable
         Assert.True(files[8].IsMarked);
     }
 
+    [AvaloniaFact]
+    public async Task Shift_PageDown_and_PageUp_invert_the_marks_the_cursor_leaves()
+    {
+        var (w, vm, _) = await OpenAsync(PanelViewMode.Full, files: 60);
+        var panel = vm.Left;
+        var files = panel.Items.Where(i => !i.IsParent).ToList();
+        panel.SetMark(files[3], true);
+        panel.MoveCursorTo(panel.IndexOf(files[2]));
+        var start = panel.IndexOf(panel.CursorItem!);
+
+        Press(w, Key.PageDown, RawInputModifiers.Shift);
+        var landed = panel.IndexOf(panel.CursorItem!);
+        Assert.True(landed > start + 1);
+        Assert.True(files[2].IsMarked);
+        Assert.False(files[3].IsMarked);
+        Assert.False(panel.CursorItem!.IsMarked);
+
+        Press(w, Key.PageUp, RawInputModifiers.Shift);
+        Assert.Equal(start, panel.IndexOf(panel.CursorItem!));
+        Assert.True(files[2].IsMarked);
+        Assert.True(files[3].IsMarked);
+    }
+
     [AvaloniaTheory]
     [InlineData(0)]
     [InlineData(1)]

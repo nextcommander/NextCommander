@@ -2797,6 +2797,27 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         MoveCursorTo(toEnd ? int.MaxValue : 0);
     }
 
+    /// <summary>
+    /// Shift+PageUp / Shift+PageDown: like Shift+Up / Shift+Down over a page: inverts the marks of the files the cursor
+    /// leaves (the cursor's own included, the one it lands on not) and moves the cursor by <paramref name="delta"/>.
+    /// </summary>
+    public void MarkByPage(int delta)
+    {
+        if (Items.Count == 0)
+        {
+            return;
+        }
+        var from = CursorItem is null ? 0 : Math.Max(0, IndexOf(CursorItem));
+        var target = Math.Clamp(from + delta, 0, Items.Count - 1);
+        var (start, stop) = target == from ? (from, from) : target > from ? (from, target - 1) : (target + 1, from);
+        for (var i = start; i <= stop; i++)
+        {
+            SetMark(Items[i], !Items[i].IsMarked);
+        }
+        UpdateStatus();
+        MoveCursorTo(target);
+    }
+
     /// <summary>Insert / Space: toggle mark on the cursor and move down. Space also sizes directories.</summary>
     public void ToggleMarkAndAdvance(bool calculateDirectorySize)
     {
