@@ -35,7 +35,7 @@ internal static class Program
         }
         try
         {
-            var wayland = Services.LinuxBackend.Wanted(() => new Core.Config.SettingsStore().PeekBool(nameof(Core.Config.AppSettings.UseWayland), false));
+            var wayland = Services.LinuxBackend.Wanted(() => new Core.Config.SettingsStore().PeekUseWayland());
             Services.LinuxBackend.Apply(BuildAvaloniaApp(), wayland).StartWithClassicDesktopLifetime(args);
         }
         catch (Exception ex)

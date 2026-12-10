@@ -8,8 +8,8 @@ namespace NextCommander.App.Services;
 /// <summary>
 /// Linux: the windowing backend. Avalonia's platform detection always takes X11, so a Wayland session runs the program
 /// through XWayland, where GNOME does not pass a drag of files out to native Wayland programs (user's report, 8 December
-/// 2026). <see cref="AppSettings.UseWayland"/> (or FM_WAYLAND=1; FM_WAYLAND=0 keeps X11) starts the native Wayland
-/// backend instead, falling back to X11 when no compositor answers.
+/// 2026). <see cref="AppSettings.UseWayland"/> (on by default since 10 December 2026; FM_WAYLAND=1 / 0 overrides it)
+/// starts the native Wayland backend instead, falling back to X11 when no compositor answers.
 /// </summary>
 internal static class LinuxBackend
 {

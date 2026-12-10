@@ -3951,7 +3951,7 @@
   "Settings.Operation.TestTheService.Description": "Envoie une courte question fixe (sans noms de fichiers ni journaux) et affiche la réponse et ce qu'elle a consommé.",
   "Settings.Operation.TheModelThatWritesDown": "Le modèle qui transcrit ce qui est dit dans le micro de l'assistant ; vide : celui affiché.",
   "Settings.Operation.TheServiceListedNoModels": "Le service n'a listé aucun modèle.",
-  "Settings.Operation.UseWayland": "Utiliser le backend Wayland natif (expérimental)",
+  "Settings.Operation.UseWayland": "Utiliser le backend Wayland natif",
   "Settings.Operation.UseWayland.Description": "Prend effet après un redémarrage. Dans une session Wayland, les fichiers peuvent être glissés vers d'autres programmes ; la fenêtre ne peut pas retrouver sa position enregistrée et les sessions de bureau à distance s'ouvrent dans leur propre fenêtre.",
   "Settings.Rules.Rules.Description": "Appliquées pendant que le programme tourne : les fichiers arrivant dans un dossier sont déplacés ou copiés (dès que plus rien n'y écrit), les dossiers sont synchronisés chaque jour à une heure donnée (une nuit manquée au prochain démarrage). Outils > Règles > Journal des règles... montre ce qui a été fait.",
   "Settings.SyncSettings.Folder.Description": "Tout dossier que le programme ouvre : celui d'une connexion cloud ou un dossier gardé par un client de synchronisation (iCloud Drive, OneDrive, Dropbox ...). L'arrêt laisse les fichiers sur place.",

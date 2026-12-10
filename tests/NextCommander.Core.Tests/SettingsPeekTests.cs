@@ -49,4 +49,30 @@ public sealed class SettingsPeekTests
         File.WriteAllText(store.FilePath, "{ \"UseWayland\": ");
         Assert.False(store.PeekBool(nameof(AppSettings.UseWayland), false)); // damaged: the fallback
     }
+
+    [Fact]
+    public void Wayland_is_on_by_default_also_for_files_of_earlier_versions()
+    {
+        using var dir = new TempDir();
+        var store = new SettingsStore(dir.Root);
+        Assert.True(store.PeekUseWayland()); // no file: the default
+        Assert.True(new AppSettings().UseWayland);
+
+        // version 13 wrote the old default off: the first start after the update is already Wayland, as the upgrade turns it on
+        File.WriteAllText(store.FilePath, "{ \"SingleInstance\": true, \"UseWayland\": false, \"SettingsVersion\": 13 }");
+        Assert.True(store.PeekUseWayland());
+        var loaded = store.Load(backups: false);
+        Assert.True(loaded.UseWayland);
+        Assert.Equal(AppSettings.CurrentSettingsVersion, loaded.SettingsVersion);
+
+        // turned off by the user in version 14: it stays off
+        loaded.UseWayland = false;
+        store.Save(loaded);
+        Assert.False(store.PeekUseWayland());
+        Assert.False(store.Load(backups: false).UseWayland);
+
+        File.WriteAllText(store.FilePath, "{ \"UseWayland\": false }"); // written before versions existed
+        Assert.True(store.PeekUseWayland());
+        Assert.Null(store.PeekInt("Missing"));
+    }
 }

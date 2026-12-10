@@ -2442,7 +2442,7 @@ public sealed partial class SettingsView : UserControl
             // Operation
             Bool(operation, "Main program", "Single instance", "A second launch sends the folder/file to the running window.", s => s.SingleInstance, (s, v) => s.SingleInstance = v),
             .. (OperatingSystem.IsLinux()
-                ? new[] { Bool(operation, "Main program", "Use the native Wayland backend (experimental)",
+                ? new[] { Bool(operation, "Main program", "Use the native Wayland backend",
                     "Takes effect after a restart. Dragging files to other programs works in a Wayland session; the window cannot restore its saved position and remote desktop sessions open in their own window.",
                     s => s.UseWayland, (s, v) => s.UseWayland = v) }
                 : []),

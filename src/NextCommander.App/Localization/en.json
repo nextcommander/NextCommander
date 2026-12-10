@@ -3951,7 +3951,7 @@
   "Settings.Operation.TestTheService.Description": "Sends one short fixed question (no file names, no logs) and shows the answer and what it used.",
   "Settings.Operation.TheModelThatWritesDown": "The model that writes down what is said into the assistant's microphone; empty: the one shown.",
   "Settings.Operation.TheServiceListedNoModels": "The service listed no models.",
-  "Settings.Operation.UseWayland": "Use the native Wayland backend (experimental)",
+  "Settings.Operation.UseWayland": "Use the native Wayland backend",
   "Settings.Operation.UseWayland.Description": "Takes effect after a restart. Dragging files to other programs works in a Wayland session; the window cannot restore its saved position and remote desktop sessions open in their own window.",
   "Settings.Rules.Rules.Description": "Carried out while the program runs: files arriving in a folder are moved or copied (once nothing writes to them any more), folders are synchronized every day at a time (a missed night at the next start). Tools > Rules > Rules log... shows what was done.",
   "Settings.SyncSettings.Folder.Description": "Any folder the program opens: a cloud connection's or one a sync client keeps (iCloud Drive, OneDrive, Dropbox ...). Stopping leaves the files there.",

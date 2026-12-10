@@ -301,8 +301,9 @@ macOS'ta fareyle sağ tıklama (iki parmak ya da Ctrl+tıklama) her zaman menüy
 - Dosyaları kopyalamak için diğer panele sürükleyin; bunun yerine taşımak için **Shift** tuşunu basılı tutun.
 - Bir klasörün üzerine bırakmak içine kopyalar; yol satırının bir parçasına bırakmak o klasöre kopyalar.
 - Dosyaları diğer programlara ve sisteminizin dosya yöneticisine ya da onlardan sürükleyin. Linux'ta Wayland
-  oturumunda (Ubuntu'nun varsayılanı) dosyaları dışarıdaki programlara sürüklemek için *Yapılandırma > Seçenekler >
-  İşlem > Yerel Wayland altyapısını kullan (deneysel)* açılıp program yeniden başlatılmalıdır.
+  oturumunda (Ubuntu'nun varsayılanı) program, dosyaları dışarıdaki programlara sürüklemek için gereken yerel Wayland
+  altyapısını kullanır; bu, *Yapılandırma > Seçenekler > İşlem > Yerel Wayland altyapısını kullan* ayarıdır (yeniden
+  başlatınca geçerli olur).
 - Bir dosyayı silmek için F8 Sil düğmesine bırakın.
 - Bir program için düğme oluşturmak üzere programı düğme çubuğuna bırakın.
 

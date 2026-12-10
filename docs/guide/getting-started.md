@@ -294,8 +294,8 @@ On macOS a right click with the mouse (two fingers, or Ctrl+click) always opens 
 - Drag files to the other panel to copy them; hold **Shift** to move them instead.
 - Drop on a folder to copy into it, or on a part of the path line to copy into that folder.
 - Drag files to and from other programs and your system's file manager. On Linux in a Wayland session (Ubuntu's
-  default), dragging files out to other programs needs *Configuration > Options > Operation > Use the native Wayland
-  backend (experimental)*, then a restart.
+  default) the program uses the native Wayland backend, which dragging files out to other programs needs; it is the
+  setting *Configuration > Options > Operation > Use the native Wayland backend* (applied after a restart).
 - Drop a file on the F8 Delete button to delete it.
 - Drop a program on the button bar to make a button for it.
 
