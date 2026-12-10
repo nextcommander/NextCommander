@@ -393,9 +393,11 @@ public sealed class LocalFileIndexTests : IDisposable
     public async Task Names_of_every_kind_survive_saving_and_loading()
     {
         // the names are kept as UTF-8 in pages: letters of several bytes, a surrogate pair, a name longer than the
-        // stack buffer of an added name (more than 512 bytes)
-        var longName = new string('ş', 200) + ".txt"; // 404 bytes ...
-        var longer = new string('文', 180) + ".md"; // ... and 543
+        // stack buffer of an added name (more than 512 bytes); Linux file systems take at most 255 bytes in a name, so
+        // there the longest names they allow
+        var linux = OperatingSystem.IsLinux();
+        var longName = new string('ş', linux ? 125 : 200) + ".txt"; // 254 / 404 bytes ...
+        var longer = new string('文', linux ? 84 : 180) + ".md"; // ... and 255 / 543
         _dir.Write(Path.Combine("kök", "文件", "报告.txt"), "zh");
         _dir.Write(Path.Combine("kök", "文件", "😀 gülen.txt"), "emoji");
         _dir.Write(Path.Combine("kök", "文件", longName), "l");
