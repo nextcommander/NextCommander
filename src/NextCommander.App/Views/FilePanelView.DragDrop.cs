@@ -251,7 +251,7 @@ public partial class FilePanelView
         else if (files is not null || nativeSaved is not null)
         {
             var list = new List<VfsEntry>();
-            var withPath = (files ?? []).Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+            var withPath = StageTemporarySources([.. (files ?? []).Select(f => f.TryGetLocalPath()).OfType<string>()]);
             IReadOnlyList<string> saved = nativeSaved ?? [];
             if (nativeSaved is null)
             {
@@ -334,6 +334,82 @@ public partial class FilePanelView
             }
         }
         return saved;
+    }
+
+    /// <summary>
+    /// Dropped files that lie in the system's temp folder are copied, before anything waits, into a new folder below
+    /// <see cref="VirtualDropFolder"/> and their new paths returned (the others unchanged). 7-Zip and other archivers
+    /// extract a dragged file into a temp folder and delete it as soon as the drop has returned, while the copy runs
+    /// later (user's report, 10 December 2026: "Could not find a part of the path ...\7zE...").
+    /// </summary>
+    internal static List<string> StageTemporarySources(IReadOnlyList<string> paths)
+    {
+        var temp = Path.GetFullPath(Path.GetTempPath());
+        var own = Path.GetFullPath(VirtualDropFolder);
+        bool Temporary(string p) => IsBelow(p, temp) && !IsBelow(p, own);
+        if (!paths.Any(Temporary))
+        {
+            return [.. paths];
+        }
+        CleanVirtualDrops();
+        var folder = NewDropFolder();
+        Directory.CreateDirectory(folder);
+        var result = new List<string>();
+        foreach (var path in paths)
+        {
+            if (!Temporary(path))
+            {
+                result.Add(path);
+                continue;
+            }
+            var target = Path.Combine(folder, Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
+            try
+            {
+                if (Directory.Exists(path))
+                {
+                    CopyFolder(path, target);
+                }
+                else
+                {
+                    File.Copy(path, target);
+                }
+                result.Add(target);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Warning(ex, "A dropped file in the temp folder could not be taken over: {Path}", path);
+                result.Add(path);
+            }
+        }
+        return result;
+    }
+
+    private static bool IsBelow(string path, string folder)
+    {
+        var full = Path.GetFullPath(path);
+        var prefix = folder.EndsWith(Path.DirectorySeparatorChar) ? folder : folder + Path.DirectorySeparatorChar;
+        return full.StartsWith(prefix, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void CopyFolder(string source, string target)
+    {
+        Directory.CreateDirectory(target);
+        foreach (var entry in new DirectoryInfo(source).EnumerateFileSystemInfos())
+        {
+            if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                continue;
+            }
+            var destination = Path.Combine(target, entry.Name);
+            if (entry is DirectoryInfo)
+            {
+                CopyFolder(entry.FullName, destination);
+            }
+            else
+            {
+                File.Copy(entry.FullName, destination);
+            }
+        }
     }
 
     /// <summary>The virtual files of a Windows drop, written into a new folder below <see cref="VirtualDropFolder"/>.</summary>
