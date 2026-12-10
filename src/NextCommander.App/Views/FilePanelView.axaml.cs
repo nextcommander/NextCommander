@@ -1159,6 +1159,10 @@ public partial class FilePanelView : UserControl
                 vm.ToggleMark(vm.CursorItem);
                 vm.MoveCursorBy(vertical);
                 break;
+            case Key.Home or Key.End when mods is KeyModifiers.Shift or (KeyModifiers.Shift | KeyModifiers.Control):
+                e.Handled = true;
+                vm.MarkToEdge(e.Key == Key.End);
+                break;
             case Key.Home when mods == KeyModifiers.None:
                 e.Handled = true;
                 vm.MoveCursorTo(0);

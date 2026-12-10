@@ -2776,6 +2776,27 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// <summary>Call after changing <see cref="FileItemViewModel.IsMarked"/> directly.</summary>
     public void NotifyMarksChanged() => UpdateStatus();
 
+    /// <summary>
+    /// Shift+End / Shift+Home (also with Ctrl): marks the files from the cursor to the end or the start of the list, the
+    /// cursor's own included, and moves the cursor there. Headers, "..", errors and the files of folded groups are left.
+    /// </summary>
+    public void MarkToEdge(bool toEnd)
+    {
+        if (Items.Count == 0)
+        {
+            return;
+        }
+        var from = CursorItem is null ? 0 : Math.Max(0, IndexOf(CursorItem));
+        var items = Items;
+        var (start, stop) = toEnd ? (from, items.Count - 1) : (0, from);
+        for (var i = start; i <= stop; i++)
+        {
+            SetMark(items[i], true);
+        }
+        UpdateStatus();
+        MoveCursorTo(toEnd ? int.MaxValue : 0);
+    }
+
     /// <summary>Insert / Space: toggle mark on the cursor and move down. Space also sizes directories.</summary>
     public void ToggleMarkAndAdvance(bool calculateDirectorySize)
     {

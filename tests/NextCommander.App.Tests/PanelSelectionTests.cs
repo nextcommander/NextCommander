@@ -68,6 +68,34 @@ public sealed class PanelSelectionTests : IDisposable
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
+    public async Task Ctrl_Shift_End_and_Home_mark_from_the_cursor_to_the_ends(int modeIndex)
+    {
+        var (w, vm, _) = await OpenAsync(s_modes[modeIndex], files: 40);
+        var panel = vm.Left;
+        var files = panel.Items.Where(i => !i.IsParent).ToList();
+        panel.MoveCursorTo(panel.IndexOf(files[10]));
+        Press(w, Key.Space); // an earlier mark above the cursor stays
+        panel.MoveCursorTo(panel.IndexOf(files[20]));
+
+        Press(w, Key.End, RawInputModifiers.Control | RawInputModifiers.Shift);
+        Assert.Same(panel.Items[^1], panel.CursorItem);
+        Assert.True(files[10].IsMarked);
+        Assert.False(files[19].IsMarked);
+        Assert.All(files.Skip(20), f => Assert.True(f.IsMarked));
+        Assert.False(panel.Items[0].IsParent && panel.Items[0].IsMarked);
+
+        panel.MoveCursorTo(panel.IndexOf(files[5]));
+        Press(w, Key.Home, RawInputModifiers.Control | RawInputModifiers.Shift);
+        Assert.Same(panel.Items[0], panel.CursorItem);
+        Assert.All(files.Take(6), f => Assert.True(f.IsMarked));
+        Assert.False(files[6].IsMarked);
+        Assert.False(panel.Items[0].IsParent && panel.Items[0].IsMarked);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
     public async Task Giving_the_focus_to_the_panel_moves_neither_the_cursor_nor_the_marks(int modeIndex)
     {
         var (w, vm, view) = await OpenAsync(s_modes[modeIndex]);
