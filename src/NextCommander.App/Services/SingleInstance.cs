@@ -54,7 +54,7 @@ public static class SingleInstance
     {
         try
         {
-            using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             client.Connect(timeoutMs);
             var payload = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(Normalize(args)));
             client.Write(BitConverter.GetBytes(payload.Length));
@@ -78,7 +78,7 @@ public static class SingleInstance
         {
             try
             {
-                await using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                await using var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await server.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
                 var length = new byte[4];
                 await server.ReadExactlyAsync(length, cancellationToken).ConfigureAwait(false);
