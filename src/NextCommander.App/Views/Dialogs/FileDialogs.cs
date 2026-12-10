@@ -1,6 +1,10 @@
 using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
+using NextCommander.App.Services.Design;
 using NextCommander.Core.Formatting;
 using NextCommander.Core.Vfs;
 
@@ -15,27 +19,31 @@ public sealed class PropertiesDialog : DialogWindow
     private readonly TextBlock _size = new();
 
     public PropertiesDialog(VfsEntry entry, Func<Task<SpaceInfo>>? measure)
-        : base("Properties — " + entry.Name, 480)
+        : base("Properties — " + entry.Name, 500)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("130,*"), RowSpacing = 6 };
-        var row = 0;
+        var kind = entry.IsDirectory ? "Folder" : entry.Extension.Length == 0 ? "File" : entry.Extension.ToUpperInvariant() + " file";
+        SetHeader(entry.IsDirectory ? Nc.Icons.Folder : Nc.Icons.File, entry.Name, kind);
+        var rows = new StackPanel();
         void Add(string label, Control value)
         {
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var caption = new TextBlock { Text = label, Opacity = 0.7 };
-            Grid.SetRow(caption, row);
-            Grid.SetRow(value, row);
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("110,*"), Margin = new Thickness(12, 8) };
+            var caption = new TextBlock { Text = label, Classes = { "nc-meta" }, VerticalAlignment = VerticalAlignment.Top };
             Grid.SetColumn(value, 1);
-            grid.Children.Add(caption);
-            grid.Children.Add(value);
-            row++;
+            row.Children.Add(caption);
+            row.Children.Add(value);
+            rows.Children.Add(new Border
+            {
+                BorderThickness = new Thickness(0, rows.Children.Count == 0 ? 0 : 1, 0, 0),
+                [!Border.BorderBrushProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("NcLineBrush"),
+                Child = row,
+            });
         }
         TextBlock Text(string? text) => new SelectableTextBlock { Text = text ?? "—", TextWrapping = TextWrapping.Wrap };
         string Date(DateTime? d) => d is { Year: > 1980 } v ? v.ToString("dddd, d MMMM yyyy HH:mm:ss", CultureInfo.CurrentCulture) : "—";
 
         Add("Name", Text(entry.Name));
         Add("Location", Text(entry.Path.Parent?.ToDisplayString()));
-        Add("Type", Text(entry.IsDirectory ? "Folder" : entry.Extension.Length == 0 ? "File" : entry.Extension.ToUpperInvariant() + " file"));
+        Add("Type", Text(kind));
         _size.Text = entry.IsDirectory ? "calculating..." : $"{SizeFormatter.Human(entry.Size)} ({entry.Size:N0} bytes)";
         Add("Size", _size);
         if (entry.IsLink)
@@ -53,7 +61,17 @@ public sealed class PropertiesDialog : DialogWindow
         {
             Add("Permissions", Text(UnixPermissions(mode)));
         }
-        Body.Children.Add(grid);
+        foreach (var flag in flags.Where(f => f is "read-only" or "hidden" or "system" or "encrypted"))
+        {
+            HeaderTags!.Children.Add(new Border
+            {
+                Classes = { "nc-tag" },
+                Margin = new Thickness(0, 0, 6, 0),
+                Child = new TextBlock { Text = flag },
+            });
+            HeaderTags.IsVisible = true;
+        }
+        Body.Children.Add(new Border { Classes = { "nc-card" }, Padding = new Thickness(0), ClipToBounds = true, Child = rows });
         AddButton("Close", Close, isDefault: true, isCancel: true);
         if (entry.IsDirectory && measure is not null)
         {
@@ -89,20 +107,44 @@ public sealed class CommentDialog : DialogWindow
     public CommentDialog(string name, string? current)
         : base("Comment — " + name, 520)
     {
-        Body.Children.Add(Label("Comment (descript.ion; deleted if left empty):"));
-        _text = new TextBox { Text = current, AcceptsReturn = true, Height = 110, TextWrapping = TextWrapping.Wrap };
-        Body.Children.Add(_text);
-        AddButton("Save", () =>
+        SetHeader(Nc.Icons.Comment, "Comment", name, translateMeta: false);
+        _text = new TextBox { Text = current, AcceptsReturn = true, Height = 96, TextWrapping = TextWrapping.Wrap };
+        Avalonia.Automation.AutomationProperties.SetName(_text, "Comment");
+        var field = new StackPanel { Spacing = 7 };
+        field.Children.Add(new TextBlock { Text = "Comment (descript.ion; deleted if left empty):", Classes = { "nc-label" }, TextWrapping = TextWrapping.Wrap });
+        _text.VerticalContentAlignment = VerticalAlignment.Top;
+        _text.Padding = new Thickness(0, 9, 6, 9);
+        var combo = Nc.Combo(_text, Nc.Icons.Lines);
+        if (combo.Child is DockPanel { Children: [Border lead, ..] })
         {
-            Result = _text.Text ?? string.Empty;
-            Close();
-        }, isDefault: true);
+            lead.VerticalAlignment = VerticalAlignment.Top;
+            lead.Margin = new Thickness(0, 11, 0, 0);
+        }
+        field.Children.Add(combo);
+        Body.Children.Add(field);
+        AddButton("Save", Save, isDefault: true);
         AddButton("Cancel", Close, isCancel: true);
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Control)
+            {
+                e.Handled = true;
+                Save();
+            }
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Opened += (_, _) =>
         {
             _text.Focus();
             _text.SelectAll();
         };
+    }
+
+    public TextBox Box => _text;
+
+    private void Save()
+    {
+        Result = _text.Text ?? string.Empty;
+        Close();
     }
 
     public string? Result { get; private set; }

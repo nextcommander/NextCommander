@@ -2294,7 +2294,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         switch (command)
         {
             case "tree_mkdir":
-                var name = await _dialogs.PromptAsync("New folder", $"New folder in {path.ToDisplayString()}:", string.Empty);
+                var name = await _dialogs.PromptAsync("New folder", $"New folder in {path.ToDisplayString()}:", string.Empty,
+                    options: new NextCommander.App.Views.Dialogs.PromptOptions(NextCommander.App.Services.Design.Nc.Icons.FolderPlus, NextCommander.App.Services.Design.Nc.Icons.Folder, path.ToDisplayString(), "Create"));
                 if (!string.IsNullOrWhiteSpace(name))
                 {
                     await CreateDirectoriesAsync(ActivePanel.CurrentPath == path ? ActivePanel : OtherPanel.CurrentPath == path ? OtherPanel : ActivePanel, path, name);
@@ -2302,7 +2303,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 }
                 break;
             case "tree_rename" when path.Parent is { } parent:
-                var newName = await _dialogs.PromptAsync("Rename", "New name:", path.Name);
+                var newName = await _dialogs.PromptAsync("Rename", "New name:", path.Name, options: RenamePrompt(path));
                 if (!string.IsNullOrWhiteSpace(newName) && newName != path.Name)
                 {
                     try
@@ -2464,7 +2465,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task EmptyTrashAsync()
     {
         if (TrashProvider is not { } trash
-            || !await _dialogs.ConfirmAsync("Empty the trash", "Delete everything in the trash for good? This cannot be undone.", "Empty"))
+            || !await _dialogs.ConfirmAsync("Empty the trash", "Delete everything in the trash for good? This cannot be undone.", "Empty", new NextCommander.App.Views.Dialogs.ConfirmOptions(NextCommander.App.Views.Dialogs.DialogTone.Bad, NextCommander.App.Services.Design.Nc.Icons.Trash)))
         {
             return;
         }
@@ -4324,7 +4325,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             await RunJobAsync(job, result.Queue, panel, sources);
             return;
         }
-        if (existing is not null && !await _dialogs.ConfirmAsync("Pack", $"{existingTarget.Name} already exists. Overwrite it?", "Overwrite"))
+        if (existing is not null && !await _dialogs.ConfirmAsync("Pack", $"{existingTarget.Name} already exists. Overwrite it?", "Overwrite", new NextCommander.App.Views.Dialogs.ConfirmOptions(NextCommander.App.Views.Dialogs.DialogTone.Warn)))
         {
             return;
         }
@@ -5324,9 +5325,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             return; // the name is typed in the list
         }
-        var newName = await _dialogs.PromptAsync("Rename", "New name:", entry.Name, selectBaseName);
+        var newName = await _dialogs.PromptAsync("Rename", "New name:", entry.Name, selectBaseName, RenamePrompt(entry.Path));
         await RenameEntryAsync(panel, entry, newName);
     }
+
+    private static NextCommander.App.Views.Dialogs.PromptOptions RenamePrompt(VfsPath path) => new(
+        NextCommander.App.Services.Design.Nc.Icons.Pencil, Meta: path.Parent?.ToDisplayString(), ConfirmText: "Rename",
+        Validate: name => name.IndexOfAny(['/', '\\']) >= 0 ? "The name cannot contain a folder separator. Use F6 to move." : null);
 
     /// <summary>Renames a file or folder of a panel (false: nothing renamed; the reason was shown).</summary>
     public async Task<bool> RenameEntryAsync(PanelViewModel panel, VfsEntry entry, string? newName)
@@ -5407,7 +5412,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             ? (c.IsDirectory ? c.FullName : c.Name)
             : string.Empty;
         var where = ReferenceEquals(panel, ActivePanel) ? string.Empty : $" (in {dir.ToDisplayString()})";
-        var text = await _dialogs.PromptAsync("New folder", $"Folder name{where} — nested: a/b/c, multiple: a|b, range: dir<1-10>:", suggestion);
+        var text = await _dialogs.PromptAsync("New folder", $"Folder name{where} — nested: a/b/c, multiple: a|b, range: dir<1-10>:", suggestion,
+            options: new NextCommander.App.Views.Dialogs.PromptOptions(NextCommander.App.Services.Design.Nc.Icons.FolderPlus, NextCommander.App.Services.Design.Nc.Icons.Folder, dir.ToDisplayString(), "Create"));
         if (text is not null)
         {
             RecordMacroAnswer(ReferenceEquals(panel, ActivePanel) ? "nc_MkDir" : "nc_MkDirInTarget", text);
@@ -5562,7 +5568,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var what = sources.Count == 1 ? $"\"{sources[0].Name}\"" : $"{sources.Count} items";
         var passes = Math.Clamp(_settings.SecureDeletePasses, 1, 7);
         var message = $"Overwrite {what} with random data ({passes}×) and delete for good? They cannot be brought back, not even from the Recycle Bin.\n\nOn an SSD or a flash drive (USB stick, memory card) the drive may keep copies of the data elsewhere: there the data is not reliably gone. Encrypting the whole drive (BitLocker, FileVault, LUKS) protects it there.";
-        if (!await _dialogs.ConfirmAsync("Delete securely", message, "Delete securely"))
+        if (!await _dialogs.ConfirmAsync("Delete securely", message, "Delete securely", new NextCommander.App.Views.Dialogs.ConfirmOptions(NextCommander.App.Views.Dialogs.DialogTone.Bad, NextCommander.App.Services.Design.Nc.Icons.Trash)))
         {
             return;
         }
@@ -5593,7 +5599,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             var message = useTrash
                 ? $"Move {what} to the Recycle Bin?"
                 : $"Delete {what} PERMANENTLY? This cannot be undone.";
-            if (!await _dialogs.ConfirmAsync(useTrash ? "Delete" : "Delete permanently", message, "Delete"))
+            if (!await _dialogs.ConfirmAsync(useTrash ? "Delete" : "Delete permanently", message, "Delete", DeleteQuestion(sources)))
             {
                 return;
             }
@@ -5678,6 +5684,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         return false;
     }
 
+    private const int DeleteNamesShown = 5;
+
+    /// <summary>The deletion question's look: red, with the names of several items (the first few, then how many more).</summary>
+    private static NextCommander.App.Views.Dialogs.ConfirmOptions DeleteQuestion(IReadOnlyList<VfsEntry> entries) => new(
+        NextCommander.App.Views.Dialogs.DialogTone.Bad, NextCommander.App.Services.Design.Nc.Icons.Trash,
+        entries.Count > 1 ? [.. entries.Take(DeleteNamesShown).Select(e => e.Name)] : null,
+        Math.Max(0, entries.Count - DeleteNamesShown));
+
     /// <summary>Files dropped on the F8 button: deleted like with F8 (Configuration > Misc.).</summary>
     public async Task DeleteDroppedAsync(IReadOnlyList<VfsEntry> entries, PanelViewModel? source)
     {
@@ -5688,7 +5702,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var what = entries.Count == 1 ? $"\"{entries[0].Name}\"" : $"{entries.Count} items";
         var useTrash = _settings.DeleteToTrash && _platform.IsAvailable && entries.All(s => s.Path.IsLocal);
         if (_settings.ConfirmDropOnDeleteButton
-            && !await _dialogs.ConfirmAsync("Delete", useTrash ? $"Move {what} to the Recycle Bin?" : $"Delete {what} PERMANENTLY? This cannot be undone.", "Delete"))
+            && !await _dialogs.ConfirmAsync("Delete", useTrash ? $"Move {what} to the Recycle Bin?" : $"Delete {what} PERMANENTLY? This cannot be undone.", "Delete", DeleteQuestion(entries)))
         {
             return;
         }
