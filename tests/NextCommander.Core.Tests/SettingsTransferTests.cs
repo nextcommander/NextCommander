@@ -110,6 +110,53 @@ public sealed class SettingsTransferTests : IDisposable
         Assert.False(File.Exists(Path.Combine(fresh, "secrets.key")));
     }
 
+    private string PackageWith(string name, Action<ZipArchive> fill)
+    {
+        Directory.CreateDirectory(_root);
+        var zip = Path.Combine(_root, name);
+        using var archive = ZipFile.Open(zip, ZipArchiveMode.Create);
+        using (var writer = new StreamWriter(archive.CreateEntry("settings.json").Open()))
+        {
+            writer.Write(JsonSerializer.Serialize(new AppSettings(), SettingsStore.JsonOptions));
+        }
+        fill(archive);
+        return zip;
+    }
+
+    [Fact]
+    public void A_package_with_too_many_files_is_refused()
+    {
+        var zip = PackageWith("many.zip", archive =>
+        {
+            for (var i = 0; i < SettingsTransfer.MaxEntries; i++)
+            {
+                archive.CreateEntry($"themes/t{i}.json");
+            }
+        });
+        Assert.Throws<InvalidDataException>(() => SettingsTransfer.Inspect(zip));
+        var target = Folder("target");
+        Assert.Throws<InvalidDataException>(() => SettingsTransfer.Import(zip, target));
+        Assert.Empty(Directory.GetFiles(target, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void A_package_that_unpacks_to_too_much_is_refused()
+    {
+        var zip = PackageWith("big.zip", archive =>
+        {
+            using var stream = archive.CreateEntry("themes/big.json", CompressionLevel.Fastest).Open();
+            var zeros = new byte[1 << 20];
+            for (long written = 0; written <= SettingsTransfer.MaxUnpackedBytes; written += zeros.Length)
+            {
+                stream.Write(zeros);
+            }
+        });
+        Assert.Throws<InvalidDataException>(() => SettingsTransfer.Inspect(zip));
+        var target = Folder("target");
+        Assert.Throws<InvalidDataException>(() => SettingsTransfer.Import(zip, target));
+        Assert.Empty(Directory.GetFiles(target, "*", SearchOption.AllDirectories));
+    }
+
     [Fact]
     public void Other_files_are_refused_and_names_cannot_leave_the_settings_folder()
     {

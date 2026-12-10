@@ -1870,6 +1870,8 @@
   "Settings.Proxy.AlsoForFileTransfers": "Aussi pour les connexions FTP, SFTP et SMB",
   "Settings.Proxy.AlsoForFileTransfersTip": "Un proxy HTTP doit autoriser CONNECT vers leurs ports (21, 22, 445 ...) ; un proxy SOCKS5 accepte toute connexion.",
   "SettingsTransfer.TheFileIsNotA": "Le fichier n'est pas un export de paramètres NextCommander.",
+  "SettingsTransfer.TheSettingsExportHoldsTooMany": "L'exportation des paramètres contient trop de fichiers.",
+  "SettingsTransfer.TheSettingsExportIsTooBig": "L'exportation des paramètres est trop volumineuse.",
   "SettingsTransfer.TheSettingsInTheFileAreEmpty": "Les paramètres du fichier sont vides.",
   "SettingsTransfer.TheSettingsInTheFileCannotBeRead": "Les paramètres du fichier ne peuvent pas être lus : {0}",
   "SettingsTransfer.ThereAreNoSettingsTo": "Il n'y a encore aucun paramètre à exporter.",

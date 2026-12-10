@@ -21,6 +21,18 @@ public static class SettingsTransfer
     /// <summary>Folders of the settings folder that go along: the user's own themes, icon packs and languages.</summary>
     public static readonly IReadOnlyList<string> Folders = ["themes", "iconpacks", "languages"];
 
+    /// <summary>The most files an export may hold: a package from another computer or a sync folder is not trusted to be small.</summary>
+    public const int MaxEntries = 5000;
+
+    /// <summary>The most an export may unpack to, in bytes (settings.json, passwords and the user's own themes, icon packs, languages).</summary>
+    public const long MaxUnpackedBytes = 512L << 20;
+
+    /// <summary>The most settings.json may be (it is read into memory).</summary>
+    public const long MaxSettingsBytes = 64L << 20;
+
+    /// <summary>The most a package may be as a file (the sync folder's is downloaded first).</summary>
+    public const long MaxPackageBytes = 512L << 20;
+
     /// <summary>What an export holds (shown before importing it).</summary>
     public sealed record Summary(DateTime? Exported, string? Machine, int Connections, int HotlistEntries, int UserFiles, bool HasPasswords);
 
@@ -137,6 +149,7 @@ public static class SettingsTransfer
         {
             Export(root, backup, includePasswords: true, includeMachineKey: true);
         }
+        var budget = MaxUnpackedBytes;
         foreach (var entry in zip.Entries)
         {
             var name = entry.FullName.Replace('\\', '/');
@@ -152,16 +165,11 @@ public static class SettingsTransfer
                 continue; // "../" in a name: never outside the settings folder
             }
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            if (name is SecretsFile or SecretsKeyFile)
-            {
-                using var input = entry.Open();
-                using var output = PrivateFiles.Create(target);
-                input.CopyTo(output);
-            }
-            else
-            {
-                entry.ExtractToFile(target, overwrite: true);
-            }
+            using var input = entry.Open();
+            using var output = name is SecretsFile or SecretsKeyFile
+                ? PrivateFiles.Create(target)
+                : new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None);
+            budget -= CopyLimited(input, output, budget);
         }
         if (zip.GetEntry(SecretsFile) is not null && zip.GetEntry(SecretsKeyFile) is null)
         {
@@ -173,14 +181,60 @@ public static class SettingsTransfer
 
     private static ZipArchive OpenExport(string zipPath)
     {
+        ZipArchive zip;
         try
         {
-            return ZipFile.OpenRead(zipPath);
+            zip = ZipFile.OpenRead(zipPath);
         }
         catch (InvalidDataException)
         {
             throw new InvalidDataException("The file is not a NextCommander settings export.");
         }
+        try
+        {
+            CheckSize(zip);
+        }
+        catch
+        {
+            zip.Dispose();
+            throw;
+        }
+        return zip;
+    }
+
+    private static void CheckSize(ZipArchive zip)
+    {
+        if (zip.Entries.Count > MaxEntries)
+        {
+            throw new InvalidDataException("The settings export holds too many files.");
+        }
+        long total = 0;
+        foreach (var entry in zip.Entries)
+        {
+            total += entry.Length;
+            if (total > MaxUnpackedBytes || (entry.FullName == SettingsFile && entry.Length > MaxSettingsBytes))
+            {
+                throw new InvalidDataException("The settings export is too big.");
+            }
+        }
+    }
+
+    /// <summary>Copies at most <paramref name="limit"/> bytes (the size an entry says it has can be a lie); returns how many.</summary>
+    private static long CopyLimited(Stream input, Stream output, long limit)
+    {
+        var buffer = new byte[81920];
+        long copied = 0;
+        int read;
+        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            copied += read;
+            if (copied > limit)
+            {
+                throw new InvalidDataException("The settings export is too big.");
+            }
+            output.Write(buffer, 0, read);
+        }
+        return copied;
     }
 
     private static AppSettings ReadSettings(ZipArchive zip)
@@ -190,9 +244,12 @@ public static class SettingsTransfer
             throw new InvalidDataException("The file is not a NextCommander settings export.");
         }
         using var stream = entry.Open();
+        var text = new MemoryStream();
+        CopyLimited(stream, text, MaxSettingsBytes);
+        text.Position = 0;
         try
         {
-            return JsonSerializer.Deserialize<AppSettings>(stream, SettingsStore.JsonOptions)
+            return JsonSerializer.Deserialize<AppSettings>(text, SettingsStore.JsonOptions)
                 ?? throw new InvalidDataException("The settings in the file are empty.");
         }
         catch (JsonException ex)
