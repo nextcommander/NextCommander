@@ -494,8 +494,10 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Tried by the user on Ubuntu 26.10 (Wayland, 26.12.444): one question each time. The log's "cannot be stopped"
   warning came from a dialog closing (its surface gone, nothing repeating): a missing surface is no failure now, and a
   dropped repeat is logged ("A key repeating into an inactive window was dropped").
-- [ ] Report the bug to Avalonia (OnKeyboardLeave should stop the key repeat); remove the reflection once fixed. The
-  report's text was written on 10 December 2026; the user sends it.
+- [x] Reported to Avalonia by the user (10 December 2026): https://github.com/AvaloniaUI/Avalonia/issues/23185
+  (OnKeyboardLeave should stop the key repeat).
+- [ ] Once Avalonia fixes it (a release with the fix): remove `LinuxBackend.GuardKeyRepeat` / `StopKeyRepeat` and
+  `WaylandKeyRepeatTests`.
 
 ## User's report (23 November 2026)
 - [x] Right button selection: held and dragged over the rows, it marks (or, started on a marked file, unmarks) every row
