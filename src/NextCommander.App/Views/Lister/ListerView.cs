@@ -508,7 +508,8 @@ public sealed partial class ListerView : UserControl
                     var entry = Entry;
                     var registry = _context.Registry;
                     _mediaView.Play(entry.Path.ToDisplayString(), entry.Path.IsLocal ? entry.Path.Path : null,
-                        () => registry.Resolve(entry.Path).OpenReadAsync(entry.Path, CancellationToken.None).GetAwaiter().GetResult());
+                        () => registry.Resolve(entry.Path).OpenReadAsync(entry.Path, CancellationToken.None).GetAwaiter().GetResult(),
+                        audio: FileKinds.Classify(entry) == FileKind.Audio);
                 }
                 _host.Content = _mediaView;
                 break;
