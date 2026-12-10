@@ -177,6 +177,18 @@ public sealed class ListerPreviewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void Linux_finds_the_vlc_of_the_package_manager()
+    {
+        // the VLC packages install libvlc.so.5 only (libvlc.so comes with libvlc-dev): playback must work with it
+        if (!OperatingSystem.IsLinux() || !System.Runtime.InteropServices.NativeLibrary.TryLoad("libvlc.so.5", out _))
+        {
+            return;
+        }
+        Assert.True(MediaSupport.IsAvailable, MediaSupport.Error);
+        Assert.StartsWith("3.", MediaSupport.LibVlc!.Version, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
     public async Task Media_without_vlc_shows_details_and_the_reason()
     {
         if (MediaSupport.IsAvailable)

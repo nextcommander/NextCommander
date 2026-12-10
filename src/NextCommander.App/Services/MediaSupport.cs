@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using LibVLCSharp.Shared;
 using Serilog;
@@ -47,7 +48,29 @@ public static class MediaSupport
             candidates = ["/Applications/VLC.app/Contents/MacOS/lib", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Applications/VLC.app/Contents/MacOS/lib")];
             return candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, "libvlc.dylib")));
         }
-        return null; // Linux: libvlc.so.5 from the package manager
+        return null; // Linux: libvlc.so.5 from the package manager (UseVersionedLinuxLibrary)
+    }
+
+    private static readonly Lazy<IntPtr> s_linuxLibVlc = new(() =>
+        NativeLibrary.TryLoad("libvlc.so.5", out var handle) || NativeLibrary.TryLoad("libvlc.so", out handle) ? handle : IntPtr.Zero);
+
+    private static bool s_resolverSet;
+
+    /// <summary>
+    /// Linux: LibVLCSharp asks for "libvlc", which .NET looks for as libvlc.so: a link only the development package
+    /// (libvlc-dev) installs. The VLC packages install libvlc.so.5, so playback never worked with VLC installed the
+    /// usual way (user's report, 10 December 2026: VLC 3.0.24 on Ubuntu 26.10). The versioned library is given
+    /// instead; null from the resolver leaves the usual search.
+    /// </summary>
+    internal static bool UseVersionedLinuxLibrary()
+    {
+        if (!OperatingSystem.IsLinux() || s_resolverSet)
+        {
+            return s_linuxLibVlc.IsValueCreated && s_linuxLibVlc.Value != IntPtr.Zero;
+        }
+        s_resolverSet = true;
+        NativeLibrary.SetDllImportResolver(typeof(LibVLC).Assembly, (name, _, _) => name == "libvlc" ? s_linuxLibVlc.Value : IntPtr.Zero);
+        return s_linuxLibVlc.Value != IntPtr.Zero;
     }
 
     private static LibVLC? Create()
@@ -59,6 +82,10 @@ public static class MediaSupport
             {
                 Error = "VLC not found. Install VLC (videolan.org) to play audio and video, or point FM_LIBVLC to the libvlc folder.";
                 return null;
+            }
+            if (directory is null)
+            {
+                UseVersionedLinuxLibrary();
             }
             LibVLCSharp.Shared.Core.Initialize(directory);
             return new LibVLC("--no-video-title-show", "--quiet");
