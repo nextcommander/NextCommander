@@ -477,8 +477,9 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   without a compositor (`Services/LinuxBackend`, the backend in the log). Under Wayland, RDP sessions open in
   FreeRDP's own window (`RemoteDesktopLauncher.WindowsAreX11`) and the window cannot restore its position. Drags out on
   Linux are logged (formats, result) and no longer offer the paths as text besides the files.
-- [ ] Tried by the user on Ubuntu 26.10 with the setting on; then decide whether Wayland becomes the default in a
-  Wayland session. With the setting off, the log line of a drag tells what the X11 drag got.
+- [x] Tried by the user on Ubuntu 26.10 (10 December 2026): through X11 every drag to Nautilus ended "None"; with
+  `FM_WAYLAND=1` the drag ended "Copy" and the file arrived. Wayland is now the default in a Wayland session (settings
+  version 14 turns it on for older files; the setting turns it off).
 
 ## User's report (23 November 2026)
 - [x] Right button selection: held and dragged over the rows, it marks (or, started on a marked file, unmarks) every row

@@ -286,9 +286,10 @@ public sealed class AppSettings
 
     /// <summary>
     /// Linux: the native Wayland backend in a Wayland session instead of X11 through XWayland (dragging files out to
-    /// other programs needs it under GNOME; read before the window, applied at the next start).
+    /// other programs needs it under GNOME; read before the window, applied at the next start). On by default since
+    /// settings version 14 (user's request, 10 December 2026, after trying it on Ubuntu 26.10).
     /// </summary>
-    public bool UseWayland { get; set; }
+    public bool UseWayland { get; set; } = true;
 
     /// <summary>Show the progress of running jobs in the window title (and the task bar entry).</summary>
     public bool ProgressInTitle { get; set; } = true;
@@ -533,7 +534,7 @@ public sealed class AppSettings
     /// tabs (a plain folder's too) are on. 9: no system terminal button. 10: "show hidden files on FTP" belongs to each
     /// FTP connection. 11: the update check of the project's GitHub releases, once a day at start. 12: the assistant's
     /// button. 13: the welcome tour only at a first start (not for those who used an older version).</summary>
-    public const int CurrentSettingsVersion = 13;
+    public const int CurrentSettingsVersion = 14;
 
     /// <summary>Default changes for files written by older versions.</summary>
     public void Upgrade()
@@ -584,6 +585,10 @@ public sealed class AppSettings
         if (SettingsVersion < 13)
         {
             WelcomeTourShown = true; // the tour is for a first start (user's request, 6 December 2026); Help > Welcome tour shows it
+        }
+        if (SettingsVersion < 14)
+        {
+            UseWayland = true; // earlier files wrote the old default off (user's request, 10 December 2026: Wayland by default)
         }
         FtpShowHidden = null;
         SettingsVersion = CurrentSettingsVersion;
