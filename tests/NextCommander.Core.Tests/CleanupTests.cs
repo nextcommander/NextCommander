@@ -352,6 +352,22 @@ public sealed class CleanupTests : IDisposable
     }
 
     [Fact]
+    public async Task Old_system_temp_files_leave_the_private_temp_folders_of_services()
+    {
+        var env = Environment(CleanupOs.Linux);
+        var old = new DateTime(2026, 10, 1);
+        Write("system/var/tmp/old-build/a.o", 500, old);
+        Write("system/var/tmp/systemd-private-0123abc-chrony.service-Wzvhfl/tmp/x", 40, old);
+        Directory.SetLastWriteTime(Path.Combine(_root, "system", "var", "tmp", "old-build"), old);
+        Directory.SetLastWriteTime(Path.Combine(_root, "system", "var", "tmp", "systemd-private-0123abc-chrony.service-Wzvhfl", "tmp"), old);
+        Directory.SetLastWriteTime(Path.Combine(_root, "system", "var", "tmp", "systemd-private-0123abc-chrony.service-Wzvhfl"), old);
+
+        var rule = CleanupCatalog.For(env).Single(r => r.Id == "linux.vartmp");
+        var finding = await rule.MeasureAsync(env, CancellationToken.None);
+        Assert.Equal(["old-build"], finding.Items.Select(i => Path.GetFileName(i.Path)));
+    }
+
+    [Fact]
     public async Task System_rules_measure_through_the_programs_and_the_helper_runs_only_them()
     {
         var calls = new List<string>();

@@ -259,6 +259,14 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
 - [x] The history (7 December 2026): every cleaning (by hand, by itself, while closed) with its time and the bytes
   freed in `CleanupOptions.History` (30 at most); the view's line of the last one with the last 30 days, *History*.
 - [ ] To be tried by the user: the cleanup on Windows and Linux (only macOS and tests so far).
+  - [x] Linux, measuring only (10 December 2026, Ubuntu 26.10, nothing deleted): every rule's finding matched the
+    system's own tools (Chrome left while it runs, the NuGet caches, disabled snap revisions, no autoremove / old
+    kernel / archived journal / rotated logs). Found: `linux.vartmp` took the `systemd-private-*` folders of running
+    services (PrivateTmp) when their temp folder had not changed for 30 days; they are left out now.
+  - [ ] Linux: Docker's rule shows nothing when the user may not use the Docker socket (not in the `docker` group:
+    `permission denied`); it could say so instead.
+  - [x] Linux: the cleanup tried by the user in the program (10 December 2026): it works.
+  - [ ] Linux: the systemd user timer (cleaning while the program is closed), still to be tried.
 
 ## Compare and merge (user's request, 25 November 2026)
 The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
@@ -519,7 +527,9 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Packing into a new .iso (the pack dialog's ISO: ISO 9660 + Joliet with DiscUtils' CDBuilder; files up to 4 GB).
 - [x] Mounting an image through the system (Files > Archive > Mount / Unmount disc image: Windows Mount-DiskImage,
   Linux udisks, macOS hdiutil; `Platform/DiskImages`). Tried on Windows with a real mount (`FM_TEST_MOUNT=1`); the
-  Linux and macOS commands are tested with recorded output, to be tried on Linux. macOS: a real mount with
+  Linux and macOS commands are tested with recorded output; Linux: a real mount with `FM_TEST_MOUNT=1` passes (10 December
+  2026, Ubuntu 26.10: udisksctl loop-setup / mount, the file read, unmounted and the loop device gone; a real hybrid
+  ISO not tried yet). macOS: a real mount with
   `FM_TEST_MOUNT=1` passes (3 December 2026, macOS 27.2: hdiutil attach, the file read, detached again). Unmount also
   works from the image's own drive, where mounting leaves the panel (user's report and check, 3 December 2026): the
   panel goes back to the image file first.
