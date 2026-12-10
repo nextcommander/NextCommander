@@ -170,7 +170,17 @@ $hostMac = -not $hostWindows -and (uname) -eq 'Darwin'
 $hostArm = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [System.Runtime.InteropServices.Architecture]::Arm64
 
 # nfpm (deb and rpm without dpkg-deb / rpmbuild, on every system): an installed nfpm, otherwise the release of
-# goreleaser/nfpm for this machine (downloaded once into artifacts/tools, checked against the release's checksums.txt).
+# goreleaser/nfpm for this machine (downloaded once into artifacts/tools, checked against the sha256 kept here: the
+# release's own checksums.txt comes from the same place as the archive, so it would prove nothing).
+# Another version: take the values from its checksums.txt and read them against the release page.
+$script:NfpmSha256 = @{
+    'nfpm_2.48.0_Windows_x86_64.zip' = '8ce12620212f5db557e370e35e2279ac7b106ea51e6a546a2be37a1a5d5bd8de'
+    'nfpm_2.48.0_Windows_arm64.zip'  = 'e1065f3201938e8375db4b0200c337196f75ef7948a4dd6724526852a6819d5a'
+    'nfpm_2.48.0_Darwin_x86_64.tar.gz' = 'be3bdff94bae08638da0f7a3cc4b4ea3f381fa3f10560fcf81ec2e8fea625b49'
+    'nfpm_2.48.0_Darwin_arm64.tar.gz'  = 'ae23377895437b18d4727b362e7ec4c2d38295eb9adf96008e0cbc813038df81'
+    'nfpm_2.48.0_Linux_x86_64.tar.gz'  = '6d7f9a28b2f397934403950fcbba83f598b08d02edbe79a0815b3b4897341750'
+    'nfpm_2.48.0_Linux_arm64.tar.gz'   = 'a9a75213763783b7669719e505474c748c5ad7dc66591a195619deb50f85c2f4'
+}
 function Get-Nfpm {
     if (Get-Command nfpm -ErrorAction SilentlyContinue) { return 'nfpm' }
     $nfpmVersion = '2.48.0'
@@ -183,12 +193,10 @@ function Get-Nfpm {
     Write-Host "nfpm not installed: downloading nfpm $nfpmVersion ($archive)..."
     $release = "https://github.com/goreleaser/nfpm/releases/download/v$nfpmVersion"
     $download = Join-Path $root "artifacts/tools/$archive"
-    $sums = Join-Path $root "artifacts/tools/nfpm-$nfpmVersion-checksums.txt"
     New-Item -ItemType Directory -Force $tools | Out-Null
     try {
         Get-Download "$release/$archive" $download
-        Get-Download "$release/checksums.txt" $sums
-        $expected = (Get-Content $sums | Where-Object { $_ -match "\s$([regex]::Escape($archive))$" } | Select-Object -First 1) -split '\s+' | Select-Object -First 1
+        $expected = $script:NfpmSha256[$archive]
         $actual = (Get-FileHash $download -Algorithm SHA256).Hash
         if (-not $expected -or $actual -ne $expected.ToUpperInvariant()) { throw "checksum of $archive does not match" }
         if ($hostWindows) {
@@ -204,7 +212,7 @@ function Get-Nfpm {
         Write-Host "Could not get nfpm: $($_.Exception.Message)"
         Remove-Item -Recurse -Force $tools -ErrorAction SilentlyContinue
     }
-    Remove-Item $download, $sums -ErrorAction SilentlyContinue
+    Remove-Item $download -ErrorAction SilentlyContinue
     if (Test-Path $exe) { return $exe }
 }
 
