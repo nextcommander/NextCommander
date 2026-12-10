@@ -513,4 +513,24 @@ public sealed class ViewersPluginTests
         Assert.Contains("cannot be read", broken, StringComparison.Ordinal);
         Assert.Equal("Not readable", status);
     }
+
+    [AvaloniaTheory]
+    [InlineData("<link rel=\"stylesheet\" href=\"https://evil.example/a.css\">")]
+    [InlineData("<meta http-equiv=\"refresh\" content=\"0;url=https://evil.example\">")]
+    [InlineData("<base href=\"https://evil.example/\">")]
+    [InlineData("<style>@import url(https://evil.example/a.css);</style>")]
+    [InlineData("<style>@import 'https://evil.example/a.css';</style>")]
+    [InlineData("<img srcset=\"https://evil.example/a.png 2x\">")]
+    [InlineData("<video poster=\"https://evil.example/a.png\" src=\"https://evil.example/a.mp4\"></video>")]
+    [InlineData("<svg><image href=\"https://evil.example/a.png\"/></svg>")]
+    [InlineData("<a ping=\"https://evil.example/p\" href=\"javascript:alert(1)\">x</a>")]
+    [InlineData("<form action=\"https://evil.example/f\"><input></form>")]
+    public void The_mail_html_keeps_nothing_that_fetches_or_runs(string html)
+    {
+        var safe = MailViewer.SafeHtml("<body><p>text</p>" + html + "</body>", []);
+
+        Assert.Contains("<p>text</p>", safe, StringComparison.Ordinal);
+        Assert.DoesNotContain("evil.example", safe, StringComparison.Ordinal);
+        Assert.DoesNotContain("javascript:", safe, StringComparison.OrdinalIgnoreCase);
+    }
 }
