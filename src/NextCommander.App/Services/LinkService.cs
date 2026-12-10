@@ -170,7 +170,7 @@ public sealed class LinkService : IDisposable
     private Task<bool> ApproveAsync(LinkApprovalRequest request) =>
         Dispatcher.UIThread.InvokeAsync(() => _dialogs.ConfirmAsync("PC link",
             $"\"{request.Name}\" ({request.From.Address}) wants to open the folders this computer shares.\n\nCode: {request.Code}\n\nAllow it only when the other computer shows the same code.",
-            "Allow"));
+            "Allow", request.Cancelled));
 
     private void Remember(LinkApprovalRequest request) =>
         Dispatcher.UIThread.Invoke(() =>

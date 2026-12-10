@@ -61,11 +61,13 @@ public sealed class LinkFileSystemProvider : RemoteProviderBase<LinkClient>, IUp
         var endPoints = await EndPointsAsync(connection, cancellationToken).ConfigureAwait(false);
         var identity = await _identity(cancellationToken).ConfigureAwait(false);
         // a computer not known yet is paired inside the connection: both users compare a code made from both sides' random numbers
-        LinkConfirmPairing? confirm = Hooks.ConfirmFingerprint is { } ask
-            ? async (fingerprint, description, changed) =>
+        LinkConfirmPairing? confirm = Hooks.ConfirmPairing is not null || Hooks.ConfirmFingerprint is not null
+            ? async (fingerprint, description, changed, closed) =>
             {
                 ConnectionLog.Info(connection, $"The other computer's certificate is {(changed ? "changed" : "not known yet")}: {fingerprint}");
-                var accepted = await ask(connection, fingerprint, description, changed).ConfigureAwait(false);
+                var accepted = Hooks.ConfirmPairing is { } pair
+                    ? await pair(connection, fingerprint, description, changed, closed).ConfigureAwait(false)
+                    : await Hooks.ConfirmFingerprint!(connection, fingerprint, description, changed).ConfigureAwait(false);
                 ConnectionLog.Info(connection, accepted ? "The other computer's certificate was accepted." : "The other computer's certificate was not accepted.");
                 return accepted;
             }

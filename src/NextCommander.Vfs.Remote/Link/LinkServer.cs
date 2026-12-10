@@ -9,8 +9,12 @@ using NextCommander.Core.Vfs;
 
 namespace NextCommander.Vfs.Remote.Link;
 
-/// <summary>A computer asking to connect: its name, certificate fingerprint and the pairing code both screens show.</summary>
-public sealed record LinkApprovalRequest(string Name, string Fingerprint, string Code, IPEndPoint From);
+/// <summary>
+/// A computer asking to connect: its name, certificate fingerprint and the pairing code both screens show.
+/// <paramref name="Cancelled"/> is raised when the question is over without this user (the other computer refused or
+/// went away): its dialog is closed.
+/// </summary>
+public sealed record LinkApprovalRequest(string Name, string Fingerprint, string Code, IPEndPoint From, CancellationToken Cancelled = default);
 
 /// <summary>What the sharing side needs: its identity and name, the shared folders, who may connect.</summary>
 public sealed class LinkServerOptions
@@ -63,6 +67,7 @@ public sealed class LinkServer : IDisposable
     private readonly SemaphoreSlim _approvals = new(1, 1);
     private readonly string _fingerprint;
     private int _connections;
+    private readonly Dictionary<IPAddress, (int Connections, int Pairings)> _perAddress = [];
 
     public LinkServer(LinkServerOptions options)
     {
@@ -119,7 +124,64 @@ public sealed class LinkServer : IDisposable
                 tcp.Dispose();
                 continue;
             }
-            _ = Task.Run(() => ServeAsync(tcp));
+            var address = AddressOf(tcp);
+            if (!TryTake(address, pairing: false))
+            {
+                _options.Log?.Invoke($"PC link: a connection from {address} was refused ({MaxConnectionsPerAddress} are open from it).");
+                tcp.Dispose();
+                continue;
+            }
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await ServeAsync(tcp).ConfigureAwait(false);
+                }
+                finally
+                {
+                    Release(address, pairing: false);
+                }
+            });
+        }
+    }
+
+    private static IPAddress AddressOf(TcpClient tcp) =>
+        tcp.Client.RemoteEndPoint is IPEndPoint { Address: var a } ? (a.IsIPv4MappedToIPv6 ? a.MapToIPv4() : a) : IPAddress.None;
+
+    /// <summary>One computer may hold this many connections: the others' share of <see cref="MaxConnections"/> stays free.</summary>
+    internal const int MaxConnectionsPerAddress = 16;
+
+    /// <summary>Questions to the user about one computer at once (a computer asking again and again is not asked again).</summary>
+    internal const int MaxPairingsPerAddress = 2;
+
+    private bool TryTake(IPAddress address, bool pairing)
+    {
+        lock (_perAddress)
+        {
+            var (connections, pairings) = _perAddress.GetValueOrDefault(address);
+            if (pairing ? pairings >= MaxPairingsPerAddress : connections >= MaxConnectionsPerAddress)
+            {
+                return false;
+            }
+            _perAddress[address] = pairing ? (connections, pairings + 1) : (connections + 1, pairings);
+            return true;
+        }
+    }
+
+    private void Release(IPAddress address, bool pairing)
+    {
+        lock (_perAddress)
+        {
+            var (connections, pairings) = _perAddress.GetValueOrDefault(address);
+            var next = pairing ? (connections, Math.Max(0, pairings - 1)) : (Math.Max(0, connections - 1), pairings);
+            if (next == (0, 0))
+            {
+                _perAddress.Remove(address);
+            }
+            else
+            {
+                _perAddress[address] = next;
+            }
         }
     }
 
@@ -254,6 +316,25 @@ public sealed class LinkServer : IDisposable
             await RefuseAsync(ssl).ConfigureAwait(false);
             return false;
         }
+        var address = from.Address.IsIPv4MappedToIPv6 ? from.Address.MapToIPv4() : from.Address;
+        if (!TryTake(address, pairing: true))
+        {
+            _options.Log?.Invoke($"PC link: {name} ({from}) was refused: it is already being asked about.");
+            await RefuseAsync(ssl).ConfigureAwait(false);
+            return false;
+        }
+        try
+        {
+            return await PairCheckedAsync(ssl, name, clientFingerprint, from, commitment).ConfigureAwait(false);
+        }
+        finally
+        {
+            Release(address, pairing: true);
+        }
+    }
+
+    private async Task<bool> PairCheckedAsync(SslStream ssl, string name, string clientFingerprint, IPEndPoint from, string commitment)
+    {
         var serverNonce = LinkProtocol.NewNonce();
         await LinkProtocol.WriteJsonAsync(ssl, new JsonObject { ["pair"] = true, ["nonce"] = Convert.ToHexString(serverNonce) }, _stop.Token).ConfigureAwait(false);
         byte[]? clientNonce;
@@ -270,7 +351,8 @@ public sealed class LinkServer : IDisposable
             await RefuseAsync(ssl).ConfigureAwait(false);
             return false;
         }
-        var request = new LinkApprovalRequest(name, clientFingerprint, LinkProtocol.PairingCode(clientFingerprint, _fingerprint, clientNonce, serverNonce), from);
+        using var questionOver = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        var request = new LinkApprovalRequest(name, clientFingerprint, LinkProtocol.PairingCode(clientFingerprint, _fingerprint, clientNonce, serverNonce), from, questionOver.Token);
         // this user and the client's user decide at the same time; the first no ends it
         var thisUser = AskThisUserAsync(request);
         var otherUser = ReadConfirmAsync(ssl);
@@ -278,6 +360,7 @@ public sealed class LinkServer : IDisposable
         var allowed = await first.ConfigureAwait(false) && await (first == thisUser ? otherUser : thisUser).ConfigureAwait(false);
         if (!allowed)
         {
+            await questionOver.CancelAsync().ConfigureAwait(false); // this user's dialog closes when the other computer said no or left
             PairingFailed();
             _options.Log?.Invoke($"PC link: {name} ({from}) was not allowed.");
             _ = thisUser.ContinueWith(static _ => { }, TaskScheduler.Default); // the question may still be open; its answer is not used
@@ -306,7 +389,7 @@ public sealed class LinkServer : IDisposable
     {
         try
         {
-            await _approvals.WaitAsync(_options.ApprovalTimeout, _stop.Token).ConfigureAwait(false); // one question at a time
+            await _approvals.WaitAsync(_options.ApprovalTimeout, request.Cancelled).ConfigureAwait(false); // one question at a time
         }
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
         {
@@ -314,7 +397,7 @@ public sealed class LinkServer : IDisposable
         }
         try
         {
-            return await _options.Approve(request).WaitAsync(_options.ApprovalTimeout, _stop.Token).ConfigureAwait(false);
+            return await _options.Approve(request).WaitAsync(_options.ApprovalTimeout, request.Cancelled).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

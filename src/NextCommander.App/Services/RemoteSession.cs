@@ -38,6 +38,15 @@ public sealed class RemoteSession
                 }
                 return trusted;
             }),
+            ConfirmPairing = (c, fingerprint, description, changed, closed) => OnUiAsync(async () =>
+            {
+                var trusted = await dialogs.ConfirmFingerprintAsync($"{c.Host}:{c.EffectivePort}", fingerprint, description, changed, closed);
+                if (trusted)
+                {
+                    settings.KnownHosts[HostKey(c)] = fingerprint;
+                }
+                return trusted;
+            }),
             // cloud drives: the refresh token is the saved "password" of the connection
             LoadToken = async c => c.SavePassword && Secrets.Contains(c.SecretId) ? await Secrets.GetAsync(c.SecretId) : null,
             SaveToken = async (c, token) =>
