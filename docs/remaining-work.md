@@ -481,6 +481,16 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   `FM_WAYLAND=1` the drag ended "Copy" and the file arrived. Wayland is now the default in a Wayland session (settings
   version 14 turns it on for older files; the setting turns it off).
 
+## User's report (10 December 2026): Linux Wayland, one delete opened the question 300 times
+- [x] A Shift+Del opened the delete question over 300 times, and after the deleting one more question said the files
+  were not found. Cause: Avalonia.Wayland's key repeat is a timer of the window that got the key, stopped only by the
+  key's release in that window; the release went to the question, so the main window kept getting Shift+Del. The
+  repeat is now stopped when a window loses the activation (Avalonia's own `StopKeyRepeat`, reached by reflection) and a
+  key reaching a window that is not active is dropped (`LinuxBackend.GuardKeyRepeat`, `DropRepeatOfInactive`).
+- [ ] To be tried by the user on Ubuntu 26.10 (Wayland): Shift+Del held a moment, F7 / F5 likewise; one question
+  each time, none after it.
+- [ ] Report the bug to Avalonia (OnKeyboardLeave should stop the key repeat); remove the reflection once fixed.
+
 ## User's report (23 November 2026)
 - [x] Right button selection: held and dragged over the rows, it marks (or, started on a marked file, unmarks) every row
   passed, the cursor following (`FilePanelView.OnRightPaintMoved`); moving off the first row means no context menu.
