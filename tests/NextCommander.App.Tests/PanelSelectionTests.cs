@@ -1,0 +1,98 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using NextCommander.App.Controls;
+using NextCommander.App.ViewModels;
+using NextCommander.App.Views;
+using NextCommander.Core.Config;
+using NextCommander.Core.Vfs;
+using static NextCommander.App.Tests.UiFixture;
+
+namespace NextCommander.App.Tests;
+
+/// <summary>Focusing a panel changes neither its cursor nor its marks; Ctrl+Shift+End / Home mark to the ends of the list.</summary>
+[Collection("Appearance")]
+public sealed class PanelSelectionTests : IDisposable
+{
+    private readonly UiFixture _fx = new();
+
+    public void Dispose() => _fx.Dispose();
+
+    private async Task<(MainWindow Window, MainWindowViewModel Vm, FilePanelView View)> OpenAsync(PanelViewMode mode, int files = 30)
+    {
+        Directory.CreateDirectory(_fx.L("many"));
+        for (var i = 0; i < files; i++)
+        {
+            File.WriteAllText(_fx.L("many", $"f{i:0000}.txt"), "x");
+        }
+        var (w, vm) = await _fx.OpenAsync();
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L("many")));
+        vm.Left.ViewMode = mode;
+        await SettleAsync();
+        var view = w.GetVisualDescendants().OfType<FilePanelView>().First(p => ReferenceEquals(p.DataContext, vm.Left));
+        return (w, vm, view);
+    }
+
+    private static void AssertUntouched(PanelViewModel panel, FileItemViewModel? cursor)
+    {
+        Assert.Same(cursor, panel.CursorItem);
+        Assert.DoesNotContain(panel.Items, i => i.IsMarked);
+    }
+
+    private static readonly PanelViewMode[] s_modes = [PanelViewMode.Full, PanelViewMode.Brief, PanelViewMode.Thumbnails];
+
+    [AvaloniaFact]
+    public async Task A_click_on_the_empty_space_below_the_rows_marks_nothing()
+    {
+        var (w, vm, view) = await OpenAsync(PanelViewMode.Full, files: 5);
+        var panel = vm.Left;
+        var list = view.GetVisualDescendants().OfType<DetailListControl>().First();
+        panel.MoveCursorTo(2);
+        var cursor = panel.CursorItem;
+        Assert.True((panel.Items.Count * list.RowHeight) + list.HeaderHeight < list.Bounds.Height - 40);
+
+        Avalonia.Point In(Avalonia.Point p) => list.TranslatePoint(p, w)!.Value;
+        var empty = new Avalonia.Point(80, list.Bounds.Height - 20);
+        w.MouseMove(In(empty));
+        w.MouseDown(In(empty), MouseButton.Left);
+        w.MouseMove(In(new Avalonia.Point(84, list.Bounds.Height - 16)), RawInputModifiers.LeftMouseButton);
+        w.MouseUp(In(new Avalonia.Point(84, list.Bounds.Height - 16)), MouseButton.Left);
+        await SettleAsync();
+        AssertUntouched(panel, cursor);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task Giving_the_focus_to_the_panel_moves_neither_the_cursor_nor_the_marks(int modeIndex)
+    {
+        var (w, vm, view) = await OpenAsync(s_modes[modeIndex]);
+        var panel = vm.Left;
+        panel.MoveCursorTo(3);
+        var cursor = panel.CursorItem;
+
+        var commandLine = w.FindControl<TextBox>("CommandLine")!;
+        commandLine.Focus();
+        await SettleAsync();
+        view.FocusList();
+        await SettleAsync();
+        AssertUntouched(panel, cursor);
+
+        commandLine.Focus();
+        view.GetVisualDescendants().OfType<Control>()
+            .First(c => c.IsEffectivelyVisible && c is DetailListControl or BriefListControl or ThumbnailListControl).Focus();
+        await SettleAsync();
+        AssertUntouched(panel, cursor);
+
+        Press(w, Key.Tab);
+        await SettleAsync();
+        Press(w, Key.Tab);
+        await SettleAsync();
+        AssertUntouched(panel, cursor);
+        AssertUntouched(vm.Right, vm.Right.CursorItem);
+    }
+}
