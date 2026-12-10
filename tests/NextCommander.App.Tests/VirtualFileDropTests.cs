@@ -13,6 +13,48 @@ public sealed class VirtualFileDropTests
     private static FilePanelView.DroppedFile VirtualFile(string name, byte[] contents, bool fails = false) =>
         new(name, () => fails ? throw new IOException("gone") : Task.FromResult<Stream>(new MemoryStream(contents)));
 
+    private static string OutsideTemp(string name) => OperatingSystem.IsWindows() ? Path.Combine(@"C:\Windows", name) : Path.Combine("/usr", name);
+
+    [AvaloniaFact]
+    public void Files_an_archiver_extracted_to_temp_are_taken_over_before_it_deletes_them()
+    {
+        var extracted = Path.Combine(Path.GetTempPath(), "7zE" + Guid.NewGuid().ToString("N")[..8]);
+        var folder = Path.Combine(extracted, "V3Integrator_20261008");
+        Directory.CreateDirectory(Path.Combine(folder, "sub"));
+        File.WriteAllText(Path.Combine(folder, "sub", "a.txt"), "hello");
+        var single = Path.Combine(extracted, "b.txt");
+        File.WriteAllText(single, "world");
+        var elsewhere = OutsideTemp("kept.txt");
+        List<string> staged;
+        try
+        {
+            staged = FilePanelView.StageTemporarySources([folder, single, elsewhere]);
+        }
+        finally
+        {
+            Directory.Delete(extracted, recursive: true);
+        }
+        try
+        {
+            Assert.Equal("hello", File.ReadAllText(Path.Combine(staged[0], "sub", "a.txt")));
+            Assert.Equal("V3Integrator_20261008", Path.GetFileName(staged[0]));
+            Assert.Equal("world", File.ReadAllText(staged[1]));
+            Assert.Equal(elsewhere, staged[2]);
+            Assert.StartsWith(FilePanelView.VirtualDropFolder, staged[0], StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(staged[0])!, recursive: true);
+        }
+    }
+
+    [AvaloniaFact]
+    public void Files_outside_temp_are_not_copied()
+    {
+        var path = OutsideTemp("x.txt");
+        Assert.Equal([path], FilePanelView.StageTemporarySources([path]));
+    }
+
     [AvaloniaFact]
     public async Task Attachments_are_written_to_a_temp_folder_with_their_names()
     {
