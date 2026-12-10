@@ -31,6 +31,30 @@ public class DialogWindow : Window
 
     protected StackPanel Body { get; }
 
+    /// <summary>Closes the dialog (its result stays the cancel value) when <paramref name="token"/> is raised.</summary>
+    public void CloseWhen(CancellationToken token)
+    {
+        if (!token.CanBeCanceled)
+        {
+            return;
+        }
+        Opened += (_, _) =>
+        {
+            if (token.IsCancellationRequested)
+            {
+                Close();
+            }
+        };
+        var registration = token.Register(() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (IsVisible)
+            {
+                Close();
+            }
+        }));
+        Closed += (_, _) => registration.Dispose();
+    }
+
     protected Button AddButton(string text, Action onClick, bool isDefault = false, bool isCancel = false)
     {
         var button = new Button

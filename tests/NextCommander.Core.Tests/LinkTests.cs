@@ -26,6 +26,7 @@ public sealed class LinkTests : IDisposable
     private readonly Dictionary<string, string> _knownServers = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _confirmations = [];
     private bool _allow = true;
+    private Func<LinkApprovalRequest, Task<bool>>? _approve;
     private bool _acceptServer = true;
     private LinkServer? _server;
 
@@ -64,7 +65,7 @@ public sealed class LinkTests : IDisposable
             Approve = request =>
             {
                 _asked.Add(request);
-                return Task.FromResult(_allow);
+                return _approve is { } custom ? custom(request) : Task.FromResult(_allow);
             },
             Remember = request => _trustedClients.Add(request.Fingerprint),
             Local = new LocalFileSystemProvider(),
@@ -85,6 +86,12 @@ public sealed class LinkTests : IDisposable
             }
             return Task.FromResult(_acceptServer);
         },
+    }, new LinkDiscovery(() => 0), _ => Task.FromResult(_clientIdentity), () => "client-pc");
+
+    private LinkFileSystemProvider NewClientWithPairingHook(Func<CancellationToken, Task<bool>> ask) => new(new RemoteHooks
+    {
+        KnownFingerprint = c => _knownServers.GetValueOrDefault(c.Host),
+        ConfirmPairing = (_, _, _, _, closed) => ask(closed),
     }, new LinkDiscovery(() => 0), _ => Task.FromResult(_clientIdentity), () => "client-pc");
 
     private VfsPath P(string path) => VfsPath.Create("link", "127.0.0.1:" + _server!.Port, path);
@@ -307,6 +314,89 @@ public sealed class LinkTests : IDisposable
     }
 
     [Fact]
+    public async Task The_question_to_the_sharing_user_is_closed_when_the_other_computer_refuses()
+    {
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _approve = async request =>
+        {
+            request.Cancelled.Register(() => closed.TrySetResult());
+            await Task.Delay(Timeout.Infinite, request.Cancelled).ContinueWith(static _ => { }, TaskScheduler.Default);
+            return false;
+        };
+        StartServer();
+        _acceptServer = false;
+        await using var client = NewClient();
+        await Assert.ThrowsAsync<IOException>(() => client.ListAsync(P("/"), CancellationToken.None));
+        await closed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public async Task The_question_to_the_connecting_user_is_closed_when_the_sharing_user_refuses()
+    {
+        _allow = false;
+        StartServer();
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var client = NewClientWithPairingHook(async token =>
+        {
+            token.Register(() => closed.TrySetResult());
+            await Task.Delay(Timeout.Infinite, token).ContinueWith(static _ => { }, TaskScheduler.Default);
+            return false;
+        });
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => client.ListAsync(P("/"), CancellationToken.None));
+        await closed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public async Task One_address_cannot_use_up_every_connection()
+    {
+        StartServer();
+        var held = new List<System.Net.Sockets.TcpClient>();
+        try
+        {
+            for (var i = 0; i < LinkServer.MaxConnectionsPerAddress; i++)
+            {
+                var tcp = new System.Net.Sockets.TcpClient();
+                await tcp.ConnectAsync(IPAddress.Loopback, _server!.Port);
+                held.Add(tcp);
+            }
+            var until = DateTime.UtcNow.AddSeconds(5);
+            while (_server!.Connections < LinkServer.MaxConnectionsPerAddress && DateTime.UtcNow < until)
+            {
+                await Task.Delay(20);
+            }
+            Assert.Equal(LinkServer.MaxConnectionsPerAddress, _server.Connections);
+
+            using var extra = new System.Net.Sockets.TcpClient();
+            await extra.ConnectAsync(IPAddress.Loopback, _server.Port);
+            var read = await extra.GetStream().ReadAsync(new byte[1]).AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(0, read); // closed by the server
+        }
+        finally
+        {
+            foreach (var tcp in held)
+            {
+                tcp.Dispose();
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_responder_does_not_answer_one_address_again_and_again()
+    {
+        using var responder = new LinkResponder(0, "server pc", 47290, "SHA256:AB", loopbackOnly: true);
+        using var udp = new System.Net.Sockets.UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var target = new IPEndPoint(IPAddress.Loopback, responder.Port);
+        await udp.SendAsync(LinkDiscovery.Probe, target);
+        await udp.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        for (var i = 0; i < 5; i++)
+        {
+            await udp.SendAsync(LinkDiscovery.Probe, target);
+        }
+        await Task.Delay(200);
+        Assert.Equal(0, udp.Available);
+    }
+
+    [Fact]
     public async Task Too_many_failed_pairings_are_refused_before_a_question_is_asked()
     {
         StartServer();
@@ -349,7 +439,7 @@ public sealed class LinkTests : IDisposable
         });
         var endPoint = (IPEndPoint)listener.LocalEndpoint;
         var error = await Assert.ThrowsAsync<IOException>(() => LinkClient.ConnectAsync([endPoint], "middle", _clientIdentity, "client-pc", null,
-            TimeSpan.FromSeconds(5), CancellationToken.None, (_, _, _) => Task.FromResult(true)));
+            TimeSpan.FromSeconds(5), CancellationToken.None, (_, _, _, _) => Task.FromResult(true)));
         Assert.Contains("did not take part", error.Message, StringComparison.Ordinal);
         await serving;
     }

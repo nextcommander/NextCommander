@@ -247,11 +247,67 @@ internal sealed class LoopbackReceiver : IDisposable
         throw new IOException("No answer from the browser.");
     }
 
+    private const int MaxOpenConnections = 16;
+
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>Every connection is served on its own: a local program that connects and says nothing must not hold up the browser.</summary>
     private static async Task<Dictionary<string, string>> AcceptAsync(TcpListener listener, string state, CancellationToken cancellationToken)
     {
-        while (true)
+        var found = new TaskCompletionSource<Dictionary<string, string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var open = 0;
+        var accepting = Task.Run(async () =>
         {
-            using var client = await listener.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                while (true)
+                {
+                    var client = await listener.AcceptTcpClientAsync(stop.Token).ConfigureAwait(false);
+                    if (Interlocked.Increment(ref open) > MaxOpenConnections)
+                    {
+                        Interlocked.Decrement(ref open);
+                        client.Dispose();
+                        continue;
+                    }
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            await ServeAsync(client, state, found, stop.Token).ConfigureAwait(false);
+                        }
+                        finally
+                        {
+                            Interlocked.Decrement(ref open);
+                        }
+                    }, CancellationToken.None);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                found.TrySetCanceled(stop.Token);
+            }
+            catch (Exception ex)
+            {
+                found.TrySetException(ex);
+            }
+        }, CancellationToken.None);
+        try
+        {
+            return await found.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+            await accepting.ConfigureAwait(false);
+        }
+    }
+
+    private static async Task ServeAsync(TcpClient client, string state, TaskCompletionSource<Dictionary<string, string>> found, CancellationToken cancellationToken)
+    {
+        using var _ = client;
+        try
+        {
             var stream = client.GetStream();
             var line = await ReadRequestLineAsync(stream, cancellationToken).ConfigureAwait(false);
             // "GET /?code=...&state=... HTTP/1.1"
@@ -268,16 +324,24 @@ internal sealed class LoopbackReceiver : IDisposable
             var header = Encoding.ASCII.GetBytes($"HTTP/1.1 {(ours ? "200 OK" : "404 Not Found")}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {html.Length}\r\nConnection: close\r\n\r\n");
             try
             {
-                await stream.WriteAsync(header, cancellationToken).ConfigureAwait(false);
-                await stream.WriteAsync(html, cancellationToken).ConfigureAwait(false);
+                using var writeTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                writeTimeout.CancelAfter(RequestTimeout);
+                await stream.WriteAsync(header, writeTimeout.Token).ConfigureAwait(false);
+                await stream.WriteAsync(html, writeTimeout.Token).ConfigureAwait(false);
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
             {
             }
             if (ours)
             {
-                return query;
+                found.TrySetResult(query);
             }
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or InvalidOperationException)
+        {
+        }
+        catch (OperationCanceledException)
+        {
         }
     }
 
@@ -287,7 +351,7 @@ internal sealed class LoopbackReceiver : IDisposable
         var buffer = new byte[16 * 1024];
         var length = 0;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        timeout.CancelAfter(RequestTimeout);
         try
         {
             while (length < buffer.Length)

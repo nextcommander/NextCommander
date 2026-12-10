@@ -78,9 +78,12 @@ public sealed class DialogService : IDialogService
         return dialog.Result;
     }
 
-    public async Task<bool> ConfirmAsync(string title, string message, string okText = "OK")
+    public Task<bool> ConfirmAsync(string title, string message, string okText = "OK") => ConfirmUntilAsync(title, message, okText, CancellationToken.None);
+
+    public async Task<bool> ConfirmUntilAsync(string title, string message, string okText, CancellationToken closeWhen)
     {
         var dialog = new ChoiceDialog<bool>(title, message, [(okText, true), ("Cancel", false)], cancelValue: false);
+        dialog.CloseWhen(closeWhen);
         await dialog.ShowDialog(DialogOwner());
         return dialog.Result;
     }
@@ -371,9 +374,10 @@ public sealed class DialogService : IDialogService
         return dialog.Result;
     }
 
-    public async Task<bool> ConfirmFingerprintAsync(string host, string fingerprint, string description, bool changed)
+    public async Task<bool> ConfirmFingerprintAsync(string host, string fingerprint, string description, bool changed, CancellationToken closeWhen = default)
     {
         var dialog = new FingerprintDialog(host, fingerprint, description, changed);
+        dialog.CloseWhen(closeWhen);
         await dialog.ShowDialog(DialogOwner());
         return dialog.Result;
     }

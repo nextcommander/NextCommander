@@ -61,6 +61,9 @@ public interface IDialogService
 
     Task<bool> ConfirmAsync(string title, string message, string okText = "OK");
 
+    /// <summary>A question that closes (answered no) when <paramref name="closeWhen"/> is raised: it became pointless while it was open.</summary>
+    Task<bool> ConfirmUntilAsync(string title, string message, string okText, CancellationToken closeWhen);
+
     /// <summary>A message with several buttons: the index of the one clicked (-1: closed).</summary>
     Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons);
 
@@ -149,7 +152,7 @@ public interface IDialogService
     Task<(string Password, bool Save)?> PromptLoginAsync(RemoteConnection connection, bool retry);
 
     /// <summary>Unknown or changed server key / certificate: trust it?</summary>
-    Task<bool> ConfirmFingerprintAsync(string host, string fingerprint, string description, bool changed);
+    Task<bool> ConfirmFingerprintAsync(string host, string fingerprint, string description, bool changed, CancellationToken closeWhen = default);
 
     /// <summary>Ctrl+F connection manager (edits the list in place); returns the connection to open.</summary>
     /// <summary>The connection manager (also for a new connection of a type); the connections to open, or null.</summary>

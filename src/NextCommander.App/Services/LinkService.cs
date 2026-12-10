@@ -168,9 +168,9 @@ public sealed class LinkService : IDisposable
     /// is remembered by <see cref="Remember"/>, only when the other computer's user accepted the code as well.
     /// </summary>
     private Task<bool> ApproveAsync(LinkApprovalRequest request) =>
-        Dispatcher.UIThread.InvokeAsync(() => _dialogs.ConfirmAsync("PC link",
+        Dispatcher.UIThread.InvokeAsync(() => _dialogs.ConfirmUntilAsync("PC link",
             $"\"{request.Name}\" ({request.From.Address}) wants to open the folders this computer shares.\n\nCode: {request.Code}\n\nAllow it only when the other computer shows the same code.",
-            "Allow"));
+            "Allow", request.Cancelled));
 
     private void Remember(LinkApprovalRequest request) =>
         Dispatcher.UIThread.Invoke(() =>

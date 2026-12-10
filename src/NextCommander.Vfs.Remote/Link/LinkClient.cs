@@ -3,6 +3,7 @@ using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Nodes;
+using NextCommander.Core.Tools;
 
 namespace NextCommander.Vfs.Remote.Link;
 
@@ -10,7 +11,7 @@ namespace NextCommander.Vfs.Remote.Link;
 /// Asks this computer's user to compare the pairing code (in the description) with the other screen: the other
 /// computer's fingerprint, the text, whether the fingerprint changed; true when the user accepts it.
 /// </summary>
-public delegate Task<bool> LinkConfirmPairing(string fingerprint, string description, bool changed);
+public delegate Task<bool> LinkConfirmPairing(string fingerprint, string description, bool changed, CancellationToken closed);
 
 /// <summary>
 /// One TLS connection to a computer that shares over PC link. One request at a time (the provider's pool hands each
@@ -149,13 +150,19 @@ public sealed class LinkClient : IAsyncDisposable
             var serverNonce = LinkProtocol.ParseNonce(answer["nonce"]?.GetValue<string>()) ?? throw new InvalidDataException("PC link: invalid message.");
             await LinkProtocol.WriteJsonAsync(_ssl, new JsonObject { ["op"] = "reveal", ["nonce"] = Convert.ToHexString(clientNonce) }, cancellationToken).ConfigureAwait(false);
             var code = LinkProtocol.PairingCode(myFingerprint, PeerFingerprint, clientNonce, serverNonce);
+            // the other computer's word (its user said no, or it hung up) can come while this user still looks at the code:
+            // then the question here is closed
+            wait.CancelAfter(ApprovalTimeout);
+            var theirs = LinkProtocol.ReadJsonAsync(_ssl, wait.Token).Observe();
+            var questionOver = new CancellationTokenSource();
+            _ = theirs.ContinueWith(_ => questionOver.Cancel(), TaskScheduler.Default);
             var accepted = false;
             if (confirmPairing is not null)
             {
                 try
                 {
                     accepted = await confirmPairing(PeerFingerprint,
-                        $"{displayName} — PC link. Code: {code}\nAccept only when the other computer shows the same code.", changed)
+                        $"{displayName} — PC link. Code: {code}\nAccept only when the other computer shows the same code.", changed, questionOver.Token)
                         .WaitAsync(ApprovalTimeout, cancellationToken).ConfigureAwait(false);
                 }
                 catch (TimeoutException)
@@ -163,11 +170,15 @@ public sealed class LinkClient : IAsyncDisposable
                     // nobody answered the question here
                 }
             }
+            if (theirs.IsCompletedSuccessfully && LinkProtocol.ToException(theirs.Result, "/") is { } refusedFirst)
+            {
+                throw refusedFirst;
+            }
             try
             {
                 await LinkProtocol.WriteJsonAsync(_ssl, new JsonObject { ["op"] = "confirm", ["ok"] = accepted }, cancellationToken).ConfigureAwait(false);
             }
-            catch (IOException) when (accepted)
+            catch (IOException) when (accepted || theirs.IsCompleted)
             {
                 // the other computer's user said no first and it hung up: its answer is still to be read
             }
@@ -176,8 +187,7 @@ public sealed class LinkClient : IAsyncDisposable
                 throw new IOException($"{displayName}: the code was not accepted.");
             }
             // the other computer's user compares the code and allows this computer (or not)
-            wait.CancelAfter(ApprovalTimeout);
-            answer = await LinkProtocol.ReadJsonAsync(_ssl, wait.Token).ConfigureAwait(false);
+            answer = await theirs.ConfigureAwait(false);
             if (LinkProtocol.ToException(answer, "/") is { } error)
             {
                 throw error;

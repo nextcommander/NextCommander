@@ -366,7 +366,18 @@ public sealed partial class MainWindowViewModel
             await using (var source = await provider.OpenReadAsync(folder.Combine(SettingsSync.PackageName), CancellationToken.None))
             await using (var target = File.Create(package))
             {
-                await source.CopyToAsync(target);
+                var buffer = new byte[81920];
+                long copied = 0;
+                int read;
+                while ((read = await source.ReadAsync(buffer)) > 0)
+                {
+                    copied += read;
+                    if (copied > SettingsTransfer.MaxPackageBytes)
+                    {
+                        throw new InvalidDataException(L.T("The settings export is too big."));
+                    }
+                    await target.WriteAsync(buffer.AsMemory(0, read));
+                }
             }
             Directory.CreateDirectory(unpacked);
             await Task.Run(() => SettingsTransfer.Import(package, unpacked));

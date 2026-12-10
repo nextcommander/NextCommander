@@ -1870,6 +1870,8 @@
   "Settings.Proxy.AlsoForFileTransfers": "FTP, SFTP ve SMB bağlantıları için de",
   "Settings.Proxy.AlsoForFileTransfersTip": "HTTP proxy'nin bu portlara (21, 22, 445 ...) CONNECT'e izin vermesi gerekir; SOCKS5 proxy her bağlantıyı kabul eder.",
   "SettingsTransfer.TheFileIsNotA": "Dosya bir NextCommander ayar aktarımı değil.",
+  "SettingsTransfer.TheSettingsExportHoldsTooMany": "Ayar dışa aktarımı çok fazla dosya içeriyor.",
+  "SettingsTransfer.TheSettingsExportIsTooBig": "Ayar dışa aktarımı çok büyük.",
   "SettingsTransfer.TheSettingsInTheFileAreEmpty": "Dosyadaki ayarlar boş.",
   "SettingsTransfer.TheSettingsInTheFileCannotBeRead": "Dosyadaki ayarlar okunamıyor: {0}",
   "SettingsTransfer.ThereAreNoSettingsTo": "Henüz dışa aktarılacak ayar yok.",

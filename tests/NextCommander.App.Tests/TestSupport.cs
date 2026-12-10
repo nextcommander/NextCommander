@@ -206,6 +206,8 @@ internal sealed class FakeDialogs : IDialogService
         return Task.CompletedTask;
     }
 
+    public Task<bool> ConfirmUntilAsync(string title, string message, string okText, CancellationToken closeWhen) => ConfirmAsync(title, message, okText);
+
     public Task<bool> ConfirmAsync(string title, string message, string okText = "OK")
     {
         Confirmations++;
@@ -379,7 +381,7 @@ internal sealed class FakeDialogs : IDialogService
     public Task<(string Password, bool Save)?> PromptLoginAsync(RemoteConnection connection, bool retry) =>
         Task.FromResult(Logins.Count > 0 ? Logins.Dequeue() : null);
 
-    public Task<bool> ConfirmFingerprintAsync(string host, string fingerprint, string description, bool changed) => Task.FromResult(TrustFingerprints);
+    public Task<bool> ConfirmFingerprintAsync(string host, string fingerprint, string description, bool changed, CancellationToken closeWhen = default) => Task.FromResult(TrustFingerprints);
 
     /// <summary>The last connection manager opened.</summary>
     public NextCommander.App.Views.Connections.ConnectionManagerRequest? LastManager { get; private set; }

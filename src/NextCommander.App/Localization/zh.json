@@ -1870,6 +1870,8 @@
   "Settings.Proxy.AlsoForFileTransfers": "FTP、SFTP 和 SMB 连接也使用",
   "Settings.Proxy.AlsoForFileTransfersTip": "HTTP 代理必须允许对其端口（21、22、445 ...）使用 CONNECT；SOCKS5 代理接受任何连接。",
   "SettingsTransfer.TheFileIsNotA": "该文件不是 NextCommander 设置导出文件。",
+  "SettingsTransfer.TheSettingsExportHoldsTooMany": "设置导出包含的文件过多。",
+  "SettingsTransfer.TheSettingsExportIsTooBig": "设置导出文件过大。",
   "SettingsTransfer.TheSettingsInTheFileAreEmpty": "文件中的设置为空。",
   "SettingsTransfer.TheSettingsInTheFileCannotBeRead": "无法读取文件中的设置：{0}",
   "SettingsTransfer.ThereAreNoSettingsTo": "尚无可导出的设置。",

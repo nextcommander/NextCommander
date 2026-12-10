@@ -220,6 +220,37 @@ public sealed class LinkResponder : IDisposable
 
     private readonly Action<string>? _log;
     private readonly ConcurrentDictionary<IPAddress, bool> _answered = new();
+    private readonly Dictionary<IPAddress, DateTime> _lastAnswer = [];
+
+    /// <summary>The least time between two answers to one address: a forged sender address cannot make this computer flood another.</summary>
+    internal TimeSpan AnswerInterval { get; set; } = TimeSpan.FromMilliseconds(500);
+
+    private const int MaxTrackedAddresses = 1024;
+
+    private bool MayAnswer(IPAddress address)
+    {
+        lock (_lastAnswer)
+        {
+            var now = DateTime.UtcNow;
+            if (_lastAnswer.TryGetValue(address, out var last) && now - last < AnswerInterval)
+            {
+                return false;
+            }
+            if (_lastAnswer.Count >= MaxTrackedAddresses)
+            {
+                foreach (var old in _lastAnswer.Where(p => now - p.Value >= AnswerInterval).Select(p => p.Key).ToList())
+                {
+                    _lastAnswer.Remove(old);
+                }
+                if (_lastAnswer.Count >= MaxTrackedAddresses)
+                {
+                    return false;
+                }
+            }
+            _lastAnswer[address] = now;
+            return true;
+        }
+    }
 
     public LinkResponder(int port, string name, int tcpPort, string fingerprint, bool loopbackOnly = false, Action<string>? log = null)
     {
@@ -269,7 +300,7 @@ public sealed class LinkResponder : IDisposable
             try
             {
                 var received = await udp.ReceiveAsync(_stop.Token).ConfigureAwait(false);
-                if (received.Buffer.AsSpan().SequenceEqual(LinkDiscovery.Probe))
+                if (received.Buffer.AsSpan().SequenceEqual(LinkDiscovery.Probe) && received.RemoteEndPoint.Port != 0 && MayAnswer(received.RemoteEndPoint.Address))
                 {
                     await udp.SendAsync(_answer, received.RemoteEndPoint, _stop.Token).ConfigureAwait(false);
                     if (_answered.TryAdd(received.RemoteEndPoint.Address, true))
