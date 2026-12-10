@@ -2777,8 +2777,8 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     public void NotifyMarksChanged() => UpdateStatus();
 
     /// <summary>
-    /// Shift+End / Shift+Home (also with Ctrl): marks the files from the cursor to the end or the start of the list, the
-    /// cursor's own included, and moves the cursor there. Headers, "..", errors and the files of folded groups are left.
+    /// Shift+End / Shift+Home (also with Ctrl): inverts the marks of the files from the cursor to the end or the start of
+    /// the list, the cursor's own included (unmarked ones become marked, marked ones unmarked), and moves the cursor there. Headers, "..", errors and the files of folded groups are left.
     /// </summary>
     public void MarkToEdge(bool toEnd)
     {
@@ -2791,7 +2791,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var (start, stop) = toEnd ? (from, items.Count - 1) : (0, from);
         for (var i = start; i <= stop; i++)
         {
-            SetMark(items[i], true);
+            SetMark(items[i], !items[i].IsMarked);
         }
         UpdateStatus();
         MoveCursorTo(toEnd ? int.MaxValue : 0);
