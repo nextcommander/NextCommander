@@ -41,7 +41,7 @@ public static partial class XmpEditor
         try
         {
             var text = Encoding.UTF8.GetString(xmp).TrimStart('﻿').TrimEnd('\0');
-            document = XDocument.Parse(text, LoadOptions.PreserveWhitespace);
+            document = NextCommander.Core.Text.SafeXml.Parse(text, LoadOptions.PreserveWhitespace);
         }
         catch (XmlException)
         {

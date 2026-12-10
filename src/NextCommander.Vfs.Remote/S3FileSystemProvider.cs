@@ -226,7 +226,7 @@ public sealed partial class S3FileSystemProvider(RemoteHooks hooks) : RemoteProv
             var text = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             if (text.Length > 0)
             {
-                var root = XDocument.Parse(text).Root;
+                var root = NextCommander.Core.Text.SafeXml.Parse(text).Root;
                 code = root?.Elements().FirstOrDefault(e => e.Name.LocalName == "Code")?.Value;
                 message = root?.Elements().FirstOrDefault(e => e.Name.LocalName == "Message")?.Value;
             }
@@ -273,7 +273,7 @@ public sealed partial class S3FileSystemProvider(RemoteHooks hooks) : RemoteProv
             using (var response = await SendAsync(client, HttpMethod.Get, bucket, string.Empty, query, ct).ConfigureAwait(false))
             {
                 await EnsureSuccessAsync(response, "/" + bucket + "/" + prefix).ConfigureAwait(false);
-                root = XDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Root!;
+                root = NextCommander.Core.Text.SafeXml.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Root!;
             }
             token = Child(root, "IsTruncated")?.Value == "true" && maxKeys is null ? Child(root, "NextContinuationToken")?.Value : null;
             yield return root;
@@ -315,7 +315,7 @@ public sealed partial class S3FileSystemProvider(RemoteHooks hooks) : RemoteProv
             {
                 using var response = await SendAsync(client, HttpMethod.Get, null, string.Empty, null, cancellationToken).ConfigureAwait(false);
                 await EnsureSuccessAsync(response, "/").ConfigureAwait(false);
-                var root = XDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false)).Root!;
+                var root = NextCommander.Core.Text.SafeXml.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false)).Root!;
                 foreach (var b in root.Descendants().Where(e => e.Name.LocalName == "Bucket"))
                 {
                     var name = Child(b, "Name")?.Value;
@@ -506,7 +506,7 @@ public sealed partial class S3FileSystemProvider(RemoteHooks hooks) : RemoteProv
         using (var start = await SendAsync(client, HttpMethod.Post, bucket, key, "uploads=", ct, configure: r => AddObjectOptions(r, client.Connection)).ConfigureAwait(false))
         {
             await EnsureSuccessAsync(start, "/" + bucket + "/" + key).ConfigureAwait(false);
-            var root = XDocument.Parse(await start.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Root!;
+            var root = NextCommander.Core.Text.SafeXml.Parse(await start.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Root!;
             uploadId = Child(root, "UploadId")?.Value ?? throw new IOException("S3: no UploadId.");
         }
         try

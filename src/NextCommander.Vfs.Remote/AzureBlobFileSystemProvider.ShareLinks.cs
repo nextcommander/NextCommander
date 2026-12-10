@@ -62,7 +62,7 @@ public sealed partial class AzureBlobFileSystemProvider : IShareLinkSupport
         using var response = await SendAsync(client, HttpMethod.Post, null, string.Empty, "restype=service&comp=userdelegationkey", ct,
             () => new StringContent(body, Encoding.UTF8, "application/xml")).ConfigureAwait(false);
         await EnsureSuccessAsync(response, "/").ConfigureAwait(false);
-        var root = XDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Root;
+        var root = NextCommander.Core.Text.SafeXml.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Root;
         string Value(string element) => Child(root, element)?.Value ?? throw new IOException($"Azure: the user delegation key has no {element}.");
         return new AzureSigner.UserDelegationKey(Value("SignedOid"), Value("SignedTid"), Value("SignedStart"), Value("SignedExpiry"),
             Value("SignedService"), Value("SignedVersion"), Value("Value"));

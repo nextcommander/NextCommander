@@ -150,7 +150,7 @@ public static partial class OfficeHtml
             return null;
         }
         using var stream = entry.Open();
-        return XDocument.Load(stream, LoadOptions.None);
+        return NextCommander.Core.Text.SafeXml.Load(stream);
     }
 
     /// <summary>The relationships of a part: id → the target's path in the package.</summary>
