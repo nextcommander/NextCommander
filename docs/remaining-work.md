@@ -267,7 +267,11 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
     `permission denied`); the row now says so with the command that adds the user to the group
     (`CleanupFinding.Problem`, `CleanupCatalog.DockerPermissionProblem`), 10 December 2026.
   - [x] Linux: the cleanup tried by the user in the program (10 December 2026): it works.
-  - [ ] Linux: the systemd user timer (cleaning while the program is closed), still to be tried.
+  - [ ] Linux: the systemd user timer (cleaning while the program is closed). Seen on Ubuntu 26.10 (10 December
+    2026): the units are in place (`ExecStart` with the self-removing shell line, the program in /opt/nextcommander),
+    the timer starts the service every hour and it ends in under a second (the program open, or the weekly cleaning not
+    due: the last automatic one 7 December). Still to be seen: a real cleaning while the program is closed (after 14
+    December), a `WhileClosed` entry in the history and the strip at the next start.
 
 ## Compare and merge (user's request, 25 November 2026)
 The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
@@ -490,7 +494,8 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Tried by the user on Ubuntu 26.10 (Wayland, 26.12.444): one question each time. The log's "cannot be stopped"
   warning came from a dialog closing (its surface gone, nothing repeating): a missing surface is no failure now, and a
   dropped repeat is logged ("A key repeating into an inactive window was dropped").
-- [ ] Report the bug to Avalonia (OnKeyboardLeave should stop the key repeat); remove the reflection once fixed.
+- [ ] Report the bug to Avalonia (OnKeyboardLeave should stop the key repeat); remove the reflection once fixed. The
+  report's text was written on 10 December 2026; the user sends it.
 
 ## User's report (23 November 2026)
 - [x] Right button selection: held and dragged over the rows, it marks (or, started on a marked file, unmarks) every row
