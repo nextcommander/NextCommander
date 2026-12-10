@@ -487,8 +487,9 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   key's release in that window; the release went to the question, so the main window kept getting Shift+Del. The
   repeat is now stopped when a window loses the activation (Avalonia's own `StopKeyRepeat`, reached by reflection) and a
   key reaching a window that is not active is dropped (`LinuxBackend.GuardKeyRepeat`, `DropRepeatOfInactive`).
-- [ ] To be tried by the user on Ubuntu 26.10 (Wayland): Shift+Del held a moment, F7 / F5 likewise; one question
-  each time, none after it.
+- [x] Tried by the user on Ubuntu 26.10 (Wayland, 26.12.444): one question each time. The log's "cannot be stopped"
+  warning came from a dialog closing (its surface gone, nothing repeating): a missing surface is no failure now, and a
+  dropped repeat is logged ("A key repeating into an inactive window was dropped").
 - [ ] Report the bug to Avalonia (OnKeyboardLeave should stop the key repeat); remove the reflection once fixed.
 
 ## User's report (23 November 2026)

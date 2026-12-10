@@ -95,20 +95,34 @@ internal static class LinuxBackend
             return false;
         }
         e.Handled = true;
-        StopKeyRepeat(window);
+        Log.Information("A key repeating into an inactive window was dropped ({Key}, {Modifiers}); repeat stopped: {Stopped}",
+            e.Key, e.KeyModifiers, StopKeyRepeat(window));
         return true;
     }
 
     private static bool s_repeatUnreachable;
 
-    /// <summary>Avalonia.Wayland's own StopKeyRepeat of the window's surface (12.1.6: WindowBaseImpl.CurrentSink).</summary>
+    /// <summary>
+    /// Avalonia.Wayland's own StopKeyRepeat of the window's surface (12.1.6: WindowBaseImpl.CurrentSink). A window that
+    /// is hidden or closed has no surface (its CurrentSink is null): nothing repeats there, and that is no failure; only
+    /// members that are missing are (logged once).
+    /// </summary>
     internal static bool StopKeyRepeat(TopLevel window)
     {
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         try
         {
             var impl = typeof(TopLevel).GetProperty("PlatformImpl", all)?.GetValue(window);
-            var sink = impl?.GetType().GetProperty("CurrentSink", all)?.GetValue(impl);
+            if (impl is null)
+            {
+                return false; // closed
+            }
+            var sinkProperty = impl.GetType().GetProperty("CurrentSink", all);
+            var sink = sinkProperty?.GetValue(impl);
+            if (sinkProperty is not null && sink is null)
+            {
+                return false; // hidden or closed: no surface, no repeat
+            }
             for (var type = sink?.GetType(); type is not null; type = type.BaseType)
             {
                 if (type.GetMethod("StopKeyRepeat", all | BindingFlags.DeclaredOnly, Type.EmptyTypes) is { } stop)
@@ -121,6 +135,7 @@ internal static class LinuxBackend
         catch (Exception ex) when (ex is TargetInvocationException or MemberAccessException or InvalidOperationException)
         {
             Log.Warning(ex, "Could not stop Wayland's key repeat");
+            return false;
         }
         if (!s_repeatUnreachable)
         {
