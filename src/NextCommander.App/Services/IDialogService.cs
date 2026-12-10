@@ -59,7 +59,7 @@ public interface IDialogService
     /// <summary>Help > About window.</summary>
     Task ShowAboutAsync(Views.Dialogs.AboutInfo info);
 
-    Task<bool> ConfirmAsync(string title, string message, string okText = "OK");
+    Task<bool> ConfirmAsync(string title, string message, string okText = "OK", Views.Dialogs.ConfirmOptions? options = null);
 
     /// <summary>A question that closes (answered no) when <paramref name="closeWhen"/> is raised: it became pointless while it was open.</summary>
     Task<bool> ConfirmUntilAsync(string title, string message, string okText, CancellationToken closeWhen);
@@ -80,7 +80,7 @@ public interface IDialogService
     Task<IReadOnlyList<(string Name, string Comment)>?> ChooseCommentsAsync(IReadOnlyList<Views.Dialogs.CommentSuggestion> suggestions, NextCommander.Core.Ai.AiAnswer answer);
 
     /// <summary>Text input. <paramref name="selectBaseName"/> selects the name without extension.</summary>
-    Task<string?> PromptAsync(string title, string message, string initialText, bool selectBaseName = false);
+    Task<string?> PromptAsync(string title, string message, string initialText, bool selectBaseName = false, Views.Dialogs.PromptOptions? options = null);
 
     /// <summary>F5/F6 dialog. <paramref name="suggestions"/> fill the target drop-down (history, other panel, subfolders).</summary>
     Task<CopyDialogResult?> ShowCopyDialogAsync(bool move, string description, string target, bool verifyDefault, IReadOnlyList<string> suggestions,

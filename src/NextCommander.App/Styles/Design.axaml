@@ -537,4 +537,46 @@
     <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Background" Value="{DynamicResource NcSurface2Brush}" />
   </Style>
+
+  <!-- The small dialogs (Views/Dialogs/DialogWindow.cs): the header's badge by tone, a red hint, the danger button -->
+  <Style Selector="Border.nc-dlg-badge">
+    <Setter Property="Width" Value="40" />
+    <Setter Property="Height" Value="40" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Background" Value="{DynamicResource NcAccentSoftBrush}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource NcAccentBrush}" />
+  </Style>
+  <Style Selector="Border.nc-dlg-badge.warn">
+    <Setter Property="Background" Value="{DynamicResource NcWarnSoftBrush}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource NcWarnBrush}" />
+  </Style>
+  <Style Selector="Border.nc-dlg-badge.bad">
+    <Setter Property="Background" Value="{DynamicResource NcBadSoftBrush}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource NcBadBrush}" />
+  </Style>
+  <Style Selector="TextBlock.nc-hint.bad">
+    <Setter Property="Foreground" Value="{DynamicResource NcBadBrush}" />
+  </Style>
+  <Style Selector="Button.nc.danger, Button.nc.danger[IsDefault=True]">
+    <Setter Property="Background" Value="{DynamicResource NcBadBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource NcBadBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource NcOnBadBrush}" />
+    <Setter Property="MinWidth" Value="120" />
+  </Style>
+  <Style Selector="Button.nc.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.nc.danger[IsDefault=True]:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NcBadBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource NcBadBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource NcOnBadBrush}" />
+    <Setter Property="Opacity" Value="0.88" />
+  </Style>
+  <Style Selector="Button.nc.danger:disabled /template/ ContentPresenter#PART_ContentPresenter, Button.nc.danger[IsDefault=True]:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NcBadBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource NcBadBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource NcOnBadBrush}" />
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+  <Style Selector="Button.nc.dlg:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
 </Styles>
