@@ -19,7 +19,10 @@ public sealed class MediaView : UserControl, IDisposable
 {
     private readonly LibVLC _libVlc;
     private readonly MediaPlayer _player;
-    private readonly VideoView _video;
+    private readonly Control _video;
+    private readonly VideoFrames? _frames;
+    private readonly TextBlock _audioName = new() { Classes = { "noloc" }, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+    private readonly StackPanel _audio;
     private readonly Slider _seek = new() { Minimum = 0, Maximum = 1, Margin = new Thickness(8, 0) };
     private readonly TextBlock _time = new() { VerticalAlignment = VerticalAlignment.Center, MinWidth = 110 };
     private readonly Button _play = new() { Content = "⏸", MinWidth = 36 };
@@ -39,7 +42,26 @@ public sealed class MediaView : UserControl, IDisposable
         _positions = positions;
         _libVlc = libVlc;
         _player = new MediaPlayer(libVlc) { Volume = 80 };
-        _video = new VideoView { MediaPlayer = _player };
+        if (LinuxBackend.IsWayland)
+        {
+            // VideoView hands VLC an X11 window, which a Wayland window does not have: VLC opened its own window then
+            _frames = new VideoFrames(_player);
+            _frames.VideoStarted += (_, _) => ShowVideo(true);
+            _video = _frames;
+        }
+        else
+        {
+            _video = new VideoView { MediaPlayer = _player };
+        }
+        _audio = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Spacing = 8,
+            Margin = new Thickness(16),
+            IsVisible = false,
+            Children = { new TextBlock { Text = "♫", FontSize = 56, HorizontalAlignment = HorizontalAlignment.Center, Opacity = 0.6 }, _audioName },
+        };
         Focusable = true;
 
         _play.Click += (_, _) => TogglePause();
@@ -77,7 +99,7 @@ public sealed class MediaView : UserControl, IDisposable
 
         var root = new DockPanel();
         DockPanel.SetDock(controls, Dock.Bottom);
-        root.Children.AddRange([controls, _video]);
+        root.Children.AddRange([controls, new Grid { Children = { _video, _audio } }]);
         Content = root;
 
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => UpdateTime());
@@ -94,11 +116,18 @@ public sealed class MediaView : UserControl, IDisposable
 
     public event EventHandler? StatusChanged;
 
-    /// <summary>Plays a local file or any stream (archives, FTP). <paramref name="key"/> identifies it for resuming.</summary>
-    public void Play(string key, string? localPath, Func<Stream>? openStream)
+    /// <summary>
+    /// Plays a local file or any stream (archives, FTP). <paramref name="key"/> identifies it for resuming; an audio
+    /// file shows its name instead of an empty video area (user's report, 10 December 2026).
+    /// </summary>
+    public void Play(string key, string? localPath, Func<Stream>? openStream, bool audio = false)
     {
         Stop();
         _key = key;
+        _frames?.Clear();
+        _audioName.Text = Path.GetFileName(localPath ?? key);
+        // drawn frames: the video area appears with the first frame (a song with a cover picture too)
+        ShowVideo(!audio && _frames is null);
         if (localPath is not null)
         {
             _media = new Media(_libVlc, localPath, FromType.FromPath);
@@ -117,6 +146,15 @@ public sealed class MediaView : UserControl, IDisposable
         _play.Content = "⏸";
         _timer.Start();
     }
+
+    private void ShowVideo(bool video)
+    {
+        _video.IsVisible = video;
+        _audio.IsVisible = !video;
+    }
+
+    /// <summary>Whether the video area is shown (else the audio file's name).</summary>
+    public bool ShowsVideo => _video.IsVisible;
 
     public void TogglePause()
     {
@@ -253,5 +291,6 @@ public sealed class MediaView : UserControl, IDisposable
     {
         Stop();
         _player.Dispose();
+        _frames?.Dispose();
     }
 }

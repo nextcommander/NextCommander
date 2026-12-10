@@ -407,6 +407,12 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] The .deb package installs and runs on Ubuntu (17 November 2026). Ubuntu's App Center warns about any .deb that does not come from a repository; `sudo apt install ./NextCommander-....deb` does not. Removing the warning would need an APT repository / PPA, Snap or Flatpak.
 - [x] The .rpm package installed on a real Fedora system: it works (user, 21 November 2026).
 - [ ] Media playback with VLC should be tried in a real environment.
+  - [x] Linux (user, 10 December 2026, Ubuntu 26.10, VLC 3.0.24): VLC was never loaded (libvlc.so.5 only; fixed by a
+    resolver, `MediaSupport.UseVersionedLinuxLibrary`). Then on Wayland the video opened in VLC's own window, showed
+    twice, and closing that window locked the program; an mp3 showed a large empty video area. Now Wayland draws VLC's
+    frames in the Lister (`Views/Lister/VideoFrames`: RV32 callbacks into a bitmap, at most 1920 × 1080) and an audio
+    file shows its name instead of the video area. mp3 played fine.
+  - [ ] To be tried by the user on Wayland: a video in the Lister (one picture, in the window; seeking, pause, closing).
 - [x] macOS checked by the user (3 December 2026): the app and its terminal, the application menu, the DMG, Spotlight,
   the folder and Trash icons, the Samsung phone over MTP, reading .dmg images and the trash in a panel all work.
 - [x] DMG packaging on a Mac (3 December 2026, macOS 27.2, Apple silicon): `publish.ps1 -Rid osx-arm64` made the .app,
