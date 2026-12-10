@@ -372,6 +372,28 @@ public sealed class CloudDriveTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task A_silent_local_connection_does_not_hold_up_the_browsers_answer()
+    {
+        var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        using var receiver = LoopbackReceiver.Start("127.0.0.1", port);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var waiting = receiver.WaitAsync("st", cts.Token);
+
+        using var silent = new System.Net.Sockets.TcpClient();
+        await silent.ConnectAsync(System.Net.IPAddress.Loopback, port);
+        using var browser = new System.Net.Sockets.TcpClient();
+        await browser.ConnectAsync(System.Net.IPAddress.Loopback, port);
+        var request = System.Text.Encoding.ASCII.GetBytes("GET /?code=abc&state=st HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        await browser.GetStream().WriteAsync(request);
+
+        var answer = await waiting.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Equal("abc", answer["code"]);
+    }
+
     /// <summary>Whether this computer lets a program listen on the loopback port (the sign-in's receiver needs it).</summary>
     private static bool LoopbackPortFree(int port)
     {
