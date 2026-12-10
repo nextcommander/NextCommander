@@ -439,6 +439,11 @@ public sealed class DetailListControl : Control
         {
             yield break;
         }
+        var lastRow = items.Count - 1;
+        if (RowTop(FirstRow) + top - HeaderHeight >= RowTop(lastRow) + HeightOf(lastRow))
+        {
+            yield break; // the band is below the last row: IndexAtOffset would answer with that row
+        }
         var first = top - HeaderHeight < -RowTop(FirstRow) ? 0 : IndexAtOffset(top - HeaderHeight);
         var last = IndexAtOffset(bottom - HeaderHeight - 0.001);
         for (var i = first; i <= last; i++)
