@@ -263,8 +263,9 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
     system's own tools (Chrome left while it runs, the NuGet caches, disabled snap revisions, no autoremove / old
     kernel / archived journal / rotated logs). Found: `linux.vartmp` took the `systemd-private-*` folders of running
     services (PrivateTmp) when their temp folder had not changed for 30 days; they are left out now.
-  - [ ] Linux: Docker's rule shows nothing when the user may not use the Docker socket (not in the `docker` group:
-    `permission denied`); it could say so instead.
+  - [x] Linux: Docker's rule showed nothing when the user may not use the Docker socket (not in the `docker` group:
+    `permission denied`); the row now says so with the command that adds the user to the group
+    (`CleanupFinding.Problem`, `CleanupCatalog.DockerPermissionProblem`), 10 December 2026.
   - [x] Linux: the cleanup tried by the user in the program (10 December 2026): it works.
   - [ ] Linux: the systemd user timer (cleaning while the program is closed), still to be tried.
 

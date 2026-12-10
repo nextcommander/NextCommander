@@ -597,7 +597,15 @@ public sealed class CleanupTests : IDisposable
 
         // a Docker that is not running finds nothing
         var stopped = env with { Run = (_, _, _) => Task.FromResult((1, "Cannot connect to the Docker daemon")) };
-        Assert.True((await CleanupCatalog.For(stopped).Single(r => r.Id == "dev.docker").MeasureAsync(stopped, CancellationToken.None)).IsEmpty);
+        var nothing = await CleanupCatalog.For(stopped).Single(r => r.Id == "dev.docker").MeasureAsync(stopped, CancellationToken.None);
+        Assert.True(nothing.IsEmpty);
+        Assert.Null(nothing.Problem);
+
+        // a user outside the docker group is told why nothing was found
+        var refused = env with { Run = (_, _, _) => Task.FromResult((1, "permission denied while trying to connect to the docker API at unix:///var/run/docker.sock")) };
+        var problem = await CleanupCatalog.For(refused).Single(r => r.Id == "dev.docker").MeasureAsync(refused, CancellationToken.None);
+        Assert.True(problem.IsEmpty);
+        Assert.Equal(CleanupCatalog.DockerPermissionProblem, problem.Problem);
     }
 
     [Fact]

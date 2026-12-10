@@ -61,6 +61,9 @@ public sealed record CleanupFinding(CleanupRule Rule, IReadOnlyList<CleanupItem>
     /// <summary>The program using these files is running (its name): they are left until it is closed.</summary>
     public string? RunningProgram { get; init; }
 
+    /// <summary>Why the rule could not measure (English, translated where shown): nothing can be cleaned then.</summary>
+    public string? Problem { get; init; }
+
     /// <summary>Nothing to clean (or nothing that can be cleaned now).</summary>
     public bool IsEmpty => Items.Count == 0 || RunningProgram is not null;
 }

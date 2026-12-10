@@ -289,6 +289,9 @@ public static partial class CleanupCatalog
         _ => type,
     };
 
+    /// <summary>Docker's socket refused the user (Linux).</summary>
+    public const string DockerPermissionProblem = "Docker did not let you in: add yourself to the docker group (sudo usermod -aG docker $USER), then sign in again.";
+
     private static async Task<CleanupFinding> MeasureDockerAsync(CleanupEnvironment environment, CancellationToken ct)
     {
         // a Docker that is not running answers at once; one that hangs is not waited for
@@ -305,7 +308,13 @@ public static partial class CleanupCatalog
         }
         if (result is not { ExitCode: 0 } done)
         {
-            return new CleanupFinding(Pending, []);
+            // Linux: a user outside the docker group may not use its socket; say so instead of finding nothing
+            return new CleanupFinding(Pending, [])
+            {
+                Problem = environment.Os == CleanupOs.Linux && result is { } failed && failed.Output.Contains("permission denied", StringComparison.OrdinalIgnoreCase)
+                    ? DockerPermissionProblem
+                    : null,
+            };
         }
         return new CleanupFinding(Pending, [.. ParseDockerUsage(done.Output).Select(p => new CleanupItem(string.Empty, false, p.Reclaimable, 0, environment.Now, DockerLabel(p.Type)))]);
     }

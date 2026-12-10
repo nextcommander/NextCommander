@@ -5415,6 +5415,7 @@
   "DiskCleanupView.Deleting": "Deleting…",
   "DiskCleanupView.DeveloperFiles": "Developer files",
   "DiskCleanupView.DiskCleanup": "Disk cleanup",
+  "DiskCleanupView.DockerDidNotLetYou": "Docker did not let you in: add yourself to the docker group (sudo usermod -aG docker $USER), then sign in again.",
   "DiskCleanupView.DuplicateFilesOverThe": "Duplicate files over the home folder, the files of this size and up.",
   "DiskCleanupView.EmptyingTheTrash": "Emptying the trash…",
   "DiskCleanupView.EverythingIn": "Everything in {0}",
