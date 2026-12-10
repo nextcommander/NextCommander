@@ -44,7 +44,7 @@ public sealed class PermissionsJob(ProviderRegistry registry, IReadOnlyList<VfsE
     {
         IReadOnlyList<VfsEntry> children = [];
         await WithErrorHandlingAsync(folder.Path.ToDisplayString(), async () =>
-            children = await registry.Resolve(folder.Path).ListAsync(folder.Path, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+            children = await registry.Resolve(folder.Path).ListListableAsync(folder.Path, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
         foreach (var child in children)
         {
             found.Add(child);
@@ -65,7 +65,7 @@ public sealed class PermissionsJob(ProviderRegistry registry, IReadOnlyList<VfsE
         }
         IReadOnlyList<VfsEntry> children = [];
         await WithErrorHandlingAsync(entry.Path.ToDisplayString(), async () =>
-            children = await registry.Resolve(entry.Path).ListAsync(entry.Path, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+            children = await registry.Resolve(entry.Path).ListListableAsync(entry.Path, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
         foreach (var child in children)
         {
             await CollectAsync(child, plan, ct).ConfigureAwait(false);

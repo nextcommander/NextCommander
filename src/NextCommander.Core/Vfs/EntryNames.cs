@@ -131,4 +131,22 @@ public static class EntryNames
         }
         return kept ?? entries;
     }
+
+    /// <summary>
+    /// A symbolic link from another system is recreated here only when it points down from its own folder: a rooted
+    /// target or one with a ".." level would let a later copy through it write anywhere.
+    /// </summary>
+    public static bool IsSafeLinkTarget(string? target)
+    {
+        if (string.IsNullOrEmpty(target) || target.Contains('\0') || target[0] is '/' or '\\'
+            || (target.Length > 1 && target[1] == ':' && char.IsAsciiLetter(target[0])))
+        {
+            return false;
+        }
+        return !target.Split('/', '\\').Contains("..");
+    }
+
+    /// <summary>A folder's listing for a walk: entries whose names would leave it are left out, as in the panels.</summary>
+    public static async Task<IReadOnlyList<VfsEntry>> ListListableAsync(this IFileSystemProvider provider, VfsPath directory, CancellationToken cancellationToken) =>
+        OnlyListable(await provider.ListAsync(directory, cancellationToken).ConfigureAwait(false));
 }

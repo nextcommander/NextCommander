@@ -147,6 +147,52 @@ public sealed class EntryNamesTests : IDisposable
         Assert.Same(clean, EntryNames.OnlyListable(clean, null));
     }
 
+    [Theory]
+    [InlineData("file.txt", true)]
+    [InlineData("sub/file.txt", true)]
+    [InlineData("./file.txt", true)]
+    [InlineData("/etc/passwd", false)]
+    [InlineData("\\server\\share", false)]
+    [InlineData("C:\\Windows", false)]
+    [InlineData("../x", false)]
+    [InlineData("a/../../x", false)]
+    [InlineData("a\\..\\x", false)]
+    [InlineData("", false)]
+    public void A_link_target_from_another_system_must_point_down_from_its_folder(string target, bool safe) =>
+        Assert.Equal(safe, EntryNames.IsSafeLinkTarget(target));
+
+    [Fact]
+    public async Task Links_of_a_server_with_an_outside_target_are_not_recreated_but_a_file_link_is_copied_as_its_content()
+    {
+        var evil = new EvilProvider([]);
+        var registry = new ProviderRegistry([new LocalFileSystemProvider(), evil]);
+        Directory.CreateDirectory(Path.Combine(_tmp.Root, "dst"));
+        var fileLink = new VfsEntry { Name = "f.txt", Path = VfsPath.Create("evil", "host", "/dir/f.txt"), Size = 4, IsLink = true, LinkTarget = "/etc/passwd" };
+        var dirLink = new VfsEntry { Name = "d", Path = VfsPath.Create("evil", "host", "/dir/d"), IsDirectory = true, IsLink = true, LinkTarget = "../../.." };
+
+        var job = new CopyMoveJob(registry, [fileLink, dirLink], _tmp.VPath("dst"), move: false, new CopyOptions { CopyFileLinksAsLinks = true });
+        await job.RunAsync();
+
+        var copied = new FileInfo(Path.Combine(_tmp.Root, "dst", "f.txt"));
+        Assert.True(copied.Exists);
+        Assert.Null(copied.LinkTarget);
+        Assert.False(Directory.Exists(Path.Combine(_tmp.Root, "dst", "d")));
+        Assert.Contains(job.Errors, e => e.Message.Contains("outside its folder", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_walk_over_a_folder_leaves_out_names_that_would_leave_it()
+    {
+        var evil = new EvilProvider(["good.txt", "..", "a/b", "../escape.txt"]);
+        var registry = new ProviderRegistry([evil]);
+        var folder = VfsPath.Create("evil", "host", "/dir");
+        var root = new VfsEntry { Name = "dir", Path = folder, IsDirectory = true };
+
+        var files = await BranchLister.ListAsync(registry, [root]);
+
+        Assert.Equal(["good.txt"], files.Select(f => f.Name));
+    }
+
     private sealed class EvilProvider(IReadOnlyList<string> names) : IFileSystemProvider
     {
         public string Scheme => "evil";

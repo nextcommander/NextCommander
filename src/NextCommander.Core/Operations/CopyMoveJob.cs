@@ -366,11 +366,18 @@ public sealed class CopyMoveJob : FileJob
         }
     }
 
+    private static bool MayRecreateLink(VfsEntry source) => source.Path.IsLocal || EntryNames.IsSafeLinkTarget(source.LinkTarget);
+
     private async Task CreateDirectoryAsync(IFileSystemProvider target, PlanItem item, CancellationToken ct)
     {
         var display = item.Destination.ToDisplayString();
         if (item.Source.IsLink && item.Source.LinkTarget is not null && target is ILinkSupport links)
         {
+            if (!MayRecreateLink(item.Source))
+            {
+                AddError(item.Source.Path.ToDisplayString(), $"The link points to '{item.Source.LinkTarget}', outside its folder, and is not recreated.");
+                return;
+            }
             await WithErrorHandlingAsync(display, async () =>
             {
                 if (await target.GetEntryAsync(item.Destination, ct).ConfigureAwait(false) is null)
@@ -575,7 +582,7 @@ public sealed class CopyMoveJob : FileJob
         }
 
         // File symlink recreated as a link.
-        if (_options.CopyFileLinksAsLinks && source.IsLink && source.LinkTarget is not null && target is ILinkSupport fileLinks
+        if (_options.CopyFileLinksAsLinks && source.IsLink && source.LinkTarget is not null && target is ILinkSupport fileLinks && MayRecreateLink(source)
             && !(_move && CanRename(sourceProvider, target)))
         {
             var linked = await WithErrorHandlingAsync(destination.ToDisplayString(), async () =>

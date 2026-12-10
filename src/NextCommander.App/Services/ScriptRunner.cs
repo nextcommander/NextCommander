@@ -71,7 +71,7 @@ public sealed class ScriptRunner(MainWindowViewModel vm, IDialogService dialogs,
         {
             try
             {
-                var engine = new Engine(o => o.LimitRecursion(512).LimitMemory(512L * 1024 * 1024).Strict(false).CancellationToken(cts.Token));
+                var engine = NewEngine(cts.Token);
                 engine.SetValue("readText", new Func<string, int?, string?>(ScriptColumnProvider.ReadText));
                 engine.SetValue("__args", args ?? string.Empty);
                 engine.SetValue("__script", file);
@@ -131,6 +131,13 @@ public sealed class ScriptRunner(MainWindowViewModel vm, IDialogService dialogs,
             await dialogs.ShowMessageAsync("Script", $"{Path.GetFileName(file)}: {failure}");
         }
     }
+
+    /// <summary>
+    /// No time limit (a script may wait for a dialog; Stop ends it), but a count of statements: a loop that never ends
+    /// stops with an error instead of keeping a thread and a core busy for good.
+    /// </summary>
+    internal static Engine NewEngine(CancellationToken cancellationToken, int maxStatements = 200_000_000) =>
+        new(o => o.LimitRecursion(512).LimitMemory(512L * 1024 * 1024).MaxStatements(maxStatements).Strict(false).CancellationToken(cancellationToken));
 
     /// <summary>The message of a script's error with its place ("line 3: x is not defined").</summary>
     internal static string Describe(Exception ex) => ex switch

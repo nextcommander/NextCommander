@@ -82,7 +82,11 @@ public sealed partial class MailViewer : IViewerPlugin
     {
         var body = BodyContent().Match(html) is { Success: true } m ? m.Groups[1].Value : html;
         body = Scripts().Replace(body, string.Empty);
+        body = FetchingTags().Replace(body, string.Empty);
         body = EventAttributes().Replace(body, string.Empty);
+        body = FetchingAttributes().Replace(body, string.Empty);
+        body = ScriptUrls().Replace(body, "$1=\"#\"");
+        body = StyleImports().Replace(body, string.Empty);
         body = CidSource().Replace(body, match =>
         {
             var id = match.Groups[2].Value;
@@ -97,8 +101,20 @@ public sealed partial class MailViewer : IViewerPlugin
     [GeneratedRegex(@"<body[^>]*>(.*)</body>", RegexOptions.Singleline | RegexOptions.IgnoreCase, 1000)]
     private static partial Regex BodyContent();
 
-    [GeneratedRegex(@"<(script|iframe|object|embed)\b.*?(</\1>|/>)", RegexOptions.Singleline | RegexOptions.IgnoreCase, 1000)]
+    [GeneratedRegex(@"<(script|iframe|object|embed|svg|video|audio|applet|frameset)\b.*?(</\1>|/>)", RegexOptions.Singleline | RegexOptions.IgnoreCase, 1000)]
     private static partial Regex Scripts();
+
+    [GeneratedRegex(@"</?(link|meta|base|source|track|input|frame|image|use|iframe|object|embed|script)\b[^>]*>", RegexOptions.IgnoreCase, 1000)]
+    private static partial Regex FetchingTags();
+
+    [GeneratedRegex(@"\s(srcset|poster|ping|formaction|action|data)\s*=\s*(""[^""]*""|'[^']*'|[^\s>]+)", RegexOptions.IgnoreCase, 1000)]
+    private static partial Regex FetchingAttributes();
+
+    [GeneratedRegex(@"(href|src)\s*=\s*[""']?\s*(javascript|vbscript):[^""'>\s]*[""']?", RegexOptions.IgnoreCase, 1000)]
+    private static partial Regex ScriptUrls();
+
+    [GeneratedRegex(@"@import\b[^;{}]*;?", RegexOptions.IgnoreCase, 1000)]
+    private static partial Regex StyleImports();
 
     [GeneratedRegex(@"\s on\w+\s*=\s*(""[^""]*""|'[^']*'|[^\s>]+)", RegexOptions.IgnoreCase | RegexOptions.IgnorePatternWhitespace, 1000)]
     private static partial Regex EventAttributes();

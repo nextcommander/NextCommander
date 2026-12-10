@@ -502,7 +502,7 @@ public sealed partial class MultiRenameWindow : Window
         {
             try
             {
-                foreach (var e in await _context.Registry.Resolve(dir).ListAsync(dir, CancellationToken.None))
+                foreach (var e in await _context.Registry.Resolve(dir).ListListableAsync(dir, CancellationToken.None))
                 {
                     keys.Add(MultiRename.Key(e, e.Name));
                 }

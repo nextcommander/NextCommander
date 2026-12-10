@@ -156,7 +156,7 @@ public sealed class DirectoryComparer(ProviderRegistry registry, SyncOptions opt
 
     private async Task<IReadOnlyList<VfsEntry>> ListAsync(VfsPath dir, CancellationToken ct)
     {
-        var list = await registry.Resolve(dir).ListAsync(dir, ct).ConfigureAwait(false);
+        var list = await registry.Resolve(dir).ListListableAsync(dir, ct).ConfigureAwait(false);
         return options.SkipHidden ? list.Where(e => !e.IsHidden).ToList() : list;
     }
 
