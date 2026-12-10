@@ -78,7 +78,9 @@ public sealed class DialogService : IDialogService
         return dialog.Result;
     }
 
-    public async Task<bool> ConfirmAsync(string title, string message, string okText = "OK", CancellationToken closeWhen = default)
+    public Task<bool> ConfirmAsync(string title, string message, string okText = "OK") => ConfirmUntilAsync(title, message, okText, CancellationToken.None);
+
+    public async Task<bool> ConfirmUntilAsync(string title, string message, string okText, CancellationToken closeWhen)
     {
         var dialog = new ChoiceDialog<bool>(title, message, [(okText, true), ("Cancel", false)], cancelValue: false);
         dialog.CloseWhen(closeWhen);

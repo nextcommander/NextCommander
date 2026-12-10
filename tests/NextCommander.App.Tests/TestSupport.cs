@@ -206,7 +206,9 @@ internal sealed class FakeDialogs : IDialogService
         return Task.CompletedTask;
     }
 
-    public Task<bool> ConfirmAsync(string title, string message, string okText = "OK", CancellationToken closeWhen = default)
+    public Task<bool> ConfirmUntilAsync(string title, string message, string okText, CancellationToken closeWhen) => ConfirmAsync(title, message, okText);
+
+    public Task<bool> ConfirmAsync(string title, string message, string okText = "OK")
     {
         Confirmations++;
         ConfirmMessages.Add(message);

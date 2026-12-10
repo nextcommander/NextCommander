@@ -59,8 +59,10 @@ public interface IDialogService
     /// <summary>Help > About window.</summary>
     Task ShowAboutAsync(Views.Dialogs.AboutInfo info);
 
-    /// <param name="closeWhen">Closes the question (answered no) when raised: it became pointless while it was open.</param>
-    Task<bool> ConfirmAsync(string title, string message, string okText = "OK", CancellationToken closeWhen = default);
+    Task<bool> ConfirmAsync(string title, string message, string okText = "OK");
+
+    /// <summary>A question that closes (answered no) when <paramref name="closeWhen"/> is raised: it became pointless while it was open.</summary>
+    Task<bool> ConfirmUntilAsync(string title, string message, string okText, CancellationToken closeWhen);
 
     /// <summary>A message with several buttons: the index of the one clicked (-1: closed).</summary>
     Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons);
