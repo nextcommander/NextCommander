@@ -92,6 +92,30 @@ public sealed class PanelSelectionTests : IDisposable
         Assert.False(panel.Items[0].IsParent && panel.Items[0].IsMarked);
     }
 
+    [AvaloniaFact]
+    public async Task Ctrl_Shift_End_inverts_the_marks_it_passes()
+    {
+        var (w, vm, _) = await OpenAsync(PanelViewMode.Full, files: 20);
+        var panel = vm.Left;
+        var files = panel.Items.Where(i => !i.IsParent).ToList();
+        foreach (var f in files.Skip(5).Take(3))
+        {
+            panel.SetMark(f, true);
+        }
+        panel.MoveCursorTo(panel.IndexOf(files[4]));
+
+        Press(w, Key.End, RawInputModifiers.Control | RawInputModifiers.Shift);
+        Assert.False(files[3].IsMarked);
+        Assert.True(files[4].IsMarked);
+        Assert.All(files.Skip(5).Take(3), f => Assert.False(f.IsMarked));
+        Assert.All(files.Skip(8), f => Assert.True(f.IsMarked));
+
+        panel.MoveCursorTo(panel.IndexOf(files[10]));
+        Press(w, Key.End, RawInputModifiers.Control | RawInputModifiers.Shift);
+        Assert.All(files.Skip(10), f => Assert.False(f.IsMarked));
+        Assert.True(files[8].IsMarked);
+    }
+
     [AvaloniaTheory]
     [InlineData(0)]
     [InlineData(1)]
