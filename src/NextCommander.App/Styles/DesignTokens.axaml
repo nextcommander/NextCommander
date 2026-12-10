@@ -15,6 +15,7 @@
       <SolidColorBrush x:Key="NcWarnBrush" Color="#B26B00" />
       <SolidColorBrush x:Key="NcWarnSoftBrush" Color="#1AB26B00" />
       <SolidColorBrush x:Key="NcBadBrush" Color="#C4302B" />
+      <SolidColorBrush x:Key="NcOnBadBrush" Color="#FFFFFF" />
       <SolidColorBrush x:Key="NcBadSoftBrush" Color="#1AC4302B" />
       <BoxShadows x:Key="NcBadRing">0 0 0 3 #1AC4302B</BoxShadows>
       <!-- the main window (the user's template, 22 November 2026): lines, hover, press, the raised chip -->
@@ -40,6 +41,7 @@
       <SolidColorBrush x:Key="NcWarnBrush" Color="#E9A23B" />
       <SolidColorBrush x:Key="NcWarnSoftBrush" Color="#24E9A23B" />
       <SolidColorBrush x:Key="NcBadBrush" Color="#FF6B6B" />
+      <SolidColorBrush x:Key="NcOnBadBrush" Color="#2A0B0B" />
       <SolidColorBrush x:Key="NcBadSoftBrush" Color="#24FF6B6B" />
       <BoxShadows x:Key="NcBadRing">0 0 0 3 #24FF6B6B</BoxShadows>
       <SolidColorBrush x:Key="NcMwStrokeBrush" Color="#12FFFFFF" />
