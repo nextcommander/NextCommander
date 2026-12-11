@@ -37,6 +37,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         Services.StartupTiming.Mark("main window: XAML");
         WireLazyMenuIcons();
+        Dialogs.CommandPickerDialog.Categories = CommandCategories; // the command picker groups by the main menus
         // Taskbar button progress while jobs run (Windows).
         var taskbarTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(500), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
         {
