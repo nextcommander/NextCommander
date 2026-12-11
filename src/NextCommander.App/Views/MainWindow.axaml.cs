@@ -51,6 +51,7 @@ public partial class MainWindow : Window
             taskbarTimer.Start();
             // the menus' items once the first frame is drawn (a menu opened before makes them at once)
             Dispatcher.UIThread.Post(EnsureMenus, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(UseMacMenuBar, DispatcherPriority.Background);
             if (DataContext is MainWindowViewModel model)
             {
                 model.WindowHandle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
