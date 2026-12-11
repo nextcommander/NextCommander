@@ -23,6 +23,31 @@ public sealed class NativeMainMenuTests : IDisposable
         ?? throw new Xunit.Sdk.XunitException($"No \"{header}\" in: {string.Join(", ", menu.Items.OfType<NativeMenuItem>().Select(i => i.Header))}");
 
     [AvaloniaFact]
+    public async Task Switching_the_setting_keeps_the_same_menu_and_only_empties_it()
+    {
+        // Avalonia's macOS exporter refuses another menu for a window once it has one ("The menu being updated
+        // does not match"): switching the setting while running crashed the program (11 December 2026)
+        var (window, _) = await _fx.OpenAsync();
+        window.EnsureMenus();
+        var source = window.GetLogicalDescendants().OfType<Menu>().First(m => m.Name == "MainMenu");
+        var mirror = new NativeMainMenu(source, () => true);
+        var root = mirror.Root;
+        Assert.True(mirror.Shown);
+
+        mirror.Shown = false;
+        Assert.Same(root, mirror.Root);
+        Assert.Empty(root.Items);
+
+        mirror.Shown = true;
+        Assert.Same(root, mirror.Root);
+        Assert.Equal(10, root.Items.Count);
+        var files = Item(root, "Files");
+        Assert.Same(source.Items.OfType<MenuItem>().First(), mirror.SourceOf(files));
+        mirror.Update(files.Menu!);
+        Assert.NotEmpty(files.Menu!.Items);
+    }
+
+    [AvaloniaFact]
     public async Task The_menu_bar_mirrors_the_main_menu_and_runs_its_commands()
     {
         var (window, vm) = await _fx.OpenAsync();
