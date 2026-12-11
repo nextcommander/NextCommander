@@ -32,16 +32,16 @@ public partial class MainWindow
             {
                 EnsureMenus();
                 _macMenu = new Services.NativeMainMenu(MainMenu, () => _vm?.ShowMenuIcons != false);
-                NativeMenu.SetMenu(this, _macMenu.Root);
+                NativeMenu.SetMenu(this, _macMenu.Root); // once: Avalonia's exporter refuses another menu later
             }
+            _macMenu.Shown = true;
             MainMenu.IsVisible = false;
         }
         else
         {
             if (_macMenu is not null)
             {
-                ClearValue(NativeMenu.MenuProperty); // the menu bar keeps only the program's own menu
-                _macMenu = null;
+                _macMenu.Shown = false; // the menu bar keeps only the program's own menu; the window's menu stays set
             }
             MainMenu.IsVisible = true;
         }

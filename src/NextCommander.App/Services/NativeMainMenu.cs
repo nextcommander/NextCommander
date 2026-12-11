@@ -28,7 +28,41 @@ public sealed class NativeMainMenu
         _source = source;
         _showIcons = showIcons;
         Root = new NativeMenu();
-        foreach (var top in source.Items.OfType<MenuItem>())
+        AddTops();
+    }
+
+    /// <summary>
+    /// The menu bar's menu (set as the window's <see cref="NativeMenu.MenuProperty"/> once: Avalonia's macOS exporter
+    /// refuses another menu for the same window later, "The menu being updated does not match", and the app crashed
+    /// when the setting was switched while running).
+    /// </summary>
+    public NativeMenu Root { get; }
+
+    /// <summary>
+    /// Whether the menus are in the menu bar: off empties <see cref="Root"/> (the bar keeps the program's own menu),
+    /// on fills it again. The same <see cref="Root"/> stays the window's menu either way.
+    /// </summary>
+    public bool Shown
+    {
+        get => Root.Items.Count > 0;
+        set
+        {
+            if (value == Shown)
+            {
+                return;
+            }
+            Root.Items.Clear();
+            _sources.Clear();
+            if (value)
+            {
+                AddTops();
+            }
+        }
+    }
+
+    private void AddTops()
+    {
+        foreach (var top in _source.Items.OfType<MenuItem>())
         {
             var item = new NativeMenuItem { Header = HeaderOf(top), Menu = new NativeMenu() };
             _sources[item] = top;
@@ -37,9 +71,6 @@ public sealed class NativeMainMenu
             Root.Add(item);
         }
     }
-
-    /// <summary>The menu bar's menu (set as the window's <see cref="NativeMenu.MenuProperty"/>).</summary>
-    public NativeMenu Root { get; }
 
     /// <summary>The window's item a native item stands for (tests).</summary>
     public MenuItem? SourceOf(NativeMenuItem item) => _sources.GetValueOrDefault(item);
