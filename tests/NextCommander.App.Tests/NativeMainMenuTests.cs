@@ -84,6 +84,18 @@ public sealed class NativeMainMenuTests : IDisposable
         Assert.DoesNotContain(headers, h => h!.Contains('_'));
     }
 
+    [AvaloniaFact]
+    public void Icons_are_cut_to_what_they_draw()
+    {
+        // macOS shows the picture at a fixed height: the empty edges of the 16-pixel box are cut off, the picture square
+        foreach (var key in new[] { "nc_Copy", "nc_Properties", "nc_SrcByName" })
+        {
+            var picture = NativeMainMenu.Draw(MenuIcons.Create(key)!);
+            Assert.Equal(picture.PixelSize.Width, picture.PixelSize.Height);
+            Assert.InRange(picture.PixelSize.Width, 16, 63);
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData("_Files", "Files")]
     [InlineData("Co_nnection", "Connection")]

@@ -3762,6 +3762,8 @@
   "Settings.Layout.AuroraFloatingRound": "Aurora (yüzen, yuvarlak)",
   "Settings.Layout.NamesNextToTheIcons": "Simgelerin yanında adlar",
   "Settings.Layout.NamesNextToTheIcons.Description": "Üstteki çubuğun düğmeleri adlarını da gösterir.",
+  "Settings.Layout.UseMacMenuBar": "Ana menüyü macOS menü çubuğunda göster",
+  "Settings.Layout.UseMacMenuBar.Description": "Diğer Mac programlarındaki gibi ekranın üstünde. Kapalıyken menü pencerenin içinde olur.",
   "ConnectionManagerWindow.FilesSftp": "Dosyalar (SFTP)",
   "TerminalView.TheFilesOfThisSsh": "Bu SSH oturumunun bilgisayarındaki dosyalar etkin panelin yeni bir sekmesinde (kabuk bildiriyorsa kabuğun klasöründe)",
   "Menu.nc_SshTunnels": "SSH tünelleri...",

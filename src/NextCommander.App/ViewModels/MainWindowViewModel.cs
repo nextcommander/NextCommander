@@ -3002,6 +3002,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Settings));
         OnPropertyChanged(nameof(ShowFunctionKeys));
         OnPropertyChanged(nameof(ShowMenuIcons));
+        OnPropertyChanged(nameof(UseMacMenuBar));
         NextCommander.Vfs.Archive.SevenZipCli.ExecutableOverride = string.IsNullOrWhiteSpace(_settings.SevenZipPath) ? null : _settings.SevenZipPath;
         LeftSide.RefreshTabStrip();
         RightSide.RefreshTabStrip();

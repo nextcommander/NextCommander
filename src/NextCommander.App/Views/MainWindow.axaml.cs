@@ -347,6 +347,10 @@ public partial class MainWindow : Window
         _vm.TerminalToggleRequested += (_, _) => ToggleTerminalPage();
         _vm.TerminalHereRequested += (_, _) => Dispatcher.UIThread.Post(OpenTerminalHere, DispatcherPriority.Background);
         _vm.MainMenuRequested += (_, _) => OpenMainMenu();
+        if (IsVisible)
+        {
+            UseMacMenuBar(); // else when the window has opened
+        }
         WireWorkspaces();
         WireAssistant();
         WireNotice();
@@ -840,6 +844,9 @@ public partial class MainWindow : Window
             case nameof(MainWindowViewModel.MainFont):
                 Services.UiFonts.ApplyMain(this, _vm.Settings);
                 _terminal?.SetFont(_vm.Settings.TerminalFont, _vm.Settings.TerminalFontSize);
+                break;
+            case nameof(MainWindowViewModel.UseMacMenuBar):
+                UseMacMenuBar();
                 break;
             case nameof(MainWindowViewModel.ShowMenuIcons):
                 // rebuilt when each menu opens next: frame / pressed style / icon pack may have changed

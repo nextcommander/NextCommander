@@ -202,17 +202,72 @@ public sealed class NativeMainMenu
         {
             return cached;
         }
-        Bitmap? bitmap = null;
-        if (MenuIcons.Create(key) is { } icon)
-        {
-            const double size = 16;
-            icon.Measure(new Size(size, size));
-            icon.Arrange(new Rect(0, 0, size, size));
-            var target = new RenderTargetBitmap(new PixelSize(32, 32), new Vector(192, 192));
-            target.Render(icon);
-            bitmap = target;
-        }
+        var bitmap = MenuIcons.Create(key) is { } icon ? Draw(icon) : null;
         _icons[key] = bitmap;
+        return bitmap;
+    }
+
+    /// <summary>Pixels of the drawn icon (4 per 16-pixel icon pixel: sharp at the menu bar's size on a Retina screen).</summary>
+    private const int Pixels = 64;
+
+    /// <summary>
+    /// The icon drawn large, then cut to the square around what it draws: macOS shows a menu item's picture at a fixed
+    /// height (Avalonia: 4/3 of the menu font), so the empty edges of the 16-pixel box only made the icons smaller.
+    /// </summary>
+    internal static Bitmap Draw(Control icon)
+    {
+        const double size = 16;
+        icon.Measure(new Size(size, size));
+        icon.Arrange(new Rect(0, 0, size, size));
+        using var whole = new RenderTargetBitmap(new PixelSize(Pixels, Pixels), new Vector(96 * Pixels / size, 96 * Pixels / size));
+        whole.Render(icon);
+        var stride = Pixels * 4;
+        var pixels = new byte[stride * Pixels];
+        var buffer = System.Runtime.InteropServices.Marshal.AllocHGlobal(pixels.Length);
+        try
+        {
+            whole.CopyPixels(new PixelRect(0, 0, Pixels, Pixels), buffer, pixels.Length, stride);
+            System.Runtime.InteropServices.Marshal.Copy(buffer, pixels, 0, pixels.Length);
+        }
+        finally
+        {
+            System.Runtime.InteropServices.Marshal.FreeHGlobal(buffer);
+        }
+
+        // the drawn part (alpha), then a square around it with a little room, kept inside the picture
+        int left = Pixels, top = Pixels, right = -1, bottom = -1;
+        for (var y = 0; y < Pixels; y++)
+        {
+            for (var x = 0; x < Pixels; x++)
+            {
+                if (pixels[(y * Pixels + x) * 4 + 3] > 8)
+                {
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x);
+                    top = Math.Min(top, y);
+                    bottom = Math.Max(bottom, y);
+                }
+            }
+        }
+        if (right < 0)
+        {
+            return Crop(pixels, 0, 0, Pixels, whole); // nothing drawn
+        }
+        var side = Math.Min(Pixels, Math.Max(right - left + 1, bottom - top + 1) + 2);
+        var x0 = Math.Clamp((left + right + 1 - side) / 2, 0, Pixels - side);
+        var y0 = Math.Clamp((top + bottom + 1 - side) / 2, 0, Pixels - side);
+        return Crop(pixels, x0, y0, side, whole);
+    }
+
+    private static WriteableBitmap Crop(byte[] pixels, int x0, int y0, int side, Bitmap source)
+    {
+        var bitmap = new WriteableBitmap(new PixelSize(side, side), new Vector(96, 96),
+            source.Format ?? Avalonia.Platform.PixelFormat.Bgra8888, source.AlphaFormat ?? Avalonia.Platform.AlphaFormat.Premul);
+        using var frame = bitmap.Lock();
+        for (var y = 0; y < side; y++)
+        {
+            System.Runtime.InteropServices.Marshal.Copy(pixels, ((y0 + y) * Pixels + x0) * 4, frame.Address + y * frame.RowBytes, side * 4);
+        }
         return bitmap;
     }
 }
