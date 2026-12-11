@@ -1470,6 +1470,19 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             return;
         }
         var entry = item.Entry!;
+        if (IsMacApp(entry))
+        {
+            MarkWorkedHere();
+            try
+            {
+                (LaunchOverride ?? _platform.OpenWithDefaultApp)(entry.Path.Path);
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
+            {
+                ErrorOccurred?.Invoke(this, ex.Message);
+            }
+            return;
+        }
         if (entry.IsDirectory)
         {
             await NavigateAsync(entry.Path);
@@ -1504,11 +1517,26 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             await NavigateAsync(root);
         }
+        else if (CursorItem?.Entry is { } app && IsMacApp(app))
+        {
+            await NavigateAsync(app.Path); // into the app, as Finder's Show Package Contents
+        }
         else if (CursorItem is { IsDirectory: true })
         {
             await OpenCursorAsync();
         }
     }
+
+    /// <summary>
+    /// macOS: an app (a local "Name.app" folder) is started by Enter and a double click as in Finder, not entered
+    /// (user's request, 11 December 2026); Ctrl+PgDn goes into it.
+    /// </summary>
+    internal static bool IsMacApp(VfsEntry entry) =>
+        OperatingSystem.IsMacOS() && entry.IsDirectory && entry.Path.IsLocal
+        && entry.Name.EndsWith(".app", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Starts an app instead of <see cref="IPlatformService.OpenWithDefaultApp"/> (tests).</summary>
+    internal static Action<string>? LaunchOverride { get; set; }
 
     /// <summary>A server's, archive's or plugin's names are data: one that would leave its folder is not shown.</summary>
     private static IReadOnlyList<VfsEntry> SafeNames(VfsPath folder, IReadOnlyList<VfsEntry> entries) =>
