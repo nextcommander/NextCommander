@@ -83,6 +83,51 @@ public sealed class SystemFolderIconsTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task MacOS_draws_folders_with_Finders_icons()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+        var plain = Directory.CreateDirectory(Path.Combine(_dir, "plain")).FullName;
+        var app = Directory.CreateDirectory(Path.Combine(_dir, "Some.app", "Contents")).Parent!.FullName;
+        var folder = MacFolderIcons.Folder;
+        Assert.NotNull(folder);
+        Assert.Equal(64, Math.Max(folder.PixelSize.Width, folder.PixelSize.Height)); // AppKit's 256 px scaled down
+        Assert.Same(folder, MacFolderIcons.ForTree(plain));
+        Assert.True(MacFolderIcons.HasOwnIcon(app));
+        Assert.True(MacFolderIcons.HasOwnIcon("/Applications"));
+        Assert.False(MacFolderIcons.HasOwnIcon(plain));
+
+        using var service = new MacIconService();
+        var items = new[] { plain, app }
+            .Select(p => new ViewModels.FileItemViewModel(new Core.Vfs.VfsEntry
+            {
+                Name = Path.GetFileName(p),
+                Path = Core.Vfs.VfsPath.Local(p),
+                IsDirectory = true,
+            }))
+            .ToList();
+        service.Request(items);
+        Assert.Same(folder, items[0].SystemIcon); // at once
+        for (var i = 0; i < 100 && ReferenceEquals(items[1].SystemIcon, folder); i++)
+        {
+            await Task.Delay(20);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+        Assert.NotNull(items[1].SystemIcon);
+        Assert.NotSame(folder, items[1].SystemIcon); // a bundle: its own (Finder's app) icon
+        Assert.True(((Avalonia.Media.Imaging.Bitmap)items[1].SystemIcon!).PixelSize.Width <= 64);
+        Assert.Same(folder, items[0].SystemIcon);
+        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+        {
+            Directory.CreateDirectory(shots);
+            folder.SavePng(Path.Combine(shots, "mac-NSFolder.png"));
+            ((Avalonia.Media.Imaging.Bitmap)items[1].SystemIcon!).SavePng(Path.Combine(shots, "mac-app-bundle.png"));
+        }
+    }
+
+    [AvaloniaFact]
     public void An_svg_icon_of_an_icon_theme_is_drawn_at_the_wanted_size()
     {
         var file = Path.Combine(_dir, "folder-download.svg");
