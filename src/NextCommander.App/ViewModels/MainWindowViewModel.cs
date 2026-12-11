@@ -90,7 +90,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LoadIgnoreListFile();
         Commands = commands;
         // the command lists of the button bar, hotlist, view mode ... editors choose from these
-        Views.Dialogs.CommandPickerDialog.Source = () => [.. Commands.All.Select(c => new Views.Dialogs.CommandPickerDialog.Entry(c.Name, c.Description))];
+        Views.Dialogs.CommandPickerDialog.Source = () => [.. Commands.All.Select(c => new Views.Dialogs.CommandPickerDialog.Entry(c.Name, c.Description) { Gesture = Hotkeys?.GestureFor(c.Name) })];
         FileClipboard = fileClipboard ?? new FileClipboard();
         Hotkeys = new HotkeyMap(settings);
         Tags = new NextCommander.Core.Tags.TagStore(Path.Combine(store.Directory, "tags.json"));

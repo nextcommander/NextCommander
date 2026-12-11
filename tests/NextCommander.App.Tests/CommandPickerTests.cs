@@ -44,6 +44,48 @@ public sealed class CommandPickerTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task The_picker_groups_by_the_main_menus_and_changes_category_with_tab()
+    {
+        var (window, _) = await _fx.OpenAsync();
+        Assert.NotNull(window);
+        var picker = _fx.Track(new CommandPickerDialog());
+        picker.Show();
+
+        // the categories in the main menu's order, the user's commands and the rest last
+        var categories = picker.CategoryNames;
+        Assert.Equal("Files", categories[0]);
+        Assert.True(categories.ToList().IndexOf("Show") > categories.ToList().IndexOf("Mark"), string.Join(", ", categories));
+        Assert.Contains(picker.Shown, e => e.Name == "nc_Copy" && e.Gesture is { Length: > 0 });
+
+        // Tab goes to the next category, Shift+Tab back
+        Assert.Null(picker.Category);
+        Press(picker, Avalonia.Input.Key.Tab);
+        Assert.Equal("Files", picker.Category);
+        Assert.NotEmpty(picker.Shown);
+        Press(picker, Avalonia.Input.Key.Tab, Avalonia.Input.KeyModifiers.Shift);
+        Assert.Null(picker.Category);
+
+        // a search ranks the best match first; Esc clears it, then closes the window
+        picker.SearchText = "copy";
+        Assert.Equal(0, picker.SelectedIndex);
+        Assert.Equal("nc_Copy", picker.Shown[0].Name); // the command's own id first
+        Press(picker, Avalonia.Input.Key.Down);
+        Assert.Equal(1, picker.SelectedIndex);
+        picker.SearchText = "zzzz no such command";
+        Assert.Empty(picker.Shown);
+        Assert.Equal(-1, picker.SelectedIndex);
+        Press(picker, Avalonia.Input.Key.Escape);
+        Assert.Equal(string.Empty, picker.SearchText);
+        Assert.True(picker.IsVisible);
+        Press(picker, Avalonia.Input.Key.Escape);
+        Assert.False(picker.IsVisible);
+        Assert.Null(picker.Result);
+    }
+
+    private static void Press(Window window, Avalonia.Input.Key key, Avalonia.Input.KeyModifiers modifiers = Avalonia.Input.KeyModifiers.None) =>
+        window.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = key, KeyModifiers = modifiers });
+
+    [AvaloniaFact]
     public async Task Command_fields_offer_the_picker()
     {
         await _fx.OpenAsync();
