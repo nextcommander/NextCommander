@@ -463,6 +463,9 @@ public sealed class AppSettings
     /// <summary>Icons for commands in the main menu.</summary>
     public bool ShowMenuIcons { get; set; } = true;
 
+    /// <summary>macOS: the main menu in the system's menu bar at the top of the screen; off: in the window (user's request, 11 December 2026).</summary>
+    public bool UseMacMenuBar { get; set; } = true;
+
     // ---- Operation (Configuration > Operation) ----
     /// <summary>Minimizing hides the window; an icon in the notification area brings it back.</summary>
     public bool MinimizeToTray { get; set; }

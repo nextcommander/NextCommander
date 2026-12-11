@@ -3762,6 +3762,8 @@
   "Settings.Layout.AuroraFloatingRound": "Aurora (floating, round)",
   "Settings.Layout.NamesNextToTheIcons": "Names next to the icons",
   "Settings.Layout.NamesNextToTheIcons.Description": "The buttons of the bar at the top show their name too.",
+  "Settings.Layout.UseMacMenuBar": "Show the main menu in the macOS menu bar",
+  "Settings.Layout.UseMacMenuBar.Description": "At the top of the screen, as in other Mac programs. When off, the menu is in the window.",
   "ConnectionManagerWindow.FilesSftp": "Files (SFTP)",
   "TerminalView.TheFilesOfThisSsh": "The files of this SSH session's computer in a new tab of the active panel (in the shell's folder when the shell reports it)",
   "Menu.nc_SshTunnels": "SSH tunnels...",

@@ -2260,6 +2260,11 @@ public sealed partial class SettingsView : UserControl
         return
         [
             // Layout
+            .. (OperatingSystem.IsMacOS()
+                ? new[] { Bool(layout, screen, "Show the main menu in the macOS menu bar",
+                    "At the top of the screen, as in other Mac programs. When off, the menu is in the window.",
+                    s => s.UseMacMenuBar, (s, v) => s.UseMacMenuBar = v) }
+                : []),
             Bool(layout, screen, "Show button bar", null, s => s.ShowButtonBar, (s, v) => s.ShowButtonBar = v),
             Bool(layout, screen, "Show button bar 2 (vertical)", null, s => s.ShowVerticalButtonBar, (s, v) => s.ShowVerticalButtonBar = v),
             Bool(layout, screen, "Show drive buttons", "Drive button bar above each panel.", s => s.ShowDriveButtons, (s, v) => s.ShowDriveButtons = v),

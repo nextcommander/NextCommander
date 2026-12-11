@@ -3762,6 +3762,8 @@
   "Settings.Layout.AuroraFloatingRound": "Aurora (flotante, redondo)",
   "Settings.Layout.NamesNextToTheIcons": "Nombres junto a los iconos",
   "Settings.Layout.NamesNextToTheIcons.Description": "Los botones de la barra superior muestran también su nombre.",
+  "Settings.Layout.UseMacMenuBar": "Mostrar el menú principal en la barra de menús de macOS",
+  "Settings.Layout.UseMacMenuBar.Description": "En la parte superior de la pantalla, como en otros programas de Mac. Si está desactivado, el menú está en la ventana.",
   "ConnectionManagerWindow.FilesSftp": "Archivos (SFTP)",
   "TerminalView.TheFilesOfThisSsh": "Los archivos del equipo de esta sesión SSH en una pestaña nueva del panel activo (en la carpeta del shell si la indica)",
   "Menu.nc_SshTunnels": "Túneles SSH...",
