@@ -43,8 +43,14 @@ public sealed partial class TreeNodeViewModel : ObservableObject
 
     public bool IsPlaceholder { get; }
 
-    /// <summary>The icon the system gives a user folder (documents, downloads ...); null for other folders.</summary>
-    public Avalonia.Media.Imaging.Bitmap? SystemIcon => !IsPlaceholder && Path.IsLocal ? Services.Icons.SystemFolderIcons.ForPath(Path.Path) : null;
+    /// <summary>
+    /// The icon the system gives a user folder (documents, downloads ...); on macOS while system icons are on, Finder's
+    /// icon of every folder (<see cref="Services.Icons.MacFolderIcons"/>); null for other folders.
+    /// </summary>
+    public Avalonia.Media.Imaging.Bitmap? SystemIcon =>
+        IsPlaceholder || !Path.IsLocal ? null
+        : OperatingSystem.IsMacOS() && Services.Icons.IconSettings.UseSystemIcons ? Services.Icons.MacFolderIcons.ForTree(Path.Path)
+        : Services.Icons.SystemFolderIcons.ForPath(Path.Path);
 
     public bool HasSystemIcon => SystemIcon is not null;
 
