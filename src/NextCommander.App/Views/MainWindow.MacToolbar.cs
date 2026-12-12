@@ -168,6 +168,10 @@ public partial class MainWindow
             ClearValue(BackgroundProperty);
         }
         _macToolbar?.SetOverSidebar(_macRoot is not null);
+        if (_macSidebarHost is null)
+        {
+            _macToolbar?.SetSidebarWidth(null);
+        }
         if (_macPlate is not null && _macSidebarHost is not null)
         {
             // everything but the sidebar on the window color; the plate follows the sidebar's width
@@ -182,6 +186,7 @@ public partial class MainWindow
     private void PlaceMacPlates(double sidebarWidth)
     {
         var barHeight = _macToolbar?.Height ?? 0;
+        _macToolbar?.SetSidebarWidth(sidebarWidth);
         if (_macPlate is not null)
         {
             _macPlate.Margin = new Thickness(sidebarWidth, 0, 0, 0);

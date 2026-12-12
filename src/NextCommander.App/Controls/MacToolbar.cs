@@ -41,6 +41,7 @@ public sealed class MacToolbar : Border
     private readonly Button _brief;
     private readonly Button _thumbs;
     private readonly Button _sidebar;
+    private readonly Border _lead;
 
     /// <summary>The assistant's button (shown while the AI and its assistant are on; user's request, 12 December 2026).</summary>
     private readonly Button _ai;
@@ -138,12 +139,24 @@ public sealed class MacToolbar : Border
             },
         };
 
-        var left = new StackPanel
+        // the sidebar's button: after the window's buttons, or at the sidebar's right edge while the sidebar is shown
+        _lead = new Border
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 10,
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { Capsule(_sidebar), Capsule(Tool("Back", Icons.Back, "nc_GoBack"), Tool("Forward", Icons.Forward, "nc_GoForward")), title },
+            Margin = new Thickness(0, 0, 10, 0),
+            Child = Capsule(_sidebar),
+        };
+        DockPanel.SetDock(_lead, Dock.Left);
+        // back / forward and the folder: the start of the bar over the panels; the folder shortened when the room is short
+        var nav = Capsule(Tool("Back", Icons.Back, "nc_GoBack"), Tool("Forward", Icons.Forward, "nc_GoForward"));
+        nav.Margin = new Thickness(0, 0, 4, 0);
+        DockPanel.SetDock(nav, Dock.Left);
+        title.Margin = new Thickness(6, 0, 12, 0);
+        var left = new DockPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            ClipToBounds = true,
+            Children = { nav, title },
         };
         var right = new StackPanel
         {
@@ -167,7 +180,7 @@ public sealed class MacToolbar : Border
         {
             Margin = new Thickness(LightsWidth, 0, 12, 0),
             LastChildFill = true,
-            Children = { right, left },
+            Children = { _lead, right, left },
         };
 
         ActualThemeVariantChanged += (_, _) =>
@@ -341,6 +354,33 @@ public sealed class MacToolbar : Border
     }
 
     /// <summary>Stops following the view model (the bar is thrown away).</summary>
+    /// <summary>
+    /// Finder's places (user's request, 12 December 2026): while the sidebar is shown (its full width given) the sidebar's
+    /// button sits at the sidebar's right edge and back / forward with the folder start right over the panels; else
+    /// the button follows the window's buttons.
+    /// </summary>
+    public void SetSidebarWidth(double? width)
+    {
+        if (width is { } w && w > LightsWidth)
+        {
+            _lead.Width = w - LightsWidth;
+            _lead.Margin = new Thickness(0, 0, 12, 0);
+            _lead.HorizontalAlignment = HorizontalAlignment.Left;
+            ((Control)_lead.Child!).HorizontalAlignment = HorizontalAlignment.Right;
+            ((Control)_lead.Child!).Margin = new Thickness(0, 0, 10, 0);
+        }
+        else
+        {
+            _lead.ClearValue(WidthProperty);
+            _lead.Margin = new Thickness(0, 0, 10, 0);
+            ((Control)_lead.Child!).HorizontalAlignment = HorizontalAlignment.Left;
+            ((Control)_lead.Child!).Margin = default;
+        }
+    }
+
+    /// <summary>The sidebar button's place in the bar (tests).</summary>
+    internal Control SidebarButton => _sidebar;
+
     /// <summary>
     /// While the sidebar is shown the window draws the bar's colors (the sidebar's tint above it, the bar's color and
     /// line beside it), so the bar itself is see-through; else it draws them itself.
