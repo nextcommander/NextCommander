@@ -145,6 +145,8 @@ public sealed class MacLookTests : IDisposable
         var tips = toolbar.GetVisualDescendants().OfType<Button>().Select(b => ToolTip.GetTip(b) as string).ToList();
         Assert.Equal(tips.IndexOf("Brief view") + 1, tips.IndexOf("Quick view"));
         Assert.Equal(tips.IndexOf("Quick view") + 1, tips.IndexOf("Thumbnails"));
+        // the folder's icon beside its name (the mouse over it; no system icons headless, so only that it does not fail)
+        toolbar.ShowFolderIcon();
         // the folder's menu: from the folder up to the disk, then the computer
         var menu = toolbar.PathMenuItems(VfsPath.Local(_fx.L("mac")));
         Assert.StartsWith("✓", (string)menu[0].Header!, StringComparison.Ordinal);
