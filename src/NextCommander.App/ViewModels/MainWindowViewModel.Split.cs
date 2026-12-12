@@ -42,4 +42,7 @@ public partial class MainWindowViewModel
 
     /// <summary>The focus goes to the active panel's file list (after <c>nc_FocusOtherPane</c>).</summary>
     public event EventHandler? PaneFocusRequested;
+
+    /// <summary>Puts the focus back into the active panel's list (the macOS toolbar's filter box).</summary>
+    public void RequestPaneFocus() => PaneFocusRequested?.Invoke(this, EventArgs.Empty);
 }

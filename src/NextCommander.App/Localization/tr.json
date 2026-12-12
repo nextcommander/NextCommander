@@ -5612,5 +5612,6 @@
   "SettingsSync.UseTheirs": "Onlarınkini kullan (yeniden başlar)",
   "SettingsSync.UseThem": "Onları kullan (yeniden başlar)",
   "PanelStatus.MacItem": "{0} öğe",
-  "PanelStatus.MacSelected": "{1} öğeden {0} tanesi seçili, {2}"
+  "PanelStatus.MacSelected": "{1} öğeden {0} tanesi seçili, {2}",
+  "MacToolbar.FilterOrSearch": "Süz veya ara"
 }

@@ -63,7 +63,9 @@ public static class MacKinds
             }
             var utf8 = Send(description, Sel("UTF8String"));
             var result = utf8 == IntPtr.Zero ? null : Marshal.PtrToStringUTF8(utf8);
-            return string.IsNullOrWhiteSpace(result) ? null : result;
+            // some descriptions come in lower case ("folder"): Finder's column starts with a capital
+            return string.IsNullOrWhiteSpace(result) ? null
+                : char.ToUpper(result[0], System.Globalization.CultureInfo.CurrentCulture) + result[1..];
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
         {

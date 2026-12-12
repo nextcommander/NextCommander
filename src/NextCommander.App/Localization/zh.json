@@ -5612,5 +5612,6 @@
   "SettingsSync.UseTheirs": "使用对方的（重新启动）",
   "SettingsSync.UseThem": "使用它们（重新启动）",
   "PanelStatus.MacItem": "{0} 个项目",
-  "PanelStatus.MacSelected": "已选择 {0} 个（共 {1} 个），{2}"
+  "PanelStatus.MacSelected": "已选择 {0} 个（共 {1} 个），{2}",
+  "MacToolbar.FilterOrSearch": "筛选或搜索"
 }

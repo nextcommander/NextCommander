@@ -5612,5 +5612,6 @@
   "SettingsSync.UseTheirs": "Deren übernehmen (Neustart)",
   "SettingsSync.UseThem": "Übernehmen (Neustart)",
   "PanelStatus.MacItem": "{0} Objekt",
-  "PanelStatus.MacSelected": "{0} von {1} ausgewählt, {2}"
+  "PanelStatus.MacSelected": "{0} von {1} ausgewählt, {2}",
+  "MacToolbar.FilterOrSearch": "Filtern oder suchen"
 }

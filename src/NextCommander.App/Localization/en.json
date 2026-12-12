@@ -5612,5 +5612,6 @@
   "SettingsSync.UseTheirs": "Use theirs (restarts)",
   "SettingsSync.UseThem": "Use them (restarts)",
   "PanelStatus.MacItem": "{0} item",
-  "PanelStatus.MacSelected": "{0} of {1} selected, {2}"
+  "PanelStatus.MacSelected": "{0} of {1} selected, {2}",
+  "MacToolbar.FilterOrSearch": "Filter or search"
 }

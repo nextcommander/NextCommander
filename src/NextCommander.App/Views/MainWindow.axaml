@@ -10,7 +10,7 @@
         Width="1200" Height="720" MinWidth="640" MinHeight="380"
         WindowStartupLocation="CenterScreen"
         ToolTip.ServiceEnabled="{Binding ShowToolTips}">
-  <DockPanel>
+  <DockPanel x:Name="RootDock">
     <Menu x:Name="MainMenu" DockPanel.Dock="Top" BorderThickness="0">
       <Menu.ItemsPanel>
         <ItemsPanelTemplate>

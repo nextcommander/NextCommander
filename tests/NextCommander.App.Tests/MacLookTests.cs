@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using NextCommander.App.Controls;
@@ -68,10 +69,36 @@ public sealed class MacLookTests : IDisposable
         vm.CommandLineText = string.Empty;
         Assert.False(vm.ShowCommandLine);
 
+        // phase 2: the unified toolbar in the title bar instead of the button bar
+        var toolbar = w.MacToolbar;
+        Assert.NotNull(toolbar);
+        Assert.True(toolbar.IsEffectivelyVisible);
+        Assert.False(w.TopBarHost.IsVisible);
+        Assert.False(w.VerticalBarHost.IsVisible);
+        Assert.True(w.ExtendClientAreaToDecorationsHint);
+        var texts = toolbar.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        Assert.Contains("mac", texts); // the active panel's folder
+        Assert.Contains("3 items", texts);
+        var search = toolbar.GetVisualDescendants().OfType<TextBox>().Single();
+        search.Text = "a";
+        Assert.Equal("a", vm.Left.Filter);
+        Assert.Single(vm.Left.Items, i => !i.IsParent);
+        search.Text = string.Empty;
+        Assert.Null(vm.Left.Filter);
+        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+        {
+            Directory.CreateDirectory(shots);
+            await SettleAsync();
+            w.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "maclook.png"));
+        }
+
         // back to the classic look
         MacLook.Set(false);
         vm.ApplySettings();
         await SettleAsync();
+        Assert.Null(w.MacToolbar);
+        Assert.True(w.TopBarHost.IsVisible);
+        Assert.False(w.ExtendClientAreaToDecorationsHint);
         Assert.Equal(Dock.Top, DockPanel.GetDock(view.PathRow));
         Assert.True(vm.ShowCommandLine);
         Assert.Contains("Attributes", DetailColumns.For(vm.Left).Select(c => c.Key));
