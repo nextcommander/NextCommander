@@ -135,16 +135,30 @@ public sealed class MacLookTests : IDisposable
         Assert.Equal(sidebar.Bounds.Width + 5, above.Bounds.Width, 1);
         Assert.Equal(above.Bounds.Width, beside.Margin.Left, 1);
         Assert.Equal(Colors.Transparent, ((ISolidColorBrush)toolbar.Background!).Color);
+        // Finder's places: the sidebar's button at the sidebar's right edge, back / forward and the folder right after it
+        double LeftOf(Control c) => Avalonia.VisualExtensions.TranslatePoint(c, default, w)!.Value.X;
+        var back = toolbar.GetVisualDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) as string == "Back");
+        var sidebarRight = LeftOf(toolbar.SidebarButton) + toolbar.SidebarButton.Bounds.Width;
+        Assert.InRange(sidebarRight, above.Bounds.Width - 40, above.Bounds.Width);
+        Assert.InRange(LeftOf(back), above.Bounds.Width, above.Bounds.Width + 30);
         if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
         {
             Directory.CreateDirectory(shots);
             await SettleAsync();
             w.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "maclook.png"));
+            var width = w.Width;
+            w.Width = 1440;
+            await SettleAsync();
+            w.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "maclook-wide.png"));
+            w.Width = width;
+            await SettleAsync();
         }
 
         await vm.ExecuteAsync("nc_ToggleSidebar");
         await SettleAsync();
         Assert.Null(w.MacSidebar);
+        Assert.InRange(LeftOf(toolbar.SidebarButton), 70, 100); // after the window's buttons
+        Assert.InRange(LeftOf(back), LeftOf(toolbar.SidebarButton) + toolbar.SidebarButton.Bounds.Width, 200);
         Assert.True(vm.Left.ShowDriveButtons || !vm.Settings.TwoDriveBars);
         await vm.ExecuteAsync("nc_ToggleSidebar");
         await SettleAsync();
