@@ -34,12 +34,6 @@ public sealed class ColorTheme
     /// </summary>
     public const string SystemThemeId = "system";
 
-    /// <summary>The macOS Dark theme: the default on a Mac (user's request, 12 December 2026).</summary>
-    public const string MacDarkThemeId = "macos-dark";
-
-    /// <summary>The theme of a new installation: macOS Dark on a Mac, else the system's colors.</summary>
-    public static string DefaultThemeId => OperatingSystem.IsMacOS() ? MacDarkThemeId : SystemThemeId;
-
     private static readonly JsonSerializerOptions s_json = new()
     {
         ReadCommentHandling = JsonCommentHandling.Skip,

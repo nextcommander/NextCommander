@@ -44,8 +44,7 @@ internal sealed class UiFixture : IDisposable
 
     public async Task<(MainWindow Window, MainWindowViewModel Vm)> OpenAsync(params IFileSystemProvider[] extraProviders)
     {
-        // no request to GitHub from every test window; the system's colors on every system (a Mac's default is macOS Dark)
-        var settings = new AppSettings { CheckUpdatesOnStart = false, ColorThemeFile = ColorTheme.SystemThemeId };
+        var settings = new AppSettings { CheckUpdatesOnStart = false }; // no request to GitHub from every test window
         settings.Left.Path = L();
         settings.Right.Path = R();
         Configure?.Invoke(settings);
@@ -199,6 +198,18 @@ internal sealed class FakeDialogs : IDialogService
     {
         CommentSuggestions.Add(suggestions);
         return Task.FromResult(CommentAnswer(suggestions));
+    }
+
+    /// <summary>ChooseAddToPoolAsync: the last request, and the answer (default: the first pool offered).</summary>
+    public NextCommander.App.Views.Dialogs.AddToPoolRequest? LastAddToPool { get; private set; }
+
+    public Func<NextCommander.App.Views.Dialogs.AddToPoolRequest, NextCommander.App.Views.Dialogs.AddToPoolAnswer?> AddToPoolHandler { get; set; } =
+        request => request.Pools.Count == 0 ? null : new(request.Pools[0].Name, false);
+
+    public Task<NextCommander.App.Views.Dialogs.AddToPoolAnswer?> ChooseAddToPoolAsync(NextCommander.App.Views.Dialogs.AddToPoolRequest request)
+    {
+        LastAddToPool = request;
+        return Task.FromResult(AddToPoolHandler(request));
     }
 
     public Task ShowAiAnswerAsync(string title, NextCommander.Core.Ai.AiAnswer answer)

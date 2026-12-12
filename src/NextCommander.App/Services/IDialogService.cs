@@ -197,6 +197,9 @@ public interface IDialogService
     /// <summary>Searchable list with optional extra action buttons.</summary>
     Task<QuickListResult?> ShowQuickListAsync(string title, IReadOnlyList<QuickListItem> items, IReadOnlyList<string>? actions = null);
 
+    /// <summary>Add to pool: the pool chosen, or a new one's name; null when cancelled.</summary>
+    Task<Views.Dialogs.AddToPoolAnswer?> ChooseAddToPoolAsync(Views.Dialogs.AddToPoolRequest request);
+
     /// <summary>Commands and shortcuts (nc_CommandBrowser): browse, search, run, change shortcuts, add to the button bar.</summary>
     Task ShowCommandBrowserAsync(Views.Dialogs.CommandBrowserRequest request);
 

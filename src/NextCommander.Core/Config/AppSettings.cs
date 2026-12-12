@@ -270,11 +270,8 @@ public sealed class AppSettings
 
     public WindowSettings Window { get; set; } = new();
 
-    /// <summary>
-    /// Color theme file (<see cref="ColorTheme.Id"/>); empty: the system colors. A theme fixes light or dark. New
-    /// installations: macOS Dark on a Mac, else following the system (<see cref="ColorTheme.DefaultThemeId"/>).
-    /// </summary>
-    public string ColorThemeFile { get; set; } = ColorTheme.DefaultThemeId;
+    /// <summary>Color theme file (<see cref="ColorTheme.Id"/>); empty: the system colors. A theme fixes light or dark.</summary>
+    public string ColorThemeFile { get; set; } = ColorTheme.SystemThemeId;
 
     /// <summary>User interface language: "system" (Turkish on a Turkish system, otherwise English), "tr" or "en".</summary>
     public string Language { get; set; } = "system";
@@ -747,6 +744,12 @@ public sealed class AppSettings
 
     // ---- History (Configuration > History) ----
     public int FolderHistoryLength { get; set; } = 60;
+
+    /// <summary>How many files Files > Recent files keeps (0: none).</summary>
+    public int RecentFilesLength { get; set; } = 10;
+
+    /// <summary>Files opened last (Enter, a double click, Open with), the latest first, as <c>VfsPath</c> texts.</summary>
+    public List<string> RecentFiles { get; set; } = [];
 
     /// <summary>Folders each tab keeps for Back and Forward (Alt+Left / Alt+Right, the arrow buttons of the button bar).</summary>
     public int BackForwardLength { get; set; } = 20;

@@ -366,6 +366,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         panel.ResolveNetworkTarget = ResolveNetworkTargetAsync;
         panel.PropertyChanged += OnPanelPropertyChanged;
         panel.ErrorOccurred += OnPanelError;
+        panel.FileOpened += (_, path) => RecordRecentFile(path);
         panel.ConnectionFailed += OnConnectionFailed;
         panel.PermissionNeeded += OnPermissionNeeded;
         panel.Navigated += OnPanelNavigated;
@@ -1505,6 +1506,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterSplitCommands(c);
         RegisterMacroCommands(c);
         RegisterPoolCommands(c);
+        RegisterRecentFileCommands(c);
         RegisterPictureCommands(c);
         RegisterDiskCleanupCommands(c);
         RegisterSettingsSyncCommands(c);

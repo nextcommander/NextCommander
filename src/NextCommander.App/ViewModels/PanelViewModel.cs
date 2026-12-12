@@ -1488,9 +1488,22 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             await NavigateAsync(entry.Path);
             return;
         }
+        await OpenFileAsync(entry, here: true);
+    }
+
+    /// <summary>
+    /// Opens a file as Enter does: the internal associations, an archive entered (when set), else the system's app;
+    /// <paramref name="here"/>: it is in this panel's folder (the folder counts as worked in). Raises <see cref="FileOpened"/>.
+    /// </summary>
+    public async Task OpenFileAsync(VfsEntry entry, bool here)
+    {
         if (OpenHandler is not null && await OpenHandler(entry))
         {
-            MarkWorkedHere();
+            if (here)
+            {
+                MarkWorkedHere();
+            }
+            FileOpened?.Invoke(this, entry.Path);
             return;
         }
         if (_settings.OpenArchivesOnEnter && _registry.FindContainerRoot(entry) is { } root)
@@ -1498,17 +1511,24 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             await NavigateAsync(root);
             return;
         }
-        MarkWorkedHere();
+        if (here)
+        {
+            MarkWorkedHere();
+        }
         try
         {
             var local = entry.Path.IsLocal ? entry.Path.Path : await ExtractToTempAsync(entry);
-            _platform.OpenWithDefaultApp(local);
+            (LaunchOverride ?? _platform.OpenWithDefaultApp)(local);
+            FileOpened?.Invoke(this, entry.Path);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             ErrorOccurred?.Invoke(this, ex.Message);
         }
     }
+
+    /// <summary>A file was opened (Enter, a double click, Open with): Files > Recent files.</summary>
+    public event EventHandler<VfsPath>? FileOpened;
 
     /// <summary>Ctrl+PgDn: opens the file under the cursor as an archive (also .docx, .jar, ...).</summary>
     public async Task OpenAsArchiveAsync()
