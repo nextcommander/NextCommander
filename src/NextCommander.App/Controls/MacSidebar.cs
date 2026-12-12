@@ -50,7 +50,7 @@ public sealed class MacSidebar : Border
     /// mode, not the program's theme, so a dark theme on a light system showed white text on light gray.
     /// </summary>
     private void Tint() => Background = new SolidColorBrush(ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark
-        ? Color.FromArgb(0xC8, 0x24, 0x24, 0x26)
+        ? Color.FromArgb(0xC8, 0x24, 0x24, 0x24)
         : Color.FromArgb(0xB4, 0xF2, 0xF2, 0xF4));
 
     /// <summary>Stops following the view model (the sidebar is thrown away).</summary>
