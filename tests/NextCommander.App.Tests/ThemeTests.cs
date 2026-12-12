@@ -161,7 +161,7 @@ public sealed class ThemeTests : IDisposable
     public async Task Follow_the_system_is_the_default_and_takes_the_systems_mode()
     {
         var (w, vm) = await _fx.OpenAsync();
-        Assert.Equal(ColorTheme.SystemThemeId, new AppSettings().ColorThemeFile);
+        Assert.Equal(OperatingSystem.IsMacOS() ? ColorTheme.MacDarkThemeId : ColorTheme.SystemThemeId, new AppSettings().ColorThemeFile); // a Mac starts in macOS Dark
         try
         {
             ColorThemes.SystemIsDarkOverride = true; // the operating system in dark mode

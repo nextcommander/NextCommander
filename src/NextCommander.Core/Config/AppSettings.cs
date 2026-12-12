@@ -270,8 +270,11 @@ public sealed class AppSettings
 
     public WindowSettings Window { get; set; } = new();
 
-    /// <summary>Color theme file (<see cref="ColorTheme.Id"/>); empty: the system colors. A theme fixes light or dark.</summary>
-    public string ColorThemeFile { get; set; } = ColorTheme.SystemThemeId;
+    /// <summary>
+    /// Color theme file (<see cref="ColorTheme.Id"/>); empty: the system colors. A theme fixes light or dark. New
+    /// installations: macOS Dark on a Mac, else following the system (<see cref="ColorTheme.DefaultThemeId"/>).
+    /// </summary>
+    public string ColorThemeFile { get; set; } = ColorTheme.DefaultThemeId;
 
     /// <summary>User interface language: "system" (Turkish on a Turkish system, otherwise English), "tr" or "en".</summary>
     public string Language { get; set; } = "system";

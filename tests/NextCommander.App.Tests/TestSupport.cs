@@ -44,7 +44,8 @@ internal sealed class UiFixture : IDisposable
 
     public async Task<(MainWindow Window, MainWindowViewModel Vm)> OpenAsync(params IFileSystemProvider[] extraProviders)
     {
-        var settings = new AppSettings { CheckUpdatesOnStart = false }; // no request to GitHub from every test window
+        // no request to GitHub from every test window; the system's colors on every system (a Mac's default is macOS Dark)
+        var settings = new AppSettings { CheckUpdatesOnStart = false, ColorThemeFile = ColorTheme.SystemThemeId };
         settings.Left.Path = L();
         settings.Right.Path = R();
         Configure?.Invoke(settings);

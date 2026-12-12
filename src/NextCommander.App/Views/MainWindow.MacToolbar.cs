@@ -89,7 +89,7 @@ public partial class MainWindow
             _macSidebar = new MacSidebar(_vm);
             var grip = new Border
             {
-                Width = SidebarGripWidth,
+                Width = 5,
                 Background = Brushes.Transparent,
                 Cursor = new Cursor(StandardCursorType.SizeWestEast),
             };
@@ -138,9 +138,7 @@ public partial class MainWindow
         if (on && _macRoot is null)
         {
             _macPlate = new Border();
-            // the file lists' color: the gaps between the sidebar, the cards and the panels (where the splitters are) do not
-            // show as lighter strips (user's request, 12 December 2026)
-            _macPlate[!Border.BackgroundProperty] = _macPlate.GetResourceObservable("FmListBackgroundBrush").ToBinding();
+            _macPlate[!Border.BackgroundProperty] = _macPlate.GetResourceObservable("SystemRegionBrush").ToBinding();
             Content = null;
             _macRoot = new Panel { Children = { _macPlate, RootDock } };
             Content = _macRoot;
@@ -160,21 +158,17 @@ public partial class MainWindow
         if (_macPlate is not null && _macSidebarHost is not null)
         {
             // everything but the sidebar on the window color; the plate follows the sidebar's width
-            // the sidebar's grip (its right edge) on the plate too, so it is no strip of its own
-            _macPlate.Margin = new Thickness(_macSidebarHost.Bounds.Width > 0 ? _macSidebarHost.Bounds.Width - SidebarGripWidth : _macSidebar!.Width, 0, 0, 0);
+            _macPlate.Margin = new Thickness(_macSidebarHost.Bounds.Width > 0 ? _macSidebarHost.Bounds.Width : _macSidebar!.Width + 5, 0, 0, 0);
             _macSidebarHost.SizeChanged -= OnSidebarSized;
             _macSidebarHost.SizeChanged += OnSidebarSized;
         }
     }
 
-    /// <summary>The width of the sidebar's right edge that is dragged.</summary>
-    private const double SidebarGripWidth = 5;
-
     private void OnSidebarSized(object? sender, SizeChangedEventArgs e)
     {
         if (_macPlate is not null)
         {
-            _macPlate.Margin = new Thickness(Math.Max(0, e.NewSize.Width - SidebarGripWidth), 0, 0, 0);
+            _macPlate.Margin = new Thickness(e.NewSize.Width, 0, 0, 0);
         }
     }
 
