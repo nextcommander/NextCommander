@@ -479,6 +479,9 @@ public sealed class AppSettings
     /// <summary>The width of the macOS look's sidebar (dragged).</summary>
     public double MacSidebarWidth { get; set; } = 200;
 
+    /// <summary>The macOS sidebar's sections folded at their header (user's request, 12 December 2026): "Favorites", "Locations", "Tags".</summary>
+    public List<string> MacSidebarCollapsed { get; set; } = [];
+
     /// <summary>
     /// The macOS look's toolbar shows the function keys F3 … F8 as icon and text, with their keys (user's choice, 12
     /// December 2026: option B of docs/plans/macos-fkeys-template.html); off: the copy / move / new folder / delete icons.

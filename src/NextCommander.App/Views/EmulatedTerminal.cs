@@ -29,7 +29,7 @@ public sealed class EmulatedTerminal : TerminalTab
         _connect = connect;
         _screen = new TerminalScreen(this);
         Child = _screen;
-        this[!BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("FmListerBackgroundBrush");
+        this[!BackgroundProperty] = this.GetResourceObservable("FmListerBackgroundBrush", TerminalColors.BrushOf).ToBinding();
     }
 
     public VtScreen Screen => _screen.Vt;
@@ -392,11 +392,14 @@ internal sealed class TerminalScreen : Control
     private static Color ForegroundFor(Color background) =>
         (0.299 * background.R + 0.587 * background.G + 0.114 * background.B) / 255 > 0.5 ? Color.FromRgb(0x1E, 0x1E, 0x1E) : Color.FromRgb(0xCC, 0xCC, 0xCC);
 
-    /// <summary>The color theme's viewer background, else the window's region color of the light / dark theme.</summary>
-    private Color DefaultBackground =>
+    /// <summary>
+    /// The color theme's viewer background, else the window's region color, when it is dark; a light theme's terminal is
+    /// dark with light text all the same (user's request, 12 December 2026).
+    /// </summary>
+    private Color DefaultBackground => TerminalColors.Background(
         (this.FindResource(ActualThemeVariant, "FmListerBackgroundBrush") as ISolidColorBrush)?.Color
         ?? (this.FindResource(ActualThemeVariant, "SystemRegionColor") is Color region ? region : (Color?)null)
-        ?? (ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? Color.FromRgb(0x1E, 0x1E, 0x1E) : Colors.White);
+        ?? TerminalColors.Dark);
 
     private static Color PaletteColor(int index)
     {
@@ -973,4 +976,22 @@ internal sealed class TerminalScreen : Control
         ScrollToBottom();
         _owner.Type(Vt.BracketedPaste ? "\x1b[200~" + text + "\x1b[201~" : text);
     }
+}
+
+/// <summary>The terminals' default colors: the theme's background when it is dark, else a dark one (light text on both).</summary>
+internal static class TerminalColors
+{
+    /// <summary>The background of a terminal in a light theme.</summary>
+    public static readonly Color Dark = Color.FromRgb(0x1E, 0x1E, 0x1E);
+
+    /// <summary>The text color of a terminal on its default background.</summary>
+    public static readonly Color Text = Color.FromRgb(0xCC, 0xCC, 0xCC);
+
+    public static bool IsLight(Color color) => (0.299 * color.R + 0.587 * color.G + 0.114 * color.B) / 255 > 0.5;
+
+    public static Color Background(Color themed) => IsLight(themed) ? Dark : themed;
+
+    /// <summary>A theme brush as a terminal's background (a converter of resource observables).</summary>
+    public static object? BrushOf(object? resource) =>
+        resource is ISolidColorBrush brush && !IsLight(brush.Color) ? brush : new SolidColorBrush(Dark);
 }

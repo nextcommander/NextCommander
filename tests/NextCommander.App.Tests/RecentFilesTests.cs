@@ -28,7 +28,7 @@ public sealed class RecentFilesTests : IDisposable
         var folder = VfsPath.Local(_fx.L());
 
         w.FillRecentFilesMenu();
-        Assert.Equal(["Clear", "-", "No recent files"], Headers(w.Menus.RecentFilesMenu));
+        Assert.Equal(["Clear", "Show in the panel", "-", "No recent files"], Headers(w.Menus.RecentFilesMenu));
         Assert.False(((MenuItem)w.Menus.RecentFilesMenu.Items[0]!).IsEnabled);
 
         foreach (var name in new[] { "a.txt", "b.log", "a.txt" })
@@ -40,7 +40,7 @@ public sealed class RecentFilesTests : IDisposable
         Assert.Equal([VfsPath.Local(_fx.L("a.txt")), VfsPath.Local(_fx.L("b.log"))], vm.RecentFiles); // once each, the latest first
 
         w.FillRecentFilesMenu();
-        Assert.Equal(["Clear", "-", "a.txt", "b.log"], Headers(w.Menus.RecentFilesMenu));
+        Assert.Equal(["Clear", "Show in the panel", "-", "a.txt", "b.log"], Headers(w.Menus.RecentFilesMenu));
         Assert.True(((MenuItem)w.Menus.RecentFilesMenu.Items[0]!).IsEnabled);
 
         // opened again from the list, also from another folder; the file comes first

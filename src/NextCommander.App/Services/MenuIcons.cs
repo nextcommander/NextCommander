@@ -110,6 +110,7 @@ public static class MenuIcons
         // Navigation
         ["nc_DirectoryHistory"] = new("MiHistory", Blue),
         ["nc_OpenRecentFile"] = new("MiDoc", Blue),
+        ["nc_ShowRecentFiles"] = new("MiHistory", Blue),
         ["nc_ClearRecentFiles"] = new("MiHistory", Gray, "OvX", Gray),
         ["nc_FrequentDirectories"] = new("MiStar", Orange),
         ["nc_DirectoryHotlist"] = new("MiStar", Yellow),

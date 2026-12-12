@@ -82,6 +82,9 @@ public partial class MainWindow
         var clear = new MenuItem { Header = "Clear", Icon = Services.MenuIcons.Create("nc_ClearRecentFiles"), IsEnabled = recent.Count > 0 };
         clear.Click += (_, _) => _ = _vm.ExecuteAsync("nc_ClearRecentFiles");
         items.Add(clear);
+        var show = new MenuItem { Header = "Show in the panel", Icon = Services.MenuIcons.Create("nc_ShowRecentFiles"), IsEnabled = recent.Count > 0 };
+        show.Click += (_, _) => _ = _vm.ExecuteAsync("nc_ShowRecentFiles");
+        items.Add(show);
         items.Add(new Separator());
         if (recent.Count == 0)
         {

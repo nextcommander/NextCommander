@@ -29,6 +29,9 @@ public sealed class MacToolbar : Border
     /// <summary>Below this width the keys' names go and their key caps stay.</summary>
     private const double CompactWidth = 1180;
 
+    /// <summary>The filter box's width, and while it has the focus (user's request, 12 December 2026).</summary>
+    private const double SearchWidth = 220, SearchFocusedWidth = 320;
+
     /// <summary>Room for the window's own buttons (close, minimize, zoom).</summary>
     private const double LightsWidth = 78;
 
@@ -40,6 +43,8 @@ public sealed class MacToolbar : Border
     private readonly Button _full;
     private readonly Button _brief;
     private readonly Button _thumbs;
+    private readonly Button _quick;
+    private readonly Image _folderIcon = new() { Width = 18, Height = 18, Margin = new Thickness(0, 0, 6, 0), IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _sidebar;
     private readonly Border _lead;
 
@@ -98,15 +103,17 @@ public sealed class MacToolbar : Border
         this[!BorderBrushProperty] = this.GetResourceObservable("NcMwStrokeBrush").ToBinding();
         WindowDecorationProperties.SetElementRole(this, WindowDecorationsElementRole.TitleBar);
 
-        _full = Tool("Full view", Icons.Full, "nc_SrcLong");
-        _brief = Tool("Brief view", Icons.Brief, "nc_SrcShort");
-        _thumbs = Tool("Thumbnails", Icons.Thumbs, "nc_SrcThumbs");
+        // the view modes and Quick View (user's request, 12 December 2026), a little larger than the other tools
+        _full = Tool("Full view", Icons.Full, "nc_SrcLong", large: true);
+        _brief = Tool("Brief view", Icons.Brief, "nc_SrcShort", large: true);
+        _quick = Tool("Quick view", Icons.QuickView, "nc_QuickView", large: true);
+        _thumbs = Tool("Thumbnails", Icons.Thumbs, "nc_SrcThumbs", large: true);
         _sidebar = Tool("Sidebar", Icons.Sidebar, "nc_ToggleSidebar");
         _ai = Tool("Assistant", Icons.Assistant, "nc_ToggleAssistant");
         _aiCapsule = Capsule(_ai);
         _search = new TextBox
         {
-            Width = 220,
+            Width = SearchWidth,
             Height = 30,
             MinHeight = 30,
             CornerRadius = new CornerRadius(15),
@@ -127,6 +134,10 @@ public sealed class MacToolbar : Border
             }
         };
         _search.KeyDown += OnSearchKeyDown;
+        // wider while typed in, back when the focus leaves (user's request, 12 December 2026)
+        _search.Transitions = [new Avalonia.Animation.DoubleTransition { Property = WidthProperty, Duration = TimeSpan.FromMilliseconds(160) }];
+        _search.GotFocus += (_, _) => _search.Width = SearchFocusedWidth;
+        _search.LostFocus += (_, _) => _search.Width = SearchWidth;
 
         var title = new StackPanel
         {
@@ -138,6 +149,16 @@ public sealed class MacToolbar : Border
                 new StackPanel { Orientation = Orientation.Horizontal, Opacity = 0.65, Children = { _side, new TextBlock { Text = " · ", FontSize = 11, Classes = { "noloc" } }, _count } },
             },
         };
+        // the folder's name (user's request, 12 December 2026): a click shows the folder's icon beside it until the
+        // mouse leaves, a right click the folders up to the computer as a menu, as in Finder
+        var titleArea = new Border
+        {
+            Background = Brushes.Transparent,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _folderIcon, title } },
+        };
+        WindowDecorationProperties.SetElementRole(titleArea, WindowDecorationsElementRole.User);
+        titleArea.PointerPressed += OnTitlePressed;
+        titleArea.PointerExited += (_, _) => _folderIcon.IsVisible = false;
 
         // the sidebar's button: after the window's buttons, or at the sidebar's right edge while the sidebar is shown
         _lead = new Border
@@ -156,7 +177,7 @@ public sealed class MacToolbar : Border
         {
             VerticalAlignment = VerticalAlignment.Center,
             ClipToBounds = true,
-            Children = { nav, title },
+            Children = { nav, titleArea },
         };
         var right = new StackPanel
         {
@@ -165,7 +186,7 @@ public sealed class MacToolbar : Border
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                Capsule(_full, _brief, _thumbs),
+                LargeCapsule(_full, _brief, _quick, _thumbs),
                 ShowsKeys ? KeyGroup(s_keys)
                     : Capsule(Tool("Copy", Icons.Copy, "nc_Copy"), Tool("Move", Icons.Move, "nc_RenMov"), Tool("New folder", Icons.NewFolder, "nc_MkDir"),
                         Tool("Delete", Icons.Trash, "nc_Delete")),
@@ -416,6 +437,11 @@ public sealed class MacToolbar : Border
             ShowAssistant();
             PaintCapsules();
         }
+        else if (e.PropertyName == nameof(MainWindowViewModel.IsQuickViewActive))
+        {
+            _quick.Classes.Set("on", _vm.IsQuickViewActive);
+            PaintCapsules();
+        }
         else if (e.PropertyName == nameof(MainWindowViewModel.IsTerminalOpen))
         {
             PaintCapsules();
@@ -465,6 +491,7 @@ public sealed class MacToolbar : Border
         _full.Classes.Set("on", _panel.ViewMode == PanelViewMode.Full);
         _brief.Classes.Set("on", _panel.ViewMode == PanelViewMode.Brief);
         _thumbs.Classes.Set("on", _panel.ViewMode == PanelViewMode.Thumbnails);
+        _quick.Classes.Set("on", _vm.IsQuickViewActive);
         _sidebar.Classes.Set("on", _vm.ShowMacSidebar);
         ShowAssistant();
         PaintCapsules();
@@ -491,20 +518,20 @@ public sealed class MacToolbar : Border
         }
     }
 
-    private Button Tool(string tip, string icon, string command)
+    private Button Tool(string tip, string icon, string command, bool large = false)
     {
         var button = new Button
         {
-            Width = 30,
-            Height = 26,
+            Width = large ? 36 : 30,
+            Height = large ? 30 : 26,
             Padding = default,
-            CornerRadius = new CornerRadius(13),
+            CornerRadius = new CornerRadius(large ? 15 : 13),
             Background = Brushes.Transparent,
             BorderThickness = default,
             Focusable = false,
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
-            Content = Glyph(icon, 16, default),
+            Content = Glyph(icon, large ? 18 : 16, default),
             Command = _vm.RunCommandCommand,
             CommandParameter = command,
             Classes = { "mactb" },
@@ -554,6 +581,115 @@ public sealed class MacToolbar : Border
         return capsule;
     }
 
+    /// <summary>A capsule of the larger tools (the view modes).</summary>
+    private Border LargeCapsule(params Control[] tools)
+    {
+        var capsule = Capsule(tools);
+        capsule.Height = 34;
+        capsule.CornerRadius = new CornerRadius(17);
+        return capsule;
+    }
+
+    /// <summary>The folder's icon shown (left button) or the menu of the folders above it (right button).</summary>
+    private void OnTitlePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_panel?.CurrentPath is not { } path)
+        {
+            return;
+        }
+        _folderIcon.Source = FolderIcon(path);
+        _folderIcon.IsVisible = _folderIcon.Source is not null;
+        if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+        {
+            e.Handled = true;
+            var menu = new ContextMenu { ItemsSource = PathMenuItems(path), Placement = PlacementMode.BottomEdgeAlignedLeft };
+            menu.Open((Control)sender!);
+        }
+    }
+
+    /// <summary>The folders from this one up to the disk, then the computer (Finder's menu of the window's title).</summary>
+    internal List<MenuItem> PathMenuItems(Core.Vfs.VfsPath path)
+    {
+        var items = new List<MenuItem>();
+        string? child = null;
+        for (var dir = path; dir is not null; dir = dir.Parent)
+        {
+            var target = dir;
+            var cursor = child;
+            var name = dir.IsLocal && dir.Path.TrimEnd('/').Length == 0 ? MacSidebar.SystemDiskName() ?? "/"
+                : string.IsNullOrEmpty(dir.Name) ? dir.ToDisplayString() : dir.Name;
+            items.Add(PathItem(name, FolderIcon(dir), items.Count == 0, () => _panel?.NavigateAsync(target, cursor) ?? Task.CompletedTask));
+            child = dir.Name;
+        }
+        if (path.IsLocal)
+        {
+            var computer = OperatingSystem.IsMacOS() ? Services.Icons.SystemFolderIcons.MacNamedIcon("NSComputer", 32) : null;
+            items.Add(PathItem(ComputerName(), computer, false,
+                () => _panel?.ChangeDriveAsync(NextCommander.Platform.DriveItem.ComputerEntry) ?? Task.CompletedTask));
+        }
+        return items;
+    }
+
+    private MenuItem PathItem(string name, IImage? icon, bool current, Func<Task> open)
+    {
+        var item = new MenuItem
+        {
+            Header = current ? "✓  " + name : name,
+            Icon = icon is not null ? new Image { Source = icon, Width = 16, Height = 16 } : Services.MenuIcons.Create("hotlist.folder"),
+            FontWeight = current ? FontWeight.SemiBold : FontWeight.Normal,
+            Classes = { "noloc" },
+        };
+        item.Click += async (_, _) =>
+        {
+            await open();
+            _vm.RequestPaneFocus();
+        };
+        return item;
+    }
+
+    private static IImage? FolderIcon(Core.Vfs.VfsPath path) =>
+        OperatingSystem.IsMacOS() && path.IsLocal ? Services.Icons.SystemFolderIcons.MacIcon(path.Path.Length == 0 ? "/" : path.Path, 32) : null;
+
+    private static string? s_computerName;
+
+    /// <summary>The computer's name as Finder shows it ("Ada's MacBook Pro"), else the host name.</summary>
+    private static string ComputerName()
+    {
+        if (s_computerName is not null)
+        {
+            return s_computerName;
+        }
+        s_computerName = Environment.MachineName;
+        if (OperatingSystem.IsMacOS())
+        {
+            try
+            {
+                using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/usr/sbin/scutil", "--get ComputerName")
+                {
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                });
+                if (process is not null)
+                {
+                    var text = process.StandardOutput.ReadToEnd().Trim();
+                    process.WaitForExit(2000);
+                    if (text.Length > 0)
+                    {
+                        s_computerName = text;
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+            {
+            }
+        }
+        return s_computerName;
+    }
+
+    /// <summary>The filter box's width (tests).</summary>
+    internal TextBox SearchBox => _search;
+
     /// <summary>The glass of the capsules and the pressed view mode, light or dark.</summary>
     private void PaintCapsules()
     {
@@ -566,7 +702,7 @@ public sealed class MacToolbar : Border
             capsule.Background = glass;
             capsule.BorderBrush = line;
         }
-        foreach (var button in new[] { _full, _brief, _thumbs, _sidebar, _ai })
+        foreach (var button in new[] { _full, _brief, _quick, _thumbs, _sidebar, _ai })
         {
             button.Background = button.Classes.Contains("on") ? on : Brushes.Transparent;
         }
@@ -595,6 +731,7 @@ public sealed class MacToolbar : Border
         public const string Forward = "M6,3 L11,8 L6,13";
         public const string Full = "M2,4 H14 M2,8 H14 M2,12 H14";
         public const string Brief = "M2,4 H6 M2,8 H6 M2,12 H6 M10,4 H14 M10,8 H14 M10,12 H14";
+        public const string QuickView = "M3,2.5 H13 A1.5,1.5 0 0 1 14.5,4 V12 A1.5,1.5 0 0 1 13,13.5 H3 A1.5,1.5 0 0 1 1.5,12 V4 A1.5,1.5 0 0 1 3,2.5 Z M8,2.5 V13.5 M10,6 H12.5 M10,8.5 H12.5";
         public const string Thumbs = "M3,2 H6 A1,1 0 0 1 7,3 V6 A1,1 0 0 1 6,7 H3 A1,1 0 0 1 2,6 V3 A1,1 0 0 1 3,2 Z M10,2 H13 A1,1 0 0 1 14,3 V6 A1,1 0 0 1 13,7 H10 A1,1 0 0 1 9,6 V3 A1,1 0 0 1 10,2 Z M3,9 H6 A1,1 0 0 1 7,10 V13 A1,1 0 0 1 6,14 H3 A1,1 0 0 1 2,13 V10 A1,1 0 0 1 3,9 Z M10,9 H13 A1,1 0 0 1 14,10 V13 A1,1 0 0 1 13,14 H10 A1,1 0 0 1 9,13 V10 A1,1 0 0 1 10,9 Z";
         public const string Copy = "M7,5 H12 A2,2 0 0 1 14,7 V12 A2,2 0 0 1 12,14 H7 A2,2 0 0 1 5,12 V7 A2,2 0 0 1 7,5 Z M11,5 V3.5 A1.5,1.5 0 0 0 9.5,2 H3.5 A1.5,1.5 0 0 0 2,3.5 V9.5 A1.5,1.5 0 0 0 3.5,11 H5";
         public const string Move = "M2,8 H13 M9,4 L13,8 L9,12";
