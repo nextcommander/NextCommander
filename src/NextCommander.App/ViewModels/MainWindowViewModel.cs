@@ -3814,19 +3814,53 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool HasPluginMenu => _settings.ShowPluginsButton && Plugins.Exists(p => p.Error is null);
 
     /// <summary>Closes the connection of the active panel's server and goes back to the last local folder.</summary>
-    private async Task DisconnectAsync()
+    private Task DisconnectAsync() => DisconnectPanelAsync(ActivePanel);
+
+    /// <summary>The path is on a server of a remote provider (FTP, SFTP, a cloud drive ...): it can be disconnected.</summary>
+    public bool IsRemotePath(VfsPath? path) =>
+        path is { LocalAnchor: null } && _registry.Providers.OfType<NextCommander.Vfs.Remote.IRemoteProvider>().Any(p => p.CanHandle(path));
+
+    /// <summary>Closes the connection of a panel's server and takes the panel back to its last local folder.</summary>
+    private async Task DisconnectPanelAsync(PanelViewModel panel)
     {
-        var panel = ActivePanel;
-        if (panel.CurrentPath is not { } path || path.LocalAnchor is not null)
+        if (panel.CurrentPath is not { } path || !IsRemotePath(path))
         {
             return;
         }
+        await DisconnectServerAsync(path);
+    }
+
+    /// <summary>The panels (of every tab) on a saved connection's server (none: it is not open).</summary>
+    private IEnumerable<PanelViewModel> PanelsOn(string scheme, string? authority) =>
+        LeftSide.Tabs.Concat(RightSide.Tabs).Where(p => p.CurrentPath is { } here
+            && string.Equals(here.Scheme, scheme, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(here.Authority, authority, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A panel shows the saved connection's server (the sidebar's Remotes offer to disconnect it).</summary>
+    public bool IsConnectionOpen(RemoteConnection connection) =>
+        !connection.IsSession && PathOf(connection) is { } path && PanelsOn(path.Scheme, path.Authority).Any();
+
+    /// <summary>The active panel is on the saved connection's server.</summary>
+    public bool IsOnConnection(RemoteConnection connection) =>
+        !connection.IsSession && PathOf(connection) is { } path && ActivePanel.CurrentPath is { } here
+        && string.Equals(here.Scheme, path.Scheme, StringComparison.OrdinalIgnoreCase) && string.Equals(here.Authority, path.Authority, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The sidebar's disconnect of a saved connection (user's request, 13 December 2026).</summary>
+    public Task DisconnectConnectionAsync(RemoteConnection connection) =>
+        PathOf(connection) is { } path ? DisconnectServerAsync(path) : Task.CompletedTask;
+
+    /// <summary>The server's connection closed; every panel (of every tab) on it goes back to its last local folder.</summary>
+    private async Task DisconnectServerAsync(VfsPath path)
+    {
         foreach (var provider in _registry.Providers.OfType<NextCommander.Vfs.Remote.IRemoteProvider>().Where(p => p.CanHandle(path)))
         {
             await provider.DisconnectAsync(path);
         }
-        var local = panel.History.FirstOrDefault(p => p.LocalAnchor is not null) ?? VfsPath.Local(_platform.HomeDirectory);
-        await panel.NavigateAsync(local);
+        foreach (var panel in PanelsOn(path.Scheme, path.Authority).ToList())
+        {
+            var local = panel.History.FirstOrDefault(p => p.LocalAnchor is not null) ?? VfsPath.Local(_platform.HomeDirectory);
+            await panel.NavigateAsync(local);
+        }
     }
 
     /// <summary>

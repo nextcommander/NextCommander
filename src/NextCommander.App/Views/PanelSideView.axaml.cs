@@ -276,10 +276,42 @@ public partial class PanelSideView : UserControl
         }
         // the icons of the commands, made on every opening (the icon pack may have changed); Opening does not come when
         // the menu is opened in code, Opened does
-        menu.Opening += (_, _) => SetIcons(menu);
-        menu.Opened += (_, _) => SetIcons(menu);
+        menu.Opening += (_, _) => PrepareTabMenu(menu);
+        menu.Opened += (_, _) => PrepareTabMenu(menu);
         return menu;
     }
+
+    /// <summary>Tells whether a folder is on a server that can be disconnected (the window sets it).</summary>
+    public Func<Core.Vfs.VfsPath?, bool>? IsRemote { get; set; }
+
+    private const string DisconnectTag = "tabdisconnect";
+
+    /// <summary>
+    /// The tab's menu: Disconnect first and a line after it while the tab is on a server (user's request, 13 December
+    /// 2026), then the tab commands.
+    /// </summary>
+    internal void PrepareTabMenu(ContextMenu menu)
+    {
+        foreach (var old in menu.Items.OfType<Control>().Where(c => c.Classes.Contains(DisconnectTag)).ToList())
+        {
+            menu.Items.Remove(old);
+        }
+        if (IsRemote?.Invoke(Side?.ActiveTab.CurrentPath) == true)
+        {
+            var disconnect = new MenuItem { Header = "Disconnect", Tag = "nc_FtpDisconnect", Classes = { DisconnectTag } };
+            disconnect.Click += (_, _) =>
+            {
+                Activated?.Invoke(this, EventArgs.Empty); // the command acts on the active side's panel
+                CommandRequested?.Invoke(this, "nc_FtpDisconnect");
+            };
+            menu.Items.Insert(0, disconnect);
+            menu.Items.Insert(1, new Separator { Classes = { DisconnectTag } });
+        }
+        SetIcons(menu);
+    }
+
+    /// <summary>The tab strip's menu (tests).</summary>
+    internal ContextMenu? TabMenu => TabStrip.ContextMenu;
 
     private void SetIcons(ContextMenu menu)
     {

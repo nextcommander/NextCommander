@@ -181,6 +181,7 @@ public partial class MainWindow : Window
                 }
             };
             sideView.CommandRequested += (_, c) => _ = _vm?.ExecuteAsync(c);
+            sideView.IsRemote = path => _vm?.IsRemotePath(path) == true;
             // a tab dragged onto the other side moves there (the only tab: the panels change places)
             sideView.OtherSide = left ? RightSideView : LeftSideView;
             sideView.TabDroppedOnOtherSide += async (_, drop) =>
