@@ -81,7 +81,9 @@ public partial class MainWindow
         var wasExtended = ExtendClientAreaToDecorationsHint;
         ExtendClientAreaToDecorationsHint = on;
         ExtendClientAreaTitleBarHeightHint = on ? _macToolbar!.Height : -1;
-        if (wasExtended != on)
+        // Before the window is shown the hint goes into the new native window: no nudge, which restored a maximized
+        // window and maximized it again at every start (user's report, 13 December 2026: it grew, shrank and grew)
+        if (wasExtended != on && IsVisible)
         {
             RelayoutAfterChrome();
         }
