@@ -11,6 +11,13 @@
         <Button x:Name="NewTabButton" DockPanel.Dock="Right" Classes="tabadd" ToolTip.Tip="New tab (Ctrl+T)" Focusable="False">
           <PathIcon Data="{StaticResource MiPlus}" />
         </Button>
+        <!-- the tabs do not fit: the previous / next tab (user's request, 13 December 2026) -->
+        <Button x:Name="NextTabButton" DockPanel.Dock="Right" Classes="tabadd tabnav" ToolTip.Tip="Next tab" Focusable="False" IsVisible="False">
+          <PathIcon Data="F1 M6,3 L4.6,4.4 L8.2,8 L4.6,11.6 L6,13 L11,8 Z" />
+        </Button>
+        <Button x:Name="PreviousTabButton" DockPanel.Dock="Right" Classes="tabadd tabnav" ToolTip.Tip="Previous tab" Focusable="False" IsVisible="False">
+          <PathIcon Data="F1 M10,3 L11.4,4.4 L7.8,8 L11.4,11.6 L10,13 L5,8 Z" />
+        </Button>
         <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
           <ItemsControl x:Name="TabStrip" ItemsSource="{Binding Tabs}" Classes.samewidth="{Binding TabsSameWidth}">
             <ItemsControl.ItemsPanel>
