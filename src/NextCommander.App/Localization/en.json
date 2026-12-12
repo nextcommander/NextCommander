@@ -3763,6 +3763,8 @@
   "Settings.Layout.AuroraFloatingRound": "Aurora (floating, round)",
   "Settings.Layout.MacLook": "Use the macOS look",
   "Settings.Layout.MacLook.Description": "Finder's lists (Date Modified and Kind columns, a rounded cursor), the path bar under each panel, no function key row; the command line shows up while you type a command.",
+  "Settings.Layout.MacToolbarKeys": "Function keys in the toolbar",
+  "Settings.Layout.MacToolbarKeys.Description": "In the macOS look: View, Edit, Copy, Move, New folder and Delete with their keys under the icons; holding Shift shows the Shift commands.",
   "Settings.Layout.NamesNextToTheIcons": "Names next to the icons",
   "Settings.Layout.NamesNextToTheIcons.Description": "The buttons of the bar at the top show their name too.",
   "Settings.Layout.UseMacMenuBar": "Show the main menu in the macOS menu bar",
@@ -5614,5 +5616,6 @@
   "SettingsSync.UseThem": "Use them (restarts)",
   "PanelStatus.MacItem": "{0} item",
   "PanelStatus.MacSelected": "{0} of {1} selected, {2}",
-  "MacToolbar.FilterOrSearch": "Filter or search"
+  "MacToolbar.FilterOrSearch": "Filter or search",
+  "MacToolbar.FolderInOtherPanel": "Folder in other panel"
 }

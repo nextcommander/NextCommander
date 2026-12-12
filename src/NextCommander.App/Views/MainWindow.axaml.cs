@@ -872,6 +872,7 @@ public partial class MainWindow : Window
         _topBar.Bind(_vm, _vm.Settings.ButtonBar, _vm.Settings.ButtonBarIconSize);
         _verticalBar.Bind(_vm, _vm.Settings.VerticalButtonBar, _vm.Settings.VerticalButtonBarIconSize);
         TopBarHost.IsVisible = _vm.Settings.ShowButtonBar && !Services.MacLook.On; // the macOS toolbar takes its place
+        ApplyMacChrome(); // the toolbar's function keys switched in the settings
         VerticalBarHost.IsVisible = _vm.Settings.ShowVerticalButtonBar && !_vm.VerticalPanels && !Services.MacLook.On;
         UpdateVerticalBarSpace();
     }

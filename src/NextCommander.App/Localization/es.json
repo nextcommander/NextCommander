@@ -3763,6 +3763,8 @@
   "Settings.Layout.AuroraFloatingRound": "Aurora (flotante, redondo)",
   "Settings.Layout.MacLook": "Usar el aspecto de macOS",
   "Settings.Layout.MacLook.Description": "Listas de Finder (columnas Fecha de modificación y Clase, cursor redondeado), la barra de ruta bajo cada panel, sin fila de teclas de función; la línea de comandos aparece mientras escribe un comando.",
+  "Settings.Layout.MacToolbarKeys": "Teclas de función en la barra de herramientas",
+  "Settings.Layout.MacToolbarKeys.Description": "Con el aspecto de macOS: Ver, Editar, Copiar, Mover, Nueva carpeta y Eliminar con sus teclas bajo los iconos; al mantener Mayús se muestran los comandos con Mayús.",
   "Settings.Layout.NamesNextToTheIcons": "Nombres junto a los iconos",
   "Settings.Layout.NamesNextToTheIcons.Description": "Los botones de la barra superior muestran también su nombre.",
   "Settings.Layout.UseMacMenuBar": "Mostrar el menú principal en la barra de menús de macOS",
@@ -5614,5 +5616,6 @@
   "SettingsSync.UseThem": "Usarlos (reinicia)",
   "PanelStatus.MacItem": "{0} elemento",
   "PanelStatus.MacSelected": "{0} de {1} seleccionados, {2}",
-  "MacToolbar.FilterOrSearch": "Filtrar o buscar"
+  "MacToolbar.FilterOrSearch": "Filtrar o buscar",
+  "MacToolbar.FolderInOtherPanel": "Carpeta en el otro panel"
 }

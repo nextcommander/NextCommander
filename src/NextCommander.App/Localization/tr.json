@@ -3763,6 +3763,8 @@
   "Settings.Layout.AuroraFloatingRound": "Aurora (yüzen, yuvarlak)",
   "Settings.Layout.MacLook": "macOS görünümünü kullan",
   "Settings.Layout.MacLook.Description": "Finder listeleri (Değiştirilme Tarihi ve Tür sütunları, yuvarlak imleç), her panelin altında yol çubuğu, işlev tuşu satırı yok; komut satırı komut yazarken görünür.",
+  "Settings.Layout.MacToolbarKeys": "İşlev tuşları araç çubuğunda",
+  "Settings.Layout.MacToolbarKeys.Description": "macOS görünümünde: Görüntüle, Düzenle, Kopyala, Taşı, Yeni klasör ve Sil, simgelerin altında tuşlarıyla; Shift basılı tutulunca Shift'li komutlar görünür.",
   "Settings.Layout.NamesNextToTheIcons": "Simgelerin yanında adlar",
   "Settings.Layout.NamesNextToTheIcons.Description": "Üstteki çubuğun düğmeleri adlarını da gösterir.",
   "Settings.Layout.UseMacMenuBar": "Ana menüyü macOS menü çubuğunda göster",
@@ -5614,5 +5616,6 @@
   "SettingsSync.UseThem": "Onları kullan (yeniden başlar)",
   "PanelStatus.MacItem": "{0} öğe",
   "PanelStatus.MacSelected": "{1} öğeden {0} tanesi seçili, {2}",
-  "MacToolbar.FilterOrSearch": "Süz veya ara"
+  "MacToolbar.FilterOrSearch": "Süz veya ara",
+  "MacToolbar.FolderInOtherPanel": "Diğer panelde klasör"
 }

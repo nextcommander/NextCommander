@@ -79,6 +79,17 @@ public sealed class MacLookTests : IDisposable
         var texts = toolbar.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
         Assert.Contains("mac", texts); // the active panel's folder
         Assert.Contains("3 items", texts);
+        // the function keys as icon and text (option B), Shift shows the Shift commands
+        Assert.True(toolbar.ShowsKeys);
+        Assert.Equal(MacToolbar.KeysBarHeight, toolbar.Height);
+        Assert.Contains("F5 Copy", toolbar.KeyTexts);
+        Assert.Contains("F4 Edit", toolbar.KeyTexts);
+        toolbar.SetShift(true);
+        Assert.Contains("⇧F4 New file", toolbar.KeyTexts);
+        Assert.Contains("⇧F8 Delete permanently", toolbar.KeyTexts);
+        Assert.Contains("F5 Copy", toolbar.KeyTexts); // no Shift command of its own
+        toolbar.SetShift(false);
+        Assert.Contains("F8 Delete", toolbar.KeyTexts);
         var search = toolbar.GetVisualDescendants().OfType<TextBox>().Single();
         search.Text = "a";
         Assert.Equal("a", vm.Left.Filter);

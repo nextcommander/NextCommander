@@ -31,6 +31,12 @@ public partial class MainWindow
 
     private void WireMacLook()
     {
+        // Shift held: the toolbar's keys show their Shift commands (seen before the lists handle the key)
+        AddHandler(KeyDownEvent, (_, e) => _macToolbar?.SetShift(e.KeyModifiers.HasFlag(KeyModifiers.Shift) || e.Key is Key.LeftShift or Key.RightShift),
+            Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyUpEvent, (_, e) => _macToolbar?.SetShift(e.KeyModifiers.HasFlag(KeyModifiers.Shift) && e.Key is not (Key.LeftShift or Key.RightShift)),
+            Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        Deactivated += (_, _) => _macToolbar?.SetShift(false);
         MacLook.Changed += OnMacLookChanged;
         Closed += (_, _) => MacLook.Changed -= OnMacLookChanged;
         _vm!.MacSidebarToggled += (_, _) => ApplyMacChrome();
@@ -50,6 +56,13 @@ public partial class MainWindow
             return;
         }
         var on = MacLook.On;
+        if (_macToolbar is not null && _macToolbar.ShowsKeys != _vm.Settings.MacToolbarKeys)
+        {
+            // the keys switched on or off: the bar is made again
+            _macToolbar.Release();
+            RootDock.Children.Remove(_macToolbar);
+            _macToolbar = null;
+        }
         if (on && _macToolbar is null)
         {
             _macToolbar = new MacToolbar(_vm);
@@ -63,7 +76,7 @@ public partial class MainWindow
             _macToolbar = null;
         }
         ExtendClientAreaToDecorationsHint = on;
-        ExtendClientAreaTitleBarHeightHint = on ? MacToolbar.BarHeight : -1;
+        ExtendClientAreaTitleBarHeightHint = on ? _macToolbar!.Height : -1;
 
         var sidebar = MacLook.SidebarShown(_vm.Settings);
         if (sidebar && _macSidebarHost is null)

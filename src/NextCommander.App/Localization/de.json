@@ -3763,6 +3763,8 @@
   "Settings.Layout.AuroraFloatingRound": "Aurora (schwebend, rund)",
   "Settings.Layout.MacLook": "macOS-Darstellung verwenden",
   "Settings.Layout.MacLook.Description": "Finder-Listen (Spalten Änderungsdatum und Art, abgerundeter Cursor), die Pfadleiste unter jedem Bereich, keine Funktionstastenzeile; die Befehlszeile erscheint, während Sie einen Befehl eingeben.",
+  "Settings.Layout.MacToolbarKeys": "Funktionstasten in der Symbolleiste",
+  "Settings.Layout.MacToolbarKeys.Description": "In der macOS-Darstellung: Anzeigen, Bearbeiten, Kopieren, Verschieben, Neuer Ordner und Löschen mit ihren Tasten unter den Symbolen; mit gedrückter Umschalttaste erscheinen die Umschalt-Befehle.",
   "Settings.Layout.NamesNextToTheIcons": "Namen neben den Symbolen",
   "Settings.Layout.NamesNextToTheIcons.Description": "Die Schaltflächen der oberen Leiste zeigen auch ihren Namen.",
   "Settings.Layout.UseMacMenuBar": "Hauptmenü in der macOS-Menüleiste anzeigen",
@@ -5614,5 +5616,6 @@
   "SettingsSync.UseThem": "Übernehmen (Neustart)",
   "PanelStatus.MacItem": "{0} Objekt",
   "PanelStatus.MacSelected": "{0} von {1} ausgewählt, {2}",
-  "MacToolbar.FilterOrSearch": "Filtern oder suchen"
+  "MacToolbar.FilterOrSearch": "Filtern oder suchen",
+  "MacToolbar.FolderInOtherPanel": "Ordner im anderen Bereich"
 }

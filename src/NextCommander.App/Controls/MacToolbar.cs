@@ -23,6 +23,12 @@ public sealed class MacToolbar : Border
     /// <summary>The height of the bar (the window's title bar height hint).</summary>
     public const double BarHeight = 52;
 
+    /// <summary>The height with the function keys as icon and text (Finder's "Icon and Text" toolbar).</summary>
+    public const double KeysBarHeight = 64;
+
+    /// <summary>Below this width the keys' names go and their key caps stay.</summary>
+    private const double CompactWidth = 1180;
+
     /// <summary>Room for the window's own buttons (close, minimize, zoom).</summary>
     private const double LightsWidth = 78;
 
@@ -38,11 +44,41 @@ public sealed class MacToolbar : Border
     private readonly List<Border> _capsules = [];
     private PanelViewModel? _panel;
     private bool _settingSearch;
+    private readonly List<KeyButton> _keys = [];
+    private bool _shift;
+    private bool _compact;
+
+    /// <summary>The function keys are in the bar (<see cref="Core.Config.AppSettings.MacToolbarKeys"/> when it was made).</summary>
+    public bool ShowsKeys { get; }
+
+    /// <summary>One function key of the bar: its command, and the one it runs while Shift is held (if any).</summary>
+    private sealed record KeySpec(string Command, string Label, string Icon, string? ShiftCommand = null, string? ShiftLabel = null, bool Danger = false);
+
+    private sealed class KeyButton(KeySpec spec, Button button, TextBlock cap, TextBlock label, Border glyph)
+    {
+        public KeySpec Spec { get; } = spec;
+        public Button Button { get; } = button;
+        public TextBlock Cap { get; } = cap;
+        public TextBlock Label { get; } = label;
+        public Border Glyph { get; } = glyph;
+    }
+
+    /// <summary>F3 … F8 as the classic function key row has them; Shift gives the keys' Shift commands.</summary>
+    private static readonly KeySpec[] s_keys =
+    [
+        new("nc_List", "View", Icons.View),
+        new("nc_Edit", "Edit", Icons.Edit, "nc_EditNewFile", "New file"),
+        new("nc_Copy", "Copy", Icons.Copy),
+        new("nc_RenMov", "Move", Icons.Move, "nc_RenameOnly", "Rename"),
+        new("nc_MkDir", "New folder", Icons.NewFolder, "nc_MkDirInTarget", "Folder in other panel"),
+        new("nc_Delete", "Delete", Icons.Trash, "nc_DeletePermanent", "Delete permanently", Danger: true),
+    ];
 
     public MacToolbar(MainWindowViewModel vm)
     {
         _vm = vm;
-        Height = BarHeight;
+        ShowsKeys = vm.Settings.MacToolbarKeys;
+        Height = ShowsKeys ? KeysBarHeight : BarHeight;
         BorderThickness = new Thickness(0, 0, 0, 1);
         this[!BackgroundProperty] = this.GetResourceObservable("FmToolBarBrush").ToBinding();
         this[!BorderBrushProperty] = this.GetResourceObservable("NcMwStrokeBrush").ToBinding();
@@ -102,8 +138,9 @@ public sealed class MacToolbar : Border
             Children =
             {
                 Capsule(_full, _brief, _thumbs),
-                Capsule(Tool("Copy", Icons.Copy, "nc_Copy"), Tool("Move", Icons.Move, "nc_RenMov"), Tool("New folder", Icons.NewFolder, "nc_MkDir"),
-                    Tool("Delete", Icons.Trash, "nc_Delete")),
+                ShowsKeys ? KeyGroup()
+                    : Capsule(Tool("Copy", Icons.Copy, "nc_Copy"), Tool("Move", Icons.Move, "nc_RenMov"), Tool("New folder", Icons.NewFolder, "nc_MkDir"),
+                        Tool("Delete", Icons.Trash, "nc_Delete")),
                 _search,
                 Capsule(Tool("Command palette", Icons.More, "nc_CommandPalette")),
             },
@@ -117,10 +154,116 @@ public sealed class MacToolbar : Border
         };
 
         ActualThemeVariantChanged += (_, _) => PaintCapsules();
+        SizeChanged += (_, e) =>
+        {
+            var compact = e.NewSize.Width < CompactWidth;
+            if (compact != _compact)
+            {
+                _compact = compact;
+                ShowKeys();
+            }
+        };
         _vm.PropertyChanged += OnVmChanged;
         Follow(_vm.ActivePanel);
         PaintCapsules();
     }
+
+    /// <summary>Shift is held (the window tells): the keys show and run their Shift commands.</summary>
+    public void SetShift(bool held)
+    {
+        if (held != _shift)
+        {
+            _shift = held;
+            ShowKeys();
+        }
+    }
+
+    /// <summary>The texts of the key buttons ("F5 Copy"; tests).</summary>
+    internal IEnumerable<string> KeyTexts => _keys.Select(k => k.Cap.Text + " " + k.Label.Text);
+
+    /// <summary>Finder's "Icon and Text" items: the command's glyph in a capsule, its key cap and name under it.</summary>
+    private Control KeyGroup()
+    {
+        var group = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var spec in s_keys)
+        {
+            var glyph = new Border
+            {
+                Width = 34,
+                Height = 24,
+                CornerRadius = new CornerRadius(12),
+                BorderThickness = new Thickness(0.5),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Child = Glyph(spec.Icon, 16, default),
+            };
+            var cap = new TextBlock { FontSize = 9, FontWeight = FontWeight.SemiBold, Classes = { "noloc" }, VerticalAlignment = VerticalAlignment.Center };
+            var capBox = new Border
+            {
+                Child = cap,
+                Padding = new Thickness(3, 0, 3, 0),
+                CornerRadius = new CornerRadius(3),
+                BorderThickness = new Thickness(0.5, 0.5, 0.5, 1.5),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            capBox[!Border.BorderBrushProperty] = capBox.GetResourceObservable("NcMwStrokeBrush").ToBinding();
+            var label = new TextBlock { FontSize = 10.5, Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center };
+            var button = new Button
+            {
+                MinWidth = 52,
+                Height = 54,
+                Padding = new Thickness(6, 0),
+                CornerRadius = new CornerRadius(8),
+                Background = Brushes.Transparent,
+                BorderThickness = default,
+                Focusable = false,
+                Command = _vm.RunCommandCommand,
+                Classes = { "mactb" },
+                Content = new StackPanel
+                {
+                    Spacing = 3,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Children =
+                    {
+                        glyph,
+                        new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center, Children = { capBox, label } },
+                    },
+                },
+            };
+            WindowDecorationProperties.SetElementRole(button, WindowDecorationsElementRole.User);
+            _keys.Add(new KeyButton(spec, button, cap, label, glyph));
+            group.Children.Add(button);
+        }
+        ShowKeys();
+        return group;
+    }
+
+    /// <summary>The keys' commands, names and caps for the Shift state and the width (the caps from the user's own keys).</summary>
+    private void ShowKeys()
+    {
+        foreach (var key in _keys)
+        {
+            var shifted = _shift && key.Spec.ShiftCommand is not null;
+            var command = shifted ? key.Spec.ShiftCommand! : key.Spec.Command;
+            var name = shifted ? key.Spec.ShiftLabel! : key.Spec.Label;
+            key.Button.CommandParameter = command;
+            key.Cap.Text = CapText(_vm.Hotkeys.GestureFor(command));
+            ((Control)key.Cap.Parent!).IsVisible = key.Cap.Text.Length > 0;
+            key.Label.Text = name;
+            key.Label.IsVisible = !_compact;
+            key.Cap[!TextBlock.ForegroundProperty] = key.Cap.GetResourceObservable(shifted ? "SystemControlHighlightAccentBrush" : "NcMutedBrush").ToBinding();
+            if (key.Glyph.Child is Viewbox { Child: Avalonia.Controls.Shapes.Path path })
+            {
+                path[!Shape.StrokeProperty] = path.GetResourceObservable(key.Spec.Danger ? "SystemFillColorCriticalBrush" : "FmListTextBrush").ToBinding();
+            }
+            ToolTip.SetTip(key.Button, name);
+            AutomationName(key.Button, name);
+        }
+    }
+
+    /// <summary>A key as its cap shows it: "F5", "⇧F4", "⌥F7" (empty when the command has no key).</summary>
+    internal static string CapText(string? gesture) => gesture is null ? string.Empty
+        : gesture.Replace("Shift+", "⇧", StringComparison.Ordinal).Replace("Alt+", "⌥", StringComparison.Ordinal)
+            .Replace("Ctrl+", "⌃", StringComparison.Ordinal);
 
     /// <summary>Puts the focus into the filter box (⌘F in the macOS look).</summary>
     public void FocusSearch()
@@ -282,7 +425,7 @@ public sealed class MacToolbar : Border
         var glass = new SolidColorBrush(dark ? Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF));
         var line = new SolidColorBrush(dark ? Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x1F, 0, 0, 0));
         var on = new SolidColorBrush(dark ? Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x1F, 0, 0, 0));
-        foreach (var capsule in _capsules)
+        foreach (var capsule in _capsules.Concat(_keys.Select(k => k.Glyph)))
         {
             capsule.Background = glass;
             capsule.BorderBrush = line;
@@ -297,6 +440,8 @@ public sealed class MacToolbar : Border
     private static class Icons
     {
         public const string Sidebar = "M3.5,2.5 H12.5 A2,2 0 0 1 14.5,4.5 V11.5 A2,2 0 0 1 12.5,13.5 H3.5 A2,2 0 0 1 1.5,11.5 V4.5 A2,2 0 0 1 3.5,2.5 Z M6,2.5 V13.5";
+        public const string View = "M1.5,8 C1.5,8 4,3.5 8,3.5 C12,3.5 14.5,8 14.5,8 C14.5,8 12,12.5 8,12.5 C4,12.5 1.5,8 1.5,8 Z M10,8 A2,2 0 1 1 6,8 A2,2 0 1 1 10,8 Z";
+        public const string Edit = "M10.5,2.5 L13.5,5.5 L6,13 H3 V10 Z";
         public const string Back = "M10,3 L5,8 L10,13";
         public const string Forward = "M6,3 L11,8 L6,13";
         public const string Full = "M2,4 H14 M2,8 H14 M2,12 H14";

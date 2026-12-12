@@ -3763,6 +3763,8 @@
   "Settings.Layout.AuroraFloatingRound": "Aurora (flottante, arrondi)",
   "Settings.Layout.MacLook": "Utiliser l'apparence macOS",
   "Settings.Layout.MacLook.Description": "Listes du Finder (colonnes Date de modification et Type, curseur arrondi), la barre du chemin sous chaque panneau, pas de rangée de touches de fonction ; la ligne de commande apparaît pendant la saisie d'une commande.",
+  "Settings.Layout.MacToolbarKeys": "Touches de fonction dans la barre d'outils",
+  "Settings.Layout.MacToolbarKeys.Description": "Avec l'apparence macOS : Afficher, Modifier, Copier, Déplacer, Nouveau dossier et Supprimer avec leurs touches sous les icônes ; en maintenant Maj, les commandes avec Maj apparaissent.",
   "Settings.Layout.NamesNextToTheIcons": "Noms à côté des icônes",
   "Settings.Layout.NamesNextToTheIcons.Description": "Les boutons de la barre du haut affichent aussi leur nom.",
   "Settings.Layout.UseMacMenuBar": "Afficher le menu principal dans la barre des menus de macOS",
@@ -5614,5 +5616,6 @@
   "SettingsSync.UseThem": "Les utiliser (redémarre)",
   "PanelStatus.MacItem": "{0} élément",
   "PanelStatus.MacSelected": "{0} sur {1} sélectionnés, {2}",
-  "MacToolbar.FilterOrSearch": "Filtrer ou rechercher"
+  "MacToolbar.FilterOrSearch": "Filtrer ou rechercher",
+  "MacToolbar.FolderInOtherPanel": "Dossier dans l'autre panneau"
 }
