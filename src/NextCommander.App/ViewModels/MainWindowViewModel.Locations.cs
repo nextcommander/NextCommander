@@ -87,6 +87,7 @@ public partial class MainWindowViewModel
             _settings.Hotlist.Add(new HotlistEntry { Name = name.Replace("&", "&&", StringComparison.Ordinal).Replace("/", "-", StringComparison.Ordinal), Path = HotlistText(path) });
         }
         SaveSettings();
+        HotlistChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>The hotlist entries whose folder is <paramref name="path"/>.</summary>

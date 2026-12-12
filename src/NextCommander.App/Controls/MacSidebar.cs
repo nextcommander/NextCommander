@@ -40,6 +40,7 @@ public sealed class MacSidebar : Border
         };
         _vm.PropertyChanged += OnVmChanged;
         _vm.ButtonBarsChanged += OnSettingsApplied;
+        _vm.HotlistChanged += OnSettingsApplied;
         _vm.Left.PropertyChanged += OnDrivesChanged;
         Follow(_vm.ActivePanel);
         Rebuild();
@@ -61,6 +62,7 @@ public sealed class MacSidebar : Border
     {
         _vm.PropertyChanged -= OnVmChanged;
         _vm.ButtonBarsChanged -= OnSettingsApplied;
+        _vm.HotlistChanged -= OnSettingsApplied;
         _vm.Left.PropertyChanged -= OnDrivesChanged;
         Follow(null);
     }

@@ -655,7 +655,7 @@ public sealed partial class ListerView : UserControl
             else if (content.Html is { } html)
             {
                 _previewText = null;
-                _preview.Text = html;
+                _preview.Text = DocumentPreview.InstalledFonts(html);
                 _host.Content = _preview;
             }
             else

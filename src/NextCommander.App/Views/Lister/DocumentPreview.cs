@@ -35,9 +35,9 @@ public static partial class DocumentPreview
         {
             // HTML: no scripts; keep the document's own styles (the renderer supports CSS 2).
             body = Scripts().Replace(text, string.Empty);
-            return Inject(body, Style(dark));
+            return InstalledFonts(Inject(body, Style(dark)));
         }
-        return $"<html><head>{Style(dark)}</head><body>{body}</body></html>";
+        return InstalledFonts($"<html><head>{Style(dark)}</head><body>{body}</body></html>");
     }
 
     /// <summary>Adds the theme stylesheet before the document's own (so the document still wins).</summary>
@@ -71,14 +71,52 @@ public static partial class DocumentPreview
     private static string CultureFree(FormattableString s) => FormattableString.Invariant(s);
 
     /// <summary>An HTML body (an Office / OpenDocument preview) as a page with the theme's stylesheet.</summary>
-    public static string Wrap(string body, bool dark) => $"<html><head>{Style(dark)}</head><body>{body}</body></html>";
+    public static string Wrap(string body, bool dark) => InstalledFonts($"<html><head>{Style(dark)}</head><body>{body}</body></html>");
 
     /// <summary>Plain text as a page (fallback).</summary>
     public static string PlainText(string text, bool dark) =>
-        $"<html><head>{Style(dark)}</head><body><pre>{WebUtility.HtmlEncode(text)}</pre></body></html>";
+        InstalledFonts($"<html><head>{Style(dark)}</head><body><pre>{WebUtility.HtmlEncode(text)}</pre></body></html>");
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> s_installed = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Every CSS font list cut to the first font this computer has. The renderer lays a run out wrongly when the
+    /// first font of a list is missing: on a Mac without Cascadia Mono, everything after an inline `code` of a
+    /// Markdown file was drawn over the lines above it (user's report, 13 December 2026).
+    /// </summary>
+    public static string InstalledFonts(string html) => FontFamilies().Replace(html, match =>
+    {
+        var names = match.Groups["list"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(name => name.Trim('"', '\'', ' ')).Where(name => name.Length > 0).ToList();
+        if (names.Count <= 1)
+        {
+            return match.Value;
+        }
+        var chosen = names.FirstOrDefault(IsInstalled) ?? names.FirstOrDefault(IsGeneric);
+        return chosen is null ? match.Value : match.Groups["head"].Value + chosen;
+    });
+
+    private static bool IsGeneric(string name) => name.ToLowerInvariant() is "serif" or "sans-serif" or "monospace" or "cursive" or "fantasy" or "system-ui";
+
+    /// <summary>A font this computer has: the face asked for comes back by that name (Avalonia lists some it has not).</summary>
+    private static bool IsInstalled(string name) => s_installed.GetOrAdd(name, static name =>
+    {
+        try
+        {
+            return Avalonia.Media.FontManager.Current.TryGetGlyphTypeface(new Avalonia.Media.Typeface(name), out var face)
+                && string.Equals(face.FamilyName, name, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    });
 
     [GeneratedRegex(@"<script\b[^>]*>.*?</script\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex Scripts();
+
+    [GeneratedRegex(@"(?<head>font-family\s*:\s*)(?<list>(?:""[^""<>;]*""|[^;}<>""])+?)(?=\s*(?:;|}|<|""|!important|$))", RegexOptions.IgnoreCase)]
+    private static partial Regex FontFamilies();
 
     [GeneratedRegex(@"<head\b[^>]*>", RegexOptions.IgnoreCase)]
     private static partial Regex HeadOpen();

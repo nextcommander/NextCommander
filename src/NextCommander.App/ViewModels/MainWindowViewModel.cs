@@ -237,6 +237,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>Button bars changed (edited, shown/hidden).</summary>
     public event EventHandler? ButtonBarsChanged;
 
+    /// <summary>
+    /// The hotlist (the favorites) changed: the star, Add to Hotlist, Edit Hotlist; the macOS sidebar shows it at once
+    /// (user's report, 13 December 2026: a favorite came only when the panel was left).
+    /// </summary>
+    public event EventHandler? HotlistChanged;
+
     public async Task InitializeAsync()
     {
         AddBackForwardButtons();
@@ -1596,6 +1602,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             if (await _dialogs.EditHotlistAsync(_settings.Hotlist, ActivePanel.CurrentPath?.ToDisplayString(), OtherPanel.CurrentPath?.ToDisplayString()))
             {
                 SaveSettings();
+                HotlistChanged?.Invoke(this, EventArgs.Empty);
             }
         });
         c.Register("nc_SyncChangeDir", "Toggle synchronous directory changing", ToggleSyncChangeDir);
@@ -2252,6 +2259,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             text = "%NC_PATH%" + text[appDir.Length..];
         }
         _settings.Hotlist.Add(new HotlistEntry { Name = name.Trim(), Path = text });
+        HotlistChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>The commands and shortcuts window: categories, search (also by pressing keys), shortcuts, favorites, run.</summary>
