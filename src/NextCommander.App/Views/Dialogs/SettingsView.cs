@@ -1007,6 +1007,66 @@ public sealed partial class SettingsView : UserControl
             return box;
         }, CopyOf(get, set), IsCheckBox: true, Indent: indent);
 
+    /// <summary>
+    /// The macOS look and the menu bar switch: while the look is on, the menu is always in the macOS menu bar and its switch
+    /// is shown on and disabled (user's request, 12 December 2026); the switch keeps its own value for the classic look.
+    /// </summary>
+    private static SettingItem[] MacLookAndMenuBar(string page, string group)
+    {
+        CheckBox? look = null;
+        CheckBox? menuBar = null;
+        var menuBarValue = false;
+        void Sync()
+        {
+            if (look is null || menuBar is null)
+            {
+                return;
+            }
+            var on = look.IsChecked == true;
+            menuBar.IsEnabled = !on;
+            menuBar.Tag = on; // shown checked without writing it while disabled
+            menuBar.IsChecked = on || menuBarValue;
+            menuBar.Tag = null;
+        }
+        const string menuLabel = "Show the main menu in the macOS menu bar";
+        var menuItem = new SettingItem(page, group, menuLabel,
+            "At the top of the screen, as in other Mac programs. When off, the menu is in the window. Always on in the macOS look.",
+            (s, changed) =>
+            {
+                menuBarValue = s.UseMacMenuBar;
+                menuBar = new CheckBox { Content = menuLabel, IsChecked = menuBarValue };
+                var box = menuBar;
+                box.IsCheckedChanged += (_, _) =>
+                {
+                    if (box.Tag is null)
+                    {
+                        menuBarValue = box.IsChecked == true;
+                        s.UseMacMenuBar = menuBarValue;
+                        changed();
+                    }
+                };
+                Sync();
+                return box;
+            }, CopyOf(s => s.UseMacMenuBar, (s, v) => s.UseMacMenuBar = v), IsCheckBox: true);
+        const string lookLabel = "Use the macOS look";
+        var lookItem = new SettingItem(page, group, lookLabel,
+            "Finder's lists (Date Modified and Kind columns, a rounded cursor), the path bar under each panel, no function key row; the command line shows up while you type a command.",
+            (s, changed) =>
+            {
+                look = new CheckBox { Content = lookLabel, IsChecked = s.MacLook };
+                var box = look;
+                box.IsCheckedChanged += (_, _) =>
+                {
+                    s.MacLook = box.IsChecked == true;
+                    Sync();
+                    changed();
+                };
+                Sync();
+                return box;
+            }, CopyOf(s => s.MacLook, (s, v) => s.MacLook = v), IsCheckBox: true);
+        return [menuItem, lookItem];
+    }
+
     private static SettingItem Choice<T>(string page, string group, string label, string? description, (string Text, T Value)[] options,
         Func<AppSettings, T> get, Action<AppSettings, T> set) =>
         new(page, group, label, description, (s, changed) =>
@@ -2261,15 +2321,10 @@ public sealed partial class SettingsView : UserControl
         [
             // Layout
             .. (OperatingSystem.IsMacOS()
-                ? new[] { Bool(layout, screen, "Show the main menu in the macOS menu bar",
-                    "At the top of the screen, as in other Mac programs. When off, the menu is in the window.",
-                    s => s.UseMacMenuBar, (s, v) => s.UseMacMenuBar = v),
-                    Bool(layout, screen, "Use the macOS look",
-                    "Finder's lists (Date Modified and Kind columns, a rounded cursor), the path bar under each panel, no function key row; the command line shows up while you type a command.",
-                    s => s.MacLook, (s, v) => s.MacLook = v),
+                ? (SettingItem[])[.. MacLookAndMenuBar(layout, screen),
                     Bool(layout, screen, "Function keys in the toolbar",
                     "In the macOS look: View, Edit, Copy, Move, New folder and Delete with their keys under the icons; holding Shift shows the Shift commands.",
-                    s => s.MacToolbarKeys, (s, v) => s.MacToolbarKeys = v) }
+                    s => s.MacToolbarKeys, (s, v) => s.MacToolbarKeys = v)]
                 : []),
             Bool(layout, screen, "Show button bar", null, s => s.ShowButtonBar, (s, v) => s.ShowButtonBar = v),
             Bool(layout, screen, "Show button bar 2 (vertical)", null, s => s.ShowVerticalButtonBar, (s, v) => s.ShowVerticalButtonBar = v),

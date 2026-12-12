@@ -96,6 +96,9 @@ public sealed class MacLookTests : IDisposable
         Assert.Contains("F5 Copy", toolbar.KeyTexts); // no Shift command of its own
         toolbar.SetShift(false);
         Assert.Contains("F8 Delete", toolbar.KeyTexts);
+        // The terminal and hidden files after the function keys
+        Assert.Contains(toolbar.KeyTexts, t => t.EndsWith(" Terminal", StringComparison.Ordinal));
+        Assert.Contains("⌃H Hidden", toolbar.KeyTexts);
         var search = toolbar.GetVisualDescendants().OfType<TextBox>().Single();
         search.Text = "a.t";
         Assert.Equal("a.t", vm.Left.Filter);

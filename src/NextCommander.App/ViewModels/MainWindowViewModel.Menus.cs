@@ -140,7 +140,7 @@ public sealed partial class MainWindowViewModel
     public bool ShowMenuIcons => _settings.ShowMenuIcons;
 
     /// <summary>macOS: the main menu in the system's menu bar (else in the window).</summary>
-    public bool UseMacMenuBar => _settings.UseMacMenuBar;
+    public bool UseMacMenuBar => _settings.UseMacMenuBar || Services.MacLook.On; // always in the macOS look (user's request, 12 December 2026)
 
     /// <summary>The window's theme changed (Configuration > Dark&lt;-&gt;Normal check mark).</summary>
     public void NotifyThemeChanged() => OnPropertyChanged(nameof(IsDarkTheme));
