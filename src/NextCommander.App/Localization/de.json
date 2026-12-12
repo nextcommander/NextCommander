@@ -4043,6 +4043,7 @@
   "Command.nc_SecureDelete": "Sicher löschen: die Dateien werden mit Zufallsdaten überschrieben und dann endgültig gelöscht",
   "Command.nc_ShowMainMenu": "Hauptmenü: sein erstes Menü ausgewählt, für die Pfeiltasten (Barrierefreiheit)",
   "Command.nc_ShowRecentFiles": "Die zuletzt geöffneten Dateien im aktiven Bereich zeigen",
+  "Command.nc_ShowSharedFiles": "Die über iCloud oder mit dir geteilten Dateien im aktiven Bereich zeigen (macOS)",
   "Command.nc_SplitSideBySide": "Aktive Seite teilen: zwei Dateifenster nebeneinander",
   "Command.nc_SplitStacked": "Aktive Seite teilen: zwei Dateifenster übereinander",
   "Command.nc_StopSettingsSync": "Die Einstellungen nicht mehr mit anderen Computern synchron halten",

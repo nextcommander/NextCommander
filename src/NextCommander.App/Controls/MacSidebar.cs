@@ -147,6 +147,11 @@ public sealed class MacSidebar : Border
 
         // Finder's Recents: the recently opened files in the panel (user's request, 12 December 2026), above the groups
         Row("Recent", null, panel.VirtualTitle == MainWindowViewModel.RecentFilesTitle, _vm.ShowRecentFilesAsync, custom: StrokedGlyph(RecentGlyph));
+        if (OperatingSystem.IsMacOS() || _vm.SharedFilesOverride is not null)
+        {
+            // Finder's Shared below it (user's request, 13 December 2026)
+            Row("Shared", null, panel.VirtualTitle == MainWindowViewModel.SharedFilesTitle, _vm.ShowSharedFilesAsync, custom: StrokedGlyph(SharedGlyph));
+        }
         if (Header("Favorites"))
         {
             var shown = new HashSet<string>(StringComparer.Ordinal);
@@ -276,6 +281,8 @@ public sealed class MacSidebar : Border
     }
 
     /// <summary>Finder's clock of Recents (16 × 16, stroked).</summary>
+    private const string SharedGlyph = "M6,7 A2.5,2.5 0 1 1 6,2 A2.5,2.5 0 1 1 6,7 Z M1.5,13.5 C1.5,10.5 3.5,9 6,9 C8.5,9 10.5,10.5 10.5,13.5 M11,7 A2,2 0 1 0 11,3 M12,9.2 C13.6,9.6 14.5,11 14.5,13";
+
     private const string RecentGlyph = "M14.5,8 A6.5,6.5 0 1 1 1.5,8 A6.5,6.5 0 1 1 14.5,8 Z M8,4.5 V8 L10.5,9.5";
 
     private bool Collapsed(string section) => _vm.Settings.MacSidebarCollapsed.Contains(section);

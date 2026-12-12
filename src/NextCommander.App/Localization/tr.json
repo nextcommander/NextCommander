@@ -4043,6 +4043,7 @@
   "Command.nc_SecureDelete": "Güvenli sil: dosyaların üzerine rastgele veri yazılır, sonra kalıcı olarak silinir",
   "Command.nc_ShowMainMenu": "Ana menü: ilk menüsü seçili, ok tuşlarıyla gezinmek için (erişilebilirlik)",
   "Command.nc_ShowRecentFiles": "Son açılan dosyaları etkin panelde göster",
+  "Command.nc_ShowSharedFiles": "iCloud üzerinden ya da seninle paylaşılan dosyaları etkin panelde göster (macOS)",
   "Command.nc_SplitSideBySide": "Etkin tarafı böl: yan yana iki dosya paneli",
   "Command.nc_SplitStacked": "Etkin tarafı böl: alt alta iki dosya paneli",
   "Command.nc_StopSettingsSync": "Ayarları diğer bilgisayarlarla eşit tutmayı bırak",

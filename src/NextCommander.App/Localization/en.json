@@ -4043,6 +4043,7 @@
   "Command.nc_SecureDelete": "Delete securely: the files are overwritten with random data, then deleted for good",
   "Command.nc_ShowMainMenu": "Main menu: its first menu selected, for the arrow keys (accessibility)",
   "Command.nc_ShowRecentFiles": "Show the recently opened files in the active panel",
+  "Command.nc_ShowSharedFiles": "Show the files shared through iCloud or with you in the active panel (macOS)",
   "Command.nc_SplitSideBySide": "Split the active side: two file panels side by side",
   "Command.nc_SplitStacked": "Split the active side: two file panels one above the other",
   "Command.nc_StopSettingsSync": "Stop keeping the settings in sync with other computers",

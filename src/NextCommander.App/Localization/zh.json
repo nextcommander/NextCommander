@@ -4043,6 +4043,7 @@
   "Command.nc_SecureDelete": "安全删除：先用随机数据覆盖文件，再永久删除",
   "Command.nc_ShowMainMenu": "主菜单：选中第一个菜单，可用方向键操作（无障碍）",
   "Command.nc_ShowRecentFiles": "在活动面板中显示最近打开的文件",
+  "Command.nc_ShowSharedFiles": "在活动面板中显示通过 iCloud 共享或与你共享的文件 (macOS)",
   "Command.nc_SplitSideBySide": "拆分活动侧：两个文件面板左右并排",
   "Command.nc_SplitStacked": "拆分活动侧：两个文件面板上下排列",
   "Command.nc_StopSettingsSync": "停止与其他计算机同步设置",

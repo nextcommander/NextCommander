@@ -129,6 +129,11 @@ public sealed class MacLookTests : IDisposable
         // Recent at the top (Finder's Recents): the recent files as a list in the panel (user's request, 12 December 2026)
         Assert.Equal("Recent", sidebar.RowTexts.First());
         vm.RecordRecentFile(VfsPath.Local(_fx.L("mac", "a.txt")));
+        vm.SharedFilesOverride = _ => Task.FromResult<IReadOnlyList<string>>([_fx.L("mac", "b.pdf")]);
+        sidebar.Rebuild();
+        sidebar.Click("Shared");
+        await WaitUntilAsync(() => vm.Left.VirtualTitle == "Shared");
+        Assert.Contains(vm.Left.Items, i => i.Entry?.Path == VfsPath.Local(_fx.L("mac", "b.pdf")));
         sidebar.Click("Recent");
         await WaitUntilAsync(() => vm.Left.VirtualTitle == "Recent");
         Assert.Contains(vm.Left.Items, i => i.Entry?.Path == VfsPath.Local(_fx.L("mac", "a.txt")));
@@ -143,6 +148,7 @@ public sealed class MacLookTests : IDisposable
         sidebar.Rebuild();
         var rows = sidebar.RowTexts.ToList();
         Assert.Equal("Recent", rows[0]);
+        Assert.Equal("Shared", rows[1]);
         Assert.True(rows.IndexOf("Build server") > rows.IndexOf("Trash") && rows.IndexOf("Build server") < rows.IndexOf("Red"));
         Assert.True(sidebar.HeaderTexts.ToList().IndexOf("Remotes") == sidebar.HeaderTexts.ToList().IndexOf("Tags") - 1);
         // an application without its .app, the see-through menus while the look is on
@@ -156,10 +162,10 @@ public sealed class MacLookTests : IDisposable
         sidebar.ToggleSection("Locations");
         Assert.Contains("Trash", sidebar.RowTexts);
         Assert.Empty(vm.Settings.MacSidebarCollapsed);
-        // Quick View between the brief view and the thumbnails, pressed while open
+        // Quick View after the thumbnails (user's request, 13 December 2026)
         var tips = toolbar.GetVisualDescendants().OfType<Button>().Select(b => ToolTip.GetTip(b) as string).ToList();
-        Assert.Equal(tips.IndexOf("Brief view") + 1, tips.IndexOf("Quick view"));
-        Assert.Equal(tips.IndexOf("Quick view") + 1, tips.IndexOf("Thumbnails"));
+        Assert.Equal(tips.IndexOf("Brief view") + 1, tips.IndexOf("Thumbnails"));
+        Assert.Equal(tips.IndexOf("Thumbnails") + 1, tips.IndexOf("Quick view"));
         // the folder's icon beside its name (the mouse over it; no system icons headless, so only that it does not fail)
         toolbar.ShowFolderIcon();
         // the folder's menu: from the folder up to the disk, then the computer
