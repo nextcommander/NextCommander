@@ -38,6 +38,7 @@ public sealed class MacLookTests : IDisposable
     public async Task The_panels_look_like_Finder_and_go_back()
     {
         Directory.CreateDirectory(_fx.L("mac", "Folder"));
+        Directory.CreateDirectory(_fx.L("mac", "Demo.app", "Contents"));
         File.WriteAllText(_fx.L("mac", "a.txt"), "hello");
         File.WriteAllText(_fx.L("mac", "b.pdf"), "x");
         MacLook.Set(true);
@@ -51,12 +52,17 @@ public sealed class MacLookTests : IDisposable
         Assert.Equal("—", folder.SizeText);
         Assert.StartsWith("Today ", vm.Left.Items.Single(i => i.FullName == "a.txt").DateText, StringComparison.Ordinal);
         Assert.False(string.IsNullOrEmpty(vm.Left.Items.Single(i => i.FullName == "b.pdf").KindText));
+        if (OperatingSystem.IsMacOS())
+        {
+            // an app is an application, not a folder (VfsEntry.Extension is empty for folders)
+            Assert.NotEqual(vm.Left.Items.Single(i => i.FullName == "Folder").KindText, vm.Left.Items.Single(i => i.FullName == "Demo.app").KindText);
+        }
         if (vm.Left.Items.FirstOrDefault(i => i.IsParent) is { } parent)
         {
             Assert.Equal(string.Empty, parent.SizeText);
         }
         Assert.Equal(["Name", "Date", "Size", DetailColumns.KindKey], DetailColumns.For(vm.Left).Select(c => c.Key));
-        Assert.Equal("3 items", vm.Left.StatusText);
+        Assert.Equal("4 items", vm.Left.StatusText);
 
         var view = w.GetVisualDescendants().OfType<FilePanelView>().First(p => ReferenceEquals(p.DataContext, vm.Left));
         Assert.Equal(Dock.Bottom, DockPanel.GetDock(view.PathRow)); // the path bar under the list
@@ -78,7 +84,7 @@ public sealed class MacLookTests : IDisposable
         Assert.True(w.ExtendClientAreaToDecorationsHint);
         var texts = toolbar.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
         Assert.Contains("mac", texts); // the active panel's folder
-        Assert.Contains("3 items", texts);
+        Assert.Contains("4 items", texts);
         // the function keys as icon and text (option B), Shift shows the Shift commands
         Assert.True(toolbar.ShowsKeys);
         Assert.Equal(MacToolbar.KeysBarHeight, toolbar.Height);
@@ -91,8 +97,8 @@ public sealed class MacLookTests : IDisposable
         toolbar.SetShift(false);
         Assert.Contains("F8 Delete", toolbar.KeyTexts);
         var search = toolbar.GetVisualDescendants().OfType<TextBox>().Single();
-        search.Text = "a";
-        Assert.Equal("a", vm.Left.Filter);
+        search.Text = "a.t";
+        Assert.Equal("a.t", vm.Left.Filter);
         Assert.Single(vm.Left.Items, i => !i.IsParent);
         search.Text = string.Empty;
         Assert.Null(vm.Left.Filter);

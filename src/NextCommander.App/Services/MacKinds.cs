@@ -27,7 +27,8 @@ public static class MacKinds
         string key;
         if (entry.IsDirectory)
         {
-            var bundle = entry.Extension;
+            // VfsEntry.Extension is empty for folders: a bundle's extension comes from its name
+            var bundle = Path.GetExtension(entry.Name).TrimStart('.');
             key = bundle.Equals("app", StringComparison.OrdinalIgnoreCase) ? "id:com.apple.application-bundle"
                 : bundle.Length > 0 && Icons.MacFolderIcons.BundleExtensions.Contains(bundle) ? "ext:" + bundle
                 : "id:public.folder";
