@@ -5649,5 +5649,6 @@
   "AddToPoolDialog.Pools": "{0} réserves",
   "AddToPoolDialog.SearchOrName": "Rechercher ou nommer une nouvelle réserve…",
   "AddToPoolDialog.StartEmptyPool": "Créer une réserve vide et y ajouter ces éléments",
-  "AddToPoolDialog.YourPools": "Vos réserves"
+  "AddToPoolDialog.YourPools": "Vos réserves",
+  "MacSidebar.Remotes": "Connexions distantes"
 }

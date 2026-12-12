@@ -5649,5 +5649,6 @@
   "AddToPoolDialog.Pools": "{0} pools",
   "AddToPoolDialog.SearchOrName": "Search or name a new pool…",
   "AddToPoolDialog.StartEmptyPool": "Start an empty pool and add these items",
-  "AddToPoolDialog.YourPools": "Your pools"
+  "AddToPoolDialog.YourPools": "Your pools",
+  "MacSidebar.Remotes": "Remotes"
 }

@@ -132,7 +132,22 @@ public sealed class MacLookTests : IDisposable
         sidebar.Click("Recent");
         await WaitUntilAsync(() => vm.Left.VirtualTitle == "Recent");
         Assert.Contains(vm.Left.Items, i => i.Entry?.Path == VfsPath.Local(_fx.L("mac", "a.txt")));
+        // the list by its name in the toolbar and its menu, not "[folder]" (user's report, 12 December 2026)
+        Assert.Contains(toolbar.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Recent");
+        var listMenu = toolbar.PathMenuItems(vm.Left.CurrentPath!, vm.Left.VirtualTitle);
+        Assert.Equal("✓  Recent", (string)listMenu[0].Header!);
+        Assert.DoesNotContain(listMenu.Skip(1), m => ((string)m.Header!).StartsWith('✓'));
         await vm.Left.NavigateAsync(VfsPath.Local(_fx.L("mac")));
+        // Recent above the groups, the saved connections as Remotes before Tags
+        vm.Settings.Connections.Add(new Core.Config.RemoteConnection { Name = "Build server", Host = "example.invalid" });
+        sidebar.Rebuild();
+        var rows = sidebar.RowTexts.ToList();
+        Assert.Equal("Recent", rows[0]);
+        Assert.True(rows.IndexOf("Build server") > rows.IndexOf("Trash") && rows.IndexOf("Build server") < rows.IndexOf("Red"));
+        Assert.True(sidebar.HeaderTexts.ToList().IndexOf("Remotes") == sidebar.HeaderTexts.ToList().IndexOf("Tags") - 1);
+        // an application without its .app, the see-through menus while the look is on
+        Assert.Equal("Demo", vm.Left.Items.Single(i => i.FullName == "Demo.app").ShownName);
+        Assert.True(MacMenus.Applied);
         // a section folds at its header and unfolds again
         sidebar.ToggleSection("Locations");
         Assert.DoesNotContain("Trash", sidebar.RowTexts);
@@ -205,6 +220,7 @@ public sealed class MacLookTests : IDisposable
         vm.ApplySettings();
         await SettleAsync();
         Assert.Null(w.MacToolbar);
+        Assert.False(MacMenus.Applied);
         Assert.True(w.TopBarHost.IsVisible);
         Assert.False(w.ExtendClientAreaToDecorationsHint);
         Assert.Equal(Dock.Top, DockPanel.GetDock(view.PathRow));

@@ -201,6 +201,10 @@ public sealed partial class FileItemViewModel : ObservableObject
         {
             return ExtensionInName && Extension.Length > 0 && ReferenceEquals(name, Name) ? name + "." + Extension : name;
         }
+        if (!IsParent && MacLook.On && Entry is { Path.IsLocal: true } && name.Length > 4 && name.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
+        {
+            name = name[..^4]; // an application without its .app, as in Finder (user's request, 12 December 2026)
+        }
         var text = IsParent ? name : name + DirectorySuffix;
         return Brackets ? "[" + text + "]" : text;
     }
