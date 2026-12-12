@@ -68,6 +68,16 @@ public sealed class MacSidebar : Border
     /// <summary>The texts of the rows (tests).</summary>
     internal IEnumerable<string> RowTexts => _list.Children.OfType<Border>().Select(b => b.Tag as string ?? string.Empty);
 
+    /// <summary>The tips of a row's buttons (tests: "Eject", "Disconnect").</summary>
+    internal IEnumerable<string> ButtonTips(string row) => _list.Children.OfType<Border>().Where(b => b.Tag as string == row)
+        .SelectMany(b => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(b).Concat(Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(b).OfType<Avalonia.Visual>()))
+        .OfType<Button>().Distinct().Select(b => ToolTip.GetTip(b) as string ?? string.Empty);
+
+    /// <summary>Presses a row's button with this tip (tests).</summary>
+    internal void PressButton(string row, string tip) => _list.Children.OfType<Border>().Where(b => b.Tag as string == row)
+        .SelectMany(b => Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(b)).OfType<Button>()
+        .First(b => ToolTip.GetTip(b) as string == tip).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
     /// <summary>The section headers in their order (tests).</summary>
     internal IEnumerable<string> HeaderTexts => _list.Children.OfType<DockPanel>().Select(d => (d.Tag as string ?? string.Empty).Replace("header:", string.Empty, StringComparison.Ordinal));
 
@@ -205,8 +215,10 @@ public sealed class MacSidebar : Border
         foreach (var connection in connections.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             var name = connection.Name;
-            Row(name, null, false, () => _vm.ExecuteAsync("nc_OpenConnection \"" + name + "\""), noloc: true,
-                custom: Services.Icons.BrandIcons.Create(connection.Protocol));
+            // an open one ends with Finder's eject button, which disconnects it (user's request, 13 December 2026)
+            Row(name, null, _vm.IsOnConnection(connection), () => _vm.ExecuteAsync("nc_OpenConnection \"" + name + "\""), noloc: true,
+                custom: Services.Icons.BrandIcons.Create(connection.Protocol),
+                eject: _vm.IsConnectionOpen(connection) ? () => _vm.DisconnectConnectionAsync(connection) : null, ejectTip: "Disconnect");
         }
     }
 
@@ -342,7 +354,7 @@ public sealed class MacSidebar : Border
     }
 
     private void Row(string text, IImage? icon, bool selected, Func<Task> open, double? usage = null, Func<Task>? eject = null, Color? dot = null,
-        bool noloc = false, Geometry? glyph = null, Control? custom = null)
+        bool noloc = false, Geometry? glyph = null, Control? custom = null, string ejectTip = "Eject")
     {
         var line = new DockPanel { LastChildFill = true, VerticalAlignment = VerticalAlignment.Center };
         if (eject is not null)
@@ -357,12 +369,13 @@ public sealed class MacSidebar : Border
                 Opacity = 0.6,
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            ToolTip.SetTip(button, "Eject");
-            Avalonia.Automation.AutomationProperties.SetName(button, "Eject");
+            ToolTip.SetTip(button, ejectTip);
+            Avalonia.Automation.AutomationProperties.SetName(button, ejectTip);
             button.Click += async (_, e) =>
             {
                 e.Handled = true;
                 await eject();
+                Rebuild();
             };
             DockPanel.SetDock(button, Dock.Right);
             line.Children.Add(button);

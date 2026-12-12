@@ -151,6 +151,10 @@ public sealed class MacLookTests : IDisposable
         Assert.Equal("Shared", rows[1]);
         Assert.True(rows.IndexOf("Build server") > rows.IndexOf("Trash") && rows.IndexOf("Build server") < rows.IndexOf("Red"));
         Assert.True(sidebar.HeaderTexts.ToList().IndexOf("Remotes") == sidebar.HeaderTexts.ToList().IndexOf("Tags") - 1);
+        Assert.DoesNotContain("Disconnect", sidebar.ButtonTips("Build server")); // not open
+        // the folder's menu only on its name, not on the bar's empty part (user's report, 13 December 2026)
+        await SettleAsync();
+        Assert.InRange(toolbar.TitleArea.Bounds.Width, 0, 200); // (at this width the name may be hidden altogether)
         // an application without its .app, the see-through menus while the look is on
         Assert.Equal("Demo", vm.Left.Items.Single(i => i.FullName == "Demo.app").ShownName);
         Assert.True(MacMenus.Applied);

@@ -173,6 +173,9 @@ public sealed class MacToolbar : Border
         var titleArea = new Border
         {
             Background = Brushes.Transparent,
+            // only the name and its icon take the clicks (user's report, 13 December 2026: it filled the bar's empty part,
+            // so a right click anywhere there opened the folders' menu)
+            HorizontalAlignment = HorizontalAlignment.Left,
             Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _folderIconSlot, title } },
         };
         WindowDecorationProperties.SetElementRole(titleArea, WindowDecorationsElementRole.User);
@@ -740,6 +743,9 @@ public sealed class MacToolbar : Border
         }
         return s_computerName;
     }
+
+    /// <summary>The folder's name with its icon: where its clicks are taken (tests).</summary>
+    internal Control TitleArea => _folderIconSlot.Parent!.Parent as Control ?? _folderIconSlot;
 
     /// <summary>The filter box's width (tests).</summary>
     internal TextBox SearchBox => _search;
