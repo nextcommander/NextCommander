@@ -1334,6 +1334,9 @@ public sealed class AppSettings
     /// <summary>The assistant's conversations are kept on this computer (assistant/history.json in the settings folder).</summary>
     public bool AiAssistantKeepsHistory { get; set; } = true;
 
+    /// <summary>The width of the assistant's panel, dragged at its left edge (user's request, 12 December 2026).</summary>
+    public double AiAssistantWidth { get; set; } = 390;
+
     /// <summary>The assistant asks before every change to files (default), or only before deleting, moving and overwriting.</summary>
     public bool AiAssistantAsksEveryChange { get; set; } = true;
 
