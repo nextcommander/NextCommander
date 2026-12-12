@@ -75,8 +75,13 @@ public partial class MainWindow
             RootDock.Children.Remove(_macToolbar);
             _macToolbar = null;
         }
+        var wasExtended = ExtendClientAreaToDecorationsHint;
         ExtendClientAreaToDecorationsHint = on;
         ExtendClientAreaTitleBarHeightHint = on ? _macToolbar!.Height : -1;
+        if (wasExtended != on)
+        {
+            RelayoutAfterChrome();
+        }
 
         var sidebar = MacLook.SidebarShown(_vm.Settings);
         if (sidebar && _macSidebarHost is null)
@@ -102,6 +107,29 @@ public partial class MainWindow
             _macSidebar = null;
         }
         ApplyVibrancy(sidebar);
+    }
+
+    /// <summary>
+    /// macOS does not tell Avalonia that the client area changed when the content leaves the title bar again (or goes up
+    /// into it): the content stayed under the title bar until the window was resized (user's report, 12 December 2026).
+    /// The window is made a pixel wider and back once it has laid out, which gives it the new client area.
+    /// </summary>
+    private void RelayoutAfterChrome()
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (WindowState == WindowState.Normal)
+            {
+                var width = Width;
+                Width = width + 1;
+                Dispatcher.UIThread.Post(() => Width = width, DispatcherPriority.Background);
+            }
+            else
+            {
+                InvalidateMeasure();
+                InvalidateArrange();
+            }
+        }, DispatcherPriority.Loaded);
     }
 
     /// <summary>The see-through window with the system's blur behind the sidebar (only while the sidebar is shown).</summary>

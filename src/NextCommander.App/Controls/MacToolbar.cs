@@ -52,7 +52,8 @@ public sealed class MacToolbar : Border
     public bool ShowsKeys { get; }
 
     /// <summary>One function key of the bar: its command, and the one it runs while Shift is held (if any).</summary>
-    private sealed record KeySpec(string Command, string Label, string Icon, string? ShiftCommand = null, string? ShiftLabel = null, bool Danger = false);
+    private sealed record KeySpec(string Command, string Label, string Icon, string? ShiftCommand = null, string? ShiftLabel = null, bool Danger = false,
+        Func<MainWindowViewModel, bool>? IsOn = null);
 
     private sealed class KeyButton(KeySpec spec, Button button, TextBlock cap, TextBlock label, Border glyph)
     {
@@ -72,6 +73,13 @@ public sealed class MacToolbar : Border
         new("nc_RenMov", "Move", Icons.Move, "nc_RenameOnly", "Rename"),
         new("nc_MkDir", "New folder", Icons.NewFolder, "nc_MkDirInTarget", "Folder in other panel"),
         new("nc_Delete", "Delete", Icons.Trash, "nc_DeletePermanent", "Delete permanently", Danger: true),
+    ];
+
+    /// <summary>The group after the function keys (user's request, 12 December 2026): the internal terminal and the hidden files, pressed while on.</summary>
+    private static readonly KeySpec[] s_switches =
+    [
+        new("nc_ToggleTerminal", "Terminal", Icons.Terminal, IsOn: vm => vm.IsTerminalOpen),
+        new("nc_SwitchHidSys", "Hidden", Icons.Hidden, IsOn: vm => vm.Settings.ShowHidden),
     ];
 
     public MacToolbar(MainWindowViewModel vm)
@@ -138,9 +146,10 @@ public sealed class MacToolbar : Border
             Children =
             {
                 Capsule(_full, _brief, _thumbs),
-                ShowsKeys ? KeyGroup()
+                ShowsKeys ? KeyGroup(s_keys)
                     : Capsule(Tool("Copy", Icons.Copy, "nc_Copy"), Tool("Move", Icons.Move, "nc_RenMov"), Tool("New folder", Icons.NewFolder, "nc_MkDir"),
                         Tool("Delete", Icons.Trash, "nc_Delete")),
+                ShowsKeys ? KeyGroup(s_switches) : SwitchCapsule(),
                 _search,
                 Capsule(Tool("Command palette", Icons.More, "nc_CommandPalette")),
             },
@@ -182,10 +191,10 @@ public sealed class MacToolbar : Border
     internal IEnumerable<string> KeyTexts => _keys.Select(k => k.Cap.Text + " " + k.Label.Text);
 
     /// <summary>Finder's "Icon and Text" items: the command's glyph in a capsule, its key cap and name under it.</summary>
-    private Control KeyGroup()
+    private Control KeyGroup(KeySpec[] specs)
     {
         var group = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var spec in s_keys)
+        foreach (var spec in specs)
         {
             var glyph = new Border
             {
@@ -258,12 +267,47 @@ public sealed class MacToolbar : Border
             ToolTip.SetTip(key.Button, name);
             AutomationName(key.Button, name);
         }
+        ShowSwitches();
+    }
+
+    /// <summary>The terminal and hidden files switches pressed while on.</summary>
+    private void ShowSwitches()
+    {
+        var dark = ActualThemeVariant == ThemeVariant.Dark;
+        var on = new SolidColorBrush(dark ? Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x26, 0, 0, 0));
+        foreach (var key in _keys.Where(k => k.Spec.IsOn is not null))
+        {
+            var pressed = key.Spec.IsOn!(_vm);
+            key.Glyph.Classes.Set("on", pressed);
+            if (pressed)
+            {
+                key.Glyph.Background = on;
+            }
+        }
+        foreach (var (button, isOn) in _switchTools)
+        {
+            button.Background = isOn(_vm) ? on : Brushes.Transparent;
+        }
+    }
+
+    private readonly List<(Button Button, Func<MainWindowViewModel, bool> IsOn)> _switchTools = [];
+
+    /// <summary>The switches as icons in a capsule (the toolbar without the function keys).</summary>
+    private Border SwitchCapsule()
+    {
+        var tools = s_switches.Select(spec =>
+        {
+            var button = Tool(spec.Label, spec.Icon, spec.Command);
+            _switchTools.Add((button, spec.IsOn!));
+            return (Control)button;
+        }).ToArray();
+        return Capsule(tools);
     }
 
     /// <summary>A key as its cap shows it: "F5", "⇧F4", "⌥F7" (empty when the command has no key).</summary>
     internal static string CapText(string? gesture) => gesture is null ? string.Empty
         : gesture.Replace("Shift+", "⇧", StringComparison.Ordinal).Replace("Alt+", "⌥", StringComparison.Ordinal)
-            .Replace("Ctrl+", "⌃", StringComparison.Ordinal);
+            .Replace("Ctrl+", "⌃", StringComparison.Ordinal).Replace("OemTilde", "`", StringComparison.Ordinal);
 
     /// <summary>Puts the focus into the filter box (⌘F in the macOS look).</summary>
     public void FocusSearch()
@@ -284,6 +328,10 @@ public sealed class MacToolbar : Border
         if (e.PropertyName is nameof(MainWindowViewModel.ActivePanel) or nameof(MainWindowViewModel.ActiveSide))
         {
             Follow(_vm.ActivePanel);
+        }
+        else if (e.PropertyName == nameof(MainWindowViewModel.IsTerminalOpen))
+        {
+            PaintCapsules();
         }
         else if (e.PropertyName == nameof(MainWindowViewModel.ShowMacSidebar))
         {
@@ -434,6 +482,7 @@ public sealed class MacToolbar : Border
         {
             button.Background = button.Classes.Contains("on") ? on : Brushes.Transparent;
         }
+        ShowSwitches();
     }
 
     /// <summary>The template's glyphs (16 × 16, stroked).</summary>
@@ -442,6 +491,8 @@ public sealed class MacToolbar : Border
         public const string Sidebar = "M3.5,2.5 H12.5 A2,2 0 0 1 14.5,4.5 V11.5 A2,2 0 0 1 12.5,13.5 H3.5 A2,2 0 0 1 1.5,11.5 V4.5 A2,2 0 0 1 3.5,2.5 Z M6,2.5 V13.5";
         public const string View = "M1.5,8 C1.5,8 4,3.5 8,3.5 C12,3.5 14.5,8 14.5,8 C14.5,8 12,12.5 8,12.5 C4,12.5 1.5,8 1.5,8 Z M10,8 A2,2 0 1 1 6,8 A2,2 0 1 1 10,8 Z";
         public const string Edit = "M10.5,2.5 L13.5,5.5 L6,13 H3 V10 Z";
+        public const string Terminal = "M3,2.5 H13 A1.5,1.5 0 0 1 14.5,4 V12 A1.5,1.5 0 0 1 13,13.5 H3 A1.5,1.5 0 0 1 1.5,12 V4 A1.5,1.5 0 0 1 3,2.5 Z M4.5,6 L6.5,8 L4.5,10 M8,10 H11";
+        public const string Hidden = "M1.5,8 C1.5,8 4,3.5 8,3.5 C12,3.5 14.5,8 14.5,8 C14.5,8 12,12.5 8,12.5 C4,12.5 1.5,8 1.5,8 Z M10,8 A2,2 0 1 1 6,8 A2,2 0 1 1 10,8 Z M2.5,13.5 L13.5,2.5";
         public const string Back = "M10,3 L5,8 L10,13";
         public const string Forward = "M6,3 L11,8 L6,13";
         public const string Full = "M2,4 H14 M2,8 H14 M2,12 H14";
