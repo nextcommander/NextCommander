@@ -125,6 +125,7 @@
   "Columns.AgeDays": "Yaş (gün)",
   "Columns.AudioVideo": "Ses / video",
   "Columns.Camera": "Kamera",
+  "Columns.DateModified": "Değiştirilme Tarihi",
   "Columns.Exposure": "Pozlama",
   "Columns.File": "Dosya",
   "Columns.FirstLine": "İlk satır",
@@ -3760,6 +3761,8 @@
   "Settings.Layout.MicaWindows": "Mica (Windows 11)",
   "Settings.Layout.GraphiteCompact": "Graphite (sıkışık)",
   "Settings.Layout.AuroraFloatingRound": "Aurora (yüzen, yuvarlak)",
+  "Settings.Layout.MacLook": "macOS görünümünü kullan",
+  "Settings.Layout.MacLook.Description": "Finder listeleri (Değiştirilme Tarihi ve Tür sütunları, yuvarlak imleç), her panelin altında yol çubuğu, işlev tuşu satırı yok; komut satırı komut yazarken görünür.",
   "Settings.Layout.NamesNextToTheIcons": "Simgelerin yanında adlar",
   "Settings.Layout.NamesNextToTheIcons.Description": "Üstteki çubuğun düğmeleri adlarını da gösterir.",
   "Settings.Layout.UseMacMenuBar": "Ana menüyü macOS menü çubuğunda göster",
@@ -5607,5 +5610,7 @@
   "SettingsSync.SyncThroughThisFolder": "Bu klasörle eşitle",
   "SettingsSync.Taken": "Ayarlar alındı. Kullanmak için NextCommander'ı yeniden başlatın.",
   "SettingsSync.UseTheirs": "Onlarınkini kullan (yeniden başlar)",
-  "SettingsSync.UseThem": "Onları kullan (yeniden başlar)"
+  "SettingsSync.UseThem": "Onları kullan (yeniden başlar)",
+  "PanelStatus.MacItem": "{0} öğe",
+  "PanelStatus.MacSelected": "{1} öğeden {0} tanesi seçili, {2}"
 }

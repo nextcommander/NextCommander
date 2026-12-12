@@ -1,5 +1,6 @@
 using NextCommander.App.ViewModels;
 using NextCommander.Core.Columns;
+using NextCommander.Core.Config;
 
 namespace NextCommander.App.Controls;
 
@@ -27,6 +28,13 @@ public static class DetailColumns
 
     public static string MonoFamily => Mono;
 
+    /// <summary>The macOS look's Kind column (not sortable: no sort field of its own).</summary>
+    public const string KindKey = "MacKind";
+
+    private const double MacDateWidth = 150;
+
+    private const double MacKindWidth = 130;
+
     public static IReadOnlyList<DetailColumn> For(PanelViewModel vm)
     {
         var layout = vm.ColumnLayout;
@@ -40,7 +48,7 @@ public static class DetailColumns
                 ? new DetailColumn("Name", "Name", NameMinWidth, true, NameMinWidth, false, false, i => i.ShownName)
                 : new DetailColumn("Name", "Name", Width("Name", layout.Name), false, NameMinWidth, false, false, i => i.ShownName),
         };
-        if (layout.ExtensionColumn)
+        if (layout.ExtensionColumn && !Services.MacLook.On) // Finder: the extension stays in the name
         {
             columns.Add(new DetailColumn("Extension", "Extension", Width("Extension", layout.Extension), false, 0, false, false, i => i.Extension));
         }
@@ -56,7 +64,14 @@ public static class DetailColumns
             columns.Add(new DetailColumn(key, header, Math.Max(CustomMinWidth, kept.TryGetValue(key, out var custom) ? custom : spec?.Width ?? DefaultCustomWidth), false,
                 CustomMinWidth, numeric, false, i => index < i.Custom.Length ? i.Custom[index] : string.Empty));
         }
-        if (standard)
+        if (standard && Services.MacLook.On)
+        {
+            // Finder's list: Date Modified, Size, Kind
+            columns.Add(new DetailColumn("Date", "Date Modified", Width("Date", Math.Max(layout.Date, MacDateWidth)), false, 0, false, false, i => i.DateText));
+            columns.Add(new DetailColumn("Size", "Size", Width("Size", layout.Size), false, 0, true, false, i => i.SizeText));
+            columns.Add(new DetailColumn(KindKey, "Kind", Width(KindKey, MacKindWidth), false, 0, false, false, i => i.KindText));
+        }
+        else if (standard)
         {
             columns.Add(new DetailColumn("Size", "Size", Width("Size", layout.Size), false, 0, true, false, i => i.SizeText));
             columns.Add(new DetailColumn("Date", "Date", Width("Date", layout.Date), false, 0, false, false, i => i.DateText));
@@ -66,5 +81,7 @@ public static class DetailColumns
     }
 
     /// <summary>The key of the column the list is sorted by (the built-in column's name, or the custom field's).</summary>
-    public static string SortKeyOf(PanelViewModel vm) => vm.SortField is { } field ? CustomPrefix + field : vm.SortColumn.ToString();
+    public static string SortKeyOf(PanelViewModel vm) => vm.SortField is { } field ? CustomPrefix + field
+        : vm.SortColumn == SortColumn.Extension && Services.MacLook.On ? KindKey
+        : vm.SortColumn.ToString();
 }

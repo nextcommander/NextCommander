@@ -87,6 +87,7 @@ public partial class App : Application
             ApplyAppearance(settings);
             NextCommander.App.Services.TitleBarTheme.Install(this);
             ApplyPanelFont(settings);
+            NextCommander.App.Services.MacLook.Apply(settings);
             ApplyIconSettings(settings);
             NextCommander.App.Services.UiFonts.Apply(this, settings);
             StartupTiming.Mark("appearance");
@@ -348,7 +349,8 @@ public partial class App : Application
         {
             app.Resources["FmIconSize"] = (double)size;
             app.Resources["FmIconMargin"] = new Thickness(4 + h, 0, h, 0);
-            app.Resources["FmRowHeight"] = Math.Max(20d, size + (2 * v) + 2);
+            // the macOS look: Finder's 24 px rows at least
+            app.Resources["FmRowHeight"] = Math.Max(NextCommander.App.Services.MacLook.On ? NextCommander.App.Services.MacLook.RowHeight : 20d, size + (2 * v) + 2);
             app.Resources["FmMenuIconSize"] = (double)(settings.MenuIconSize is 16 or 20 or 24 ? settings.MenuIconSize : 16);
         }
         Controls.BriefListControl.IconSize = size;

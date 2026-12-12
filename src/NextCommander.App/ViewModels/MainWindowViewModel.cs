@@ -2959,6 +2959,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         App.ApplyProgramLog(_settings.ProgramLog);
         App.ApplyAppearance(_settings);
         App.ApplyPanelFont(_settings);
+        Services.MacLook.Apply(_settings); // before the rows are made again below
         App.ApplyIconSettings(_settings);
         Services.FileIndexService.Apply(_settings);
         ApplyPluginSettings();

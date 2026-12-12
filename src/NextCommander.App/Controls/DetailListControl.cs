@@ -729,6 +729,23 @@ public sealed class DetailListControl : Control
         var (iconSize, iconMargin) = IconMetrics();
         var cursor = CursorItem;
         var offset = HorizontalOffset;
+        var macLook = Services.MacLook.On && !highContrast;
+        if (macLook)
+        {
+            // Finder's list: stripes always, the cursor a rounded strip, accent with white text in the focused list
+            var dark = theme == Avalonia.Styling.ThemeVariant.Dark;
+            alternate ??= dark ? s_macStripeDark : s_macStripeLight;
+            if (IsActivePanel)
+            {
+                cursorFill = accent;
+                cursorText = Brushes.White;
+            }
+            else
+            {
+                cursorFill = dark ? s_macInactiveDark : s_macInactiveLight;
+            }
+            cursorLine = null;
+        }
 
         if (ShowHeaders)
         {
@@ -774,7 +791,7 @@ public sealed class DetailListControl : Control
             }
             if (isCursor)
             {
-                DrawCursor(context, rowRect, cursorFill, cursorLine);
+                DrawCursor(context, macLook ? rowRect.Deflate(new Thickness(MacCursorInset, 0)) : rowRect, cursorFill, cursorLine);
             }
 
             var brush = isCursor && cursorText is not null ? cursorText
@@ -807,7 +824,9 @@ public sealed class DetailListControl : Control
                 }
                 var available = Math.Max(1, x + width - textX - CellPadding);
                 var typeface = column.Monospaced ? mono : emphasized ? bold : normal;
-                var text = _rendered.Text(item, c, column.Text(item), typeface, column.Monospaced ? 12 : size, brush, available,
+                // Finder: the columns after the name in the secondary text color
+                var cellBrush = macLook && c > 0 && ReferenceEquals(brush, foreground) ? muted : brush;
+                var text = _rendered.Text(item, c, column.Text(item), typeface, column.Monospaced ? 12 : size, cellBrush, available,
                     column.RightAligned ? TextAlignment.Right : TextAlignment.Left);
                 var textY = y + ((rowHeight - text.Height) / 2);
                 if (invert && item.IsMarked)
@@ -820,6 +839,16 @@ public sealed class DetailListControl : Control
             y += rowHeight;
         }
     }
+
+    private const double MacCursorInset = 5;
+
+    private static readonly IBrush s_macStripeLight = new SolidColorBrush(Color.FromArgb(0x0A, 0, 0, 0));
+
+    private static readonly IBrush s_macStripeDark = new SolidColorBrush(Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF));
+
+    private static readonly IBrush s_macInactiveLight = new SolidColorBrush(Color.FromRgb(0xDC, 0xDC, 0xDC));
+
+    private static readonly IBrush s_macInactiveDark = new SolidColorBrush(Color.FromRgb(0x46, 0x46, 0x46));
 
     private IBrush? HoverBrush(Avalonia.Styling.ThemeVariant theme)
     {

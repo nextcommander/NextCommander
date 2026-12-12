@@ -125,6 +125,7 @@
   "Columns.AgeDays": "Alter (Tage)",
   "Columns.AudioVideo": "Audio / Video",
   "Columns.Camera": "Kamera",
+  "Columns.DateModified": "Änderungsdatum",
   "Columns.Exposure": "Belichtung",
   "Columns.File": "Datei",
   "Columns.FirstLine": "Erste Zeile",
@@ -3760,6 +3761,8 @@
   "Settings.Layout.MicaWindows": "Mica (Windows 11)",
   "Settings.Layout.GraphiteCompact": "Graphite (kompakt)",
   "Settings.Layout.AuroraFloatingRound": "Aurora (schwebend, rund)",
+  "Settings.Layout.MacLook": "macOS-Darstellung verwenden",
+  "Settings.Layout.MacLook.Description": "Finder-Listen (Spalten Änderungsdatum und Art, abgerundeter Cursor), die Pfadleiste unter jedem Bereich, keine Funktionstastenzeile; die Befehlszeile erscheint, während Sie einen Befehl eingeben.",
   "Settings.Layout.NamesNextToTheIcons": "Namen neben den Symbolen",
   "Settings.Layout.NamesNextToTheIcons.Description": "Die Schaltflächen der oberen Leiste zeigen auch ihren Namen.",
   "Settings.Layout.UseMacMenuBar": "Hauptmenü in der macOS-Menüleiste anzeigen",
@@ -5607,5 +5610,7 @@
   "SettingsSync.SyncThroughThisFolder": "Über diesen Ordner synchronisieren",
   "SettingsSync.Taken": "Die Einstellungen wurden übernommen. Starten Sie NextCommander neu, um sie zu verwenden.",
   "SettingsSync.UseTheirs": "Deren übernehmen (Neustart)",
-  "SettingsSync.UseThem": "Übernehmen (Neustart)"
+  "SettingsSync.UseThem": "Übernehmen (Neustart)",
+  "PanelStatus.MacItem": "{0} Objekt",
+  "PanelStatus.MacSelected": "{0} von {1} ausgewählt, {2}"
 }

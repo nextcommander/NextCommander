@@ -2320,13 +2320,15 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var isVirtual = _virtualNames is not null;
 
         var items = new List<FileItemViewModel>(_entries.Count + 2);
-        var directorySuffix = !_settings.AppendDirectorySeparator ? string.Empty
+        var macLook = Services.MacLook.On; // Finder's names: no brackets, no separator after folders
+        var brackets = _settings.DirectoryBrackets && !macLook;
+        var directorySuffix = !_settings.AppendDirectorySeparator || macLook ? string.Empty
             : CurrentPath is { IsLocal: true } && OperatingSystem.IsWindows() ? "\\" : "/";
         // Display > Show parent dir [..] also in root of drive (does nothing there)
         if (CurrentPath?.Up(out _) is not null || isVirtual || (_settings.ShowParentInRoot && CurrentPath is not null))
         {
             var parent = FileItemViewModel.CreateParent();
-            parent.Brackets = _settings.DirectoryBrackets;
+            parent.Brackets = brackets;
             parent.ShowIcon = _settings.IconMode != IconMode.None;
             items.Add(parent);
         }
@@ -2349,10 +2351,10 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             }
             var vm = new FileItemViewModel(entry, options, colorize(entry), isVirtual ? DisplayNameOf(entry) : null)
             {
-                Brackets = _settings.DirectoryBrackets,
+                Brackets = brackets,
                 DirectorySuffix = directorySuffix,
                 ShowIcon = _settings.IconMode != IconMode.None,
-                ExtensionInName = _settings.ExtensionInName,
+                ExtensionInName = _settings.ExtensionInName || macLook,
                 IsDimmed = _settings.DimHiddenFiles && (entry.IsHidden || entry.IsSystem),
                 ShowHiddenMark = _settings.HiddenMark && (entry.IsHidden || entry.IsSystem),
             };
@@ -3164,9 +3166,22 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                 }
             }
         }
-        var text = string.Format(CultureInfo.CurrentCulture, "{0} / {1} — {2} / {3} files",
-            FooterSize(markedBytes), FooterSize(totalBytes), markedFiles, totalFiles);
-        if (_settings.ShowFolderCount)
+        string text;
+        if (Services.MacLook.On)
+        {
+            // Finder: "14 items", "3 of 14 selected, 2.4 MB"
+            var all = totalFiles + totalDirs;
+            var marks = markedFiles + markedDirs;
+            text = marks == 0
+                ? string.Format(CultureInfo.CurrentCulture, all == 1 ? "{0} item" : "{0} items", all)
+                : string.Format(CultureInfo.CurrentCulture, "{0} of {1} selected, {2}", marks, all, FooterSize(markedBytes));
+        }
+        else
+        {
+            text = string.Format(CultureInfo.CurrentCulture, "{0} / {1} — {2} / {3} files",
+                FooterSize(markedBytes), FooterSize(totalBytes), markedFiles, totalFiles);
+        }
+        if (_settings.ShowFolderCount && !Services.MacLook.On)
         {
             text += string.Format(CultureInfo.CurrentCulture, ", {0} / {1} folders", markedDirs, totalDirs);
         }

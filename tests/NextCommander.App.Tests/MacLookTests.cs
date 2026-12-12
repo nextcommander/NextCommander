@@ -1,0 +1,80 @@
+using System.Globalization;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using NextCommander.App.Controls;
+using NextCommander.App.Services;
+using NextCommander.App.Views;
+using NextCommander.Core.Vfs;
+using static NextCommander.App.Tests.UiFixture;
+
+namespace NextCommander.App.Tests;
+
+/// <summary>The macOS look of the main window, phase 1 (user's request, 12 December 2026).</summary>
+[Collection("Appearance")]
+public sealed class MacLookTests : IDisposable
+{
+    private readonly UiFixture _fx = new();
+
+    public void Dispose()
+    {
+        MacLook.Set(null);
+        _fx.Dispose();
+    }
+
+    [AvaloniaFact]
+    public void Dates_are_written_as_Finder_writes_them()
+    {
+        var culture = CultureInfo.GetCultureInfo("en-GB");
+        var now = new DateTime(2026, 12, 12, 15, 0, 0);
+        Assert.Equal("Today 14:02", MacLook.DateText(new DateTime(2026, 12, 12, 14, 2, 0), now, culture));
+        Assert.Equal("Yesterday 09:15", MacLook.DateText(new DateTime(2026, 12, 11, 9, 15, 0), now, culture));
+        Assert.Equal("3 Dec 2026 18:40", MacLook.DateText(new DateTime(2026, 12, 3, 18, 40, 0), now, culture));
+        Assert.Equal("MMM d, yyyy", MacLook.MediumDatePattern(CultureInfo.GetCultureInfo("en-US")));
+    }
+
+    [AvaloniaFact]
+    public async Task The_panels_look_like_Finder_and_go_back()
+    {
+        Directory.CreateDirectory(_fx.L("mac", "Folder"));
+        File.WriteAllText(_fx.L("mac", "a.txt"), "hello");
+        File.WriteAllText(_fx.L("mac", "b.pdf"), "x");
+        MacLook.Set(true);
+        var (w, vm) = await _fx.OpenAsync();
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L("mac")));
+        await SettleAsync();
+
+        var folder = vm.Left.Items.Single(i => i.FullName == "Folder");
+        Assert.Equal("Folder", folder.ShownName);
+        Assert.Equal("a.txt", vm.Left.Items.Single(i => i.FullName == "a.txt").ShownName);
+        Assert.Equal("—", folder.SizeText);
+        Assert.StartsWith("Today ", vm.Left.Items.Single(i => i.FullName == "a.txt").DateText, StringComparison.Ordinal);
+        Assert.False(string.IsNullOrEmpty(vm.Left.Items.Single(i => i.FullName == "b.pdf").KindText));
+        if (vm.Left.Items.FirstOrDefault(i => i.IsParent) is { } parent)
+        {
+            Assert.Equal(string.Empty, parent.SizeText);
+        }
+        Assert.Equal(["Name", "Date", "Size", DetailColumns.KindKey], DetailColumns.For(vm.Left).Select(c => c.Key));
+        Assert.Equal("3 items", vm.Left.StatusText);
+
+        var view = w.GetVisualDescendants().OfType<FilePanelView>().First(p => ReferenceEquals(p.DataContext, vm.Left));
+        Assert.Equal(Dock.Bottom, DockPanel.GetDock(view.PathRow)); // the path bar under the list
+
+        Assert.False(vm.ShowFunctionKeys);
+        Assert.False(vm.ShowCommandLine); // only while used
+        Assert.True(vm.CommandLineAvailable);
+        vm.CommandLineText = "ls";
+        Assert.True(vm.ShowCommandLine);
+        vm.CommandLineText = string.Empty;
+        Assert.False(vm.ShowCommandLine);
+
+        // back to the classic look
+        MacLook.Set(false);
+        vm.ApplySettings();
+        await SettleAsync();
+        Assert.Equal(Dock.Top, DockPanel.GetDock(view.PathRow));
+        Assert.True(vm.ShowCommandLine);
+        Assert.Contains("Attributes", DetailColumns.For(vm.Left).Select(c => c.Key));
+        Assert.NotEqual("—", vm.Left.Items.Single(i => i.FullName == "Folder").SizeText);
+    }
+}

@@ -125,6 +125,7 @@
   "Columns.AgeDays": "天数",
   "Columns.AudioVideo": "音频 / 视频",
   "Columns.Camera": "相机",
+  "Columns.DateModified": "修改日期",
   "Columns.Exposure": "曝光",
   "Columns.File": "文件",
   "Columns.FirstLine": "首行",
@@ -3760,6 +3761,8 @@
   "Settings.Layout.MicaWindows": "Mica（Windows 11）",
   "Settings.Layout.GraphiteCompact": "Graphite（紧凑）",
   "Settings.Layout.AuroraFloatingRound": "Aurora（浮动、圆形）",
+  "Settings.Layout.MacLook": "使用 macOS 外观",
+  "Settings.Layout.MacLook.Description": "Finder 式列表（修改日期和种类列、圆角光标），每个面板下方的路径栏，不显示功能键行；输入命令时才显示命令行。",
   "Settings.Layout.NamesNextToTheIcons": "图标旁显示名称",
   "Settings.Layout.NamesNextToTheIcons.Description": "顶部栏的按钮同时显示名称。",
   "Settings.Layout.UseMacMenuBar": "在 macOS 菜单栏中显示主菜单",
@@ -5607,5 +5610,7 @@
   "SettingsSync.SyncThroughThisFolder": "通过此文件夹同步",
   "SettingsSync.Taken": "已获取设置。请重新启动 NextCommander 以使用它们。",
   "SettingsSync.UseTheirs": "使用对方的（重新启动）",
-  "SettingsSync.UseThem": "使用它们（重新启动）"
+  "SettingsSync.UseThem": "使用它们（重新启动）",
+  "PanelStatus.MacItem": "{0} 个项目",
+  "PanelStatus.MacSelected": "已选择 {0} 个（共 {1} 个），{2}"
 }

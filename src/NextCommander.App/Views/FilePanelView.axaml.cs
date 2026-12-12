@@ -92,6 +92,7 @@ public partial class FilePanelView : UserControl
     public FilePanelView()
     {
         InitializeComponent();
+        WatchMacLook();
 
         foreach (var list in new Control[] { Brief, Thumbs, Detail })
         {
@@ -578,6 +579,10 @@ public partial class FilePanelView : UserControl
 
     private void SortBy(string? tag)
     {
+        if (tag == Controls.DetailColumns.KindKey)
+        {
+            tag = nameof(SortColumn.Extension); // the macOS look's Kind: by type, as near as the built-in sorts come
+        }
         if (_vm is not null && tag is not null && Enum.TryParse<SortColumn>(tag, out var col))
         {
             _vm.SetSort(col);

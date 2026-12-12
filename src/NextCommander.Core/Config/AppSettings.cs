@@ -466,6 +466,13 @@ public sealed class AppSettings
     /// <summary>macOS: the main menu in the system's menu bar at the top of the screen; off: in the window (user's request, 11 December 2026).</summary>
     public bool UseMacMenuBar { get; set; } = true;
 
+    /// <summary>
+    /// macOS: the main window in the look of a Mac program (user's request, 12 December 2026; the template
+    /// docs/plans/macos-look-template.html): Finder's rows, kinds and dates, the path bar under each panel, no F-key row,
+    /// the command line only while it is used. Off: the classic look. Ignored on other systems.
+    /// </summary>
+    public bool MacLook { get; set; } = true;
+
     // ---- Operation (Configuration > Operation) ----
     /// <summary>Minimizing hides the window; an icon in the notification area brings it back.</summary>
     public bool MinimizeToTray { get; set; }

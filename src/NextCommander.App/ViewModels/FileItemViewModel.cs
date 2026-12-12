@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using NextCommander.App.Services;
 using NextCommander.App.Services.Icons;
 using NextCommander.Core.Config;
 using NextCommander.Core.Formatting;
@@ -217,7 +218,14 @@ public sealed partial class FileItemViewModel : ObservableObject
 
     public string DateText => _dateText ??= Entry is not { } entry || entry.LastWriteTime == DateTime.MinValue
         ? string.Empty
-        : entry.LastWriteTime.ToString(_options.DateFormat, _options.Culture);
+        : MacLook.On
+            ? MacLook.DateText(entry.LastWriteTime, DateTime.Now, _options.Culture)
+            : entry.LastWriteTime.ToString(_options.DateFormat, _options.Culture);
+
+    private string? _kindText;
+
+    /// <summary>The macOS look's Kind column: Finder's kind of the entry ("PDF document", "Folder").</summary>
+    public string KindText => _kindText ??= Entry is { } entry ? MacLook.KindText(entry) : string.Empty;
 
     public string AttrText => _attrText ??= Entry is { } entry ? FormatAttributes(entry) : string.Empty;
 
@@ -244,7 +252,7 @@ public sealed partial class FileItemViewModel : ObservableObject
         {
             if (IsParent)
             {
-                return "<UP>";
+                return MacLook.On ? string.Empty : "<UP>";
             }
             if (Entry is null)
             {
@@ -252,7 +260,7 @@ public sealed partial class FileItemViewModel : ObservableObject
             }
             if (Entry.IsDirectory)
             {
-                return DirectorySize is { } size ? _options.FormatSize(size) : Entry.IsLink ? "<LINK>" : "<DIR>";
+                return DirectorySize is { } size ? _options.FormatSize(size) : MacLook.On ? "—" : Entry.IsLink ? "<LINK>" : "<DIR>";
             }
             return _options.FormatSize(Entry.Size);
         }

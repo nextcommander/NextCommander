@@ -2263,7 +2263,10 @@ public sealed partial class SettingsView : UserControl
             .. (OperatingSystem.IsMacOS()
                 ? new[] { Bool(layout, screen, "Show the main menu in the macOS menu bar",
                     "At the top of the screen, as in other Mac programs. When off, the menu is in the window.",
-                    s => s.UseMacMenuBar, (s, v) => s.UseMacMenuBar = v) }
+                    s => s.UseMacMenuBar, (s, v) => s.UseMacMenuBar = v),
+                    Bool(layout, screen, "Use the macOS look",
+                    "Finder's lists (Date Modified and Kind columns, a rounded cursor), the path bar under each panel, no function key row; the command line shows up while you type a command.",
+                    s => s.MacLook, (s, v) => s.MacLook = v) }
                 : []),
             Bool(layout, screen, "Show button bar", null, s => s.ShowButtonBar, (s, v) => s.ShowButtonBar = v),
             Bool(layout, screen, "Show button bar 2 (vertical)", null, s => s.ShowVerticalButtonBar, (s, v) => s.ShowVerticalButtonBar = v),
