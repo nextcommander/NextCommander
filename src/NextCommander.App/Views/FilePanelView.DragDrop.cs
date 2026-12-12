@@ -13,9 +13,15 @@ namespace NextCommander.App.Views;
 /// <summary>Drag &amp; drop between the panels, onto subfolders and breadcrumbs, and to/from the OS.</summary>
 public partial class FilePanelView
 {
-    /// <summary>Marks a drag that started in this process; the entries themselves travel in <see cref="s_activeDrag"/>
-    /// (they may be archive/remote entries without an OS path).</summary>
-    private static readonly DataFormat<string> s_entriesFormat = DataFormat.CreateStringApplicationFormat("nextcommander-entries");
+    /// <summary>
+    /// What a drag out of a panel offers other programs: the files only (one item each) on macOS and Linux. Every item
+    /// of a macOS drag is a pasteboard item of its own, and Teams refused a drag whose items were not all files (a text
+    /// item with the paths, a marker of this program's own; user's report, 12 December 2026); on Linux a text offer made
+    /// some targets drop a text snippet. Windows keeps the paths as text (one data object). The panels of this window
+    /// take the entries from <see cref="s_activeDrag"/>, not from the data.
+    /// </summary>
+    internal static Task<DataTransfer> DragTransferAsync(Avalonia.Platform.Storage.IStorageProvider? storage, IReadOnlyList<VfsEntry> entries) =>
+        FileClipboard.CreateTransferAsync(storage, entries, pathsAsText: OperatingSystem.IsWindows());
 
     private static DragPayload? s_activeDrag;
 
@@ -90,10 +96,7 @@ public partial class FilePanelView
         s_activeDrag = payload;
         try
         {
-            var data = await FileClipboard.CreateTransferAsync(TopLevel.GetTopLevel(this)?.StorageProvider, entries, pathsAsText: !OperatingSystem.IsLinux());
-            var marker = new DataTransferItem();
-            marker.Set(s_entriesFormat, vm.Name);
-            data.Add(marker);
+            var data = await DragTransferAsync(TopLevel.GetTopLevel(this)?.StorageProvider, entries);
             if (OperatingSystem.IsLinux())
             {
                 // a drag to another program on Linux is told in the log (it depends on the backend: X11 or Wayland)
