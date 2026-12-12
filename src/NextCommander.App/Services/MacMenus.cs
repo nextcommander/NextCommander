@@ -14,6 +14,26 @@ namespace NextCommander.App.Services;
 public static class MacMenus
 {
     private static Styles? s_styles;
+    private static bool s_hooked;
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TopLevel, object> s_blurred = [];
+
+    /// <summary>
+    /// The popup's own window see-through with the system's blur (a style does not reach it; user's report, 12 December
+    /// 2026: the menus were opaque).
+    /// </summary>
+    private static void SeeThrough(Control menu)
+    {
+        if (s_styles is not null && TopLevel.GetTopLevel(menu) is { } top && top is not Window)
+        {
+            top.Background = Brushes.Transparent;
+            if (s_blurred.TryGetValue(top, out _))
+            {
+                return;
+            }
+            s_blurred.Add(top, new object());
+            MacMenuBlur.Apply(top, 9);
+        }
+    }
 
     /// <summary>The styles are in the application (tests).</summary>
     internal static bool Applied => s_styles is not null;
@@ -29,6 +49,13 @@ public static class MacMenus
         {
             s_styles = Make();
             app.Styles.Add(s_styles);
+            if (!s_hooked)
+            {
+                s_hooked = true;
+                Control.LoadedEvent.AddClassHandler<ContextMenu>((menu, _) => SeeThrough(menu));
+                Control.LoadedEvent.AddClassHandler<MenuFlyoutPresenter>((menu, _) => SeeThrough(menu));
+                Control.LoadedEvent.AddClassHandler<MenuItem>((item, _) => SeeThrough(item)); // a submenu's window
+            }
         }
         else if (!on && s_styles is not null)
         {
@@ -42,26 +69,19 @@ public static class MacMenus
         var styles = new Styles();
         var light = new ResourceDictionary
         {
-            ["NcMacMenuBrush"] = new SolidColorBrush(Color.FromArgb(0xC8, 0xF4, 0xF4, 0xF4)),
+            ["NcMacMenuBrush"] = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)),
+            ["MenuFlyoutPresenterBackground"] = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), // submenus
             ["NcMacMenuLineBrush"] = new SolidColorBrush(Color.FromArgb(0x24, 0, 0, 0)),
         };
         var dark = new ResourceDictionary
         {
-            ["NcMacMenuBrush"] = new SolidColorBrush(Color.FromArgb(0xC0, 0x2A, 0x2A, 0x2A)),
+            ["NcMacMenuBrush"] = new SolidColorBrush(Color.FromArgb(0x26, 0x00, 0x00, 0x00)),
+            ["MenuFlyoutPresenterBackground"] = new SolidColorBrush(Color.FromArgb(0x26, 0x00, 0x00, 0x00)), // submenus
             ["NcMacMenuLineBrush"] = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)),
         };
         styles.Resources.ThemeDictionaries[ThemeVariant.Light] = light;
         styles.Resources.ThemeDictionaries[ThemeVariant.Dark] = dark;
 
-        // the popup's window: see-through with the system's blur
-        styles.Add(new Style(x => x.OfType<PopupRoot>())
-        {
-            Setters =
-            {
-                new Setter(TopLevel.TransparencyLevelHintProperty, new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Blur, WindowTransparencyLevel.None }),
-                new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent),
-            },
-        });
         foreach (var type in new[] { typeof(ContextMenu), typeof(MenuFlyoutPresenter) })
         {
             styles.Add(new Style(x => x.OfType(type))
