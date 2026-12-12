@@ -5649,5 +5649,6 @@
   "AddToPoolDialog.Pools": "{0} reservas",
   "AddToPoolDialog.SearchOrName": "Busca o nombra una reserva nueva…",
   "AddToPoolDialog.StartEmptyPool": "Crea una reserva vacía y añade estos elementos",
-  "AddToPoolDialog.YourPools": "Tus reservas"
+  "AddToPoolDialog.YourPools": "Tus reservas",
+  "MacSidebar.Remotes": "Conexiones remotas"
 }

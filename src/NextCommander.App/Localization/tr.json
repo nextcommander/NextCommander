@@ -5649,5 +5649,6 @@
   "AddToPoolDialog.Pools": "{0} havuz",
   "AddToPoolDialog.SearchOrName": "Ara ya da yeni havuza ad ver…",
   "AddToPoolDialog.StartEmptyPool": "Boş bir havuz başlat ve bu öğeleri ekle",
-  "AddToPoolDialog.YourPools": "Havuzlarınız"
+  "AddToPoolDialog.YourPools": "Havuzlarınız",
+  "MacSidebar.Remotes": "Uzak bağlantılar"
 }

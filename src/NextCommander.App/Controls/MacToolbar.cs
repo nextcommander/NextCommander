@@ -474,7 +474,7 @@ public sealed class MacToolbar : Border
     private void OnPanelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(PanelViewModel.Title) or nameof(PanelViewModel.StatusText) or nameof(PanelViewModel.ViewMode)
-            or nameof(PanelViewModel.Filter) or nameof(PanelViewModel.CurrentPath))
+            or nameof(PanelViewModel.Filter) or nameof(PanelViewModel.CurrentPath) or nameof(PanelViewModel.VirtualTitle))
         {
             Show();
         }
@@ -486,7 +486,8 @@ public sealed class MacToolbar : Border
         {
             return;
         }
-        _title.Text = _panel.Title;
+        // a list in the panel (Recent, search results) by its own name, not as "[folder]" (user's report, 12 December 2026)
+        _title.Text = _panel.VirtualTitle ?? _panel.Title;
         if (_folderIcon.IsVisible)
         {
             ShowFolderIcon(); // another folder while the mouse is over the name
@@ -606,7 +607,7 @@ public sealed class MacToolbar : Border
         if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
         {
             e.Handled = true;
-            var menu = new ContextMenu { ItemsSource = PathMenuItems(path), Placement = PlacementMode.BottomEdgeAlignedLeft };
+            var menu = new ContextMenu { ItemsSource = PathMenuItems(path, _panel.VirtualTitle), Placement = PlacementMode.BottomEdgeAlignedLeft };
             menu.Open((Control)sender!);
         }
     }
@@ -614,14 +615,21 @@ public sealed class MacToolbar : Border
     /// <summary>The active panel's folder's icon beside its name (hidden again when the mouse leaves).</summary>
     internal void ShowFolderIcon()
     {
-        _folderIcon.Source = _panel?.CurrentPath is { } path ? FolderIcon(path) : null;
+        _folderIcon.Source = _panel is { VirtualTitle: null, CurrentPath: { } path } ? FolderIcon(path) : null;
         _folderIcon.IsVisible = _folderIcon.Source is not null;
     }
 
     /// <summary>The folders from this one up to the disk, then the computer (Finder's menu of the window's title).</summary>
-    internal List<MenuItem> PathMenuItems(Core.Vfs.VfsPath path)
+    internal List<MenuItem> PathMenuItems(Core.Vfs.VfsPath path, string? list = null)
     {
         var items = new List<MenuItem>();
+        if (list is not null)
+        {
+            // a list in the panel (Recent): its name first and marked, then its folder and the ones above, which leave it
+            var again = list == MainWindowViewModel.RecentFilesTitle;
+            items.Add(PathItem(list, null, true, () => again ? _vm.ShowRecentFilesAsync() : Task.CompletedTask,
+                Services.MenuIcons.Create(again ? "nc_ShowRecentFiles" : "nc_SearchFor")));
+        }
         string? child = null;
         for (var dir = path; dir is not null; dir = dir.Parent)
         {
@@ -629,7 +637,7 @@ public sealed class MacToolbar : Border
             var cursor = child;
             var name = dir.IsLocal && dir.Path.TrimEnd('/').Length == 0 ? MacSidebar.SystemDiskName() ?? "/"
                 : string.IsNullOrEmpty(dir.Name) ? dir.ToDisplayString() : dir.Name;
-            items.Add(PathItem(name, FolderIcon(dir), items.Count == 0, () => _panel?.NavigateAsync(target, cursor) ?? Task.CompletedTask));
+            items.Add(PathItem(name, FolderIcon(dir), items.Count == 0 && list is null, () => _panel?.NavigateAsync(target, cursor) ?? Task.CompletedTask));
             child = dir.Name;
         }
         if (path.IsLocal)
@@ -641,12 +649,12 @@ public sealed class MacToolbar : Border
         return items;
     }
 
-    private MenuItem PathItem(string name, IImage? icon, bool current, Func<Task> open)
+    private MenuItem PathItem(string name, IImage? icon, bool current, Func<Task> open, Control? iconControl = null)
     {
         var item = new MenuItem
         {
             Header = current ? "✓  " + name : name,
-            Icon = icon is not null ? new Image { Source = icon, Width = 16, Height = 16 } : Services.MenuIcons.Create("hotlist.folder"),
+            Icon = iconControl ?? (icon is not null ? new Image { Source = icon, Width = 16, Height = 16 } : Services.MenuIcons.Create("hotlist.folder")),
             FontWeight = current ? FontWeight.SemiBold : FontWeight.Normal,
             Classes = { "noloc" },
         };

@@ -58,6 +58,7 @@ public partial class MainWindow
             return;
         }
         var on = MacLook.On;
+        MacMenus.Update(on); // the menus see-through like macOS's
         if (_macToolbar is not null && _macToolbar.ShowsKeys != _vm.Settings.MacToolbarKeys)
         {
             // the keys switched on or off: the bar is made again

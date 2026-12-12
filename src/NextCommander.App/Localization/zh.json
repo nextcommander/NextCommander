@@ -5649,5 +5649,6 @@
   "AddToPoolDialog.Pools": "{0} 个选择池",
   "AddToPoolDialog.SearchOrName": "搜索或为新选择池命名…",
   "AddToPoolDialog.StartEmptyPool": "新建空选择池并添加这些项目",
-  "AddToPoolDialog.YourPools": "你的选择池"
+  "AddToPoolDialog.YourPools": "你的选择池",
+  "MacSidebar.Remotes": "远程连接"
 }

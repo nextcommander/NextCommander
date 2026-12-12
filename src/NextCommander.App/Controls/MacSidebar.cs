@@ -16,7 +16,7 @@ namespace NextCommander.App.Controls;
 /// The macOS look's sidebar (phase 3; the template docs/plans/macos-look-template.html), like Finder's: Favorites (the
 /// user folders, Applications, then the hotlist's folders), Locations (the drives with a used-space bar and an eject
 /// button for what can be ejected, the network, the trash) and Tags (colored dots: a click shows only the files with
-/// the tag in the active panel, again shows all). A click opens the place in the active panel; the place the active
+/// the tag in the active panel, again shows all); Recent above them, Remotes (the saved connections) before Tags. A click opens the place in the active panel; the place the active
 /// panel is in is marked. Its background is see-through: the window's vibrancy shows behind it.
 /// </summary>
 public sealed class MacSidebar : Border
@@ -67,6 +67,9 @@ public sealed class MacSidebar : Border
 
     /// <summary>The texts of the rows (tests).</summary>
     internal IEnumerable<string> RowTexts => _list.Children.OfType<Border>().Select(b => b.Tag as string ?? string.Empty);
+
+    /// <summary>The section headers in their order (tests).</summary>
+    internal IEnumerable<string> HeaderTexts => _list.Children.OfType<DockPanel>().Select(d => (d.Tag as string ?? string.Empty).Replace("header:", string.Empty, StringComparison.Ordinal));
 
     /// <summary>Opens the row with this text as a click would (tests).</summary>
     internal void Click(string text) =>
@@ -142,10 +145,10 @@ public sealed class MacSidebar : Border
             here = "/";
         }
 
+        // Finder's Recents: the recently opened files in the panel (user's request, 12 December 2026), above the groups
+        Row("Recent", null, panel.VirtualTitle == MainWindowViewModel.RecentFilesTitle, _vm.ShowRecentFilesAsync, custom: StrokedGlyph(RecentGlyph));
         if (Header("Favorites"))
         {
-            // Finder's Recents: the recently opened files in the panel (user's request, 12 December 2026)
-            Row("Recent", null, panel.VirtualTitle == MainWindowViewModel.RecentFilesTitle, _vm.ShowRecentFilesAsync, stroked: RecentGlyph);
             var shown = new HashSet<string>(StringComparer.Ordinal);
             foreach (var (name, path) in UserFolders())
             {
@@ -183,7 +186,23 @@ public sealed class MacSidebar : Border
             Row("Trash", Named("NSTrashEmpty"), panel.CurrentPath?.Scheme == Platform.Trash.TrashFileSystemProvider.TrashScheme,
                 () => panel.ChangeDriveAsync(DriveItem.TrashEntry));
         }
+        Remotes();
         Tags(panel);
+    }
+
+    /// <summary>The saved connections (user's request, 12 December 2026): a click connects the active panel.</summary>
+    private void Remotes()
+    {
+        if (_vm.SavedConnections is not { Count: > 0 } connections || !Header("Remotes"))
+        {
+            return;
+        }
+        foreach (var connection in connections.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var name = connection.Name;
+            Row(name, null, false, () => _vm.ExecuteAsync("nc_OpenConnection \"" + name + "\""), noloc: true,
+                custom: Services.Icons.BrandIcons.Create(connection.Protocol));
+        }
     }
 
     private void Tags(PanelViewModel panel)
@@ -316,7 +335,7 @@ public sealed class MacSidebar : Border
     }
 
     private void Row(string text, IImage? icon, bool selected, Func<Task> open, double? usage = null, Func<Task>? eject = null, Color? dot = null,
-        bool noloc = false, Geometry? glyph = null, string? stroked = null)
+        bool noloc = false, Geometry? glyph = null, Control? custom = null)
     {
         var line = new DockPanel { LastChildFill = true, VerticalAlignment = VerticalAlignment.Center };
         if (eject is not null)
@@ -363,8 +382,8 @@ public sealed class MacSidebar : Border
             DockPanel.SetDock(bar, Dock.Right);
             line.Children.Add(bar);
         }
-        Control mark = stroked is not null
-            ? StrokedGlyph(stroked)
+        Control mark = custom is not null
+            ? Sized(custom)
             : dot is { } color
             ? new Ellipse(color)
             : icon is not null
@@ -410,6 +429,13 @@ public sealed class MacSidebar : Border
         };
         row.AddHandler(RoutedClick.Event, async (_, _) => await OpenAsync(open));
         _list.Children.Add(row);
+    }
+
+    private static Control Sized(Control control)
+    {
+        control.Width = 16;
+        control.Height = 16;
+        return control;
     }
 
     /// <summary>A stroked glyph in the accent color, as Finder draws its sidebar symbols.</summary>
