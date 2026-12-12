@@ -111,7 +111,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ]), registry);
 
         thumbnails ??= new ThumbnailService(registry, cacheDirectory: null);
-        PanelViewModel Create(string name, PanelSettings state) => new(name, registry, platform, settings, state, icons) { Thumbnails = thumbnails, Tags = Tags, FolderViews = FolderViews, FolderActions = PluginFolderActionsFor };
+        PanelViewModel Create(string name, PanelSettings state) => new(name, registry, platform, settings, state, icons) { Thumbnails = thumbnails, Tags = Tags, FolderViews = FolderViews, FolderActions = PluginFolderActionGroupsFor };
         LeftSide = new TabSideViewModel("left", settings, settings.LeftTabs.Count > 0 ? settings.LeftTabs : [settings.Left],
             settings.LeftActiveTab, s => Create("left", s));
         RightSide = new TabSideViewModel("right", settings, settings.RightTabs.Count > 0 ? settings.RightTabs : [settings.Right],
@@ -366,6 +366,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         panel.ResolveNetworkTarget = ResolveNetworkTargetAsync;
         panel.PropertyChanged += OnPanelPropertyChanged;
         panel.ErrorOccurred += OnPanelError;
+        panel.FileOpened += (_, path) => RecordRecentFile(path);
         panel.ConnectionFailed += OnConnectionFailed;
         panel.PermissionNeeded += OnPermissionNeeded;
         panel.Navigated += OnPanelNavigated;
@@ -1039,18 +1040,30 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private Services.PluginDialogs? _pluginDialogs;
 
     /// <summary>The loaded plugins' actions for a folder and its selected entries (Git: stage, commit, switch branch ...).</summary>
-    public IReadOnlyList<NextCommander.Core.Plugins.PluginAction> PluginFolderActionsFor(VfsPath folder, IReadOnlyList<VfsEntry> selected)
+    public IReadOnlyList<NextCommander.Core.Plugins.PluginAction> PluginFolderActionsFor(VfsPath folder, IReadOnlyList<VfsEntry> selected) =>
+        [.. PluginFolderActionGroupsFor(folder, selected).SelectMany(g => g.Actions)];
+
+    /// <summary>The same actions by plugin (the menus put a plugin with many of them into a submenu of its name).</summary>
+    public IReadOnlyList<Services.PluginActionGroup> PluginFolderActionGroupsFor(VfsPath folder, IReadOnlyList<VfsEntry> selected)
     {
-        var result = new List<NextCommander.Core.Plugins.PluginAction>();
-        foreach (var plugin in Plugins.SelectMany(p => p.FileSystems).OfType<NextCommander.Core.Plugins.IPluginFolderActions>())
+        var result = new List<Services.PluginActionGroup>();
+        foreach (var plugin in Plugins)
         {
-            try
+            var actions = new List<NextCommander.Core.Plugins.PluginAction>();
+            foreach (var provider in plugin.FileSystems.OfType<NextCommander.Core.Plugins.IPluginFolderActions>())
             {
-                result.AddRange(plugin.ActionsFor(folder, selected, PluginDialogs));
+                try
+                {
+                    actions.AddRange(provider.ActionsFor(folder, selected, PluginDialogs));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+                {
+                    // a plugin that cannot tell is left out of the menu
+                }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+            if (actions.Count > 0)
             {
-                // a plugin that cannot tell is left out of the menu
+                result.Add(new Services.PluginActionGroup(plugin.Name, actions));
             }
         }
         return result;
@@ -1493,6 +1506,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterSplitCommands(c);
         RegisterMacroCommands(c);
         RegisterPoolCommands(c);
+        RegisterRecentFileCommands(c);
         RegisterPictureCommands(c);
         RegisterDiskCleanupCommands(c);
         RegisterSettingsSyncCommands(c);

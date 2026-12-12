@@ -22,8 +22,7 @@ public sealed class PoolUiTests : IDisposable
         Directory.CreateDirectory(_fx.L("other"));
         File.WriteAllText(_fx.L("other", "a.txt"), "second a");
 
-        // from the left folder and one below it: two a.txt (the list of pools asks; Enter takes the first)
-        _fx.Dialogs.QuickListHandler = items => new Services.QuickListResult(items[0], -1);
+        // from the left folder and one below it: two a.txt (the Add to pool window asks; Enter takes the first)
         vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "a.txt");
         await vm.ExecuteAsync("nc_AddToPool");
         await vm.Left.NavigateAsync(P(_fx.L("other")));
@@ -99,14 +98,15 @@ public sealed class PoolUiTests : IDisposable
         // user's request, 5 December 2026: with the one default pool, a new pool was nowhere to be seen
         var (w, vm) = await _fx.OpenAsync();
         List<string>? offered = null;
-        _fx.Dialogs.QuickListHandler = items =>
+        _fx.Dialogs.AddToPoolHandler = request =>
         {
-            offered = [.. items.Select(i => i.Text)];
-            return new Services.QuickListResult(items[0], -1);
+            offered = [.. request.Pools.Select(p => p.Name)];
+            return new(request.Pools[0].Name, false);
         };
         vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "a.txt");
         await vm.ExecuteAsync("nc_AddToPool");
-        Assert.Equal(["Default Pool", "New pool..."], offered); // asked also with one pool
+        Assert.Equal(["Default Pool"], offered); // asked also with one pool (the window always offers a new one)
+        Assert.True(_fx.Dialogs.LastAddToPool!.Pools[0].IsDefault);
         Assert.Single(vm.Pools.ItemsOf("Default Pool"));
 
         // New pool...: asked, made and shown
@@ -121,7 +121,7 @@ public sealed class PoolUiTests : IDisposable
         await vm.Left.NavigateAsync(P(_fx.L()));
         vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "b.log");
         await vm.ExecuteAsync("nc_AddToPool");
-        Assert.Equal(["Photos", "Default Pool", "New pool..."], offered);
+        Assert.Equal(["Photos", "Default Pool"], offered);
         Assert.Equal([P(_fx.L("b.log"))], vm.Pools.ItemsOf("Photos"));
         Assert.Equal("Photos", new PoolStore(vm.Pools.File).Last); // also after a restart
 
@@ -138,9 +138,8 @@ public sealed class PoolUiTests : IDisposable
     {
         var (_, vm) = await _fx.OpenAsync();
         vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "b.log");
-        _fx.Dialogs.QuickListHandler = items => new Services.QuickListResult(items[^1], -1); // New pool...
+        _fx.Dialogs.AddToPoolHandler = _ => new("Backup", true); // a new pool named in the window
         vm.Pools.Create("Reports");
-        _fx.Dialogs.NextPrompt = "Backup";
         await vm.ExecuteAsync("nc_AddToPool");
         Assert.Equal(["Default Pool", "Reports", "Backup"], vm.Pools.Names);
         Assert.Equal([P(_fx.L("b.log"))], vm.Pools.ItemsOf("Backup"));

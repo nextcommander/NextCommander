@@ -760,6 +760,7 @@ public partial class MainWindow : Window
         made.ScriptsMenu.SubmenuOpened += (_, _) => FillScriptsMenu();
         made.MacrosMenu.SubmenuOpened += (_, _) => FillMacrosMenu();
         made.PoolsMenu.SubmenuOpened += (_, _) => FillPoolsMenu();
+        made.RecentFilesMenu.SubmenuOpened += (_, _) => FillRecentFilesMenu();
         if (_vm is { ShowMenuIcons: false })
         {
             Services.MenuIcons.Clear(MainMenu.Items);
@@ -982,9 +983,10 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// The title line of a tool shown over a panel or on a page of its own (folder sizes, picture tool): its name,
-    /// Maximize (over a panel) or Back into the panel (on its page), and Close.
+    /// Maximize (over a panel) or Back into the panel (on its page), and Close. As high as the panels' tab strip, its
+    /// buttons filling it (user's request, 12 December 2026).
     /// </summary>
-    private static DockPanel ToolChrome(Control view, string name, bool page, Action resize, Action close)
+    private DockPanel ToolChrome(Control view, string name, bool page, Action resize, Action close)
     {
         if (view.Parent is Panel parent)
         {
@@ -995,11 +997,16 @@ public partial class MainWindow : Window
             var button = new Button
             {
                 Content = Services.Icons.IconPacks.Glyph(glyph, Services.Icons.IconPacks.Current) is { } geometry
-                    ? new Viewbox { Width = 12, Height = 12, Child = Services.Icons.IconPacks.Draw(geometry, Avalonia.Media.Brushes.Gray) }
+                    ? new Viewbox { Width = 16, Height = 16, Child = Services.Icons.IconPacks.Draw(geometry, Avalonia.Media.Brushes.Gray) }
                     : glyph,
-                Padding = new Avalonia.Thickness(8, 3),
+                Width = 36,
+                Padding = new Avalonia.Thickness(0),
                 MinHeight = 0,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center,
                 Background = Avalonia.Media.Brushes.Transparent,
+                CornerRadius = new Avalonia.CornerRadius(0),
                 Focusable = false,
             };
             ToolTip.SetTip(button, tip);
@@ -1009,27 +1016,51 @@ public partial class MainWindow : Window
         var title = new TextBlock
         {
             Text = name, // the view shows its place itself
-            Margin = new Avalonia.Thickness(6, 3),
-            FontSize = 12,
+            Margin = new Avalonia.Thickness(10, 0, 6, 0),
+            FontSize = 13,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis,
         };
         var size = page
             ? Small("MiSplitView", "Back into the panel", resize)
             : Small("MiFullView", "Maximize: a page of its own with a tab", resize);
-        var closeButton = new Button { Content = "✕", Padding = new Avalonia.Thickness(8, 0), MinHeight = 0, Background = Avalonia.Media.Brushes.Transparent, Focusable = false };
-        ToolTip.SetTip(closeButton, "Close (Esc)");
-        closeButton.Click += (_, _) => close();
+        var closeButton = Small("MiX", "Close (Esc)", close);
         var bar = new DockPanel();
         DockPanel.SetDock(closeButton, Dock.Right);
         DockPanel.SetDock(size, Dock.Right);
         bar.Children.AddRange([closeButton, size, title]);
-        var header = new Border { Child = bar };
+        var header = new Border { Child = bar, Height = ToolChromeHeight() };
         header[!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("FmPanelHeaderBrush");
+        // the tab strip's height follows the fonts and the look: the title line goes with it
+        void Follow(object? sender, Avalonia.AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == BoundsProperty)
+            {
+                header.Height = ToolChromeHeight();
+            }
+        }
+        header.AttachedToVisualTree += (_, _) =>
+        {
+            header.Height = ToolChromeHeight();
+            LeftSideView.TabStripHost.PropertyChanged += Follow;
+            RightSideView.TabStripHost.PropertyChanged += Follow;
+        };
+        header.DetachedFromVisualTree += (_, _) =>
+        {
+            LeftSideView.TabStripHost.PropertyChanged -= Follow;
+            RightSideView.TabStripHost.PropertyChanged -= Follow;
+        };
         var dock = new DockPanel();
         DockPanel.SetDock(header, Dock.Top);
         dock.Children.AddRange([header, view]);
         return dock;
+    }
+
+    /// <summary>The height of the panels' tab strip (32 px while no side shows one yet).</summary>
+    internal double ToolChromeHeight()
+    {
+        var height = Math.Max(LeftSideView.TabStripHost.Bounds.Height, RightSideView.TabStripHost.Bounds.Height);
+        return height >= 20 ? height : 32;
     }
 
     private void UpdateQuickViewHost()

@@ -54,7 +54,7 @@ public partial class MainWindowViewModel
         {
             return;
         }
-        var pool = await ChoosePoolAsync(name, "Add to pool");
+        var pool = string.IsNullOrWhiteSpace(name) ? await ChoosePoolForAsync(entries) : await ChoosePoolAsync(name, "Add to pool");
         if (pool is null)
         {
             return;
@@ -100,6 +100,36 @@ public partial class MainWindowViewModel
             return null;
         }
         return value == NewPool ? await NewPoolAsync() : value;
+    }
+
+    /// <summary>
+    /// The Add to pool window (the user's template, 12 December 2026): the pools, the last used first, with how many of
+    /// <paramref name="entries"/> each holds already, or a new pool named there; null: cancelled.
+    /// </summary>
+    private async Task<string?> ChoosePoolForAsync(IReadOnlyList<VfsEntry> entries)
+    {
+        var names = Pools.Names.ToList();
+        if (Pools.Last is { } last && names.Remove(last))
+        {
+            names.Insert(0, last);
+        }
+        var paths = entries.Select(e => e.Path).ToHashSet();
+        var pools = names.Select(n => new Views.Dialogs.PoolChoice(n, Pools.CountOf(n), Pools.ItemsOf(n).Count(paths.Contains),
+            string.Equals(n, PoolStore.DefaultName, StringComparison.OrdinalIgnoreCase))).ToList();
+        var request = new Views.Dialogs.AddToPoolRequest(
+            [.. entries.Select(e => (e.Name, e.IsDirectory))], pools,
+            n => PoolStore.NameProblem(n) ?? (Pools.Exists(n) ? $"A pool named {n.Trim()} exists." : null),
+            "Pool " + (Pools.Names.Count + 1));
+        var answer = await _dialogs.ChooseAddToPoolAsync(request);
+        if (answer is null)
+        {
+            return null;
+        }
+        if (!answer.IsNew)
+        {
+            return answer.Pool;
+        }
+        return Pools.Create(answer.Pool) ? answer.Pool.Trim() : null;
     }
 
     /// <summary>Asks a new pool's name (until one is free) and makes it.</summary>

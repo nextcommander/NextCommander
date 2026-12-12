@@ -109,6 +109,8 @@ public static class MenuIcons
         ["nc_CompareDirsHideSame"] = new("MiCompare", Orange, "OvX", Red),
         // Navigation
         ["nc_DirectoryHistory"] = new("MiHistory", Blue),
+        ["nc_OpenRecentFile"] = new("MiDoc", Blue),
+        ["nc_ClearRecentFiles"] = new("MiHistory", Gray, "OvX", Gray),
         ["nc_FrequentDirectories"] = new("MiStar", Orange),
         ["nc_DirectoryHotlist"] = new("MiStar", Yellow),
         ["path.root"] = new("MiRootSlash", Yellow), // the hotlist's color

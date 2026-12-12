@@ -1488,9 +1488,22 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             await NavigateAsync(entry.Path);
             return;
         }
+        await OpenFileAsync(entry, here: true);
+    }
+
+    /// <summary>
+    /// Opens a file as Enter does: the internal associations, an archive entered (when set), else the system's app;
+    /// <paramref name="here"/>: it is in this panel's folder (the folder counts as worked in). Raises <see cref="FileOpened"/>.
+    /// </summary>
+    public async Task OpenFileAsync(VfsEntry entry, bool here)
+    {
         if (OpenHandler is not null && await OpenHandler(entry))
         {
-            MarkWorkedHere();
+            if (here)
+            {
+                MarkWorkedHere();
+            }
+            FileOpened?.Invoke(this, entry.Path);
             return;
         }
         if (_settings.OpenArchivesOnEnter && _registry.FindContainerRoot(entry) is { } root)
@@ -1498,17 +1511,24 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             await NavigateAsync(root);
             return;
         }
-        MarkWorkedHere();
+        if (here)
+        {
+            MarkWorkedHere();
+        }
         try
         {
             var local = entry.Path.IsLocal ? entry.Path.Path : await ExtractToTempAsync(entry);
-            _platform.OpenWithDefaultApp(local);
+            (LaunchOverride ?? _platform.OpenWithDefaultApp)(local);
+            FileOpened?.Invoke(this, entry.Path);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             ErrorOccurred?.Invoke(this, ex.Message);
         }
     }
+
+    /// <summary>A file was opened (Enter, a double click, Open with): Files > Recent files.</summary>
+    public event EventHandler<VfsPath>? FileOpened;
 
     /// <summary>Ctrl+PgDn: opens the file under the cursor as an archive (also .docx, .jar, ...).</summary>
     public async Task OpenAsArchiveAsync()
@@ -2709,15 +2729,23 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>What the plugin of this folder can do with the entry under the cursor (start a container ...); empty when nothing.</summary>
-    public IReadOnlyList<NextCommander.Core.Plugins.PluginAction> PluginActionsForCursor()
+    public IReadOnlyList<NextCommander.Core.Plugins.PluginAction> PluginActionsForCursor() =>
+        [.. PluginActionGroupsForCursor().SelectMany(g => g.Actions)];
+
+    /// <summary>
+    /// The same by where they come from: the entry's own actions (named after the entry), then each plugin's actions for
+    /// the folder (named after the plugin); the menus put a group of many into a submenu.
+    /// </summary>
+    public IReadOnlyList<Services.PluginActionGroup> PluginActionGroupsForCursor()
     {
-        var result = new List<NextCommander.Core.Plugins.PluginAction>();
+        var result = new List<Services.PluginActionGroup>();
         try
         {
             if (CursorItem is { IsParent: false, IsError: false, Entry: { } entry }
-                && _registry.Providers.FirstOrDefault(p => p.CanHandle(entry.Path)) is NextCommander.Core.Plugins.IPluginEntryActions actions)
+                && _registry.Providers.FirstOrDefault(p => p.CanHandle(entry.Path)) is NextCommander.Core.Plugins.IPluginEntryActions actions
+                && actions.ActionsFor(entry) is { Count: > 0 } own)
             {
-                result.AddRange(actions.ActionsFor(entry));
+                result.Add(new Services.PluginActionGroup(entry.Name, own));
             }
             // the plugins' actions for this folder and the selection (Git: stage, commit ...)
             if (CurrentPath is { } folder && FolderActions is { } folderActions)
@@ -2733,7 +2761,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>The plugins' actions for a folder and the selected entries (set by the main window's view model).</summary>
-    public Func<VfsPath, IReadOnlyList<VfsEntry>, IReadOnlyList<NextCommander.Core.Plugins.PluginAction>>? FolderActions { get; init; }
+    public Func<VfsPath, IReadOnlyList<VfsEntry>, IReadOnlyList<Services.PluginActionGroup>>? FolderActions { get; init; }
 
     /// <summary>Runs a plugin's action; its message (or error) is shown, and the folder is read again.</summary>
     public async Task RunPluginActionAsync(NextCommander.Core.Plugins.PluginAction action)

@@ -41,6 +41,11 @@ public sealed class MacToolbar : Border
     private readonly Button _brief;
     private readonly Button _thumbs;
     private readonly Button _sidebar;
+
+    /// <summary>The assistant's button (shown while the AI and its assistant are on; user's request, 12 December 2026).</summary>
+    private readonly Button _ai;
+
+    private readonly Border _aiCapsule;
     private readonly List<Border> _capsules = [];
     private PanelViewModel? _panel;
     private bool _settingSearch;
@@ -96,6 +101,8 @@ public sealed class MacToolbar : Border
         _brief = Tool("Brief view", Icons.Brief, "nc_SrcShort");
         _thumbs = Tool("Thumbnails", Icons.Thumbs, "nc_SrcThumbs");
         _sidebar = Tool("Sidebar", Icons.Sidebar, "nc_ToggleSidebar");
+        _ai = Tool("Assistant", Icons.Assistant, "nc_ToggleAssistant");
+        _aiCapsule = Capsule(_ai);
         _search = new TextBox
         {
             Width = 220,
@@ -151,6 +158,7 @@ public sealed class MacToolbar : Border
                         Tool("Delete", Icons.Trash, "nc_Delete")),
                 ShowsKeys ? KeyGroup(s_switches) : SwitchCapsule(),
                 _search,
+                _aiCapsule,
                 Capsule(Tool("Command palette", Icons.More, "nc_CommandPalette")),
             },
         };
@@ -162,7 +170,11 @@ public sealed class MacToolbar : Border
             Children = { right, left },
         };
 
-        ActualThemeVariantChanged += (_, _) => PaintCapsules();
+        ActualThemeVariantChanged += (_, _) =>
+        {
+            PaintCapsules();
+            ShowKeys(); // the red of Delete follows the theme
+        };
         SizeChanged += (_, e) =>
         {
             var compact = e.NewSize.Width < CompactWidth;
@@ -189,6 +201,10 @@ public sealed class MacToolbar : Border
 
     /// <summary>The texts of the key buttons ("F5 Copy"; tests).</summary>
     internal IEnumerable<string> KeyTexts => _keys.Select(k => k.Cap.Text + " " + k.Label.Text);
+
+    /// <summary>The stroke of each key's glyph by its command (tests: every glyph is drawn).</summary>
+    internal IReadOnlyDictionary<string, IBrush?> KeyStrokes => _keys.ToDictionary(k => k.Spec.Command,
+        k => k.Glyph.Child is Viewbox { Child: Avalonia.Controls.Shapes.Path path } ? path.Stroke : null);
 
     /// <summary>Finder's "Icon and Text" items: the command's glyph in a capsule, its key cap and name under it.</summary>
     private Control KeyGroup(KeySpec[] specs)
@@ -262,7 +278,15 @@ public sealed class MacToolbar : Border
             key.Cap[!TextBlock.ForegroundProperty] = key.Cap.GetResourceObservable(shifted ? "SystemControlHighlightAccentBrush" : "NcMutedBrush").ToBinding();
             if (key.Glyph.Child is Viewbox { Child: Avalonia.Controls.Shapes.Path path })
             {
-                path[!Shape.StrokeProperty] = path.GetResourceObservable(key.Spec.Danger ? "SystemFillColorCriticalBrush" : "FmListTextBrush").ToBinding();
+                if (key.Spec.Danger)
+                {
+                    // macOS's system red (the Fluent theme has no critical brush resource: the glyph was not drawn)
+                    path.Stroke = new SolidColorBrush(ActualThemeVariant == ThemeVariant.Dark ? Color.FromRgb(0xFF, 0x45, 0x3A) : Color.FromRgb(0xFF, 0x3B, 0x30));
+                }
+                else
+                {
+                    path[!Shape.StrokeProperty] = path.GetResourceObservable("FmListTextBrush").ToBinding();
+                }
             }
             ToolTip.SetTip(key.Button, name);
             AutomationName(key.Button, name);
@@ -329,6 +353,11 @@ public sealed class MacToolbar : Border
         {
             Follow(_vm.ActivePanel);
         }
+        else if (e.PropertyName is nameof(MainWindowViewModel.AssistantAvailable) or nameof(MainWindowViewModel.AssistantOpen))
+        {
+            ShowAssistant();
+            PaintCapsules();
+        }
         else if (e.PropertyName == nameof(MainWindowViewModel.IsTerminalOpen))
         {
             PaintCapsules();
@@ -379,6 +408,7 @@ public sealed class MacToolbar : Border
         _brief.Classes.Set("on", _panel.ViewMode == PanelViewMode.Brief);
         _thumbs.Classes.Set("on", _panel.ViewMode == PanelViewMode.Thumbnails);
         _sidebar.Classes.Set("on", _vm.ShowMacSidebar);
+        ShowAssistant();
         PaintCapsules();
         if (_search.Text != (_panel.Filter ?? string.Empty))
         {
@@ -478,12 +508,22 @@ public sealed class MacToolbar : Border
             capsule.Background = glass;
             capsule.BorderBrush = line;
         }
-        foreach (var button in new[] { _full, _brief, _thumbs, _sidebar })
+        foreach (var button in new[] { _full, _brief, _thumbs, _sidebar, _ai })
         {
             button.Background = button.Classes.Contains("on") ? on : Brushes.Transparent;
         }
         ShowSwitches();
     }
+
+    /// <summary>The assistant's button: shown while it is offered, pressed while its panel is open.</summary>
+    private void ShowAssistant()
+    {
+        _aiCapsule.IsVisible = _vm.AssistantAvailable;
+        _ai.Classes.Set("on", _vm.AssistantOpen);
+    }
+
+    /// <summary>The assistant's button is shown (tests).</summary>
+    internal bool ShowsAssistant => _aiCapsule.IsVisible;
 
     /// <summary>The template's glyphs (16 × 16, stroked).</summary>
     private static class Icons
@@ -503,6 +543,7 @@ public sealed class MacToolbar : Border
         public const string NewFolder = "M2.5,3.5 H6 L7.5,5 H13.5 A1,1 0 0 1 14.5,6 V12.5 A1,1 0 0 1 13.5,13.5 H2.5 A1,1 0 0 1 1.5,12.5 V4.5 A1,1 0 0 1 2.5,3.5 Z M8,7.5 V11.5 M6,9.5 H10";
         public const string Trash = "M2.5,4 H13.5 M6,4 V2.5 H10 V4 M4,4 L4.7,13.5 H11.3 L12,4";
         public const string Search = "M11.5,7 A4.5,4.5 0 1 1 2.5,7 A4.5,4.5 0 1 1 11.5,7 Z M10.5,10.5 L13.5,13.5";
+        public const string Assistant = "M8,1.5 L9.4,6.6 L14.5,8 L9.4,9.4 L8,14.5 L6.6,9.4 L1.5,8 L6.6,6.6 Z M13,1.5 V4.5 M11.5,3 H14.5";
         public const string More = "M3.5,7.4 A0.6,0.6 0 1 1 3.5,8.6 A0.6,0.6 0 1 1 3.5,7.4 Z M8,7.4 A0.6,0.6 0 1 1 8,8.6 A0.6,0.6 0 1 1 8,7.4 Z M12.5,7.4 A0.6,0.6 0 1 1 12.5,8.6 A0.6,0.6 0 1 1 12.5,7.4 Z";
     }
 }

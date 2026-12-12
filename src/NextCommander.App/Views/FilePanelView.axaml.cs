@@ -16,10 +16,10 @@ public partial class FilePanelView : UserControl
     [
         ("Open", "Enter", "nc_Open"),
         ("Open in new tab", "Ctrl+Up", "nc_OpenDirInNewTab"),
-        ("View", "F3", "nc_List"),
-        ("Edit", "F4", "nc_Edit"),
         // the system's apps for the selection, filled when the submenu opens
         ("Open with", null, OpenWithTag),
+        ("View", "F3", "nc_List"),
+        ("Edit", "F4", "nc_Edit"),
         ("-", null, string.Empty),
         ("Copy (clipboard)", "Ctrl+C", "nc_CopyToClipboard"),
         ("Cut (clipboard)", "Ctrl+X", "nc_CutToClipboard"),
@@ -73,7 +73,23 @@ public partial class FilePanelView : UserControl
     /// <summary>macOS: the cursor on a .dmg, an app bundle or an installer package of this computer (nc_InstallApp).</summary>
     private bool CursorIsInstallable() =>
         OperatingSystem.IsMacOS() && _vm?.CursorItem?.Entry is { Path.IsLocal: true } entry
-        && (Platform.DiskImages.IsAppleImage(entry.Name) || Platform.MacApplications.IsBundle(entry.Path.Path) || Platform.MacAppInstaller.IsPackage(entry.Name));
+        && (Platform.DiskImages.IsAppleImage(entry.Name) || Platform.MacAppInstaller.IsPackage(entry.Name)
+            || (Platform.MacApplications.IsBundle(entry.Path.Path) && !IsInstalled(entry.Path.Path)));
+
+    /// <summary>An app already in an Applications folder: nothing to install (user's request, 12 December 2026).</summary>
+    internal static bool IsInstalled(string app) =>
+        Platform.MacApplications.Folders.Any(folder =>
+            app.StartsWith(folder.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The menu's item Enter does, drawn bold as Finder and Explorer draw theirs (user's request, 12 December 2026):
+    /// Install on a disk image or an installer package (Enter mounts the image and offers to install), else Open.
+    /// </summary>
+    private string DefaultMenuCommand() =>
+        OperatingSystem.IsMacOS() && _vm?.CursorItem?.Entry is { Path.IsLocal: true } entry
+        && (Platform.DiskImages.IsAppleImage(entry.Name) || Platform.MacAppInstaller.IsPackage(entry.Name))
+            ? "nc_InstallApp"
+            : "nc_Open";
 
     /// <summary>macOS: the volume nc_Eject would eject from this panel (the cursor's volume folder, else the panel's), or null.</summary>
     private string? VolumeHere()
@@ -374,6 +390,7 @@ public partial class FilePanelView : UserControl
         var shares = CanShareHere();
         var installable = CursorIsInstallable();
         var volume = VolumeHere();
+        var defaultCommand = DefaultMenuCommand();
         AddPluginActions(menu);
         foreach (var control in menu.Items.OfType<Control>())
         {
@@ -421,9 +438,38 @@ public partial class FilePanelView : UserControl
                 item.Icon = icons ? Services.MenuIcons.Create("plugin." + action.Icon) : null;
                 continue;
             }
+            if (item.Tag is Services.PluginActionGroup)
+            {
+                item.Icon = icons ? Services.MenuIcons.Create("nc_Plugins") : null;
+                continue;
+            }
             item.IsEnabled = selected || item.Tag is not string command || !MainWindowViewModel.SelectionCommands.Contains(command.Split(' ', 2)[0]);
+            item.FontWeight = item.Tag is string bold && bold == defaultCommand ? Avalonia.Media.FontWeight.Bold : Avalonia.Media.FontWeight.Normal;
             item.Icon = icons && item.Tag is string tagged ? Services.MenuIcons.Create(tagged) : null;
         }
+    }
+
+    /// <summary>The file list menu as it would show now: each item's text, boldness and visibility (tests).</summary>
+    internal IReadOnlyList<(string Text, bool Bold, bool Visible)> MenuShown()
+    {
+        var menu = BuildContextMenu();
+        PrepareMenu(menu);
+        return [.. menu.Items.OfType<MenuItem>().Select(i => (i.Header switch
+        {
+            string text => text,
+            TextBlock block => block.Text ?? string.Empty,
+            var other => other?.ToString() ?? string.Empty,
+        }, i.FontWeight == Avalonia.Media.FontWeight.Bold, i.IsVisible))];
+    }
+
+    /// <summary>The submenus of the file list menu by their text, with their items' texts (tests).</summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<string>> MenuSubmenus()
+    {
+        var menu = BuildContextMenu();
+        PrepareMenu(menu);
+        return menu.Items.OfType<MenuItem>().Where(i => i.Tag is Services.PluginActionGroup)
+            .ToDictionary(i => (i.Header as TextBlock)?.Text ?? string.Empty,
+                i => (IReadOnlyList<string>)[.. i.Items.OfType<MenuItem>().Select(c => c.Header as string ?? string.Empty)]);
     }
 
     /// <summary>The panel's place can make share links (Copy share link... is shown).</summary>
@@ -441,27 +487,35 @@ public partial class FilePanelView : UserControl
 
     private const string PluginActionsSeparator = "plugin-actions";
 
-    /// <summary>The plugin's actions for the entry under the cursor (start a container ...) at the top of the menu, made anew each time.</summary>
+    /// <summary>
+    /// The plugin's actions for the entry under the cursor and the plugins' actions for the folder at the top of the menu,
+    /// made anew each time; a plugin with many of them (Git) as a submenu of its name.
+    /// </summary>
     private void AddPluginActions(ContextMenu menu)
     {
-        foreach (var old in menu.Items.OfType<Control>().Where(c => c.Tag is NextCommander.Core.Plugins.PluginAction or PluginActionsSeparator).ToList())
+        foreach (var old in menu.Items.OfType<Control>()
+                     .Where(c => c.Tag is NextCommander.Core.Plugins.PluginAction or Services.PluginActionGroup or PluginActionsSeparator).ToList())
         {
             menu.Items.Remove(old);
         }
-        var actions = _vm?.PluginActionsForCursor() ?? [];
-        if (actions.Count == 0)
+        var groups = _vm?.PluginActionGroupsForCursor() ?? [];
+        if (groups.Count == 0)
         {
             return;
         }
+        var icons = _vm?.Settings.ShowMenuIcons != false;
         var index = 0;
-        foreach (var action in actions)
+        foreach (var item in Services.PluginActionGroup.MenuItems(groups, action =>
+                 {
+                     var item = new MenuItem { Header = action.Name, Tag = action, Icon = icons ? Services.MenuIcons.Create("plugin." + action.Icon) : null };
+                     item.Click += (_, _) =>
+                     {
+                         Activated?.Invoke(this, EventArgs.Empty);
+                         _ = _vm?.RunPluginActionAsync(action);
+                     };
+                     return item;
+                 }))
         {
-            var item = new MenuItem { Header = action.Name, Tag = action };
-            item.Click += (_, _) =>
-            {
-                Activated?.Invoke(this, EventArgs.Empty);
-                _ = _vm?.RunPluginActionAsync(action);
-            };
             menu.Items.Insert(index++, item);
         }
         menu.Items.Insert(index, new Separator { Tag = PluginActionsSeparator });

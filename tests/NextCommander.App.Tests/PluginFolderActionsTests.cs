@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia.Headless.XUnit;
 using NextCommander.App.Services;
 using NextCommander.Core.Plugins;
@@ -17,7 +18,7 @@ public sealed class PluginFolderActionsTests : IDisposable
     public void Dispose() => _fx.Dispose();
 
     /// <summary>A plugin file system that only offers an action, which asks a question and shows a text.</summary>
-    private sealed class Asking : IFileSystemProvider, IPluginFolderActions
+    private sealed class Asking(int more = 0) : IFileSystemProvider, IPluginFolderActions
     {
         public List<(VfsPath Folder, IReadOnlyList<VfsEntry> Selected)> Asked { get; } = [];
 
@@ -37,6 +38,7 @@ public sealed class PluginFolderActionsTests : IDisposable
                     await dialogs.ShowTextAsync("result.diff", $"+{name} {pick}");
                     return "asked " + name;
                 }),
+                .. Enumerable.Range(1, more).Select(i => new PluginAction("More " + i, PluginActionIcon.Info, _ => Task.FromResult<string?>(null))),
             ];
         }
 
@@ -79,6 +81,27 @@ public sealed class PluginFolderActionsTests : IDisposable
         var shown = Assert.Single(_fx.Dialogs.LastLister!.Files);
         Assert.Equal("result.diff", shown.Name);
         Assert.Equal("+Ada two", File.ReadAllText(shown.Path.Path));
+    }
+
+    [AvaloniaFact]
+    public async Task A_plugin_with_many_actions_gets_a_submenu_of_its_name()
+    {
+        var (w, vm) = await _fx.OpenAsync();
+        var plugin = new LoadedPlugin { Folder = "Gitlike" };
+        plugin.FileSystems.Add(new Asking(more: 4));
+        vm.Plugins.Add(plugin);
+        vm.Left.CursorItem = vm.Left.Items.Single(i => i.FullName == "a.txt");
+
+        // the file list's menu
+        var panel = w.GetVisualDescendants().OfType<NextCommander.App.Views.FilePanelView>().First(p => ReferenceEquals(p.DataContext, vm.Left));
+        var submenus = panel.MenuSubmenus();
+        Assert.Equal(["Ask", "More 1", "More 2", "More 3", "More 4"], submenus["Gitlike"]);
+        Assert.DoesNotContain(panel.MenuShown(), i => i.Text == "Ask"); // not also at the top
+
+        // the Plugins menu
+        var group = Assert.Single(PluginMenus.Items(vm).OfType<Avalonia.Controls.MenuItem>(), m => m.Tag is PluginActionGroup);
+        Assert.Equal(5, group.Items.Count);
+        Assert.Equal(5, vm.Left.PluginActionsForCursor().Count);
     }
 
     [AvaloniaFact]

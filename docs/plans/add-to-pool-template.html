@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add to Pool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* ================= Tokens ================= */
+  :root {
+    --bg: #0b0c0f;
+    --surface: #16171b;
+    --surface-2: #1e2025;
+    --surface-3: #282a31;
+    --border: #2a2c34;
+    --border-strong: #3a3d47;
+    --text: #ececf1;
+    --text-2: #a2a5b0;
+    --text-3: #6c707c;
+    --accent: #4c8dff;
+    --accent-soft: rgba(76,141,255,.14);
+    --accent-text: #9cc0ff;
+    --success: #3fbf73;
+    --kbd-bg: #23252b;
+    --shadow: 0 30px 80px -20px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.04);
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #e9ebef; --surface: #ffffff; --surface-2: #f4f5f7; --surface-3: #e9ebef;
+      --border: #e3e5ea; --border-strong: #d0d3da; --text: #15161a; --text-2: #575b67; --text-3: #8b8f9a;
+      --accent: #2563eb; --accent-soft: rgba(37,99,235,.09); --accent-text: #1d4ed8; --success: #1f9d55; --kbd-bg: #f0f1f4;
+      --shadow: 0 30px 70px -24px rgba(20,24,40,.28), 0 0 0 1px rgba(0,0,0,.05);
+      color-scheme: light;
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #e9ebef; --surface: #ffffff; --surface-2: #f4f5f7; --surface-3: #e9ebef;
+    --border: #e3e5ea; --border-strong: #d0d3da; --text: #15161a; --text-2: #575b67; --text-3: #8b8f9a;
+    --accent: #2563eb; --accent-soft: rgba(37,99,235,.09); --accent-text: #1d4ed8; --success: #1f9d55; --kbd-bg: #f0f1f4;
+    --shadow: 0 30px 70px -24px rgba(20,24,40,.28), 0 0 0 1px rgba(0,0,0,.05);
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.4 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: grid; place-items: center; padding: 24px 16px; -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; }
+  svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  svg.i.sm { width: 14px; height: 14px; }
+
+  /* ================= Dialog ================= */
+  .dialog {
+    width: 100%; max-width: 560px; max-height: calc(100vh - 48px);
+    background: var(--surface); border-radius: 16px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .dialog > :not(.list) { flex-shrink: 0; }
+
+  .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 16px 0 20px; }
+  .header h1 { margin: 0; font-size: 15px; font-weight: 600; }
+  .header p { margin: 3px 0 0; font-size: 12px; color: var(--text-3); }
+  .icon-btn { width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--text-3); cursor: pointer; display: grid; place-items: center; flex: none; }
+  .icon-btn:hover { background: var(--surface-2); color: var(--text); }
+
+  /* what is being added */
+  .payload { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 20px 0; }
+  .file-chip {
+    display: inline-flex; align-items: center; gap: 6px; max-width: 200px; padding: 4px 9px 4px 7px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px;
+    font: 12px "JetBrains Mono", ui-monospace, monospace; color: var(--text-2);
+  }
+  .file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-chip svg { color: var(--text-3); }
+
+  .search {
+    margin: 14px 16px 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .search > svg { color: var(--text-3); }
+  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 15px; }
+  .search input::placeholder { color: var(--text-3); }
+
+  kbd {
+    font: 500 11px/1 "JetBrains Mono", ui-monospace, monospace; color: var(--text-2);
+    background: var(--kbd-bg); border: 1px solid var(--border); border-bottom-width: 2px;
+    border-radius: 5px; padding: 3px 6px; min-width: 20px; text-align: center; display: inline-block;
+  }
+
+  /* ================= List ================= */
+  .list { flex: 1; min-height: 120px; overflow-y: auto; padding: 8px 8px; outline: none; }
+  .group-label { font-size: 12px; font-weight: 500; color: var(--text-3); padding: 8px 12px 6px; }
+
+  .item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 11px; cursor: pointer; position: relative; }
+  .item:hover { background: var(--surface-2); }
+  .item[aria-selected="true"] { background: var(--accent-soft); }
+  .item[aria-selected="true"]::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--accent); }
+
+  .pool-icon {
+    width: 38px; height: 38px; border-radius: 10px; flex: none; display: grid; place-items: center;
+    color: var(--tint); background: color-mix(in srgb, var(--tint) 15%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 24%, transparent);
+  }
+  .meta { flex: 1; min-width: 0; }
+  .name { font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .name mark { background: none; color: var(--accent-text); font-weight: 600; }
+  .tag { flex: none; font-size: 11px; font-weight: 500; color: var(--text-3); border: 1px solid var(--border); padding: 1px 6px; border-radius: 999px; }
+  .sub { font-size: 12px; color: var(--text-3); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .check { color: var(--accent); opacity: 0; }
+  .item[aria-selected="true"] .check { opacity: 1; }
+  .already { font-size: 11px; color: var(--success); display: inline-flex; align-items: center; gap: 4px; }
+
+  /* "new pool" row: dashed icon, turns into an inline input */
+  .item.create .pool-icon { --tint: var(--text-3); background: none; box-shadow: none; border: 1.5px dashed var(--border-strong); color: var(--text-2); }
+  .item.create .name { color: var(--text-2); }
+  .item.create[aria-selected="true"] .name { color: var(--text); }
+  .create-form { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+  .create-form input {
+    flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 8px;
+    background: var(--surface); border: 1px solid var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
+    color: var(--text); font: inherit; outline: 0;
+  }
+  .hint { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+
+  .divider { height: 1px; background: var(--border); margin: 6px 12px; }
+
+  /* ================= Footer ================= */
+  .footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--border); }
+  .hints { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--text-3); flex-wrap: wrap; min-width: 0; }
+  .hints span { display: inline-flex; align-items: center; gap: 5px; }
+  .actions { display: flex; gap: 8px; flex: none; }
+  .btn { height: 36px; padding: 0 16px; border-radius: 9px; font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid var(--border); background: none; color: var(--text); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* toast */
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 12px); opacity: 0;
+    display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px;
+    background: var(--text); color: var(--surface); font-size: 13px; font-weight: 500;
+    transition: opacity .2s, transform .2s; pointer-events: none; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast svg { color: var(--success); }
+
+  @media (max-width: 520px) { .hints .opt { display: none; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M17 7 7 17M7 7l10 10"/></symbol>
+    <symbol id="i-pool" viewBox="0 0 24 24"><path d="M12 3 3 7.5l9 4.5 9-4.5z"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6-5.38-2.83-5.38 2.83 1.03-6L3.3 9.6l6-.9z"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.6"/><path d="m21 15-4.5-4.5L7 20"/></symbol>
+    <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/></symbol>
+  </defs>
+</svg>
+
+<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+  <div class="header">
+    <div>
+      <h1 id="dlg-title">Add to pool</h1>
+      <p id="subtitle"></p>
+    </div>
+    <button class="icon-btn" id="close" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+  </div>
+
+  <div class="payload" id="payload"></div>
+
+  <label class="search">
+    <svg class="i"><use href="#i-search"/></svg>
+    <input id="q" type="text" placeholder="Search or name a new pool…" autocomplete="off" spellcheck="false" aria-controls="list" aria-label="Search pools">
+    <kbd>esc</kbd>
+  </label>
+
+  <div class="list" id="list" role="listbox" aria-label="Pools" tabindex="-1"></div>
+
+  <div class="footer">
+    <div class="hints">
+      <span class="opt"><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+      <span class="opt"><kbd>⌘</kbd><kbd>N</kbd> new pool</span>
+      <span id="count"></span>
+    </div>
+    <div class="actions">
+      <button class="btn" id="cancel">Cancel</button>
+      <button class="btn primary" id="ok">Add to pool</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"><svg class="i sm"><use href="#i-check"/></svg><span></span></div>
+
+<script>
+/* ---------- Data: replace with your own ---------- */
+const SELECTION = [
+  { name: "rapor-2026.pdf", dir: false },
+  { name: "Ekran Görüntüleri", dir: true },
+  { name: "logo.svg", dir: false },
+];
+let POOLS = [
+  { id: "default", name: "Default Pool", items: 1, updated: "today", icon: "pool", tint: "var(--accent)", isDefault: true, contains: ["logo.svg"] },
+  { id: "photos", name: "Photos to sort", items: 48, updated: "2 days ago", icon: "image", tint: "#2bb3a3" },
+  { id: "work", name: "Work — Q4", items: 12, updated: "last week", icon: "briefcase", tint: "#f0a83c" },
+  { id: "fav", name: "Keep", items: 7, updated: "Nov 21", icon: "star", tint: "#e86aa6" },
+];
+
+/* ---------- State ---------- */
+const $ = s => document.querySelector(s);
+const q = $("#q"), list = $("#list"), okBtn = $("#ok");
+let active = 0, rows = [], creating = false;
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function hl(text, term) {
+  if (!term) return esc(text);
+  const i = text.toLowerCase().indexOf(term);
+  if (i < 0) return esc(text);
+  return esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + term.length)) + "</mark>" + esc(text.slice(i + term.length));
+}
+
+function renderPayload() {
+  $("#subtitle").textContent = `${plural(SELECTION.length, "item")} selected`;
+  const shown = SELECTION.slice(0, 3);
+  $("#payload").innerHTML = shown.map(f =>
+    `<span class="file-chip"><svg class="i sm"><use href="#i-${f.dir ? "folder" : "file"}"/></svg><span>${esc(f.name)}</span></span>`
+  ).join("") + (SELECTION.length > 3 ? `<span class="file-chip"><span>+${SELECTION.length - 3} more</span></span>` : "");
+}
+
+function render() {
+  const raw = q.value.trim(), term = raw.toLowerCase();
+  const pools = POOLS.filter(p => p.name.toLowerCase().includes(term));
+  const exact = POOLS.some(p => p.name.toLowerCase() === term);
+
+  rows = [...pools.map(p => ({ type: "pool", p })), { type: "create", name: exact ? "" : raw }];
+  active = Math.min(active, rows.length - 1);
+
+  let html = pools.length ? `<div class="group-label">${term ? "Matching pools" : "Your pools"}</div>` : "";
+  html += pools.map((p, i) => {
+    const inPool = SELECTION.filter(f => p.contains?.includes(f.name)).length;
+    return `<div class="item" role="option" data-i="${i}" aria-selected="${i === active}">
+      <span class="pool-icon" style="--tint:${p.tint}"><svg class="i"><use href="#i-${p.icon}"/></svg></span>
+      <div class="meta">
+        <div class="name"><span>${hl(p.name, term)}</span>${p.isDefault ? `<span class="tag">Default</span>` : ""}</div>
+        <div class="sub">${plural(p.items, "item")} · updated ${p.updated}
+          ${inPool ? `<br><span class="already"><svg class="i sm"><use href="#i-check"/></svg>${inPool} already here</span>` : ""}</div>
+      </div>
+      <svg class="i check"><use href="#i-check"/></svg>
+    </div>`;
+  }).join("");
+
+  if (pools.length) html += `<div class="divider"></div>`;
+  const ci = rows.length - 1, c = rows[ci];
+  html += `<div class="item create" role="option" data-i="${ci}" aria-selected="${ci === active}">
+    <span class="pool-icon"><svg class="i"><use href="#i-plus"/></svg></span>
+    ${creating
+      ? `<form class="create-form" id="create-form"><input id="new-name" placeholder="Pool name" value="${esc(c.name)}" maxlength="60" aria-label="New pool name"><span class="hint">↵ create</span></form>`
+      : `<div class="meta"><div class="name"><span>${c.name ? `Create “${esc(c.name)}”` : "New pool…"}</span></div>
+         <div class="sub">${c.name ? "New pool with the selected items" : "Start an empty pool and add these items"}</div></div>`}
+  </div>`;
+
+  list.innerHTML = html;
+  $("#count").textContent = plural(POOLS.length, "pool");
+  updateOk();
+
+  if (creating) {
+    const inp = $("#new-name");
+    inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+    inp.addEventListener("input", updateOk);
+    inp.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); creating = false; render(); q.focus(); } });
+    $("#create-form").addEventListener("submit", e => { e.preventDefault(); choose(); });
+  }
+}
+
+function updateOk() {
+  const r = rows[active];
+  if (r?.type === "create") {
+    const name = creating ? $("#new-name")?.value.trim() : r.name;
+    okBtn.textContent = name ? "Create & add" : "New pool…";
+    okBtn.disabled = creating && !name;
+  } else {
+    okBtn.textContent = "Add to pool";
+    okBtn.disabled = !r;
+  }
+}
+
+function setActive(i) {
+  active = Math.max(0, Math.min(rows.length - 1, i));
+  list.querySelectorAll(".item").forEach(el => el.setAttribute("aria-selected", +el.dataset.i === active));
+  list.querySelector(`.item[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  updateOk();
+}
+
+function toast(msg) {
+  const t = $("#toast"); t.querySelector("span").textContent = msg;
+  t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+function choose() {
+  const r = rows[active]; if (!r) return;
+  if (r.type === "create") {
+    const name = creating ? $("#new-name").value.trim() : r.name;
+    if (!name) { creating = true; render(); return; }        // open the inline name field
+    const pool = { id: "p" + Date.now(), name, items: 0, updated: "just now", icon: "pool", tint: "#a07cf5", contains: [] };
+    POOLS.push(pool);
+    return addTo(pool, true);
+  }
+  addTo(r.p);
+}
+function addTo(pool, isNew) {
+  const fresh = SELECTION.filter(f => !pool.contains?.includes(f.name));
+  pool.contains = [...(pool.contains || []), ...fresh.map(f => f.name)];
+  pool.items += fresh.length; pool.updated = "just now";
+  // Hook point: tell your app which pool the selection goes to.
+  window.dispatchEvent(new CustomEvent("add-to-pool:ok", { detail: { pool, items: SELECTION, created: !!isNew } }));
+  toast(`${plural(fresh.length, "item")} added to “${pool.name}”`);
+  creating = false; q.value = ""; active = POOLS.indexOf(pool); render(); q.focus();
+}
+function cancel() { window.dispatchEvent(new CustomEvent("add-to-pool:cancel")); console.log("Cancelled"); }
+
+/* ---------- Events ---------- */
+q.addEventListener("input", () => { creating = false; const t = q.value.trim().toLowerCase(); active = t && !POOLS.some(p => p.name.toLowerCase().includes(t)) ? 0 : 0; render(); });
+q.addEventListener("keydown", e => {
+  switch (e.key) {
+    case "ArrowDown": e.preventDefault(); setActive(active + 1); break;
+    case "ArrowUp": e.preventDefault(); setActive(active - 1); break;
+    case "Enter": e.preventDefault(); choose(); break;
+    case "Escape": e.preventDefault(); q.value ? (q.value = "", render()) : cancel(); break;
+  }
+});
+document.addEventListener("keydown", e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") { e.preventDefault(); active = rows.length - 1; creating = true; render(); }
+});
+list.addEventListener("mousemove", e => { if (creating) return; const it = e.target.closest(".item"); if (it && +it.dataset.i !== active) setActive(+it.dataset.i); });
+list.addEventListener("click", e => {
+  const it = e.target.closest(".item"); if (!it || e.target.closest("input")) return;
+  setActive(+it.dataset.i);
+  if (it.classList.contains("create") && !creating) { creating = true; render(); } else q.focus();
+});
+list.addEventListener("dblclick", e => { const it = e.target.closest(".item"); if (it && !it.classList.contains("create")) choose(); });
+okBtn.addEventListener("click", choose);
+$("#cancel").addEventListener("click", cancel);
+$("#close").addEventListener("click", cancel);
+
+renderPayload();
+render();
+q.focus();
+</script>
+</body>
+</html>

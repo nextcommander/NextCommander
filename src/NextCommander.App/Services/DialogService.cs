@@ -620,6 +620,13 @@ public sealed class DialogService : IDialogService
         return dialog.Result;
     }
 
+    public async Task<Views.Dialogs.AddToPoolAnswer?> ChooseAddToPoolAsync(Views.Dialogs.AddToPoolRequest request)
+    {
+        var dialog = new Views.Dialogs.AddToPoolDialog(request);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result;
+    }
+
     public async Task<string?> CaptureHotkeyAsync(string commandName)
     {
         var dialog = new HotkeyCaptureDialog(commandName);

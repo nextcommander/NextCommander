@@ -63,10 +63,15 @@ public sealed partial class PanelViewModel
     /// <summary>Opens the selection with <paramref name="app"/>: local paths as they are, other files through temp copies.</summary>
     public async Task OpenSelectionWithAsync(OpenWithApp app)
     {
+        var opened = GetSelectedEntries().Where(e => !e.IsDirectory).Select(e => e.Path).ToList();
         var paths = await LocalPathsOfSelectionAsync();
         if (paths.Count > 0)
         {
             (OpenWithOverride ?? _platform.OpenWith)(app, paths);
+            foreach (var path in Enumerable.Reverse(opened))
+            {
+                FileOpened?.Invoke(this, path);
+            }
         }
     }
 
