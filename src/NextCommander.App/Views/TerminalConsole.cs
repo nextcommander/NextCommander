@@ -47,7 +47,20 @@ public sealed partial class TerminalConsole : TerminalTab
         _console.AddHandler(KeyDownEvent, OnConsoleKeyDown, RoutingStrategies.Tunnel);
         _console.AddHandler(TextInputEvent, (_, _) => KeepCaretInInput(), RoutingStrategies.Tunnel);
         _console.AddHandler(TextBox.PastingFromClipboardEvent, (_, _) => KeepCaretInInput(), RoutingStrategies.Tunnel);
-        _console[!TextBox.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("FmListerBackgroundBrush");
+        // dark with light text in every theme, as the emulated terminal (user's request, 12 December 2026)
+        // (fixed colors: the Fluent theme's focused / hovered text box would draw its own light background)
+        var background = new SolidColorBrush(TerminalColors.Dark);
+        var text = new SolidColorBrush(TerminalColors.Text);
+        _console.Background = background;
+        _console.Foreground = text;
+        foreach (var key in new[] { "TextControlBackgroundFocused", "TextControlBackgroundPointerOver" })
+        {
+            _console.Resources[key] = background;
+        }
+        foreach (var key in new[] { "TextControlForegroundFocused", "TextControlForegroundPointerOver" })
+        {
+            _console.Resources[key] = text;
+        }
         Child = _console;
     }
 

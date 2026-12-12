@@ -110,7 +110,7 @@ public sealed class MacSidebar : Border
 
     private void OnPanelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(PanelViewModel.CurrentPath) or nameof(PanelViewModel.TagFilter))
+        if (e.PropertyName is nameof(PanelViewModel.CurrentPath) or nameof(PanelViewModel.TagFilter) or nameof(PanelViewModel.VirtualTitle))
         {
             QueueRebuild();
         }
@@ -142,45 +142,54 @@ public sealed class MacSidebar : Border
             here = "/";
         }
 
-        Header("Favorites");
-        var shown = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (name, path) in UserFolders())
+        if (Header("Favorites"))
         {
-            if (Directory.Exists(path) && shown.Add(path))
+            // Finder's Recents: the recently opened files in the panel (user's request, 12 December 2026)
+            Row("Recent", null, panel.VirtualTitle == MainWindowViewModel.RecentFilesTitle, _vm.ShowRecentFilesAsync, stroked: RecentGlyph);
+            var shown = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (name, path) in UserFolders())
             {
-                Row(name, Icon(path), path == here, () => panel.NavigateAsync(VfsPath.Local(path)));
+                if (Directory.Exists(path) && shown.Add(path))
+                {
+                    Row(name, Icon(path), path == here, () => panel.NavigateAsync(VfsPath.Local(path)));
+                }
+            }
+            foreach (var favorite in _vm.Locations(panel, LocationsTab.Favorites))
+            {
+                if (!shown.Add(favorite.PathText))
+                {
+                    continue;
+                }
+                var isHere = panel.CurrentPath is { } current && current.ToDisplayString().TrimEnd('/') == favorite.PathText.TrimEnd('/');
+                Row(favorite.Name, Directory.Exists(favorite.PathText) ? Icon(favorite.PathText) : null, isHere, favorite.Open);
             }
         }
-        foreach (var favorite in _vm.Locations(panel, LocationsTab.Favorites))
+
+        if (Header("Locations"))
         {
-            if (!shown.Add(favorite.PathText))
+            foreach (var drive in _vm.Left.Drives.Where(d => d.Kind is DriveKind.Fixed or DriveKind.Removable or DriveKind.Network or DriveKind.Optical
+                         or DriveKind.Phone or DriveKind.CloudFolder or DriveKind.Other))
             {
-                continue;
+                var root = drive.RootPath.Length > 1 ? drive.RootPath.TrimEnd('/') : drive.RootPath;
+                var name = root == "/" && SystemDiskName() is { } disk ? disk : string.IsNullOrEmpty(drive.Label) ? drive.Name : drive.Label;
+                var ejectable = OperatingSystem.IsMacOS() && root.Length > 0 && Platform.MacOS.MacVolumes.CanEject(root);
+                var icon = (root.Length > 0 && Directory.Exists(root) ? Icon(root) : null) ?? DriveIconConverter.IconFor(drive);
+                Row(name, icon, root == here, () => panel.ChangeDriveAsync(drive),
+                    usage: drive.TotalSize > 0 && !ejectable ? 1 - ((double)drive.FreeSpace / drive.TotalSize) : null,
+                    eject: ejectable ? () => _vm.EjectAsync(root) : null, noloc: true,
+                    glyph: icon is null ? IconPacks.Glyph(DriveIconConverter.GlyphKey(drive.Kind)) : null);
             }
-            var isHere = panel.CurrentPath is { } current && current.ToDisplayString().TrimEnd('/') == favorite.PathText.TrimEnd('/');
-            Row(favorite.Name, Directory.Exists(favorite.PathText) ? Icon(favorite.PathText) : null, isHere, favorite.Open);
+            Row("Network", Named("NSNetwork"), panel.CurrentPath?.Scheme == NetworkFileSystemProviderScheme, () => panel.ChangeDriveAsync(DriveItem.NetworkEntry));
+            Row("Trash", Named("NSTrashEmpty"), panel.CurrentPath?.Scheme == Platform.Trash.TrashFileSystemProvider.TrashScheme,
+                () => panel.ChangeDriveAsync(DriveItem.TrashEntry));
         }
+        Tags(panel);
+    }
 
-        Header("Locations");
-        foreach (var drive in _vm.Left.Drives.Where(d => d.Kind is DriveKind.Fixed or DriveKind.Removable or DriveKind.Network or DriveKind.Optical
-                     or DriveKind.Phone or DriveKind.CloudFolder or DriveKind.Other))
+    private void Tags(PanelViewModel panel)
+    {
+        if (_vm.Settings.Tags is { Count: > 0 } tags && Header("Tags"))
         {
-            var root = drive.RootPath.Length > 1 ? drive.RootPath.TrimEnd('/') : drive.RootPath;
-            var name = root == "/" && SystemDiskName() is { } disk ? disk : string.IsNullOrEmpty(drive.Label) ? drive.Name : drive.Label;
-            var ejectable = OperatingSystem.IsMacOS() && root.Length > 0 && Platform.MacOS.MacVolumes.CanEject(root);
-            var icon = (root.Length > 0 && Directory.Exists(root) ? Icon(root) : null) ?? DriveIconConverter.IconFor(drive);
-            Row(name, icon, root == here, () => panel.ChangeDriveAsync(drive),
-                usage: drive.TotalSize > 0 && !ejectable ? 1 - ((double)drive.FreeSpace / drive.TotalSize) : null,
-                eject: ejectable ? () => _vm.EjectAsync(root) : null, noloc: true,
-                glyph: icon is null ? IconPacks.Glyph(DriveIconConverter.GlyphKey(drive.Kind)) : null);
-        }
-        Row("Network", Named("NSNetwork"), panel.CurrentPath?.Scheme == NetworkFileSystemProviderScheme, () => panel.ChangeDriveAsync(DriveItem.NetworkEntry));
-        Row("Trash", Named("NSTrashEmpty"), panel.CurrentPath?.Scheme == Platform.Trash.TrashFileSystemProvider.TrashScheme,
-            () => panel.ChangeDriveAsync(DriveItem.TrashEntry));
-
-        if (_vm.Settings.Tags is { Count: > 0 } tags)
-        {
-            Header("Tags");
             foreach (var tag in tags.Where(t => !string.IsNullOrWhiteSpace(t.Name)))
             {
                 var name = tag.Name;
@@ -199,7 +208,7 @@ public sealed class MacSidebar : Border
     private static string? s_systemDiskName;
 
     /// <summary>The system disk's name as Finder shows it ("Macintosh HD"): the link in /Volumes that leads to "/".</summary>
-    private static string? SystemDiskName()
+    internal static string? SystemDiskName()
     {
         if (s_systemDiskName is not null || !OperatingSystem.IsMacOS())
         {
@@ -247,17 +256,67 @@ public sealed class MacSidebar : Border
         return icon;
     }
 
-    private void Header(string text) => _list.Children.Add(new TextBlock
+    /// <summary>Finder's clock of Recents (16 × 16, stroked).</summary>
+    private const string RecentGlyph = "M14.5,8 A6.5,6.5 0 1 1 1.5,8 A6.5,6.5 0 1 1 14.5,8 Z M8,4.5 V8 L10.5,9.5";
+
+    private bool Collapsed(string section) => _vm.Settings.MacSidebarCollapsed.Contains(section);
+
+    /// <summary>
+    /// A section's header; a click folds or unfolds the section (user's request, 12 December 2026; kept in the
+    /// settings), its chevron shown while the mouse is over it, as in Finder. True: the section's rows follow.
+    /// </summary>
+    private bool Header(string text)
     {
-        Text = text,
-        FontSize = 11,
-        FontWeight = FontWeight.SemiBold,
-        Opacity = 0.55,
-        Margin = new Thickness(8, _list.Children.Count == 0 ? 2 : 12, 0, 4),
-    });
+        var collapsed = Collapsed(text);
+        var chevron = new TextBlock
+        {
+            Text = collapsed ? "›" : "⌄",
+            FontSize = collapsed ? 14 : 12,
+            Opacity = 0,
+            Classes = { "noloc" },
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, collapsed ? 0 : -6, 6, 0),
+        };
+        DockPanel.SetDock(chevron, Dock.Right);
+        var header = new DockPanel
+        {
+            Background = Brushes.Transparent,
+            Margin = new Thickness(8, _list.Children.Count == 0 ? 2 : 12, 0, 4),
+            Tag = "header:" + text,
+            Cursor = new Cursor(StandardCursorType.Arrow),
+            Children =
+            {
+                chevron,
+                new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.SemiBold, Opacity = 0.55, VerticalAlignment = VerticalAlignment.Center },
+            },
+        };
+        header.PointerEntered += (_, _) => chevron.Opacity = 0.6;
+        header.PointerExited += (_, _) => chevron.Opacity = 0;
+        header.PointerReleased += (_, e) =>
+        {
+            if (e.InitialPressMouseButton == MouseButton.Left)
+            {
+                ToggleSection(text);
+            }
+        };
+        _list.Children.Add(header);
+        return !collapsed;
+    }
+
+    /// <summary>Folds or unfolds a section (tests call it as a click on the header would).</summary>
+    internal void ToggleSection(string section)
+    {
+        var folded = _vm.Settings.MacSidebarCollapsed;
+        if (!folded.Remove(section))
+        {
+            folded.Add(section);
+        }
+        _vm.SaveSettings();
+        Rebuild();
+    }
 
     private void Row(string text, IImage? icon, bool selected, Func<Task> open, double? usage = null, Func<Task>? eject = null, Color? dot = null,
-        bool noloc = false, Geometry? glyph = null)
+        bool noloc = false, Geometry? glyph = null, string? stroked = null)
     {
         var line = new DockPanel { LastChildFill = true, VerticalAlignment = VerticalAlignment.Center };
         if (eject is not null)
@@ -304,7 +363,9 @@ public sealed class MacSidebar : Border
             DockPanel.SetDock(bar, Dock.Right);
             line.Children.Add(bar);
         }
-        Control mark = dot is { } color
+        Control mark = stroked is not null
+            ? StrokedGlyph(stroked)
+            : dot is { } color
             ? new Ellipse(color)
             : icon is not null
                 ? new Image { Source = icon, Width = 16, Height = 16 }
@@ -351,6 +412,22 @@ public sealed class MacSidebar : Border
         _list.Children.Add(row);
     }
 
+    /// <summary>A stroked glyph in the accent color, as Finder draws its sidebar symbols.</summary>
+    private static Avalonia.Controls.Shapes.Path StrokedGlyph(string data)
+    {
+        var path = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse(data),
+            Width = 16,
+            Height = 16,
+            StrokeThickness = 1.5,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
+        };
+        path[!Avalonia.Controls.Shapes.Shape.StrokeProperty] = path.GetResourceObservable("SystemControlHighlightAccentBrush").ToBinding();
+        return path;
+    }
+
     /// <summary>The program's own glyph of a place the system gives no picture for (a phone).</summary>
     private static PathIcon Glyph(Geometry data)
     {
@@ -371,11 +448,12 @@ public sealed class MacSidebar : Border
     {
         public Ellipse(Color color)
         {
-            Width = 10;
-            Height = 10;
-            CornerRadius = new CornerRadius(5);
+            // a little larger than before (user's request, 12 December 2026)
+            Width = 13;
+            Height = 13;
+            CornerRadius = new CornerRadius(6.5);
             Background = new SolidColorBrush(color);
-            Margin = new Thickness(3, 0, 3, 0);
+            Margin = new Thickness(1.5, 0, 1.5, 0);
         }
     }
 

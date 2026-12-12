@@ -1,6 +1,7 @@
 using Avalonia.Media;
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
@@ -125,6 +126,39 @@ public sealed class MacLookTests : IDisposable
         Assert.Equal("Red", vm.Left.TagFilter);
         sidebar.Click("Red");
         Assert.Null(vm.Left.TagFilter);
+        // Recent at the top (Finder's Recents): the recent files as a list in the panel (user's request, 12 December 2026)
+        Assert.Equal("Recent", sidebar.RowTexts.First());
+        vm.RecordRecentFile(VfsPath.Local(_fx.L("mac", "a.txt")));
+        sidebar.Click("Recent");
+        await WaitUntilAsync(() => vm.Left.VirtualTitle == "Recent");
+        Assert.Contains(vm.Left.Items, i => i.Entry?.Path == VfsPath.Local(_fx.L("mac", "a.txt")));
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L("mac")));
+        // a section folds at its header and unfolds again
+        sidebar.ToggleSection("Locations");
+        Assert.DoesNotContain("Trash", sidebar.RowTexts);
+        Assert.Contains("Red", sidebar.RowTexts);
+        Assert.Contains("Locations", vm.Settings.MacSidebarCollapsed);
+        sidebar.ToggleSection("Locations");
+        Assert.Contains("Trash", sidebar.RowTexts);
+        Assert.Empty(vm.Settings.MacSidebarCollapsed);
+        // Quick View between the brief view and the thumbnails, pressed while open
+        var tips = toolbar.GetVisualDescendants().OfType<Button>().Select(b => ToolTip.GetTip(b) as string).ToList();
+        Assert.Equal(tips.IndexOf("Brief view") + 1, tips.IndexOf("Quick view"));
+        Assert.Equal(tips.IndexOf("Quick view") + 1, tips.IndexOf("Thumbnails"));
+        // the folder's menu: from the folder up to the disk, then the computer
+        var menu = toolbar.PathMenuItems(VfsPath.Local(_fx.L("mac")));
+        Assert.StartsWith("✓", (string)menu[0].Header!, StringComparison.Ordinal);
+        Assert.EndsWith("mac", (string)menu[0].Header!, StringComparison.Ordinal);
+        Assert.Equal(Path.GetFileName(_fx.L()), (string)menu[1].Header!);
+        Assert.True(menu.Count >= 4);
+        // the filter box is wider while it has the focus
+        double Wanted() => toolbar.SearchBox.GetBaseValue(Layoutable.WidthProperty).Value; // the width it goes to (animated)
+        var narrow = Wanted();
+        toolbar.FocusSearch();
+        Assert.True(Wanted() > narrow);
+        vm.RequestPaneFocus();
+        await SettleAsync();
+        Assert.Equal(narrow, Wanted());
         // the toolbar's row above the sidebar has the sidebar's color, beside it the bar's own (user's report, 12 December 2026)
         await SettleAsync();
         var (above, beside) = w.MacTopPlates;

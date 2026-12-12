@@ -13,6 +13,7 @@ public partial class MainWindowViewModel
     private void RegisterRecentFileCommands(CommandRegistry c)
     {
         c.Register("nc_OpenRecentFile", "Open a recently opened file again (parameter: its number in Files > Recent files, 1 the latest, or its path)", OpenRecentFileAsync);
+        c.Register("nc_ShowRecentFiles", "Show the recently opened files in the active panel", _ => ShowRecentFilesAsync());
         c.Register("nc_ClearRecentFiles", "Clear the list of recently opened files", _ =>
         {
             ClearRecentFiles();
@@ -55,6 +56,51 @@ public partial class MainWindowViewModel
     }
 
     internal void ClearRecentFiles() => _settings.RecentFiles.Clear();
+
+    /// <summary>The title of the active panel's list of recent files (the sidebar marks its Recent row by it).</summary>
+    public const string RecentFilesTitle = "Recent";
+
+    /// <summary>
+    /// nc_ShowRecentFiles (the sidebar's Recent, as Finder's Recents; user's request, 12 December 2026): the recent local
+    /// files that are still there as a list in the active panel, under their common folder; Backspace / ".." returns.
+    /// </summary>
+    public Task ShowRecentFilesAsync()
+    {
+        var paths = RecentFiles.Where(p => p.IsLocal).ToList();
+        var home = VfsPath.Local(_platform.HomeDirectory);
+        return ActivePanel.ShowVirtualListAsync(RecentFilesTitle, CommonParentOf(paths) ?? home, async ct =>
+        {
+            var entries = new List<VfsEntry>();
+            foreach (var path in paths)
+            {
+                try
+                {
+                    if (await _registry.Resolve(path).GetEntryAsync(path, ct) is { IsDirectory: false } entry)
+                    {
+                        entries.Add(entry);
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+            return entries;
+        });
+    }
+
+    /// <summary>The folder holding every path (null: none).</summary>
+    private static VfsPath? CommonParentOf(IReadOnlyList<VfsPath> paths)
+    {
+        var common = paths.Count > 0 ? paths[0].Parent : null;
+        foreach (var path in paths.Skip(1))
+        {
+            while (common is not null && path.GetRelativeTo(common) is null)
+            {
+                common = common.Parent;
+            }
+        }
+        return common;
+    }
 
     /// <summary>A recent file (by its number, 1 the latest, or its path) opened as Enter opens it; one that is gone leaves the list.</summary>
     private async Task OpenRecentFileAsync(string? parameter)

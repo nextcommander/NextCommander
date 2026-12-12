@@ -56,8 +56,9 @@ public sealed partial class MainWindowViewModel
         ActivePanel.NavigateAsync(VfsPath.Local(folder), MacAppInstaller.FindInstallables(folder).Select(Path.GetFileName).FirstOrDefault());
 
     /// <summary>
-    /// Enter or a double click on a .dmg (macOS, no association of the user): mounted like Finder does, its volume opened,
-    /// and the install window over it when it holds an app or an installer package (user's request, 5 December 2026).
+    /// Enter or a double click on a .dmg (macOS, no association of the user): mounted like Finder does; the install window
+    /// when it holds an app or an installer package (user's request, 5 December 2026), the panel staying where it is
+    /// (user's request, 12 December 2026: the volume opened first, then the window), else its volume opened.
     /// </summary>
     private async Task<bool> MountAppleImageOnEnterAsync(VfsEntry entry)
     {
@@ -67,10 +68,13 @@ public sealed partial class MainWindowViewModel
         }
         if (await MountWithQuestionsAsync(entry.Path.Path, "Mount disc image") is { } folder)
         {
-            await OpenMountedAsync(folder);
             if (MacAppInstaller.FindInstallables(folder) is { Count: > 0 } items)
             {
                 await ShowInstallWindowAsync(entry.Path.Path, folder, items);
+            }
+            else
+            {
+                await OpenMountedAsync(folder);
             }
         }
         return true;
