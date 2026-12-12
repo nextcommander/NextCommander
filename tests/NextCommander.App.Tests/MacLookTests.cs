@@ -89,6 +89,15 @@ public sealed class MacLookTests : IDisposable
         Assert.True(toolbar.ShowsKeys);
         Assert.Equal(MacToolbar.KeysBarHeight, toolbar.Height);
         Assert.Contains("F5 Copy", toolbar.KeyTexts);
+        Assert.All(toolbar.KeyStrokes, k => Assert.True(k.Value is not null, k.Key + " has no stroke"));
+        Assert.False(toolbar.ShowsAssistant); // the AI is off
+        vm.Settings.AiEnabled = true;
+        vm.Settings.AiAssistantEnabled = true;
+        vm.ApplyOperationSettings();
+        Assert.True(toolbar.ShowsAssistant); // shown while the assistant is offered
+        vm.Settings.AiEnabled = false;
+        vm.ApplyOperationSettings();
+        Assert.False(toolbar.ShowsAssistant);
         Assert.Contains("F4 Edit", toolbar.KeyTexts);
         toolbar.SetShift(true);
         Assert.Contains("⇧F4 New file", toolbar.KeyTexts);
