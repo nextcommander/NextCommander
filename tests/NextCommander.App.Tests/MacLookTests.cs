@@ -158,6 +158,14 @@ public sealed class MacLookTests : IDisposable
         // an application without its .app, the see-through menus while the look is on
         Assert.Equal("Demo", vm.Left.Items.Single(i => i.FullName == "Demo.app").ShownName);
         Assert.True(MacMenus.Applied);
+        // a folder made a favorite shows in the sidebar at once, not when the panel is left (user's report, 13 December 2026)
+        Assert.DoesNotContain("mac", sidebar.RowTexts);
+        vm.ToggleFavorite(vm.Left);
+        await SettleAsync();
+        Assert.Contains("mac", sidebar.RowTexts);
+        vm.ToggleFavorite(vm.Left);
+        await SettleAsync();
+        Assert.DoesNotContain("mac", sidebar.RowTexts);
         // a section folds at its header and unfolds again
         sidebar.ToggleSection("Locations");
         Assert.DoesNotContain("Trash", sidebar.RowTexts);
