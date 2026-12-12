@@ -31,7 +31,8 @@ public sealed class MacSidebar : Border
     {
         _vm = vm;
         Width = Math.Clamp(vm.Settings.MacSidebarWidth, 150, 360);
-        Background = Brushes.Transparent;
+        Tint();
+        ActualThemeVariantChanged += (_, _) => Tint();
         Child = new ScrollViewer
         {
             Content = _list,
@@ -43,6 +44,14 @@ public sealed class MacSidebar : Border
         Follow(_vm.ActivePanel);
         Rebuild();
     }
+
+    /// <summary>
+    /// A see-through layer in the theme's own lightness over the system's blur: the blur follows the system's light / dark
+    /// mode, not the program's theme, so a dark theme on a light system showed white text on light gray.
+    /// </summary>
+    private void Tint() => Background = new SolidColorBrush(ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark
+        ? Color.FromArgb(0xC8, 0x24, 0x24, 0x26)
+        : Color.FromArgb(0xB4, 0xF2, 0xF2, 0xF4));
 
     /// <summary>Stops following the view model (the sidebar is thrown away).</summary>
     public void Release()
@@ -156,9 +165,11 @@ public sealed class MacSidebar : Border
             var root = drive.RootPath.Length > 1 ? drive.RootPath.TrimEnd('/') : drive.RootPath;
             var name = root == "/" && SystemDiskName() is { } disk ? disk : string.IsNullOrEmpty(drive.Label) ? drive.Name : drive.Label;
             var ejectable = OperatingSystem.IsMacOS() && root.Length > 0 && Platform.MacOS.MacVolumes.CanEject(root);
-            Row(name, root.Length > 0 && Directory.Exists(root) ? Icon(root) : null, root == here, () => panel.ChangeDriveAsync(drive),
+            var icon = (root.Length > 0 && Directory.Exists(root) ? Icon(root) : null) ?? DriveIconConverter.IconFor(drive);
+            Row(name, icon, root == here, () => panel.ChangeDriveAsync(drive),
                 usage: drive.TotalSize > 0 && !ejectable ? 1 - ((double)drive.FreeSpace / drive.TotalSize) : null,
-                eject: ejectable ? () => _vm.EjectAsync(root) : null, noloc: true);
+                eject: ejectable ? () => _vm.EjectAsync(root) : null, noloc: true,
+                glyph: icon is null ? IconPacks.Glyph(DriveIconConverter.GlyphKey(drive.Kind)) : null);
         }
         Row("Network", Named("NSNetwork"), panel.CurrentPath?.Scheme == NetworkFileSystemProviderScheme, () => panel.ChangeDriveAsync(DriveItem.NetworkEntry));
         Row("Trash", Named("NSTrashEmpty"), panel.CurrentPath?.Scheme == Platform.Trash.TrashFileSystemProvider.TrashScheme,
@@ -243,7 +254,7 @@ public sealed class MacSidebar : Border
     });
 
     private void Row(string text, IImage? icon, bool selected, Func<Task> open, double? usage = null, Func<Task>? eject = null, Color? dot = null,
-        bool noloc = false)
+        bool noloc = false, Geometry? glyph = null)
     {
         var line = new DockPanel { LastChildFill = true, VerticalAlignment = VerticalAlignment.Center };
         if (eject is not null)
@@ -294,7 +305,9 @@ public sealed class MacSidebar : Border
             ? new Ellipse(color)
             : icon is not null
                 ? new Image { Source = icon, Width = 16, Height = 16 }
-                : new Border { Width = 16, Height = 16 };
+                : glyph is not null
+                    ? Glyph(glyph)
+                    : new Border { Width = 16, Height = 16 };
         mark.Margin = new Thickness(0, 0, 8, 0);
         mark.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(mark, Dock.Left);
@@ -333,6 +346,14 @@ public sealed class MacSidebar : Border
         };
         row.AddHandler(RoutedClick.Event, async (_, _) => await OpenAsync(open));
         _list.Children.Add(row);
+    }
+
+    /// <summary>The program's own glyph of a place the system gives no picture for (a phone).</summary>
+    private static PathIcon Glyph(Geometry data)
+    {
+        var icon = new PathIcon { Data = data, Width = 16, Height = 16 };
+        icon[!PathIcon.ForegroundProperty] = icon.GetResourceObservable("SystemControlHighlightAccentBrush").ToBinding();
+        return icon;
     }
 
     private async Task OpenAsync(Func<Task> open)
