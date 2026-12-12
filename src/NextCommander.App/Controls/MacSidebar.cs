@@ -49,7 +49,10 @@ public sealed class MacSidebar : Border
     /// A see-through layer in the theme's own lightness over the system's blur: the blur follows the system's light / dark
     /// mode, not the program's theme, so a dark theme on a light system showed white text on light gray.
     /// </summary>
-    private void Tint() => Background = new SolidColorBrush(ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark
+    private void Tint() => Background = TintFor(ActualThemeVariant);
+
+    /// <summary>The sidebar's see-through layer for a theme variant (also the toolbar's part above the sidebar).</summary>
+    internal static IBrush TintFor(Avalonia.Styling.ThemeVariant variant) => new SolidColorBrush(variant == Avalonia.Styling.ThemeVariant.Dark
         ? Color.FromArgb(0xC8, 0x24, 0x24, 0x24)
         : Color.FromArgb(0xB4, 0xEC, 0xEC, 0xEC));
 

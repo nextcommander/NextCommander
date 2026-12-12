@@ -22,6 +22,8 @@ public partial class MainWindow
     private MacSidebar? _macSidebar;
     private Panel? _macRoot;
     private Border? _macPlate;
+    private Border? _macTopTint;
+    private Border? _macTopPlate;
 
     /// <summary>The macOS toolbar while it is shown (tests).</summary>
     internal MacToolbar? MacToolbar => _macToolbar;
@@ -139,8 +141,15 @@ public partial class MainWindow
         {
             _macPlate = new Border();
             _macPlate[!Border.BackgroundProperty] = _macPlate.GetResourceObservable("SystemRegionBrush").ToBinding();
+            // the toolbar's row: the sidebar's tint above the sidebar (Finder's sidebar goes up to the window's top;
+            // user's report, 12 December 2026: the bar's own color there was darker), the bar's color and line beside it
+            _macTopTint = new Border { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Background = Controls.MacSidebar.TintFor(ActualThemeVariant) };
+            _macTopPlate = new Border { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, BorderThickness = new Thickness(0, 0, 0, 1) };
+            _macTopPlate[!Border.BackgroundProperty] = _macTopPlate.GetResourceObservable("FmToolBarBrush").ToBinding();
+            _macTopPlate[!Border.BorderBrushProperty] = _macTopPlate.GetResourceObservable("NcMwStrokeBrush").ToBinding();
+            ActualThemeVariantChanged += OnMacTintTheme;
             Content = null;
-            _macRoot = new Panel { Children = { _macPlate, RootDock } };
+            _macRoot = new Panel { Children = { _macPlate, _macTopTint, _macTopPlate, RootDock } };
             Content = _macRoot;
             TransparencyLevelHint = [WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Blur, WindowTransparencyLevel.None];
             Background = Brushes.Transparent;
@@ -151,26 +160,54 @@ public partial class MainWindow
             _macRoot.Children.Clear();
             _macRoot = null;
             _macPlate = null;
+            _macTopTint = null;
+            _macTopPlate = null;
+            ActualThemeVariantChanged -= OnMacTintTheme;
             Content = RootDock;
             ClearValue(TransparencyLevelHintProperty);
             ClearValue(BackgroundProperty);
         }
+        _macToolbar?.SetOverSidebar(_macRoot is not null);
         if (_macPlate is not null && _macSidebarHost is not null)
         {
             // everything but the sidebar on the window color; the plate follows the sidebar's width
-            _macPlate.Margin = new Thickness(_macSidebarHost.Bounds.Width > 0 ? _macSidebarHost.Bounds.Width : _macSidebar!.Width + 5, 0, 0, 0);
+            PlaceMacPlates(_macSidebarHost.Bounds.Width > 0 ? _macSidebarHost.Bounds.Width : _macSidebar!.Width + 5);
             _macSidebarHost.SizeChanged -= OnSidebarSized;
             _macSidebarHost.SizeChanged += OnSidebarSized;
         }
     }
 
-    private void OnSidebarSized(object? sender, SizeChangedEventArgs e)
+    private void OnSidebarSized(object? sender, SizeChangedEventArgs e) => PlaceMacPlates(e.NewSize.Width);
+
+    private void PlaceMacPlates(double sidebarWidth)
     {
+        var barHeight = _macToolbar?.Height ?? 0;
         if (_macPlate is not null)
         {
-            _macPlate.Margin = new Thickness(e.NewSize.Width, 0, 0, 0);
+            _macPlate.Margin = new Thickness(sidebarWidth, 0, 0, 0);
+        }
+        if (_macTopTint is not null)
+        {
+            _macTopTint.Width = sidebarWidth;
+            _macTopTint.Height = barHeight;
+        }
+        if (_macTopPlate is not null)
+        {
+            _macTopPlate.Margin = new Thickness(sidebarWidth, 0, 0, 0);
+            _macTopPlate.Height = barHeight;
         }
     }
+
+    private void OnMacTintTheme(object? sender, EventArgs e)
+    {
+        if (_macTopTint is not null)
+        {
+            _macTopTint.Background = Controls.MacSidebar.TintFor(ActualThemeVariant);
+        }
+    }
+
+    /// <summary>The toolbar row's parts while the sidebar is shown: its part above the sidebar, its part beside it (tests).</summary>
+    internal (Border? AboveSidebar, Border? Beside) MacTopPlates => (_macTopTint, _macTopPlate);
 
     /// <summary>Dragging the sidebar's right edge changes its width (kept in the settings when let go).</summary>
     private void WireSidebarGrip(Border grip)

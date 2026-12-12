@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -124,6 +125,16 @@ public sealed class MacLookTests : IDisposable
         Assert.Equal("Red", vm.Left.TagFilter);
         sidebar.Click("Red");
         Assert.Null(vm.Left.TagFilter);
+        // the toolbar's row above the sidebar has the sidebar's color, beside it the bar's own (user's report, 12 December 2026)
+        await SettleAsync();
+        var (above, beside) = w.MacTopPlates;
+        Assert.NotNull(above);
+        Assert.NotNull(beside);
+        Assert.Equal(((ISolidColorBrush)sidebar.Background!).Color, ((ISolidColorBrush)above.Background!).Color);
+        Assert.Equal(toolbar.Height, above.Bounds.Height, 1);
+        Assert.Equal(sidebar.Bounds.Width + 5, above.Bounds.Width, 1);
+        Assert.Equal(above.Bounds.Width, beside.Margin.Left, 1);
+        Assert.Equal(Colors.Transparent, ((ISolidColorBrush)toolbar.Background!).Color);
         if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
         {
             Directory.CreateDirectory(shots);
