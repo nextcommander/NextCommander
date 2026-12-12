@@ -391,7 +391,9 @@ public partial class FilePanelView : UserControl
         var installable = CursorIsInstallable();
         var volume = VolumeHere();
         var defaultCommand = DefaultMenuCommand();
+        PutDefaultBack(menu);
         AddPluginActions(menu);
+        DefaultFirst(menu, defaultCommand);
         foreach (var control in menu.Items.OfType<Control>())
         {
             if (IsTrashOnly(control.Tag))
@@ -449,10 +451,51 @@ public partial class FilePanelView : UserControl
         }
     }
 
-    /// <summary>The file list menu as it would show now: each item's text, boldness and visibility (tests).</summary>
-    internal IReadOnlyList<(string Text, bool Bold, bool Visible)> MenuShown()
+    /// <summary>A new file list menu (tests: opened again with <see cref="MenuShown"/>).</summary>
+    internal ContextMenu NewMenu() => BuildContextMenu();
+
+    /// <summary>The item Enter runs moved to the top (Install... on a .dmg; user's request, 12 December 2026): the item and the one it followed.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ContextMenu, Tuple<MenuItem, Control?>> s_movedDefault = [];
+
+    /// <summary>The item Enter runs goes to the top of the menu (it is drawn bold), its place kept for the next opening.</summary>
+    private static void DefaultFirst(ContextMenu menu, string defaultCommand)
     {
-        var menu = BuildContextMenu();
+        if (menu.Items.OfType<MenuItem>().FirstOrDefault(i => i.Tag is string tag && tag == defaultCommand) is not { } item)
+        {
+            return;
+        }
+        var at = menu.Items.IndexOf(item);
+        if (at <= 0)
+        {
+            return;
+        }
+        s_movedDefault.AddOrUpdate(menu, Tuple.Create(item, menu.Items[at - 1] as Control));
+        menu.Items.RemoveAt(at);
+        menu.Items.Insert(0, item);
+        if (menu.Items.Count > 1 && menu.Items[1] is MenuItem { Tag: NextCommander.Core.Plugins.PluginAction or Services.PluginActionGroup })
+        {
+            menu.Items.Insert(1, new Separator { Tag = PluginActionsSeparator }); // the plugins' actions between lines (taken away with them)
+        }
+    }
+
+    /// <summary>The item moved to the top by <see cref="DefaultFirst"/> goes back to its place.</summary>
+    private static void PutDefaultBack(ContextMenu menu)
+    {
+        if (!s_movedDefault.TryGetValue(menu, out var moved))
+        {
+            return;
+        }
+        s_movedDefault.Remove(menu);
+        var (item, previous) = (moved.Item1, moved.Item2);
+        menu.Items.Remove(item);
+        var at = previous is null ? -1 : menu.Items.IndexOf(previous);
+        menu.Items.Insert(at < 0 ? 0 : at + 1, item);
+    }
+
+    /// <summary>The file list menu as it would show now: each item's text, boldness and visibility (tests).</summary>
+    internal IReadOnlyList<(string Text, bool Bold, bool Visible)> MenuShown(ContextMenu? reused = null)
+    {
+        var menu = reused ?? BuildContextMenu();
         PrepareMenu(menu);
         return [.. menu.Items.OfType<MenuItem>().Select(i => (i.Header switch
         {

@@ -114,7 +114,8 @@ public partial class MainWindow
     /// <summary>
     /// macOS does not tell Avalonia that the client area changed when the content leaves the title bar again (or goes up
     /// into it): the content stayed under the title bar until the window was resized (user's report, 12 December 2026).
-    /// The window is made a pixel wider and back once it has laid out, which gives it the new client area.
+    /// The window is made a pixel wider and back once it has laid out (a maximized one restored and maximized again),
+    /// which gives it the new client area.
     /// </summary>
     private void RelayoutAfterChrome()
     {
@@ -125,6 +126,13 @@ public partial class MainWindow
                 var width = Width;
                 Width = width + 1;
                 Dispatcher.UIThread.Post(() => Width = width, DispatcherPriority.Background);
+            }
+            else if (WindowState == WindowState.Maximized)
+            {
+                // a maximized window does not take a width: restored and maximized again (user's report, 12 December
+                // 2026: the classic look's button bar stayed under the title bar of a maximized window)
+                WindowState = WindowState.Normal;
+                Dispatcher.UIThread.Post(() => WindowState = WindowState.Maximized, DispatcherPriority.Background);
             }
             else
             {
