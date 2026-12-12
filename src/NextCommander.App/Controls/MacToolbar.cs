@@ -149,8 +149,8 @@ public sealed class MacToolbar : Border
                 new StackPanel { Orientation = Orientation.Horizontal, Opacity = 0.65, Children = { _side, new TextBlock { Text = " · ", FontSize = 11, Classes = { "noloc" } }, _count } },
             },
         };
-        // the folder's name (user's request, 12 December 2026): a click shows the folder's icon beside it until the
-        // mouse leaves, a right click the folders up to the computer as a menu, as in Finder
+        // the folder's name (user's request, 12 December 2026): the mouse over it or a click shows the folder's icon
+        // beside it until the mouse leaves, a right click the folders up to the computer as a menu, as in Finder
         var titleArea = new Border
         {
             Background = Brushes.Transparent,
@@ -158,6 +158,7 @@ public sealed class MacToolbar : Border
         };
         WindowDecorationProperties.SetElementRole(titleArea, WindowDecorationsElementRole.User);
         titleArea.PointerPressed += OnTitlePressed;
+        titleArea.PointerEntered += (_, _) => ShowFolderIcon();
         titleArea.PointerExited += (_, _) => _folderIcon.IsVisible = false;
 
         // the sidebar's button: after the window's buttons, or at the sidebar's right edge while the sidebar is shown
@@ -486,6 +487,10 @@ public sealed class MacToolbar : Border
             return;
         }
         _title.Text = _panel.Title;
+        if (_folderIcon.IsVisible)
+        {
+            ShowFolderIcon(); // another folder while the mouse is over the name
+        }
         _side.Text = ReferenceEquals(_vm.ActiveSide, _vm.RightSide) ? "Right panel" : "Left panel";
         _count.Text = _panel.StatusText;
         _full.Classes.Set("on", _panel.ViewMode == PanelViewMode.Full);
@@ -597,14 +602,20 @@ public sealed class MacToolbar : Border
         {
             return;
         }
-        _folderIcon.Source = FolderIcon(path);
-        _folderIcon.IsVisible = _folderIcon.Source is not null;
+        ShowFolderIcon();
         if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
         {
             e.Handled = true;
             var menu = new ContextMenu { ItemsSource = PathMenuItems(path), Placement = PlacementMode.BottomEdgeAlignedLeft };
             menu.Open((Control)sender!);
         }
+    }
+
+    /// <summary>The active panel's folder's icon beside its name (hidden again when the mouse leaves).</summary>
+    internal void ShowFolderIcon()
+    {
+        _folderIcon.Source = _panel?.CurrentPath is { } path ? FolderIcon(path) : null;
+        _folderIcon.IsVisible = _folderIcon.Source is not null;
     }
 
     /// <summary>The folders from this one up to the disk, then the computer (Finder's menu of the window's title).</summary>
