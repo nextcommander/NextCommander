@@ -125,6 +125,7 @@
   "Columns.AgeDays": "Âge (jours)",
   "Columns.AudioVideo": "Audio / vidéo",
   "Columns.Camera": "Appareil photo",
+  "Columns.DateModified": "Date de modification",
   "Columns.Exposure": "Exposition",
   "Columns.File": "Fichier",
   "Columns.FirstLine": "Première ligne",
@@ -3760,6 +3761,10 @@
   "Settings.Layout.MicaWindows": "Mica (Windows 11)",
   "Settings.Layout.GraphiteCompact": "Graphite (compact)",
   "Settings.Layout.AuroraFloatingRound": "Aurora (flottante, arrondi)",
+  "Settings.Layout.MacLook": "Utiliser l'apparence macOS",
+  "Settings.Layout.MacLook.Description": "Listes du Finder (colonnes Date de modification et Type, curseur arrondi), la barre du chemin sous chaque panneau, pas de rangée de touches de fonction ; la ligne de commande apparaît pendant la saisie d'une commande.",
+  "Settings.Layout.MacToolbarKeys": "Touches de fonction dans la barre d'outils",
+  "Settings.Layout.MacToolbarKeys.Description": "Avec l'apparence macOS : Afficher, Modifier, Copier, Déplacer, Nouveau dossier et Supprimer avec leurs touches sous les icônes ; en maintenant Maj, les commandes avec Maj apparaissent.",
   "Settings.Layout.NamesNextToTheIcons": "Noms à côté des icônes",
   "Settings.Layout.NamesNextToTheIcons.Description": "Les boutons de la barre du haut affichent aussi leur nom.",
   "Settings.Layout.UseMacMenuBar": "Afficher le menu principal dans la barre des menus de macOS",
@@ -4007,6 +4012,7 @@
   "Menu.nc_TagFilter": "N'afficher que les fichiers ayant une étiquette...",
   "Menu.nc_Tags": "Étiquettes...",
   "Menu.nc_ToggleAssistant": "Assistant (IA)",
+  "Menu.nc_ToggleSidebar": "Barre latérale",
   "Menu.nc_UnmountImage": "Démonter l’image disque",
   "Menu.nc_Unsplit": "Un seul panneau de ce côté",
   "Menu.nc_WelcomeTour": "Visite guidée",
@@ -5607,5 +5613,9 @@
   "SettingsSync.SyncThroughThisFolder": "Synchroniser via ce dossier",
   "SettingsSync.Taken": "Les paramètres ont été repris. Redémarrez NextCommander pour les utiliser.",
   "SettingsSync.UseTheirs": "Utiliser les leurs (redémarre)",
-  "SettingsSync.UseThem": "Les utiliser (redémarre)"
+  "SettingsSync.UseThem": "Les utiliser (redémarre)",
+  "PanelStatus.MacItem": "{0} élément",
+  "PanelStatus.MacSelected": "{0} sur {1} sélectionnés, {2}",
+  "MacToolbar.FilterOrSearch": "Filtrer ou rechercher",
+  "MacToolbar.FolderInOtherPanel": "Dossier dans l'autre panneau"
 }

@@ -466,6 +466,25 @@ public sealed class AppSettings
     /// <summary>macOS: the main menu in the system's menu bar at the top of the screen; off: in the window (user's request, 11 December 2026).</summary>
     public bool UseMacMenuBar { get; set; } = true;
 
+    /// <summary>
+    /// macOS: the main window in the look of a Mac program (user's request, 12 December 2026; the template
+    /// docs/plans/macos-look-template.html): Finder's rows, kinds and dates, the path bar under each panel, no F-key row,
+    /// the command line only while it is used. Off: the classic look. Ignored on other systems.
+    /// </summary>
+    public bool MacLook { get; set; } = true;
+
+    /// <summary>The macOS look's sidebar (favorites, locations, tags) at the left of the panels (Show > Sidebar).</summary>
+    public bool MacSidebar { get; set; } = true;
+
+    /// <summary>The width of the macOS look's sidebar (dragged).</summary>
+    public double MacSidebarWidth { get; set; } = 200;
+
+    /// <summary>
+    /// The macOS look's toolbar shows the function keys F3 … F8 as icon and text, with their keys (user's choice, 12
+    /// December 2026: option B of docs/plans/macos-fkeys-template.html); off: the copy / move / new folder / delete icons.
+    /// </summary>
+    public bool MacToolbarKeys { get; set; } = true;
+
     // ---- Operation (Configuration > Operation) ----
     /// <summary>Minimizing hides the window; an icon in the notification area brings it back.</summary>
     public bool MinimizeToTray { get; set; }

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NextCommander — function keys on the macOS toolbar (template)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Proposal, 12 December 2026: the F-key commands in the macOS look's unified toolbar. Light / dark, English / Turkish. */
+  :root {
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    --accent: #0a84ff;
+    --danger: #ff3b30;
+    --desk: linear-gradient(135deg, #b9cde8 0%, #d9c7e6 45%, #f1d9c4 100%);
+    --win-solid: #ffffff;
+    --chrome: rgba(246,246,248,.92);
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --faint: #a1a1a6;
+    --line: rgba(0,0,0,.08);
+    --stripe: rgba(0,0,0,.028);
+    --hover: rgba(0,0,0,.05);
+    --pressed: rgba(0,0,0,.10);
+    --glass: rgba(255,255,255,.75);
+    --glass-line: rgba(0,0,0,.09);
+    --cap: rgba(0,0,0,.06);
+    --cap-line: rgba(0,0,0,.12);
+    --shadow: 0 24px 70px rgba(30,40,70,.25), 0 0 0 .5px rgba(0,0,0,.18);
+    --note: #ff9f0a;
+  }
+  [data-theme="dark"] {
+    --desk: linear-gradient(135deg, #1b2440 0%, #2d1f3d 50%, #3b2a22 100%);
+    --win-solid: #1e1e20;
+    --chrome: rgba(40,40,44,.92);
+    --text: #f5f5f7;
+    --muted: #a1a1a6;
+    --faint: #6e6e73;
+    --line: rgba(255,255,255,.08);
+    --stripe: rgba(255,255,255,.03);
+    --hover: rgba(255,255,255,.07);
+    --pressed: rgba(255,255,255,.14);
+    --glass: rgba(60,60,66,.66);
+    --glass-line: rgba(255,255,255,.10);
+    --cap: rgba(255,255,255,.08);
+    --cap-line: rgba(255,255,255,.16);
+    --shadow: 0 24px 70px rgba(0,0,0,.55), 0 0 0 .5px rgba(255,255,255,.14);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font: 13px/1.35 var(--font); color: var(--text); background: var(--desk); min-height: 100vh;
+    -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 18px 24px 48px;
+  }
+  .page-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; width: min(1320px, 100%); }
+  .page-bar h1 { font-size: 15px; font-weight: 600; margin: 0 auto 0 0; }
+  .seg { display: inline-flex; background: var(--glass); border: .5px solid var(--glass-line); border-radius: 9px; padding: 2px; }
+  .seg button { font: inherit; border: 0; background: transparent; color: var(--text); padding: 4px 11px; border-radius: 7px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--win-solid); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .ctl { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+  input[type=range] { width: 160px; }
+
+  /* the window (top part only) */
+  .window { width: var(--w, 1320px); max-width: 100%; border-radius: 12px; overflow: hidden; background: var(--win-solid); box-shadow: var(--shadow); position: relative; transition: width .2s; }
+  .toolbar { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; background: var(--chrome); border-bottom: .5px solid var(--line); height: 52px; }
+  .window.tall .toolbar { height: 64px; }
+  .lights { display: flex; gap: 8px; margin-right: 6px; flex: none; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .lights i:nth-child(1) { background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+  .capsule { display: inline-flex; align-items: center; height: 30px; border-radius: 15px; padding: 0 3px; background: var(--glass); border: .5px solid var(--glass-line); flex: none; }
+  .tb { width: 30px; height: 26px; border: 0; background: transparent; border-radius: 13px; color: var(--text); display: grid; place-items: center; }
+  .tb:hover { background: var(--hover); }
+  .tb.on { background: var(--pressed); }
+  svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .title { font-weight: 600; font-size: 13.5px; white-space: nowrap; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+  .title small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; }
+  .spacer { flex: 1; min-width: 8px; }
+  .search { display: flex; align-items: center; gap: 6px; height: 30px; width: 190px; padding: 0 10px; border-radius: 15px; background: var(--glass); border: .5px solid var(--glass-line); color: var(--muted); flex: none; }
+  .search.mini { width: 30px; padding: 0; justify-content: center; }
+  .search.mini span { display: none; }
+
+  /* keycaps */
+  kbd.cap {
+    font: 600 10px/1 var(--font); color: var(--muted); background: var(--cap); border: .5px solid var(--cap-line); border-bottom-width: 1.5px;
+    border-radius: 4px; padding: 2px 4px 1px; min-width: 20px; text-align: center; letter-spacing: .02em; flex: none;
+  }
+  .shift kbd.cap { color: var(--accent); }
+
+  /* A: labeled commands with their key in one capsule */
+  .fa { display: inline-flex; align-items: center; height: 30px; border-radius: 15px; padding: 0 3px; background: var(--glass); border: .5px solid var(--glass-line); flex: none; }
+  .fa button { font: inherit; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 7px; border: 0; border-radius: 13px; background: transparent; color: var(--text); white-space: nowrap; }
+  .fa button:hover { background: var(--hover); }
+  .fa button + button { box-shadow: -.5px 0 0 var(--line); }
+  .fa .danger { color: var(--danger); }
+  .fa.icons .lbl { display: none; }
+  .fa.icons button { padding: 0 7px; }
+  .fa.keys .lbl, .fa.keys svg { display: none; }
+
+  /* B: Finder's "Icon and Text" toolbar: icon, then the name, the key in the name's line */
+  .fb { display: flex; align-items: stretch; gap: 2px; flex: none; }
+  .fb button { font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 52px; height: 54px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text); }
+  .fb button:hover { background: var(--hover); }
+  .fb .glyph { display: grid; place-items: center; width: 34px; height: 24px; border-radius: 12px; background: var(--glass); border: .5px solid var(--glass-line); }
+  .fb .glyph svg { width: 16px; height: 16px; }
+  .fb .lbl { font-size: 10.5px; color: var(--muted); white-space: nowrap; display: flex; gap: 4px; align-items: center; }
+  .fb .lbl kbd.cap { font-size: 9px; padding: 1px 3px 0; min-width: 0; }
+  .fb .danger .glyph { color: var(--danger); }
+  .fb.compact .lbl span { display: none; }
+
+  /* C: a slim key strip right under the toolbar, in the same material */
+  .fc { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; padding: 6px 12px; background: var(--chrome); border-bottom: .5px solid var(--line); }
+  .fc button { font: inherit; display: flex; align-items: center; justify-content: center; gap: 7px; height: 26px; border-radius: 7px; border: .5px solid var(--glass-line); background: var(--glass); color: var(--text); white-space: nowrap; overflow: hidden; }
+  .fc button:hover { background: var(--hover); }
+  .fc .danger { color: var(--danger); }
+  .fc.narrow .lbl { display: none; }
+
+  /* a few rows under it, for scale */
+  .rows { padding: 6px; }
+  .row { display: grid; grid-template-columns: 1fr 150px 80px 120px; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; color: var(--text); }
+  .row:nth-child(even) { background: var(--stripe); }
+  .row.cur { background: var(--accent); color: #fff; }
+  .row span:not(:first-child) { color: var(--muted); }
+  .row.cur span { color: #fff !important; }
+  .row span:nth-child(3) { text-align: right; padding-right: 14px; }
+
+  /* the proposals' captions */
+  .card { width: min(1320px, 100%); display: grid; gap: 10px; }
+  .caption { display: flex; gap: 12px; align-items: baseline; }
+  .caption b { font-size: 14px; }
+  .caption .tag { font-size: 11px; font-weight: 600; color: #fff; background: var(--note); border-radius: 9px; padding: 1px 8px; }
+  .caption p { margin: 0; color: var(--text); opacity: .85; max-width: 880px; }
+  .notes { width: min(1320px, 100%); background: var(--glass); border: .5px solid var(--glass-line); border-radius: 12px; padding: 14px 18px; }
+  .notes h2 { font-size: 13px; margin: 0 0 6px; }
+  .notes ul { margin: 0; padding-left: 18px; }
+  .notes li { margin: 3px 0; }
+</style>
+</head>
+<body>
+
+<div class="page-bar">
+  <h1 data-t="page">Function keys on the macOS toolbar (template)</h1>
+  <div class="seg" id="theme"><button data-v="light" data-t="light">Light</button><button data-v="dark" data-t="dark">Dark</button></div>
+  <div class="seg" id="lang"><button data-v="en">EN</button><button data-v="tr">TR</button></div>
+  <label class="ctl"><span data-t="width">Window width</span> <input type="range" id="width" min="760" max="1320" step="10" value="1320"> <span id="wlabel">1320</span></label>
+  <label class="ctl"><input type="checkbox" id="shift"> <span data-t="shiftSw">Shift held</span></label>
+</div>
+
+<div class="card">
+  <div class="caption"><b>A</b><span class="tag" data-t="recommended">Recommended</span><p data-t="aText"></p></div>
+  <div class="window" id="wa"></div>
+</div>
+<div class="card">
+  <div class="caption"><b>B</b><p data-t="bText"></p></div>
+  <div class="window tall" id="wb"></div>
+</div>
+<div class="card">
+  <div class="caption"><b>C</b><p data-t="cText"></p></div>
+  <div class="window" id="wc"></div>
+</div>
+
+<div class="notes"><h2 data-t="notesTitle">For all three</h2><ul id="notes"></ul></div>
+
+<script>
+const T = {
+  en: {
+    page: "Function keys on the macOS toolbar (template)", light: "Light", dark: "Dark", width: "Window width", shiftSw: "Shift held", recommended: "Recommended",
+    aText: "One capsule of labeled commands, each with its key cap: F3 View … F8 Delete. It takes the place of the icon capsule (copy / move / new folder / trash) of phase 2. Narrower windows keep the key caps and icons, then only the key caps; the filter box shrinks to a magnifier first.",
+    bText: "Finder's own “Icon and Text” toolbar (View › Customize Toolbar): a capsule icon with its name and key under it, so the bar is 64 px high. Looks the most native; costs 12 px of height and about 400 px of width.",
+    cText: "A slim strip of six equal key buttons right under the title bar, in the toolbar's material: the classic F-key row moved to the top. Never crowds the toolbar, but it is a second row.",
+    notesTitle: "For all three",
+    notes: [
+      "Holding Shift (or ⌥) shows the shifted commands on the same buttons: Shift+F4 New file, Shift+F5 Copy here, Shift+F6 Rename, Shift+F8 Delete for good; the key caps turn blue. Switch “Shift held” above.",
+      "A key that cannot run now (F5 on “..”) fades, as in the toolbar today.",
+      "The buttons run the same nc_* commands as the keys and the old F-key row; the user's own key bindings decide the caps (HotkeyMap.GestureFor), so a changed key shows its new cap.",
+      "One setting on the Layout page: “Function keys in the toolbar” (on in the macOS look); off brings back the icon capsule of phase 2.",
+      "Right click on the group: the choice of commands (F3–F8 by default; F2, F9, Alt+F7 … can be added), like Customize Toolbar.",
+    ],
+    view: "View", edit: "Edit", copy: "Copy", move: "Move", mkdir: "New folder", del: "Delete",
+    sview: "View with…", sedit: "New file", scopy: "Copy here", smove: "Rename", smkdir: "New folder…", sdel: "Delete for good",
+    search: "Filter or search", downloads: "Downloads", sub: "Left panel · 14 items",
+    rows: [["Projects", "Today 14:03", "—", "Folder"], ["Report.pdf", "Yesterday 18:40", "2.4 MB", "PDF document"], ["photos.zip", "3 Dec 2026 09:12", "84 MB", "ZIP archive"], ["notes.txt", "1 Dec 2026 22:05", "4 KB", "Plain text"]],
+  },
+  tr: {
+    page: "macOS araç çubuğunda işlev tuşları (şablon)", light: "Açık", dark: "Koyu", width: "Pencere genişliği", shiftSw: "Shift basılı", recommended: "Önerilen",
+    aText: "Adı yazılı komutlardan oluşan tek bir kapsül, her birinde tuş kapağı: F3 Görüntüle … F8 Sil. 2. aşamadaki simge kapsülünün (kopyala / taşı / yeni klasör / çöp) yerini alır. Pencere daraldıkça önce süzme kutusu büyütece döner, sonra adlar gider (simge + tuş), en dar hâlde yalnızca tuş kapakları kalır.",
+    bText: "Finder'ın kendi “Simge ve Metin” araç çubuğu (Görüntü › Araç Çubuğunu Özelleştir): kapsül simgenin altında adı ve tuşu; çubuk 64 px yüksekliğinde. En “yerli” görünen; 12 px yükseklik ve yaklaşık 400 px genişlik ister.",
+    cText: "Başlık çubuğunun hemen altında, araç çubuğunun malzemesinde altı eşit tuştan ince bir şerit: klasik işlev tuşu satırı yukarı taşınmış hâli. Araç çubuğunu hiç sıkıştırmaz ama ikinci bir satırdır.",
+    notesTitle: "Üçü için de",
+    notes: [
+      "Shift (veya ⌥) basılı tutulunca aynı düğmeler Shift'li komutları gösterir: Shift+F4 Yeni dosya, Shift+F5 Buraya kopyala, Shift+F6 Yeniden adlandır, Shift+F8 Kalıcı sil; tuş kapakları maviye döner. Yukarıdaki “Shift basılı” ile deneyin.",
+      "O an çalışamayan tuş (“..” üzerinde F5) bugünkü araç çubuğundaki gibi soluklaşır.",
+      "Düğmeler tuşların ve eski işlev tuşu satırının çalıştırdığı aynı nc_* komutlarını çalıştırır; tuş kapaklarını kullanıcının kendi kısayolları belirler (HotkeyMap.GestureFor), değiştirilmiş bir tuş yeni kapağıyla görünür.",
+      "Yerleşim sayfasında tek ayar: “İşlev tuşları araç çubuğunda” (macOS görünümünde açık); kapalıyken 2. aşamanın simge kapsülü geri gelir.",
+      "Gruba sağ tık: komutların seçimi (varsayılan F3–F8; F2, F9, Alt+F7 … eklenebilir), Araç Çubuğunu Özelleştir gibi.",
+    ],
+    view: "Görüntüle", edit: "Düzenle", copy: "Kopyala", move: "Taşı", mkdir: "Yeni klasör", del: "Sil",
+    sview: "Şununla görüntüle…", sedit: "Yeni dosya", scopy: "Buraya kopyala", smove: "Yeniden adlandır", smkdir: "Yeni klasör…", sdel: "Kalıcı sil",
+    search: "Süz veya ara", downloads: "İndirilenler", sub: "Sol panel · 14 öğe",
+    rows: [["Projeler", "Bugün 14:03", "—", "Klasör"], ["Rapor.pdf", "Dün 18:40", "2,4 MB", "PDF belgesi"], ["fotolar.zip", "3 Ara 2026 09:12", "84 MB", "ZIP arşivi"], ["notlar.txt", "1 Ara 2026 22:05", "4 KB", "Düz metin"]],
+  },
+};
+
+const I = {
+  side: '<svg class="i" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg>',
+  back: '<svg class="i" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg>',
+  fwd: '<svg class="i" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg>',
+  full: '<svg class="i" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/></svg>',
+  brief: '<svg class="i" viewBox="0 0 16 16"><path d="M2 4h4M2 8h4M2 12h4M10 4h4M10 8h4M10 12h4"/></svg>',
+  thumbs: '<svg class="i" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>',
+  search: '<svg class="i" viewBox="0 0 16 16" style="width:14px;height:14px"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>',
+  more: '<svg class="i" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".6" fill="currentColor"/><circle cx="8" cy="8" r=".6" fill="currentColor"/><circle cx="12.5" cy="8" r=".6" fill="currentColor"/></svg>',
+  view: '<svg class="i" viewBox="0 0 16 16"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>',
+  edit: '<svg class="i" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></svg>',
+  copy: '<svg class="i" viewBox="0 0 16 16"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>',
+  move: '<svg class="i" viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4"/></svg>',
+  mkdir: '<svg class="i" viewBox="0 0 16 16"><path d="M1.5 4.5a1 1 0 0 1 1-1h3.5l1.5 1.5h6a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z"/><path d="M8 7.5v4M6 9.5h4"/></svg>',
+  del: '<svg class="i" viewBox="0 0 16 16"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4"/></svg>',
+};
+const KEYS = [["F3", "view"], ["F4", "edit"], ["F5", "copy"], ["F6", "move"], ["F7", "mkdir"], ["F8", "del"]];
+
+let lang = "en", shift = false, width = 1320;
+const t = () => T[lang];
+const label = k => shift ? t()["s" + k] : t()[k];
+const cap = f => `<kbd class="cap">${shift ? "⇧" + f : f}</kbd>`;
+
+function left(extra = "") {
+  return `<div class="lights"><i></i><i></i><i></i></div>
+    <div class="capsule"><button class="tb on">${I.side}</button></div>
+    <div class="capsule"><button class="tb">${I.back}</button><button class="tb">${I.fwd}</button></div>
+    <div class="title"><span>${t().downloads}</span><small>${t().sub}</small></div><div class="spacer"></div>${extra}`;
+}
+const views = `<div class="capsule"><button class="tb on">${I.full}</button><button class="tb">${I.brief}</button><button class="tb">${I.thumbs}</button></div>`;
+const search = mini => `<div class="search${mini ? " mini" : ""}">${I.search}<span>${t().search}</span></div>`;
+const more = `<div class="capsule"><button class="tb">${I.more}</button></div>`;
+const rows = () => `<div class="rows">${t().rows.map((r, n) => `<div class="row${n === 1 ? " cur" : ""}">${r.map(c => `<span>${c}</span>`).join("")}</div>`).join("")}</div>`;
+
+function render() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach(e => { const v = t()[e.dataset.t]; if (typeof v === "string") e.textContent = v; });
+  document.title = t().page;
+  document.querySelectorAll(".window").forEach(w => w.style.setProperty("--w", width + "px"));
+  document.body.classList.toggle("shift", shift);
+
+  // A: the widest form that leaves the title readable: labels, then the filter box as a magnifier, then icons + caps,
+  // then the caps only (measured, so a longer language steps down earlier)
+  const wa = document.getElementById("wa");
+  for (const [mode, mini] of [["", false], ["", true], ["icons", true], ["keys", true]]) {
+    const fa = `<div class="fa ${mode}">${KEYS.map(([f, k]) => `<button class="${k === "del" ? "danger" : ""}" title="${label(k)} (${shift ? "Shift+" : ""}${f})">${cap(f)}${I[k]}<span class="lbl">${label(k)}</span></button>`).join("")}</div>`;
+    wa.innerHTML = `<div class="toolbar">${left(views + fa + search(mini) + more)}</div>${rows()}`;
+    const title = wa.querySelector(".title");
+    if (title.scrollWidth <= title.clientWidth + 1 && title.clientWidth >= 90) break;
+  }
+
+  // B: icon and text; names drop to keys only when narrow
+  const fb = `<div class="fb${width < 1180 ? " compact" : ""}">${KEYS.map(([f, k]) => `<button class="${k === "del" ? "danger" : ""}"><span class="glyph">${I[k]}</span><span class="lbl">${cap(f)}<span>${label(k)}</span></span></button>`).join("")}</div>`;
+  document.getElementById("wb").innerHTML = `<div class="toolbar">${left(views + fb + search(width < 1260) + more)}</div>${rows()}`;
+
+  // C: the strip under the toolbar
+  const fc = `<div class="fc${width < 900 ? " narrow" : ""}" style="grid-template-columns:repeat(${KEYS.length},1fr)">${KEYS.map(([f, k]) => `<button class="${k === "del" ? "danger" : ""}">${cap(f)}<span class="lbl">${label(k)}</span></button>`).join("")}</div>`;
+  document.getElementById("wc").innerHTML = `<div class="toolbar">${left(views + search(false) + more)}</div>${fc}${rows()}`;
+
+  document.getElementById("notes").innerHTML = t().notes.map(n => `<li>${n}</li>`).join("");
+  document.getElementById("wlabel").textContent = width;
+  for (const [id, v] of [["theme", document.documentElement.dataset.theme || "light"], ["lang", lang]]) {
+    document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+  }
+}
+
+const params = new URLSearchParams(location.search);
+document.documentElement.dataset.theme = params.get("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+lang = params.get("lang") === "tr" ? "tr" : "en";
+shift = params.get("shift") === "1";
+width = Number(params.get("width")) || 1320;
+document.getElementById("width").value = width;
+document.getElementById("shift").checked = shift;
+document.querySelectorAll("#theme button").forEach(b => b.onclick = () => { document.documentElement.dataset.theme = b.dataset.v; render(); });
+document.querySelectorAll("#lang button").forEach(b => b.onclick = () => { lang = b.dataset.v; render(); });
+document.getElementById("width").oninput = e => { width = Number(e.target.value); render(); };
+document.getElementById("shift").onchange = e => { shift = e.target.checked; render(); };
+render();
+</script>
+</body>
+</html>

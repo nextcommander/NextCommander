@@ -125,6 +125,7 @@
   "Columns.AgeDays": "Age (days)",
   "Columns.AudioVideo": "Audio / video",
   "Columns.Camera": "Camera",
+  "Columns.DateModified": "Date Modified",
   "Columns.Exposure": "Exposure",
   "Columns.File": "File",
   "Columns.FirstLine": "First line",
@@ -3760,6 +3761,10 @@
   "Settings.Layout.MicaWindows": "Mica (Windows 11)",
   "Settings.Layout.GraphiteCompact": "Graphite (compact)",
   "Settings.Layout.AuroraFloatingRound": "Aurora (floating, round)",
+  "Settings.Layout.MacLook": "Use the macOS look",
+  "Settings.Layout.MacLook.Description": "Finder's lists (Date Modified and Kind columns, a rounded cursor), the path bar under each panel, no function key row; the command line shows up while you type a command.",
+  "Settings.Layout.MacToolbarKeys": "Function keys in the toolbar",
+  "Settings.Layout.MacToolbarKeys.Description": "In the macOS look: View, Edit, Copy, Move, New folder and Delete with their keys under the icons; holding Shift shows the Shift commands.",
   "Settings.Layout.NamesNextToTheIcons": "Names next to the icons",
   "Settings.Layout.NamesNextToTheIcons.Description": "The buttons of the bar at the top show their name too.",
   "Settings.Layout.UseMacMenuBar": "Show the main menu in the macOS menu bar",
@@ -4007,6 +4012,7 @@
   "Menu.nc_TagFilter": "Show only the files with a tag...",
   "Menu.nc_Tags": "Tags...",
   "Menu.nc_ToggleAssistant": "Assistant (AI)",
+  "Menu.nc_ToggleSidebar": "Sidebar",
   "Menu.nc_UnmountImage": "Unmount disc image",
   "Menu.nc_Unsplit": "One panel on this side",
   "Menu.nc_WelcomeTour": "Welcome tour",
@@ -5607,5 +5613,9 @@
   "SettingsSync.SyncThroughThisFolder": "Sync through this folder",
   "SettingsSync.Taken": "The settings were taken. Start NextCommander again to use them.",
   "SettingsSync.UseTheirs": "Use theirs (restarts)",
-  "SettingsSync.UseThem": "Use them (restarts)"
+  "SettingsSync.UseThem": "Use them (restarts)",
+  "PanelStatus.MacItem": "{0} item",
+  "PanelStatus.MacSelected": "{0} of {1} selected, {2}",
+  "MacToolbar.FilterOrSearch": "Filter or search",
+  "MacToolbar.FolderInOtherPanel": "Folder in other panel"
 }

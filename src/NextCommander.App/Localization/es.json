@@ -125,6 +125,7 @@
   "Columns.AgeDays": "Antigüedad (días)",
   "Columns.AudioVideo": "Audio / video",
   "Columns.Camera": "Cámara",
+  "Columns.DateModified": "Fecha de modificación",
   "Columns.Exposure": "Exposición",
   "Columns.File": "Archivo",
   "Columns.FirstLine": "Primera línea",
@@ -3760,6 +3761,10 @@
   "Settings.Layout.MicaWindows": "Mica (Windows 11)",
   "Settings.Layout.GraphiteCompact": "Graphite (compacto)",
   "Settings.Layout.AuroraFloatingRound": "Aurora (flotante, redondo)",
+  "Settings.Layout.MacLook": "Usar el aspecto de macOS",
+  "Settings.Layout.MacLook.Description": "Listas de Finder (columnas Fecha de modificación y Clase, cursor redondeado), la barra de ruta bajo cada panel, sin fila de teclas de función; la línea de comandos aparece mientras escribe un comando.",
+  "Settings.Layout.MacToolbarKeys": "Teclas de función en la barra de herramientas",
+  "Settings.Layout.MacToolbarKeys.Description": "Con el aspecto de macOS: Ver, Editar, Copiar, Mover, Nueva carpeta y Eliminar con sus teclas bajo los iconos; al mantener Mayús se muestran los comandos con Mayús.",
   "Settings.Layout.NamesNextToTheIcons": "Nombres junto a los iconos",
   "Settings.Layout.NamesNextToTheIcons.Description": "Los botones de la barra superior muestran también su nombre.",
   "Settings.Layout.UseMacMenuBar": "Mostrar el menú principal en la barra de menús de macOS",
@@ -4007,6 +4012,7 @@
   "Menu.nc_TagFilter": "Mostrar solo los archivos con una etiqueta...",
   "Menu.nc_Tags": "Etiquetas...",
   "Menu.nc_ToggleAssistant": "Asistente (IA)",
+  "Menu.nc_ToggleSidebar": "Barra lateral",
   "Menu.nc_UnmountImage": "Desmontar imagen de disco",
   "Menu.nc_Unsplit": "Un solo panel en este lado",
   "Menu.nc_WelcomeTour": "Recorrido de bienvenida",
@@ -5607,5 +5613,9 @@
   "SettingsSync.SyncThroughThisFolder": "Sincronizar mediante esta carpeta",
   "SettingsSync.Taken": "Se tomaron los ajustes. Inicie NextCommander de nuevo para usarlos.",
   "SettingsSync.UseTheirs": "Usar los suyos (reinicia)",
-  "SettingsSync.UseThem": "Usarlos (reinicia)"
+  "SettingsSync.UseThem": "Usarlos (reinicia)",
+  "PanelStatus.MacItem": "{0} elemento",
+  "PanelStatus.MacSelected": "{0} de {1} seleccionados, {2}",
+  "MacToolbar.FilterOrSearch": "Filtrar o buscar",
+  "MacToolbar.FolderInOtherPanel": "Carpeta en el otro panel"
 }

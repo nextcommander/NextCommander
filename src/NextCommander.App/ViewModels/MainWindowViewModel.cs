@@ -1508,6 +1508,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_SrcByExt", "Sort by extension", () => ActivePanel.SetSort(SortColumn.Extension));
         c.Register("nc_GroupByNone", "No groups", () => ActivePanel.SetGrouping(null));
         c.Register("nc_ForgetFolderView", "Forget this folder's view", () => ActivePanel.ForgetFolderView());
+        c.Register("nc_ToggleSidebar", "Sidebar", () => ToggleMacSidebar());
         c.Register("nc_GroupByType", "Group by type", () => ActivePanel.SetGrouping(GroupKeys.Kind));
         c.Register("nc_GroupByColumn", "Group by a column (parameter: the column's key)", key => { ActivePanel.SetGrouping(key); return Task.CompletedTask; });
         c.Register("nc_ToggleColumn", "Show or hide a column in this folder (parameter: the field)", field =>
@@ -2959,6 +2960,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         App.ApplyProgramLog(_settings.ProgramLog);
         App.ApplyAppearance(_settings);
         App.ApplyPanelFont(_settings);
+        Services.MacLook.Apply(_settings); // before the rows are made again below
         App.ApplyIconSettings(_settings);
         Services.FileIndexService.Apply(_settings);
         ApplyPluginSettings();
@@ -3003,6 +3005,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowFunctionKeys));
         OnPropertyChanged(nameof(ShowMenuIcons));
         OnPropertyChanged(nameof(UseMacMenuBar));
+        OnPropertyChanged(nameof(IsMacLook));
+        OnPropertyChanged(nameof(ShowMacSidebar));
         NextCommander.Vfs.Archive.SevenZipCli.ExecutableOverride = string.IsNullOrWhiteSpace(_settings.SevenZipPath) ? null : _settings.SevenZipPath;
         LeftSide.RefreshTabStrip();
         RightSide.RefreshTabStrip();

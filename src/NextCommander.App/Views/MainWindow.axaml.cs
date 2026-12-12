@@ -134,6 +134,8 @@ public partial class MainWindow : Window
             _vm?.OnWindowDeactivated();
         };
         CommandLine.AddHandler(KeyDownEvent, OnCommandLineKeyDown, RoutingStrategies.Tunnel);
+        CommandLine.GotFocus += (_, _) => { if (_vm is not null) { _vm.CommandLineFocused = true; } };
+        CommandLine.LostFocus += (_, _) => { if (_vm is not null) { _vm.CommandLineFocused = false; } };
         CommandLineCompletion = Services.PathAutoComplete.Attach(CommandLine, files: true, lastWordOnly: true,
             baseFolder: () => _vm?.ActivePanel.CurrentPath is { IsLocal: true } here ? here.Path : null,
             settings: () => _vm?.Settings);
@@ -398,6 +400,7 @@ public partial class MainWindow : Window
         {
             WindowState = WindowState.Maximized;
         }
+        WireMacLook();
         UpdateButtonBars();
         UpdatePanelLayout();
         SetTreeVisible(_vm.ShowTreePane);
@@ -868,8 +871,9 @@ public partial class MainWindow : Window
         }
         _topBar.Bind(_vm, _vm.Settings.ButtonBar, _vm.Settings.ButtonBarIconSize);
         _verticalBar.Bind(_vm, _vm.Settings.VerticalButtonBar, _vm.Settings.VerticalButtonBarIconSize);
-        TopBarHost.IsVisible = _vm.Settings.ShowButtonBar;
-        VerticalBarHost.IsVisible = _vm.Settings.ShowVerticalButtonBar && !_vm.VerticalPanels;
+        TopBarHost.IsVisible = _vm.Settings.ShowButtonBar && !Services.MacLook.On; // the macOS toolbar takes its place
+        ApplyMacChrome(); // the toolbar's function keys switched in the settings
+        VerticalBarHost.IsVisible = _vm.Settings.ShowVerticalButtonBar && !_vm.VerticalPanels && !Services.MacLook.On;
         UpdateVerticalBarSpace();
     }
 
@@ -1196,7 +1200,7 @@ public partial class MainWindow : Window
         PlacePanelToolHost();
         Splitter.ResizeDirection = vertical ? GridResizeDirection.Rows : GridResizeDirection.Columns;
         Splitter.ContextMenu = vertical ? null : Splitter.ContextMenu ?? SplitterMenu();
-        VerticalBarHost.IsVisible = !vertical && _vm?.Settings.ShowVerticalButtonBar == true;
+        VerticalBarHost.IsVisible = !vertical && _vm?.Settings.ShowVerticalButtonBar == true && !Services.MacLook.On;
         UpdateVerticalBarSpace();
     }
 
@@ -1599,7 +1603,7 @@ public partial class MainWindow : Window
             _ = _vm.ExecuteAsync("nc_GoToRoot");
             return;
         }
-        if ((_vm.Settings.QuickSearchTrigger == QuickSearchTrigger.LetterOnly && e.Text != " ") || !_vm.ShowCommandLine)
+        if ((_vm.Settings.QuickSearchTrigger == QuickSearchTrigger.LetterOnly && e.Text != " ") || !_vm.CommandLineAvailable)
         {
             ActiveView.BeginQuickSearch(e.Text, filter: false);
         }
@@ -2037,6 +2041,17 @@ public partial class MainWindow : Window
 
     private void FocusCommandLine()
     {
+        if (_vm is not null && !CommandLine.IsEffectivelyVisible)
+        {
+            // the macOS look shows it only while it is used: shown first, focused once it is laid out
+            _vm.CommandLineFocused = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                CommandLine.Focus();
+                CommandLine.CaretIndex = CommandLine.Text?.Length ?? 0;
+            }, DispatcherPriority.Loaded);
+            return;
+        }
         CommandLine.Focus();
         CommandLine.CaretIndex = CommandLine.Text?.Length ?? 0;
     }
