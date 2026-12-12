@@ -30,6 +30,14 @@ public sealed class MenuTweaksTests : IDisposable
         {
             Assert.Equal(["Install..."], shown.Where(i => i.Bold).Select(i => i.Text)); // Enter mounts it and offers to install
             Assert.Contains(shown, i => i.Text == "Install..." && i.Visible);
+            // the bold item at the top; opened again on another file, it is back in its place
+            var menu = panel.NewMenu();
+            Assert.Equal("Install...", panel.MenuShown(menu).First(i => i.Visible).Text);
+            await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "a.txt");
+            var again = panel.MenuShown(menu);
+            Assert.Equal("Open", again.First(i => i.Visible).Text);
+            var order = again.Select(i => i.Text).ToList();
+            Assert.Equal(order.IndexOf("Unmount disc image") + 1, order.IndexOf("Install..."));
         }
         else
         {

@@ -130,10 +130,13 @@ public sealed class ContextMenuIconTests : IDisposable
         vm.Left.MoveCursorTo(vm.Left.Items.ToList().FindIndex(i => i.FullName == "one"));
         list.ContextMenu!.Open(list);
         await SettleAsync(4);
-        var first = list.ContextMenu.Items.OfType<MenuItem>().First();
+        // the bold item Enter runs first (user's request, 12 December 2026), then the plugin's actions between lines
+        Assert.Equal("nc_Open", (list.ContextMenu.Items[0] as MenuItem)?.Tag);
+        Assert.IsType<Separator>(list.ContextMenu.Items[1]);
+        var first = (MenuItem)list.ContextMenu.Items[2]!;
         Assert.Equal("Start the box", first.Header);
         Assert.NotNull(first.Icon);
-        Assert.IsType<Separator>(list.ContextMenu.Items[1]);
+        Assert.IsType<Separator>(list.ContextMenu.Items[3]);
         var lists = provider.Lists;
         first.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
         list.ContextMenu.Close();
