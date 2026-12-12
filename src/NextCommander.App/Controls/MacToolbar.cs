@@ -44,7 +44,26 @@ public sealed class MacToolbar : Border
     private readonly Button _brief;
     private readonly Button _thumbs;
     private readonly Button _quick;
-    private readonly Image _folderIcon = new() { Width = 18, Height = 18, Margin = new Thickness(0, 0, 6, 0), IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Image _folderIcon = new() { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+
+    /// <summary>
+    /// The icon's place beside the folder's name: it opens and fades in as Finder's does (user's request, 13 December
+    /// 2026), closes again when the mouse leaves.
+    /// </summary>
+    private readonly Border _folderIconSlot = new()
+    {
+        Width = 0,
+        Opacity = 0,
+        ClipToBounds = true,
+        VerticalAlignment = VerticalAlignment.Center,
+        Transitions =
+        [
+            new Avalonia.Animation.DoubleTransition { Property = WidthProperty, Duration = TimeSpan.FromMilliseconds(180), Easing = new Avalonia.Animation.Easings.CubicEaseOut() },
+            new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(220) },
+        ],
+    };
+
+    private const double FolderIconSlotWidth = 24;
     private readonly Button _sidebar;
     private readonly Border _lead;
 
@@ -154,12 +173,13 @@ public sealed class MacToolbar : Border
         var titleArea = new Border
         {
             Background = Brushes.Transparent,
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _folderIcon, title } },
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _folderIconSlot, title } },
         };
         WindowDecorationProperties.SetElementRole(titleArea, WindowDecorationsElementRole.User);
         titleArea.PointerPressed += OnTitlePressed;
         titleArea.PointerEntered += (_, _) => ShowFolderIcon();
-        titleArea.PointerExited += (_, _) => _folderIcon.IsVisible = false;
+        _folderIconSlot.Child = _folderIcon;
+        titleArea.PointerExited += (_, _) => HideFolderIcon();
 
         // the sidebar's button: after the window's buttons, or at the sidebar's right edge while the sidebar is shown
         _lead = new Border
@@ -187,7 +207,7 @@ public sealed class MacToolbar : Border
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                LargeCapsule(_full, _brief, _quick, _thumbs),
+                LargeCapsule(_full, _brief, _thumbs, _quick), // Quick View last (user's request, 13 December 2026)
                 ShowsKeys ? KeyGroup(s_keys)
                     : Capsule(Tool("Copy", Icons.Copy, "nc_Copy"), Tool("Move", Icons.Move, "nc_RenMov"), Tool("New folder", Icons.NewFolder, "nc_MkDir"),
                         Tool("Delete", Icons.Trash, "nc_Delete")),
@@ -488,7 +508,7 @@ public sealed class MacToolbar : Border
         }
         // a list in the panel (Recent, search results) by its own name, not as "[folder]" (user's report, 12 December 2026)
         _title.Text = _panel.VirtualTitle ?? _panel.Title;
-        if (_folderIcon.IsVisible)
+        if (FolderIconShown)
         {
             ShowFolderIcon(); // another folder while the mouse is over the name
         }
@@ -616,8 +636,23 @@ public sealed class MacToolbar : Border
     internal void ShowFolderIcon()
     {
         _folderIcon.Source = _panel is { VirtualTitle: null, CurrentPath: { } path } ? FolderIcon(path) : null;
-        _folderIcon.IsVisible = _folderIcon.Source is not null;
+        if (_folderIcon.Source is null)
+        {
+            HideFolderIcon();
+            return;
+        }
+        _folderIconSlot.Width = FolderIconSlotWidth;
+        _folderIconSlot.Opacity = 1;
     }
+
+    private void HideFolderIcon()
+    {
+        _folderIconSlot.Width = 0;
+        _folderIconSlot.Opacity = 0;
+    }
+
+    /// <summary>The icon is shown or opening (the value it goes to; tests).</summary>
+    internal bool FolderIconShown => _folderIconSlot.GetBaseValue(WidthProperty).GetValueOrDefault() > 0;
 
     /// <summary>The folders from this one up to the disk, then the computer (Finder's menu of the window's title).</summary>
     internal List<MenuItem> PathMenuItems(Core.Vfs.VfsPath path, string? list = null)

@@ -14,6 +14,7 @@ public partial class MainWindowViewModel
     {
         c.Register("nc_OpenRecentFile", "Open a recently opened file again (parameter: its number in Files > Recent files, 1 the latest, or its path)", OpenRecentFileAsync);
         c.Register("nc_ShowRecentFiles", "Show the recently opened files in the active panel", _ => ShowRecentFilesAsync());
+        c.Register("nc_ShowSharedFiles", "Show the files shared through iCloud or with you in the active panel (macOS)", _ => ShowSharedFilesAsync());
         c.Register("nc_ClearRecentFiles", "Clear the list of recently opened files", _ =>
         {
             ClearRecentFiles();
@@ -86,6 +87,73 @@ public partial class MainWindowViewModel
             }
             return entries;
         });
+    }
+
+    /// <summary>The title of the active panel's list of shared files (the sidebar marks its Shared row by it).</summary>
+    public const string SharedFilesTitle = "Shared";
+
+    /// <summary>Finds the shared files (tests set it; null: Spotlight on macOS).</summary>
+    public Func<CancellationToken, Task<IReadOnlyList<string>>>? SharedFilesOverride { get; set; }
+
+    /// <summary>
+    /// nc_ShowSharedFiles (the sidebar's Shared below Recent, as Finder's; user's request, 13 December 2026): the files
+    /// shared through iCloud and the ones sent to or by the user (Messages, Mail ...) as Spotlight knows them, as a list
+    /// in the active panel.
+    /// </summary>
+    public Task ShowSharedFilesAsync()
+    {
+        var find = SharedFilesOverride ?? FindSharedFilesAsync;
+        var home = VfsPath.Local(_platform.HomeDirectory);
+        return ActivePanel.ShowVirtualListAsync(SharedFilesTitle, home, async ct =>
+        {
+            var entries = new List<VfsEntry>();
+            foreach (var text in await find(ct))
+            {
+                var path = VfsPath.Local(text);
+                try
+                {
+                    if (await _registry.Resolve(path).GetEntryAsync(path, ct) is { } entry)
+                    {
+                        entries.Add(entry);
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+            return entries;
+        });
+    }
+
+    /// <summary>Spotlight's shared items: shared through iCloud, received or sent through Messages, Mail, AirDrop.</summary>
+    private static async Task<IReadOnlyList<string>> FindSharedFilesAsync(CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return [];
+        }
+        var start = new System.Diagnostics.ProcessStartInfo("/usr/bin/mdfind")
+        {
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        start.ArgumentList.Add("_kMDItemIsShared == 1 || kMDItemUserSharedReceivedDate == * || kMDItemUserSharedSentDate == *");
+        using var process = System.Diagnostics.Process.Start(start);
+        if (process is null)
+        {
+            return [];
+        }
+        var found = new List<string>();
+        while (await process.StandardOutput.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+        {
+            if (line.Length > 0 && found.Count < 1000)
+            {
+                found.Add(line);
+            }
+        }
+        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        return found;
     }
 
     /// <summary>The folder holding every path (null: none).</summary>
