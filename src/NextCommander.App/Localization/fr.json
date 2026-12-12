@@ -239,7 +239,7 @@
   "Command.nc_OpenNetwork": "Réseau : les machines du réseau local",
   "Command.nc_OpenNewTab": "Nouvel onglet",
   "Command.nc_OpenTabInOther": "Ouvrir aussi cet onglet dans l'autre panneau",
-  "Command.nc_OpenWith": "Ouvrir avec (associations internes)",
+  "Command.nc_OpenWith": "Ouvrir avec : les associations internes et les applications du système pour la sélection",
   "Command.nc_PackFiles": "Compresser les fichiers sélectionnés (Alt+F5)",
   "Command.nc_PanelsSplitPercent": "Largeur du panneau (pourcentage, p. ex. nc_PanelsSplitPercent 30)",
   "Command.nc_PasteFromClipboard": "Coller les fichiers depuis le Presse-papiers",
@@ -668,6 +668,8 @@
   "FilePanelView.NoFavoritesYetTheStar": "Aucun favori pour l'instant : l'étoile ajoute le dossier du panneau.",
   "FilePanelView.NothingHereYet": "Rien pour l'instant.",
   "FilePanelView.Open": "Ouvrir",
+  "FilePanelView.OpenWith": "Ouvrir avec",
+  "FilePanelView.Other": "Autre...",
   "FilePanelView.ParentFolderBackspace": "Dossier parent (Backspace)",
   "FilePanelView.ParentFolderCtrlPageUp": "Dossier parent (Ctrl+PageUp)",
   "FilePanelView.Paste": "Coller",
@@ -4022,6 +4024,8 @@
   "Command.nc_NewScript": "Nouveau script JavaScript : un exemple dans le dossier des scripts, ouvert dans l'éditeur",
   "Command.nc_OpenSavedSearch": "Ouvrir une recherche enregistrée comme dossier de ses résultats (paramètre : son nom ; aucun : une liste)",
   "Command.nc_OpenScriptsFolder": "Ouvrir le dossier des scripts dans le panneau",
+  "Command.nc_OpenWithApp": "Ouvrir la sélection avec une application (paramètre : le chemin de l'application ou le fichier .desktop)",
+  "Command.nc_OpenWithOther": "Ouvrir la sélection avec un autre programme choisi dans une boîte de dialogue",
   "Command.nc_OpenWorkspace": "Ouvrir un espace de travail enregistré (paramètre : son nom ; aucun : une liste)",
   "Command.nc_Permissions": "Autorisations : mode Unix, propriétaire et groupe, ou la liste d'accès Windows",
   "Command.nc_PhotoMap": "Carte des photos : les photos sélectionnées avec un lieu GPS sur une carte",
@@ -5617,5 +5621,8 @@
   "PanelStatus.MacItem": "{0} élément",
   "PanelStatus.MacSelected": "{0} sur {1} sélectionnés, {2}",
   "MacToolbar.FilterOrSearch": "Filtrer ou rechercher",
-  "MacToolbar.FolderInOtherPanel": "Dossier dans l'autre panneau"
+  "MacToolbar.FolderInOtherPanel": "Dossier dans l'autre panneau",
+  "DesktopApps.NoCommandIn": "Aucune commande dans {0}",
+  "DesktopApps.NotAnApplication": "Pas une application : {0}",
+  "OpenWithHandlers.TheShellDoesNotKnow": "Le shell ne connaît pas ces fichiers."
 }

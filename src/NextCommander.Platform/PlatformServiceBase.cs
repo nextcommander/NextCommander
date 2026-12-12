@@ -107,6 +107,13 @@ public abstract class PlatformServiceBase : IPlatformService
 
     public abstract void OpenWithDefaultApp(string path);
 
+    public virtual IReadOnlyList<NextCommander.Platform.OpenWith.OpenWithApp> AppsToOpen(IReadOnlyList<string> paths) => [];
+
+    /// <summary>Default: the app is a program started with the paths as its arguments.</summary>
+    public virtual void OpenWith(NextCommander.Platform.OpenWith.OpenWithApp app, IReadOnlyList<string> paths) => Start(app.Id, [.. paths]);
+
+    public virtual bool ShowOpenWithDialog(string path) => false;
+
     public abstract void RunCommandLine(string commandLine, string workingDirectory, bool keepTerminalOpen);
 
     /// <summary>CUPS (Linux, macOS): lp prints text, PDF and images directly.</summary>

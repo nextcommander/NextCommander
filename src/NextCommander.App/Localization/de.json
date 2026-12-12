@@ -239,7 +239,7 @@
   "Command.nc_OpenNetwork": "Netzwerk: die Rechner im lokalen Netzwerk",
   "Command.nc_OpenNewTab": "Neuer Tab",
   "Command.nc_OpenTabInOther": "Diesen Tab auch im anderen Panel öffnen",
-  "Command.nc_OpenWith": "Öffnen mit (interne Verknüpfungen)",
+  "Command.nc_OpenWith": "Öffnen mit: die internen Zuordnungen und die Apps des Systems für die Auswahl",
   "Command.nc_PackFiles": "Ausgewählte Dateien packen (Alt+F5)",
   "Command.nc_PanelsSplitPercent": "Panelbreite (Prozent, z. B. nc_PanelsSplitPercent 30)",
   "Command.nc_PasteFromClipboard": "Dateien aus der Zwischenablage einfügen",
@@ -668,6 +668,8 @@
   "FilePanelView.NoFavoritesYetTheStar": "Noch keine Favoriten: Der Stern fügt den Ordner des Bereichs hinzu.",
   "FilePanelView.NothingHereYet": "Noch nichts hier.",
   "FilePanelView.Open": "Öffnen",
+  "FilePanelView.OpenWith": "Öffnen mit",
+  "FilePanelView.Other": "Andere...",
   "FilePanelView.ParentFolderBackspace": "Übergeordneter Ordner (Backspace)",
   "FilePanelView.ParentFolderCtrlPageUp": "Übergeordneter Ordner (Ctrl+PageUp)",
   "FilePanelView.Paste": "Einfügen",
@@ -4022,6 +4024,8 @@
   "Command.nc_NewScript": "Neues JavaScript-Skript: ein Beispiel im Skriptordner, im Editor geöffnet",
   "Command.nc_OpenSavedSearch": "Gespeicherte Suche als Ordner ihrer Ergebnisse öffnen (Parameter: ihr Name; keiner: eine Liste)",
   "Command.nc_OpenScriptsFolder": "Den Skriptordner im Fenster öffnen",
+  "Command.nc_OpenWithApp": "Die Auswahl mit einer App öffnen (Parameter: Pfad der App oder die .desktop-Datei)",
+  "Command.nc_OpenWithOther": "Die Auswahl mit einem anderen, in einem Dialog gewählten Programm öffnen",
   "Command.nc_OpenWorkspace": "Gespeicherten Arbeitsbereich öffnen (Parameter: sein Name; keiner: eine Liste)",
   "Command.nc_Permissions": "Berechtigungen: Unix-Modus, Besitzer und Gruppe oder die Windows-Zugriffsliste",
   "Command.nc_PhotoMap": "Fotokarte: die ausgewählten Fotos mit GPS-Ort auf einer Karte",
@@ -5617,5 +5621,8 @@
   "PanelStatus.MacItem": "{0} Objekt",
   "PanelStatus.MacSelected": "{0} von {1} ausgewählt, {2}",
   "MacToolbar.FilterOrSearch": "Filtern oder suchen",
-  "MacToolbar.FolderInOtherPanel": "Ordner im anderen Bereich"
+  "MacToolbar.FolderInOtherPanel": "Ordner im anderen Bereich",
+  "DesktopApps.NoCommandIn": "Kein Befehl in {0}",
+  "DesktopApps.NotAnApplication": "Keine Anwendung: {0}",
+  "OpenWithHandlers.TheShellDoesNotKnow": "Die Shell kennt diese Dateien nicht."
 }

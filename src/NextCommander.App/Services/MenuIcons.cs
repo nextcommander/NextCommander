@@ -70,6 +70,8 @@ public static class MenuIcons
         ["nc_Edit"] = new("MiPencil", Orange),
         ["nc_EditNewFile"] = new("MiDoc", Gray, "OvPlus", Green),
         ["nc_OpenWith"] = new("MiDoc", Blue, "OvArrowRight", Green),
+        ["nc_OpenWithOther"] = new("MiDoc", Blue, "OvArrowRight", Green),
+        ["nc_OpenWithApp"] = new("MiDoc", Blue, "OvArrowRight", Green),
         ["nc_Copy"] = new("MiCopy", Blue),
         ["nc_RenMov"] = new("MiArrowRight", Green),
         // the Move button of the button bars points from the active panel to the other one

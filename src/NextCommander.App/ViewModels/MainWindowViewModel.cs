@@ -1428,7 +1428,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_CompareDirsHideSame", "Mark newer, hide identical", _ => CompareDirectoriesAsync(hideSame: true));
         c.Register("nc_SrcCustomViewMenu", "Choose column set", _ => ChooseColumnSetAsync());
         c.Register("nc_EditColumnSets", "Edit column sets", _ => EditColumnSetsAsync());
-        c.Register("nc_OpenWith", "Open with (internal associations)", _ => OpenWithAsync());
+        c.Register("nc_OpenWith", "Open with: the internal associations and the system's apps for the selection", _ => OpenWithAsync());
+        c.Register("nc_OpenWithApp", "Open the selection with an app (parameter: the app's path or the .desktop file)", p => OpenWithAppAsync(p));
+        c.Register("nc_OpenWithOther", "Open the selection with another program, chosen in a dialog", _ => OpenWithOtherAsync());
         c.Register("nc_Plugins", "Loaded plugins", _ => ShowPluginsAsync());
         c.Register("nc_RemoteConnection", "Connection manager: FTP, SFTP, SCP, WebDAV, SMB, S3, Azure, Google Drive, OneDrive, Dropbox, Box (Ctrl+F)", _ => ConnectAsync());
         c.Register("nc_NewConnection", "New connection (parameter: sftp, scp, ftp, ftps, davs, dav, smb, s3, azblob, azfile, gdrive, onedrive, dropbox, box, rdp, vnc, ssh, telnet, rsh, serial)", p => NewConnectionAsync(p));
@@ -3217,21 +3219,87 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         await ExecuteButtonAsync(new ButtonDefinition { Command = command, Parameters = association.Parameters ?? "\"%P%N\"" });
     }
 
-    /// <summary>Shift+Enter: choose among the matching associations (and the system application).</summary>
+    /// <summary>
+    /// Shift+Enter: choose among the matching associations, the system's apps for the selection (the default first),
+    /// the Lister, the editor and another program.
+    /// </summary>
     private async Task OpenWithAsync()
     {
-        if (ActivePanel.CursorItem?.Entry is not { IsDirectory: false } entry)
+        if (ActivePanel.CursorItem?.Entry is not { } entry)
         {
             return;
         }
-        var matches = _settings.Associations.Where(a => WildcardMatcher.Parse(a.Mask).MatchesFile(entry.Name)).ToList();
-        var items = matches.Select(a => new QuickListItem(a.Label ?? Path.GetFileNameWithoutExtension(a.Command), a.Command + " " + a.Parameters, a)).ToList();
-        items.Add(new QuickListItem("System application", null, new FileAssociation { Command = "system" }));
-        items.Add(new QuickListItem("Lister (F3)", null, new FileAssociation { Command = "lister" }));
-        items.Add(new QuickListItem("Editor (F4)", null, new FileAssociation { Command = "editor" }));
-        if (await _dialogs.ShowQuickListAsync($"Open with: {entry.Name}", items) is { Item.Value: FileAssociation chosen })
+        var items = new List<QuickListItem>();
+        if (!entry.IsDirectory)
         {
-            await RunAssociationAsync(chosen, entry);
+            items.AddRange(_settings.Associations.Where(a => WildcardMatcher.Parse(a.Mask).MatchesFile(entry.Name))
+                .Select(a => new QuickListItem(a.Label ?? Path.GetFileNameWithoutExtension(a.Command), a.Command + " " + a.Parameters, a)));
+        }
+        var apps = await ActivePanel.AppsToOpenAsync();
+        items.AddRange(apps.Select(app => new QuickListItem(app.Name, OpenWithDetail(app), app)));
+        if (apps.Count == 0 && !entry.IsDirectory)
+        {
+            items.Add(new QuickListItem("System application", null, new FileAssociation { Command = "system" }));
+        }
+        if (!entry.IsDirectory)
+        {
+            items.Add(new QuickListItem("Lister (F3)", null, new FileAssociation { Command = "lister" }));
+            items.Add(new QuickListItem("Editor (F4)", null, new FileAssociation { Command = "editor" }));
+        }
+        items.Add(new QuickListItem("Other...", null, "nc_OpenWithOther"));
+        switch ((await _dialogs.ShowQuickListAsync($"Open with: {entry.Name}", items))?.Item.Value)
+        {
+            case FileAssociation chosen:
+                await RunAssociationAsync(chosen, entry);
+                break;
+            case NextCommander.Platform.OpenWith.OpenWithApp app:
+                await ActivePanel.OpenSelectionWithAsync(app);
+                break;
+            case "nc_OpenWithOther":
+                await OpenWithOtherAsync();
+                break;
+        }
+    }
+
+    /// <summary>The detail of an app in the lists: "default", or its folder when another app has its name.</summary>
+    internal static string? OpenWithDetail(NextCommander.Platform.OpenWith.OpenWithApp app) =>
+        app.IsDefault ? Localizer.T("default") : app.Detail;
+
+    /// <summary>nc_OpenWithApp: the selection with the app of the parameter (one of the list, or any app / program path).</summary>
+    private async Task OpenWithAppAsync(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            await OpenWithAsync();
+            return;
+        }
+        id = id.Trim().Trim('"');
+        var app = (await ActivePanel.AppsToOpenAsync()).FirstOrDefault(a => a.Id == id)
+            ?? new NextCommander.Platform.OpenWith.OpenWithApp(Path.GetFileNameWithoutExtension(id.TrimEnd('/', '\\')), id, false);
+        await ActivePanel.OpenSelectionWithAsync(app);
+    }
+
+    /// <summary>
+    /// nc_OpenWithOther: Windows' own "How do you want to open this file?" for the file under the cursor; elsewhere a
+    /// program chosen in the app picker (macOS) or the file dialog opens the selection.
+    /// </summary>
+    private async Task OpenWithOtherAsync()
+    {
+        if (ActivePanel.GetSelectedEntries().Count == 0)
+        {
+            return;
+        }
+        if (OperatingSystem.IsWindows() && ActivePanel.GetSelectedEntries() is [{ IsDirectory: false }])
+        {
+            var paths = await ActivePanel.LocalPathsOfSelectionAsync();
+            if (paths.Count == 1 && _platform.ShowOpenWithDialog(paths[0]))
+            {
+                return;
+            }
+        }
+        if (await _dialogs.PickProgramAsync("Open with") is { } program)
+        {
+            await ActivePanel.OpenSelectionWithAsync(new NextCommander.Platform.OpenWith.OpenWithApp(Path.GetFileNameWithoutExtension(program), program, false));
         }
     }
 
