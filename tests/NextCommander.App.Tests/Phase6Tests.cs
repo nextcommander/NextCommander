@@ -199,8 +199,16 @@ public sealed class Phase6Tests : IDisposable
         Assert.Equal("b.log", _fx.Dialogs.LastLister!.Files[_fx.Dialogs.LastLister.Index].Name);
 
         _fx.Dialogs.QuickListHandler = items => null;
-        await vm.ExecuteAsync("nc_OpenWith");
-        Assert.Equal(["Günlüğü göster", "System application", "Lister (F3)", "Editor (F4)"], _fx.Dialogs.LastQuickList.Select(i => i.Text));
+        PanelViewModel.AppsOverride = _ => []; // the system offers no app: its default application stands in
+        try
+        {
+            await vm.ExecuteAsync("nc_OpenWith");
+        }
+        finally
+        {
+            PanelViewModel.AppsOverride = null;
+        }
+        Assert.Equal(["Günlüğü göster", "System application", "Lister (F3)", "Editor (F4)", "Other..."], _fx.Dialogs.LastQuickList.Select(i => i.Text));
 
         await vm.ExecuteAsync("nc_Plugins");
         Assert.Empty(_fx.Dialogs.LastPlugins!.Loaded);

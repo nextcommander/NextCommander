@@ -239,7 +239,7 @@
   "Command.nc_OpenNetwork": "Red: los equipos de la red local",
   "Command.nc_OpenNewTab": "Nueva pestaña",
   "Command.nc_OpenTabInOther": "Abrir también esta pestaña en el otro panel",
-  "Command.nc_OpenWith": "Abrir con (asociaciones internas)",
+  "Command.nc_OpenWith": "Abrir con: las asociaciones internas y las aplicaciones del sistema para la selección",
   "Command.nc_PackFiles": "Comprimir archivos seleccionados (Alt+F5)",
   "Command.nc_PanelsSplitPercent": "Ancho del panel (porcentaje, p. ej. nc_PanelsSplitPercent 30)",
   "Command.nc_PasteFromClipboard": "Pegar archivos desde el portapapeles",
@@ -668,6 +668,8 @@
   "FilePanelView.NoFavoritesYetTheStar": "Aún no hay favoritos: la estrella añade la carpeta del panel.",
   "FilePanelView.NothingHereYet": "Aún no hay nada.",
   "FilePanelView.Open": "Abrir",
+  "FilePanelView.OpenWith": "Abrir con",
+  "FilePanelView.Other": "Otra...",
   "FilePanelView.ParentFolderBackspace": "Carpeta principal (Backspace)",
   "FilePanelView.ParentFolderCtrlPageUp": "Carpeta superior (Ctrl+PageUp)",
   "FilePanelView.Paste": "Pegar",
@@ -4022,6 +4024,8 @@
   "Command.nc_NewScript": "Nuevo script JavaScript: un ejemplo en la carpeta de scripts, abierto en el editor",
   "Command.nc_OpenSavedSearch": "Abrir una búsqueda guardada como carpeta de sus resultados (parámetro: su nombre; ninguno: una lista)",
   "Command.nc_OpenScriptsFolder": "Abrir la carpeta de scripts en el panel",
+  "Command.nc_OpenWithApp": "Abrir la selección con una aplicación (parámetro: la ruta de la aplicación o el archivo .desktop)",
+  "Command.nc_OpenWithOther": "Abrir la selección con otro programa elegido en un cuadro de diálogo",
   "Command.nc_OpenWorkspace": "Abrir un espacio de trabajo guardado (parámetro: su nombre; ninguno: una lista)",
   "Command.nc_Permissions": "Permisos: modo Unix, propietario y grupo, o la lista de acceso de Windows",
   "Command.nc_PhotoMap": "Mapa de fotos: las fotos seleccionadas con ubicación GPS en un mapa",
@@ -5617,5 +5621,8 @@
   "PanelStatus.MacItem": "{0} elemento",
   "PanelStatus.MacSelected": "{0} de {1} seleccionados, {2}",
   "MacToolbar.FilterOrSearch": "Filtrar o buscar",
-  "MacToolbar.FolderInOtherPanel": "Carpeta en el otro panel"
+  "MacToolbar.FolderInOtherPanel": "Carpeta en el otro panel",
+  "DesktopApps.NoCommandIn": "No hay ningún comando en {0}",
+  "DesktopApps.NotAnApplication": "No es una aplicación: {0}",
+  "OpenWithHandlers.TheShellDoesNotKnow": "El shell no conoce estos archivos."
 }

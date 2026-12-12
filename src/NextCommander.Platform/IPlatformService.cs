@@ -181,6 +181,21 @@ public interface IPlatformService : ITrashService
     /// <summary>Open a file with the application associated with it.</summary>
     void OpenWithDefaultApp(string path);
 
+    /// <summary>
+    /// The programs the system offers to open all of <paramref name="paths"/> (local files or folders) with, the
+    /// default first; empty when it offers none or cannot tell (Finder's / Explorer's "Open With").
+    /// </summary>
+    IReadOnlyList<NextCommander.Platform.OpenWith.OpenWithApp> AppsToOpen(IReadOnlyList<string> paths);
+
+    /// <summary>Opens <paramref name="paths"/> with <paramref name="app"/> (an app of <see cref="AppsToOpen"/> or one the user chose).</summary>
+    void OpenWith(NextCommander.Platform.OpenWith.OpenWithApp app, IReadOnlyList<string> paths);
+
+    /// <summary>
+    /// Shows the system's own "Choose another app" dialog for <paramref name="path"/> (Windows); false where the system
+    /// has none (the caller lets the user pick a program file).
+    /// </summary>
+    bool ShowOpenWithDialog(string path);
+
     void StartProgram(string program, string? arguments, string workingDirectory, NextCommander.Core.Config.ProgramWindowState window = default);
 
     /// <summary>

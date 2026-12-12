@@ -239,7 +239,7 @@
   "Command.nc_OpenNetwork": "网络：本地网络中的计算机",
   "Command.nc_OpenNewTab": "新建标签",
   "Command.nc_OpenTabInOther": "同时在另一面板中打开此标签",
-  "Command.nc_OpenWith": "打开方式（内部关联）",
+  "Command.nc_OpenWith": "打开方式：内部关联以及系统为所选项提供的应用",
   "Command.nc_PackFiles": "压缩选中的文件 (Alt+F5)",
   "Command.nc_PanelsSplitPercent": "面板宽度（百分比，如 nc_PanelsSplitPercent 30）",
   "Command.nc_PasteFromClipboard": "从剪贴板粘贴文件",
@@ -668,6 +668,8 @@
   "FilePanelView.NoFavoritesYetTheStar": "还没有收藏：星标会添加面板的文件夹。",
   "FilePanelView.NothingHereYet": "这里还没有内容。",
   "FilePanelView.Open": "打开",
+  "FilePanelView.OpenWith": "打开方式",
+  "FilePanelView.Other": "其他...",
   "FilePanelView.ParentFolderBackspace": "上级文件夹 (Backspace)",
   "FilePanelView.ParentFolderCtrlPageUp": "上级文件夹（Ctrl+PageUp）",
   "FilePanelView.Paste": "粘贴",
@@ -4022,6 +4024,8 @@
   "Command.nc_NewScript": "新建 JavaScript 脚本：在脚本文件夹中创建示例并在编辑器中打开",
   "Command.nc_OpenSavedSearch": "将已保存的搜索作为结果文件夹打开（参数：名称；无参数：列表）",
   "Command.nc_OpenScriptsFolder": "在面板中打开脚本文件夹",
+  "Command.nc_OpenWithApp": "用某个应用打开所选项（参数：应用的路径或 .desktop 文件）",
+  "Command.nc_OpenWithOther": "用在对话框中选择的其他程序打开所选项",
   "Command.nc_OpenWorkspace": "打开已保存的工作区（参数：其名称；无参数：列表）",
   "Command.nc_Permissions": "权限：Unix 模式、所有者和组，或 Windows 访问控制列表",
   "Command.nc_PhotoMap": "照片地图：在地图上显示带 GPS 位置的所选照片",
@@ -5617,5 +5621,8 @@
   "PanelStatus.MacItem": "{0} 个项目",
   "PanelStatus.MacSelected": "已选择 {0} 个（共 {1} 个），{2}",
   "MacToolbar.FilterOrSearch": "筛选或搜索",
-  "MacToolbar.FolderInOtherPanel": "在另一面板新建文件夹"
+  "MacToolbar.FolderInOtherPanel": "在另一面板新建文件夹",
+  "DesktopApps.NoCommandIn": "{0} 中没有命令",
+  "DesktopApps.NotAnApplication": "不是应用程序：{0}",
+  "OpenWithHandlers.TheShellDoesNotKnow": "外壳无法识别这些文件。"
 }

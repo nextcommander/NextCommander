@@ -141,6 +141,20 @@ internal sealed partial class WindowsPlatformService : PlatformServiceBase, IPla
         // the phones by name: a phone that could be listed only a moment after its interface came changes it again
         + "\n" + string.Join('|', _portableDevices.GetDevices().Select(d => d.Name));
 
+    public override IReadOnlyList<NextCommander.Platform.OpenWith.OpenWithApp> AppsToOpen(IReadOnlyList<string> paths) =>
+        OpenWithHandlers.AppsFor(paths);
+
+    /// <summary>The shell's handler of the files' extension; a program the user picked is started with the paths.</summary>
+    public override void OpenWith(NextCommander.Platform.OpenWith.OpenWithApp app, IReadOnlyList<string> paths)
+    {
+        if (!OpenWithHandlers.Open(app, paths))
+        {
+            base.OpenWith(app, paths);
+        }
+    }
+
+    public override bool ShowOpenWithDialog(string path) => OpenWithHandlers.ShowDialog(path);
+
     public override void OpenWithDefaultApp(string path)
     {
         var psi = new ProcessStartInfo(path)

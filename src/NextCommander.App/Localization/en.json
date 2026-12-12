@@ -239,7 +239,7 @@
   "Command.nc_OpenNetwork": "Network: the machines of the local network",
   "Command.nc_OpenNewTab": "New tab",
   "Command.nc_OpenTabInOther": "Also open this tab in the other panel",
-  "Command.nc_OpenWith": "Open with (internal associations)",
+  "Command.nc_OpenWith": "Open with: the internal associations and the system's apps for the selection",
   "Command.nc_PackFiles": "Pack selected files (Alt+F5)",
   "Command.nc_PanelsSplitPercent": "Panel width (percent, e.g. nc_PanelsSplitPercent 30)",
   "Command.nc_PasteFromClipboard": "Paste files from clipboard",
@@ -668,6 +668,8 @@
   "FilePanelView.NoFavoritesYetTheStar": "No favorites yet: the star adds the panel's folder.",
   "FilePanelView.NothingHereYet": "Nothing here yet.",
   "FilePanelView.Open": "Open",
+  "FilePanelView.OpenWith": "Open with",
+  "FilePanelView.Other": "Other...",
   "FilePanelView.ParentFolderBackspace": "Parent folder (Backspace)",
   "FilePanelView.ParentFolderCtrlPageUp": "Parent folder (Ctrl+PageUp)",
   "FilePanelView.Paste": "Paste",
@@ -4022,6 +4024,8 @@
   "Command.nc_NewScript": "New JavaScript script: an example in the scripts folder, opened in the editor",
   "Command.nc_OpenSavedSearch": "Open a saved search as a folder of its results (parameter: its name; none: a list)",
   "Command.nc_OpenScriptsFolder": "Open the scripts folder in the panel",
+  "Command.nc_OpenWithApp": "Open the selection with an app (parameter: the app's path or the .desktop file)",
+  "Command.nc_OpenWithOther": "Open the selection with another program, chosen in a dialog",
   "Command.nc_OpenWorkspace": "Open a saved workspace (parameter: its name; none: a list)",
   "Command.nc_Permissions": "Permissions: Unix mode, owner and group, or the Windows access list",
   "Command.nc_PhotoMap": "Map of photos: the selected photos with a GPS place on a map",
@@ -5617,5 +5621,8 @@
   "PanelStatus.MacItem": "{0} item",
   "PanelStatus.MacSelected": "{0} of {1} selected, {2}",
   "MacToolbar.FilterOrSearch": "Filter or search",
-  "MacToolbar.FolderInOtherPanel": "Folder in other panel"
+  "MacToolbar.FolderInOtherPanel": "Folder in other panel",
+  "DesktopApps.NoCommandIn": "No command in {0}",
+  "DesktopApps.NotAnApplication": "Not an application: {0}",
+  "OpenWithHandlers.TheShellDoesNotKnow": "The shell does not know these files."
 }

@@ -18,6 +18,8 @@ public partial class FilePanelView : UserControl
         ("Open in new tab", "Ctrl+Up", "nc_OpenDirInNewTab"),
         ("View", "F3", "nc_List"),
         ("Edit", "F4", "nc_Edit"),
+        // the system's apps for the selection, filled when the submenu opens
+        ("Open with", null, OpenWithTag),
         ("-", null, string.Empty),
         ("Copy (clipboard)", "Ctrl+C", "nc_CopyToClipboard"),
         ("Cut (clipboard)", "Ctrl+X", "nc_CutToClipboard"),
@@ -338,6 +340,11 @@ public partial class FilePanelView : UserControl
                 menu.Items.Add(new Separator { Tag = command });
                 continue;
             }
+            if (command == OpenWithTag)
+            {
+                menu.Items.Add(OpenWithMenu());
+                continue;
+            }
             var item = new MenuItem { Header = header, Tag = command };
             if (gesture is not null)
             {
@@ -381,6 +388,10 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_Delete")
             {
                 control.IsVisible = !inPool; // in a pool: Remove from pool / Delete the files
+            }
+            else if (control.Tag is OpenWithTag)
+            {
+                control.IsVisible = selected; // nothing to open on ".."
             }
             else if (control.Tag is "nc_CopyShareLink")
             {

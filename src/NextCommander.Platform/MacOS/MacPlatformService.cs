@@ -58,6 +58,13 @@ internal sealed class MacPlatformService : PlatformServiceBase, IPlatformService
 
     public override void OpenWithDefaultApp(string path) => Start("open", path);
 
+    public override IReadOnlyList<NextCommander.Platform.OpenWith.OpenWithApp> AppsToOpen(IReadOnlyList<string> paths) =>
+        paths.Count == 0 ? [] : MacOpenWith.AppsFor(paths);
+
+    /// <summary><c>open -a App files...</c>: the app gets the files as Finder gives them (one instance, an open-documents event).</summary>
+    public override void OpenWith(NextCommander.Platform.OpenWith.OpenWithApp app, IReadOnlyList<string> paths) =>
+        Start("open", ["-a", app.Id, .. paths]); // the paths are full ones, never taken for options
+
     public override void RunCommandLine(string commandLine, string workingDirectory, bool keepTerminalOpen)
     {
         if (keepTerminalOpen)
