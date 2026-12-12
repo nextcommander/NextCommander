@@ -271,6 +271,7 @@
       <MenuItem Header="Quick view panel" InputGesture="Ctrl+Q" Command="{Binding RunCommandCommand}" CommandParameter="nc_QuickView" />
       <MenuItem Header="Reread source" InputGesture="Ctrl+R" Command="{Binding RunCommandCommand}" CommandParameter="nc_RereadSource" />
       <MenuItem Header="Forget this folder's view" Command="{Binding RunCommandCommand}" CommandParameter="nc_ForgetFolderView" />
+      <MenuItem Header="Sidebar" IsVisible="{Binding IsMacLook}" ToggleType="CheckBox" IsChecked="{Binding ShowMacSidebar, Mode=OneWay}" Command="{Binding RunCommandCommand}" CommandParameter="nc_ToggleSidebar" />
     </MenuItem>
     <MenuItem Header="C_onfiguration">
       <!-- grouped by type (user's request, 19 November 2026): main settings, look, button bars, commands and lists,

@@ -749,6 +749,13 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
+  <!-- the macOS look's sidebar rows (Controls/MacSidebar) -->
+  <Style Selector="Border.macsb:pointerover">
+    <Setter Property="Background" Value="{DynamicResource NcMwHoverBrush}" />
+  </Style>
+  <Style Selector="Border.macsb.on">
+    <Setter Property="Background" Value="{DynamicResource NcMwStrokeBrush}" />
+  </Style>
   <Style Selector="Button.mactb:disabled">
     <Setter Property="Opacity" Value="0.35" />
   </Style>

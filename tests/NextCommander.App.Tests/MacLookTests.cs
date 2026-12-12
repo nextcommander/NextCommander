@@ -85,12 +85,30 @@ public sealed class MacLookTests : IDisposable
         Assert.Single(vm.Left.Items, i => !i.IsParent);
         search.Text = string.Empty;
         Assert.Null(vm.Left.Filter);
+        // phase 3: the sidebar instead of the drive buttons, a tag filters the active panel
+        var sidebar = w.MacSidebar;
+        Assert.NotNull(sidebar);
+        Assert.Contains("Trash", sidebar.RowTexts);
+        Assert.Contains("Red", sidebar.RowTexts);
+        Assert.False(vm.Left.ShowDriveButtons);
+        sidebar.Click("Red");
+        Assert.Equal("Red", vm.Left.TagFilter);
+        sidebar.Click("Red");
+        Assert.Null(vm.Left.TagFilter);
         if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
         {
             Directory.CreateDirectory(shots);
             await SettleAsync();
             w.CaptureRenderedFrame()!.SavePng(Path.Combine(shots, "maclook.png"));
         }
+
+        await vm.ExecuteAsync("nc_ToggleSidebar");
+        await SettleAsync();
+        Assert.Null(w.MacSidebar);
+        Assert.True(vm.Left.ShowDriveButtons || !vm.Settings.TwoDriveBars);
+        await vm.ExecuteAsync("nc_ToggleSidebar");
+        await SettleAsync();
+        Assert.NotNull(w.MacSidebar);
 
         // back to the classic look
         MacLook.Set(false);

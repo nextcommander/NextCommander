@@ -28,6 +28,9 @@ public static class MacLook
     public static bool On => Override ?? (s_setting && OperatingSystem.IsMacOS()
         && Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime);
 
+    /// <summary>The sidebar is shown: the macOS look with <see cref="AppSettings.MacSidebar"/> on.</summary>
+    public static bool SidebarShown(AppSettings settings) => On && settings.MacSidebar;
+
     /// <summary>Raised when <see cref="On"/> may have changed (settings applied).</summary>
     public static event Action? Changed;
 

@@ -106,7 +106,30 @@ public sealed partial class MainWindowViewModel
     /// <summary>PC link: this computer shares its folders (Net > Share with PC link, check mark).</summary>
     public bool LinkSharing => _settings.LinkSharing;
 
-    public bool ShowSharedDriveBar => _settings.ShowDriveButtons && !_settings.TwoDriveBars;
+    public bool ShowSharedDriveBar => _settings.ShowDriveButtons && !_settings.TwoDriveBars && !Services.MacLook.SidebarShown(_settings);
+
+    /// <summary>The macOS look is on (Show > Sidebar is offered then).</summary>
+    public bool IsMacLook => Services.MacLook.On;
+
+    /// <summary>The macOS look's sidebar is shown (Show > Sidebar check mark).</summary>
+    public bool ShowMacSidebar => Services.MacLook.SidebarShown(_settings);
+
+    /// <summary>Raised when the sidebar is switched on or off (the window shows or hides it).</summary>
+    public event EventHandler? MacSidebarToggled;
+
+    /// <summary>nc_ToggleSidebar: the macOS look's sidebar shown or hidden; the drive buttons take its place while it is hidden.</summary>
+    public void ToggleMacSidebar()
+    {
+        _settings.MacSidebar = !_settings.MacSidebar;
+        SaveSettings();
+        OnPropertyChanged(nameof(ShowMacSidebar));
+        OnPropertyChanged(nameof(ShowSharedDriveBar));
+        foreach (var tab in LeftSide.Tabs.Concat(RightSide.Tabs))
+        {
+            tab.NotifyLayoutSettings();
+        }
+        MacSidebarToggled?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Display > Show help texts (tool tips).</summary>
     public bool ShowToolTips => _settings.ShowToolTips;

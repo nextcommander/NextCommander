@@ -34,6 +34,7 @@ public sealed class MacToolbar : Border
     private readonly Button _full;
     private readonly Button _brief;
     private readonly Button _thumbs;
+    private readonly Button _sidebar;
     private readonly List<Border> _capsules = [];
     private PanelViewModel? _panel;
     private bool _settingSearch;
@@ -50,6 +51,7 @@ public sealed class MacToolbar : Border
         _full = Tool("Full view", Icons.Full, "nc_SrcLong");
         _brief = Tool("Brief view", Icons.Brief, "nc_SrcShort");
         _thumbs = Tool("Thumbnails", Icons.Thumbs, "nc_SrcThumbs");
+        _sidebar = Tool("Sidebar", Icons.Sidebar, "nc_ToggleSidebar");
         _search = new TextBox
         {
             Width = 220,
@@ -90,7 +92,7 @@ public sealed class MacToolbar : Border
             Orientation = Orientation.Horizontal,
             Spacing = 10,
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { Capsule(Tool("Back", Icons.Back, "nc_GoBack"), Tool("Forward", Icons.Forward, "nc_GoForward")), title },
+            Children = { Capsule(_sidebar), Capsule(Tool("Back", Icons.Back, "nc_GoBack"), Tool("Forward", Icons.Forward, "nc_GoForward")), title },
         };
         var right = new StackPanel
         {
@@ -140,6 +142,10 @@ public sealed class MacToolbar : Border
         {
             Follow(_vm.ActivePanel);
         }
+        else if (e.PropertyName == nameof(MainWindowViewModel.ShowMacSidebar))
+        {
+            Show();
+        }
     }
 
     private void Follow(PanelViewModel? panel)
@@ -181,6 +187,7 @@ public sealed class MacToolbar : Border
         _full.Classes.Set("on", _panel.ViewMode == PanelViewMode.Full);
         _brief.Classes.Set("on", _panel.ViewMode == PanelViewMode.Brief);
         _thumbs.Classes.Set("on", _panel.ViewMode == PanelViewMode.Thumbnails);
+        _sidebar.Classes.Set("on", _vm.ShowMacSidebar);
         PaintCapsules();
         if (_search.Text != (_panel.Filter ?? string.Empty))
         {
@@ -280,7 +287,7 @@ public sealed class MacToolbar : Border
             capsule.Background = glass;
             capsule.BorderBrush = line;
         }
-        foreach (var button in new[] { _full, _brief, _thumbs })
+        foreach (var button in new[] { _full, _brief, _thumbs, _sidebar })
         {
             button.Background = button.Classes.Contains("on") ? on : Brushes.Transparent;
         }
@@ -289,6 +296,7 @@ public sealed class MacToolbar : Border
     /// <summary>The template's glyphs (16 × 16, stroked).</summary>
     private static class Icons
     {
+        public const string Sidebar = "M3.5,2.5 H12.5 A2,2 0 0 1 14.5,4.5 V11.5 A2,2 0 0 1 12.5,13.5 H3.5 A2,2 0 0 1 1.5,11.5 V4.5 A2,2 0 0 1 3.5,2.5 Z M6,2.5 V13.5";
         public const string Back = "M10,3 L5,8 L10,13";
         public const string Forward = "M6,3 L11,8 L6,13";
         public const string Full = "M2,4 H14 M2,8 H14 M2,12 H14";

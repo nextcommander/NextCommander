@@ -777,7 +777,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Drive buttons above the panel (setting).</summary>
-    public bool ShowDriveButtons => _settings.ShowDriveButtons && _settings.TwoDriveBars;
+    public bool ShowDriveButtons => _settings.ShowDriveButtons && _settings.TwoDriveBars && !Services.MacLook.SidebarShown(_settings); // the sidebar lists the drives
 
     public bool FlatDriveButtons => _settings.FlatDriveButtons;
 

@@ -1,4 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using NextCommander.App.Controls;
 using NextCommander.App.Services;
@@ -6,20 +9,31 @@ using NextCommander.App.Services;
 namespace NextCommander.App.Views;
 
 /// <summary>
-/// The macOS look, phase 2: the window's content goes up into the title bar and <see cref="MacToolbar"/> takes the
-/// title bar's place and the button bar's (the classic look gets both back).
+/// The macOS look in the window. Phase 2: the window's content goes up into the title bar and <see cref="MacToolbar"/>
+/// takes the title bar's place and the button bar's. Phase 3: <see cref="MacSidebar"/> at the left (Show > Sidebar,
+/// its width dragged at its edge) and the window's vibrancy behind it: the window itself is see-through with the
+/// system's blur, and a plate of the window color under everything but the sidebar keeps the rest as it was. The classic
+/// look gets everything back.
 /// </summary>
 public partial class MainWindow
 {
     private MacToolbar? _macToolbar;
+    private DockPanel? _macSidebarHost;
+    private MacSidebar? _macSidebar;
+    private Panel? _macRoot;
+    private Border? _macPlate;
 
     /// <summary>The macOS toolbar while it is shown (tests).</summary>
     internal MacToolbar? MacToolbar => _macToolbar;
+
+    /// <summary>The macOS sidebar while it is shown (tests).</summary>
+    internal MacSidebar? MacSidebar => _macSidebar;
 
     private void WireMacLook()
     {
         MacLook.Changed += OnMacLookChanged;
         Closed += (_, _) => MacLook.Changed -= OnMacLookChanged;
+        _vm!.MacSidebarToggled += (_, _) => ApplyMacChrome();
         ApplyMacChrome();
     }
 
@@ -50,5 +64,106 @@ public partial class MainWindow
         }
         ExtendClientAreaToDecorationsHint = on;
         ExtendClientAreaTitleBarHeightHint = on ? MacToolbar.BarHeight : -1;
+
+        var sidebar = MacLook.SidebarShown(_vm.Settings);
+        if (sidebar && _macSidebarHost is null)
+        {
+            _macSidebar = new MacSidebar(_vm);
+            var grip = new Border
+            {
+                Width = 5,
+                Background = Brushes.Transparent,
+                Cursor = new Cursor(StandardCursorType.SizeWestEast),
+            };
+            DockPanel.SetDock(grip, Dock.Right);
+            WireSidebarGrip(grip);
+            _macSidebarHost = new DockPanel { Children = { grip, _macSidebar } };
+            DockPanel.SetDock(_macSidebarHost, Dock.Left);
+            RootDock.Children.Insert(RootDock.Children.IndexOf(_macToolbar!) + 1, _macSidebarHost);
+        }
+        else if (!sidebar && _macSidebarHost is not null)
+        {
+            _macSidebar!.Release();
+            RootDock.Children.Remove(_macSidebarHost);
+            _macSidebarHost = null;
+            _macSidebar = null;
+        }
+        ApplyVibrancy(sidebar);
+    }
+
+    /// <summary>The see-through window with the system's blur behind the sidebar (only while the sidebar is shown).</summary>
+    private void ApplyVibrancy(bool on)
+    {
+        if (on && _macRoot is null)
+        {
+            _macPlate = new Border();
+            _macPlate[!Border.BackgroundProperty] = _macPlate.GetResourceObservable("SystemRegionBrush").ToBinding();
+            Content = null;
+            _macRoot = new Panel { Children = { _macPlate, RootDock } };
+            Content = _macRoot;
+            TransparencyLevelHint = [WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Blur, WindowTransparencyLevel.None];
+            Background = Brushes.Transparent;
+        }
+        else if (!on && _macRoot is not null)
+        {
+            Content = null;
+            _macRoot.Children.Clear();
+            _macRoot = null;
+            _macPlate = null;
+            Content = RootDock;
+            ClearValue(TransparencyLevelHintProperty);
+            ClearValue(BackgroundProperty);
+        }
+        if (_macPlate is not null && _macSidebarHost is not null)
+        {
+            // everything but the sidebar on the window color; the plate follows the sidebar's width
+            _macPlate.Margin = new Thickness(_macSidebarHost.Bounds.Width > 0 ? _macSidebarHost.Bounds.Width : _macSidebar!.Width + 5, 0, 0, 0);
+            _macSidebarHost.SizeChanged -= OnSidebarSized;
+            _macSidebarHost.SizeChanged += OnSidebarSized;
+        }
+    }
+
+    private void OnSidebarSized(object? sender, SizeChangedEventArgs e)
+    {
+        if (_macPlate is not null)
+        {
+            _macPlate.Margin = new Thickness(e.NewSize.Width, 0, 0, 0);
+        }
+    }
+
+    /// <summary>Dragging the sidebar's right edge changes its width (kept in the settings when let go).</summary>
+    private void WireSidebarGrip(Border grip)
+    {
+        double? start = null;
+        var startWidth = 0d;
+        grip.PointerPressed += (_, e) =>
+        {
+            if (_macSidebar is null || !e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+            start = e.GetPosition(this).X;
+            startWidth = _macSidebar.Width;
+            e.Pointer.Capture(grip);
+            e.Handled = true;
+        };
+        grip.PointerMoved += (_, e) =>
+        {
+            if (start is { } x && _macSidebar is not null)
+            {
+                _macSidebar.Width = Math.Clamp(startWidth + e.GetPosition(this).X - x, 150, 360);
+            }
+        };
+        grip.PointerReleased += (_, e) =>
+        {
+            if (start is null || _macSidebar is null || _vm is null)
+            {
+                return;
+            }
+            start = null;
+            e.Pointer.Capture(null);
+            _vm.Settings.MacSidebarWidth = _macSidebar.Width;
+            _vm.SaveSettings();
+        };
     }
 }

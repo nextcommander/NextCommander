@@ -1,0 +1,369 @@
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using NextCommander.App.Services.Icons;
+using NextCommander.App.ViewModels;
+using NextCommander.Core.Vfs;
+using NextCommander.Platform;
+
+namespace NextCommander.App.Controls;
+
+/// <summary>
+/// The macOS look's sidebar (phase 3; the template docs/plans/macos-look-template.html), like Finder's: Favorites (the
+/// user folders, Applications, then the hotlist's folders), Locations (the drives with a used-space bar and an eject
+/// button for what can be ejected, the network, the trash) and Tags (colored dots: a click shows only the files with
+/// the tag in the active panel, again shows all). A click opens the place in the active panel; the place the active
+/// panel is in is marked. Its background is see-through: the window's vibrancy shows behind it.
+/// </summary>
+public sealed class MacSidebar : Border
+{
+    private readonly MainWindowViewModel _vm;
+    private readonly StackPanel _list = new() { Spacing = 1, Margin = new Thickness(8, 6, 8, 10) };
+    private readonly Dictionary<string, IImage?> _icons = [];
+    private PanelViewModel? _panel;
+    private bool _rebuildQueued;
+
+    public MacSidebar(MainWindowViewModel vm)
+    {
+        _vm = vm;
+        Width = Math.Clamp(vm.Settings.MacSidebarWidth, 150, 360);
+        Background = Brushes.Transparent;
+        Child = new ScrollViewer
+        {
+            Content = _list,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+        };
+        _vm.PropertyChanged += OnVmChanged;
+        _vm.ButtonBarsChanged += OnSettingsApplied;
+        _vm.Left.PropertyChanged += OnDrivesChanged;
+        Follow(_vm.ActivePanel);
+        Rebuild();
+    }
+
+    /// <summary>Stops following the view model (the sidebar is thrown away).</summary>
+    public void Release()
+    {
+        _vm.PropertyChanged -= OnVmChanged;
+        _vm.ButtonBarsChanged -= OnSettingsApplied;
+        _vm.Left.PropertyChanged -= OnDrivesChanged;
+        Follow(null);
+    }
+
+    /// <summary>The texts of the rows (tests).</summary>
+    internal IEnumerable<string> RowTexts => _list.Children.OfType<Border>().Select(b => b.Tag as string ?? string.Empty);
+
+    /// <summary>Opens the row with this text as a click would (tests).</summary>
+    internal void Click(string text) =>
+        _list.Children.OfType<Border>().First(b => b.Tag as string == text).RaiseEvent(new RoutedClick());
+
+    private void OnSettingsApplied(object? sender, EventArgs e) => QueueRebuild();
+
+    private void OnDrivesChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PanelViewModel.Drives))
+        {
+            QueueRebuild();
+        }
+    }
+
+    private void OnVmChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainWindowViewModel.ActivePanel) or nameof(MainWindowViewModel.ActiveSide))
+        {
+            Follow(_vm.ActivePanel);
+            QueueRebuild();
+        }
+    }
+
+    private void Follow(PanelViewModel? panel)
+    {
+        if (ReferenceEquals(panel, _panel))
+        {
+            return;
+        }
+        if (_panel is not null)
+        {
+            _panel.PropertyChanged -= OnPanelChanged;
+        }
+        _panel = panel;
+        if (_panel is not null)
+        {
+            _panel.PropertyChanged += OnPanelChanged;
+        }
+    }
+
+    private void OnPanelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(PanelViewModel.CurrentPath) or nameof(PanelViewModel.TagFilter))
+        {
+            QueueRebuild();
+        }
+    }
+
+    private void QueueRebuild()
+    {
+        if (_rebuildQueued)
+        {
+            return;
+        }
+        _rebuildQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _rebuildQueued = false;
+            Rebuild();
+        }, DispatcherPriority.Background);
+    }
+
+    /// <summary>Makes the rows again (cheap: a few dozen; the icons are kept).</summary>
+    internal void Rebuild()
+    {
+        _rebuildQueued = false;
+        _list.Children.Clear();
+        var panel = _vm.ActivePanel;
+        var here = panel.CurrentPath is { IsLocal: true } local ? local.Path.TrimEnd('/') : null;
+        if (here is { Length: 0 })
+        {
+            here = "/";
+        }
+
+        Header("Favorites");
+        var shown = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (name, path) in UserFolders())
+        {
+            if (Directory.Exists(path) && shown.Add(path))
+            {
+                Row(name, Icon(path), path == here, () => panel.NavigateAsync(VfsPath.Local(path)));
+            }
+        }
+        foreach (var favorite in _vm.Locations(panel, LocationsTab.Favorites))
+        {
+            if (!shown.Add(favorite.PathText))
+            {
+                continue;
+            }
+            var isHere = panel.CurrentPath is { } current && current.ToDisplayString().TrimEnd('/') == favorite.PathText.TrimEnd('/');
+            Row(favorite.Name, Directory.Exists(favorite.PathText) ? Icon(favorite.PathText) : null, isHere, favorite.Open);
+        }
+
+        Header("Locations");
+        foreach (var drive in _vm.Left.Drives.Where(d => d.Kind is DriveKind.Fixed or DriveKind.Removable or DriveKind.Network or DriveKind.Optical
+                     or DriveKind.Phone or DriveKind.CloudFolder or DriveKind.Other))
+        {
+            var root = drive.RootPath.Length > 1 ? drive.RootPath.TrimEnd('/') : drive.RootPath;
+            var name = root == "/" && SystemDiskName() is { } disk ? disk : string.IsNullOrEmpty(drive.Label) ? drive.Name : drive.Label;
+            var ejectable = OperatingSystem.IsMacOS() && root.Length > 0 && Platform.MacOS.MacVolumes.CanEject(root);
+            Row(name, root.Length > 0 && Directory.Exists(root) ? Icon(root) : null, root == here, () => panel.ChangeDriveAsync(drive),
+                usage: drive.TotalSize > 0 && !ejectable ? 1 - ((double)drive.FreeSpace / drive.TotalSize) : null,
+                eject: ejectable ? () => _vm.EjectAsync(root) : null, noloc: true);
+        }
+        Row("Network", Named("NSNetwork"), panel.CurrentPath?.Scheme == NetworkFileSystemProviderScheme, () => panel.ChangeDriveAsync(DriveItem.NetworkEntry));
+        Row("Trash", Named("NSTrashEmpty"), panel.CurrentPath?.Scheme == Platform.Trash.TrashFileSystemProvider.TrashScheme,
+            () => panel.ChangeDriveAsync(DriveItem.TrashEntry));
+
+        if (_vm.Settings.Tags is { Count: > 0 } tags)
+        {
+            Header("Tags");
+            foreach (var tag in tags.Where(t => !string.IsNullOrWhiteSpace(t.Name)))
+            {
+                var name = tag.Name;
+                var on = string.Equals(panel.TagFilter, name, StringComparison.OrdinalIgnoreCase);
+                Row(name, null, on, () =>
+                {
+                    panel.TagFilter = on ? null : name;
+                    return Task.CompletedTask;
+                }, dot: Color.TryParse(tag.Color, out var color) ? color : Colors.Gray, noloc: true);
+            }
+        }
+    }
+
+    private static string NetworkFileSystemProviderScheme => new Uri(DriveItem.NetworkEntry.RootPath).Scheme;
+
+    private static string? s_systemDiskName;
+
+    /// <summary>The system disk's name as Finder shows it ("Macintosh HD"): the link in /Volumes that leads to "/".</summary>
+    private static string? SystemDiskName()
+    {
+        if (s_systemDiskName is not null || !OperatingSystem.IsMacOS())
+        {
+            return s_systemDiskName;
+        }
+        try
+        {
+            s_systemDiskName = new DirectoryInfo("/Volumes").EnumerateDirectories()
+                .FirstOrDefault(d => d.LinkTarget is "/" or "/System/Volumes/Data")?.Name;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+        return s_systemDiskName;
+    }
+
+    private static IEnumerable<(string Name, string Path)> UserFolders()
+    {
+        var home = KnownFolders.Home;
+        yield return ("Applications", "/Applications");
+        yield return ("Desktop", KnownFolders.Desktop);
+        yield return ("Documents", KnownFolders.Documents);
+        yield return ("Downloads", KnownFolders.Downloads);
+        yield return (Path.GetFileName(home.TrimEnd('/')), home);
+    }
+
+    private IImage? Icon(string path)
+    {
+        if (!_icons.TryGetValue(path, out var icon))
+        {
+            icon = OperatingSystem.IsMacOS() ? SystemFolderIcons.MacIcon(path, 32) : null;
+            _icons[path] = icon;
+        }
+        return icon;
+    }
+
+    private IImage? Named(string name)
+    {
+        var key = "named:" + name;
+        if (!_icons.TryGetValue(key, out var icon))
+        {
+            icon = OperatingSystem.IsMacOS() ? SystemFolderIcons.MacNamedIcon(name, 32) : null;
+            _icons[key] = icon;
+        }
+        return icon;
+    }
+
+    private void Header(string text) => _list.Children.Add(new TextBlock
+    {
+        Text = text,
+        FontSize = 11,
+        FontWeight = FontWeight.SemiBold,
+        Opacity = 0.55,
+        Margin = new Thickness(8, _list.Children.Count == 0 ? 2 : 12, 0, 4),
+    });
+
+    private void Row(string text, IImage? icon, bool selected, Func<Task> open, double? usage = null, Func<Task>? eject = null, Color? dot = null,
+        bool noloc = false)
+    {
+        var line = new DockPanel { LastChildFill = true, VerticalAlignment = VerticalAlignment.Center };
+        if (eject is not null)
+        {
+            var button = new Button
+            {
+                Content = new TextBlock { Text = "⏏", FontSize = 12, Classes = { "noloc" } },
+                Padding = new Thickness(4, 0),
+                Background = Brushes.Transparent,
+                BorderThickness = default,
+                Focusable = false,
+                Opacity = 0.6,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            ToolTip.SetTip(button, "Eject");
+            Avalonia.Automation.AutomationProperties.SetName(button, "Eject");
+            button.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                await eject();
+            };
+            DockPanel.SetDock(button, Dock.Right);
+            line.Children.Add(button);
+        }
+        else if (usage is { } used)
+        {
+            var bar = new Border
+            {
+                Width = 30,
+                Height = 4,
+                CornerRadius = new CornerRadius(2),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(6, 0, 2, 0),
+                ClipToBounds = true,
+                Child = new Border
+                {
+                    Width = 30 * Math.Clamp(used, 0, 1),
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    CornerRadius = new CornerRadius(2),
+                },
+            };
+            bar[!BackgroundProperty] = bar.GetResourceObservable("NcMwStrokeBrush").ToBinding();
+            ((Border)bar.Child)[!BackgroundProperty] = bar.GetResourceObservable("NcMutedBrush").ToBinding();
+            DockPanel.SetDock(bar, Dock.Right);
+            line.Children.Add(bar);
+        }
+        Control mark = dot is { } color
+            ? new Ellipse(color)
+            : icon is not null
+                ? new Image { Source = icon, Width = 16, Height = 16 }
+                : new Border { Width = 16, Height = 16 };
+        mark.Margin = new Thickness(0, 0, 8, 0);
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(mark, Dock.Left);
+        line.Children.Add(mark);
+        var label = new TextBlock
+        {
+            Text = text,
+            FontSize = 13,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+            FontWeight = selected ? FontWeight.Medium : FontWeight.Normal,
+        };
+        if (noloc)
+        {
+            label.Classes.Add("noloc");
+        }
+        line.Children.Add(label);
+
+        var row = new Border
+        {
+            Height = 28,
+            Padding = new Thickness(8, 0, 4, 0),
+            CornerRadius = new CornerRadius(7),
+            Child = line,
+            Tag = text,
+            Cursor = new Cursor(StandardCursorType.Arrow),
+            Classes = { "macsb" },
+        };
+        row.Classes.Set("on", selected);
+        row.PointerReleased += async (_, e) =>
+        {
+            if (e.InitialPressMouseButton == MouseButton.Left)
+            {
+                await OpenAsync(open);
+            }
+        };
+        row.AddHandler(RoutedClick.Event, async (_, _) => await OpenAsync(open));
+        _list.Children.Add(row);
+    }
+
+    private async Task OpenAsync(Func<Task> open)
+    {
+        await open();
+        _vm.RequestPaneFocus();
+        Rebuild();
+    }
+
+    /// <summary>A colored tag dot.</summary>
+    private sealed class Ellipse : Border
+    {
+        public Ellipse(Color color)
+        {
+            Width = 10;
+            Height = 10;
+            CornerRadius = new CornerRadius(5);
+            Background = new SolidColorBrush(color);
+            Margin = new Thickness(3, 0, 3, 0);
+        }
+    }
+
+    /// <summary>A click from code (tests).</summary>
+    private sealed class RoutedClick : Avalonia.Interactivity.RoutedEventArgs
+    {
+        public static readonly Avalonia.Interactivity.RoutedEvent<RoutedClick> Event =
+            Avalonia.Interactivity.RoutedEvent.Register<Border, RoutedClick>("MacSidebarClick", Avalonia.Interactivity.RoutingStrategies.Direct);
+
+        public RoutedClick()
+            : base(Event)
+        {
+        }
+    }
+}

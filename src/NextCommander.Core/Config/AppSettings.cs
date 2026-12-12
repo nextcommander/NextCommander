@@ -473,6 +473,12 @@ public sealed class AppSettings
     /// </summary>
     public bool MacLook { get; set; } = true;
 
+    /// <summary>The macOS look's sidebar (favorites, locations, tags) at the left of the panels (Show > Sidebar).</summary>
+    public bool MacSidebar { get; set; } = true;
+
+    /// <summary>The width of the macOS look's sidebar (dragged).</summary>
+    public double MacSidebarWidth { get; set; } = 200;
+
     // ---- Operation (Configuration > Operation) ----
     /// <summary>Minimizing hides the window; an icon in the notification area brings it back.</summary>
     public bool MinimizeToTray { get; set; }
