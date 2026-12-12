@@ -341,6 +341,24 @@ public sealed class MacToolbar : Border
     }
 
     /// <summary>Stops following the view model (the bar is thrown away).</summary>
+    /// <summary>
+    /// While the sidebar is shown the window draws the bar's colors (the sidebar's tint above it, the bar's color and
+    /// line beside it), so the bar itself is see-through; else it draws them itself.
+    /// </summary>
+    public void SetOverSidebar(bool over)
+    {
+        if (over)
+        {
+            Background = Brushes.Transparent;
+            BorderThickness = default;
+        }
+        else
+        {
+            this[!BackgroundProperty] = this.GetResourceObservable("FmToolBarBrush").ToBinding();
+            BorderThickness = new Thickness(0, 0, 0, 1);
+        }
+    }
+
     public void Release()
     {
         _vm.PropertyChanged -= OnVmChanged;
