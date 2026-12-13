@@ -464,6 +464,14 @@ internal sealed class FakeDialogs : IDialogService
         return Task.CompletedTask;
     }
 
+    public NextCommander.App.Views.Dialogs.InstallPackageRequest? LastPackageRequest { get; private set; }
+
+    public Task ShowInstallPackageAsync(NextCommander.App.Views.Dialogs.InstallPackageRequest request)
+    {
+        LastPackageRequest = request;
+        return Task.CompletedTask;
+    }
+
     public Task ShowInstallAppAsync(NextCommander.App.Views.Dialogs.InstallAppRequest request)
     {
         LastInstallRequest = request;

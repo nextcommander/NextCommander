@@ -195,16 +195,21 @@ public sealed partial class FileItemViewModel : ObservableObject
     /// <summary>Brief / thumbnail text: <see cref="FullName"/> decorated like <see cref="ShownName"/>.</summary>
     public string BriefName => IsGroupHeader ? $"{Name} ({GroupCount.ToString(CultureInfo.CurrentCulture)})" : Decorate(FullName);
 
+    /// <summary>Thumbnail caption: <see cref="FullName"/>, an application without its .app like the list (no brackets or suffix).</summary>
+    public string ThumbnailName => IsDirectory ? WithoutAppExtension(FullName) : FullName;
+
+    private string WithoutAppExtension(string name) =>
+        !IsParent && MacLook.On && Entry is { Path.IsLocal: true } && name.Length > 4 && name.EndsWith(".app", StringComparison.OrdinalIgnoreCase)
+            ? name[..^4] // an application without its .app, as in Finder (user's request, 12 December 2026)
+            : name;
+
     private string Decorate(string name)
     {
         if (!IsDirectory)
         {
             return ExtensionInName && Extension.Length > 0 && ReferenceEquals(name, Name) ? name + "." + Extension : name;
         }
-        if (!IsParent && MacLook.On && Entry is { Path.IsLocal: true } && name.Length > 4 && name.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
-        {
-            name = name[..^4]; // an application without its .app, as in Finder (user's request, 12 December 2026)
-        }
+        name = WithoutAppExtension(name);
         var text = IsParent ? name : name + DirectorySuffix;
         return Brackets ? "[" + text + "]" : text;
     }
