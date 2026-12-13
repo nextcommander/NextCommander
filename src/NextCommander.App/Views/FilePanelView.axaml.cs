@@ -33,7 +33,7 @@ public partial class FilePanelView : UserControl
         // shown only on a disc image the system can mount (.iso)
         ("Mount disc image", null, "nc_MountImage"),
         ("Unmount disc image", null, "nc_UnmountImage"),
-        // macOS: on a .dmg, an app or an installer package
+        // macOS: on a .dmg, an app or an installer package; Linux: on a .deb / .rpm
         ("Install...", null, "nc_InstallApp"),
         // macOS: on an external disk or a mounted disk image (the volume under the cursor or the panel's)
         ("Eject", null, "nc_Eject"),
@@ -70,11 +70,16 @@ public partial class FilePanelView : UserControl
     private bool CursorIsMountableImage() =>
         _vm?.CursorItem?.Entry is { IsDirectory: false, Path.IsLocal: true } entry && Platform.DiskImages.CanMount(entry.Name);
 
-    /// <summary>macOS: the cursor on a .dmg, an app bundle or an installer package of this computer (nc_InstallApp).</summary>
-    private bool CursorIsInstallable() =>
-        OperatingSystem.IsMacOS() && _vm?.CursorItem?.Entry is { Path.IsLocal: true } entry
+    /// <summary>macOS: the cursor on a .dmg, an app bundle or an installer package of this computer; Linux: on a .deb / .rpm (nc_InstallApp).</summary>
+    private bool CursorIsInstallable() => CursorIsLinuxPackage() ||
+        (OperatingSystem.IsMacOS() && _vm?.CursorItem?.Entry is { Path.IsLocal: true } entry
         && (Platform.DiskImages.IsAppleImage(entry.Name) || Platform.MacAppInstaller.IsPackage(entry.Name)
-            || (Platform.MacApplications.IsBundle(entry.Path.Path) && !IsInstalled(entry.Path.Path)));
+            || (Platform.MacApplications.IsBundle(entry.Path.Path) && !IsInstalled(entry.Path.Path))));
+
+    /// <summary>Linux: the cursor on a .deb / .rpm of this computer (Enter offers to install it).</summary>
+    private bool CursorIsLinuxPackage() =>
+        Platform.Linux.LinuxPackageInstaller.Supported && _vm?.CursorItem?.Entry is { IsDirectory: false, Path.IsLocal: true } entry
+        && Platform.Linux.LinuxPackageInstaller.IsPackage(entry.Name);
 
     /// <summary>An app already in an Applications folder: nothing to install (user's request, 12 December 2026).</summary>
     internal static bool IsInstalled(string app) =>
@@ -86,8 +91,8 @@ public partial class FilePanelView : UserControl
     /// Install on a disk image or an installer package (Enter mounts the image and offers to install), else Open.
     /// </summary>
     private string DefaultMenuCommand() =>
-        OperatingSystem.IsMacOS() && _vm?.CursorItem?.Entry is { Path.IsLocal: true } entry
-        && (Platform.DiskImages.IsAppleImage(entry.Name) || Platform.MacAppInstaller.IsPackage(entry.Name))
+        CursorIsLinuxPackage() || (OperatingSystem.IsMacOS() && _vm?.CursorItem?.Entry is { Path.IsLocal: true } entry
+        && (Platform.DiskImages.IsAppleImage(entry.Name) || Platform.MacAppInstaller.IsPackage(entry.Name)))
             ? "nc_InstallApp"
             : "nc_Open";
 

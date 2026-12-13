@@ -278,7 +278,7 @@ public sealed class ThumbnailListControl : Control
 
                 var brush = highContrast && IsActivePanel && ReferenceEquals(item, CursorItem) && Resource("FmCursorTextBrush", theme) is { } onCursor ? onCursor
                     : item.IsMarked ? marked : item.IsDimmed ? hidden : item.RuleBrush ?? foreground;
-                var text = _rendered.Text(item, item.FullName, s_typeface, 12, brush, CellWidth - 6, TextAlignment.Center);
+                var text = _rendered.Text(item, item.ThumbnailName, s_typeface, 12, brush, CellWidth - 6, TextAlignment.Center);
                 text.Draw(context, new Point(x + 3, y + Padding + tile + 2));
                 if (ShowCaptions && !string.IsNullOrEmpty(item.ThumbnailCaption))
                 {

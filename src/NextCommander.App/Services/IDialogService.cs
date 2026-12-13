@@ -132,6 +132,9 @@ public interface IDialogService
     /// <summary>macOS: the install window of a disk image's apps (like Finder's image window).</summary>
     Task ShowInstallAppAsync(Views.Dialogs.InstallAppRequest request);
 
+    /// <summary>Linux: the install window of a .deb / .rpm.</summary>
+    Task ShowInstallPackageAsync(Views.Dialogs.InstallPackageRequest request);
+
     /// <summary>Help > Welcome tour (and the first start): the main keys, page by page.</summary>
     Task ShowWelcomeTourAsync(IReadOnlyList<WelcomeTourStep> steps);
 

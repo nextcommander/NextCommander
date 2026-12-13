@@ -157,6 +157,7 @@ public sealed class MacLookTests : IDisposable
         Assert.InRange(toolbar.TitleArea.Bounds.Width, 0, 200); // (at this width the name may be hidden altogether)
         // an application without its .app, the see-through menus while the look is on
         Assert.Equal("Demo", vm.Left.Items.Single(i => i.FullName == "Demo.app").ShownName);
+        Assert.Equal("Demo", vm.Left.Items.Single(i => i.FullName == "Demo.app").ThumbnailName);
         Assert.True(MacMenus.Applied);
         // a folder made a favorite shows in the sidebar at once, not when the panel is left (user's report, 13 December 2026)
         Assert.DoesNotContain("mac", sidebar.RowTexts);
