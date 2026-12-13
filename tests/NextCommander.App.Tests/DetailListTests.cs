@@ -234,6 +234,7 @@ public sealed class DetailListTests(ITestOutputHelper output) : IDisposable
         await SettleAsync();
         Assert.Equal(0, list.FirstRow);
 
+        w.LeftPanel.MacClicksOverride = false; // the classic clicks (on macOS Ctrl+click opens the menu, Cmd+click marks)
         Point In(Point p) => list.TranslatePoint(p, w)!.Value;
         w.MouseDown(In(Row(list, 3)), MouseButton.Left);
         w.MouseUp(In(Row(list, 3)), MouseButton.Left);

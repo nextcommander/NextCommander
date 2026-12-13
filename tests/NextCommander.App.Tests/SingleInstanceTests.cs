@@ -46,8 +46,9 @@ public sealed class SingleInstanceTests
         var listening = Task.Run(() => SingleInstance.ListenAsync(name, _ => Task.CompletedTask, cts.Token));
         await Task.Delay(300);
         var mode = File.GetUnixFileMode(Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + name));
-        Assert.Equal(UnixFileMode.None, mode & (UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute
-            | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute));
+        // connecting to a Unix socket needs write permission: no one else may write (the runtime leaves the umask's
+        // read / execute bits, 0755, and checks the connecting user itself with CurrentUserOnly)
+        Assert.Equal(UnixFileMode.None, mode & (UnixFileMode.GroupWrite | UnixFileMode.OtherWrite));
         cts.Cancel();
         try
         {
