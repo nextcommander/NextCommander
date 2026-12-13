@@ -17,6 +17,11 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - Quick search and quick filter while you type; Branch View shows the files of all subfolders in one list.
 - A side can be split into two file panels (side by side or one above the other), up to four panels.
 - Saved workspaces: the tabs of both panels and the terminal under a name, opened again with one key.
+- Each folder remembers its sorting, view mode, grouping, extra columns and column widths; group the list by any
+  column (kind, date, size, tags ...) with folding group headers.
+- Recent files (Files menu): the files you opened last, opened again with a click or listed in a panel.
+- On macOS a Finder-like look: a sidebar (Favorites, disks with eject buttons, saved connections, tags), a toolbar
+  in the title bar with the function keys, Finder's rows and icons, the menu in the menu bar.
 
 ### File operations
 - Copy, move, rename and delete with the F keys, by drag and drop or through the clipboard.
@@ -37,6 +42,9 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
   URL (signed with the account's Temp URL key). On Google Drive, OneDrive,
   Dropbox and Box it is the service's own view link, made for the organization only when the account allows no
   public links.
+- Installing: Enter on a macOS `.dmg` opens an install window (drag the app to Applications, replace, eject); on
+  Linux a `.deb` or `.rpm` installs through apt, dnf, zypper or yum after the system's password prompt.
+- Open with: the system's apps for the selected files, in the right click menu and with Shift+Enter.
 
 ### Viewer and editor
 - Lister (F3) shows text with syntax colors, binary and hex views (with a hex editor, Ctrl+E), images (including camera RAW previews),
@@ -56,7 +64,10 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - An optional file index makes searches and folder sizes nearly instant.
 - Multi-Rename Tool (also by the date a photo was taken), a picture tool (resize, convert, turn), a map of photos,
   Synchronize directories, Compare by content, Duplicate files, Folder sizes with a treemap, checksums, split and
-  combine, and a built-in terminal.
+  combine, and a built-in terminal with tabs (its own shell sessions, SSH / Telnet / serial consoles).
+- Disk cleanup: caches, temporary files, logs, developer tool caches, old project build output, old downloads and
+  large old files found and freed on Windows, Linux and macOS; can run by itself on a schedule.
+- Settings sync through a cloud or synced folder, choosing the parts each computer keeps for itself.
 - Optional AI help (off by default; Claude, OpenAI, Gemini, DeepSeek, Mistral, Groq, xAI, OpenRouter, a local Ollama
   model or any OpenAI-compatible server): a Multi-Rename rule or a search
   described in words, *Explain* on a connection error and on the differences of two files, translations suggested in
@@ -121,18 +132,24 @@ keyboard. The [Getting started](docs/guide/getting-started.md) guide walks you t
 - Three icon packs (Colored, Monochrome, Fluent) or your own.
 - English, Turkish, German, Spanish, French and Chinese (Simplified) built in; add your own language with a single file.
 - Change every shortcut, edit the button bars, and adjust many options in the Configuration window.
+- A welcome tour at the first start (Help > Welcome tour) shows the main keys page by page.
+- Accessibility: screen readers hear the file under the cursor, high-contrast themes, every command from the
+  keyboard.
 
 ## Screenshots
 
 | | | |
 |---|---|---|
-| ![Dark theme](docs/screenshots/main-dark.png)<br>Dark theme | ![Ubuntu theme](docs/screenshots/main-ubuntu.png)<br>Ubuntu theme, Files menu | ![macOS Dark theme](docs/screenshots/main-macos-dark.png)<br>macOS Dark theme, Files menu |
+| ![Dark theme](docs/screenshots/main-dark.png)<br>Dark theme | ![Ubuntu theme](docs/screenshots/main-ubuntu.png)<br>Ubuntu theme, Files menu | ![macOS Dark theme](docs/screenshots/main-macos-dark.png)<br>macOS look, dark |
 | ![Tree and thumbnails](docs/screenshots/tree-and-thumbnails.png)<br>Tree panel and thumbnails | ![Quick View](docs/screenshots/quick-view.png)<br>Quick View | ![Inside a zip archive](docs/screenshots/archive.png)<br>Inside a zip archive |
 | ![Find files](docs/screenshots/find-files.png)<br>Find files | ![Multi-Rename Tool](docs/screenshots/multi-rename.png)<br>Multi-Rename Tool | ![Synchronize directories](docs/screenshots/synchronize.png)<br>Synchronize directories |
 | ![Folder sizes](docs/screenshots/disk-usage.png)<br>Folder sizes | ![Duplicate files](docs/screenshots/duplicates.png)<br>Duplicate files | ![Configuration](docs/screenshots/configuration.png)<br>Configuration |
 | ![Compare by content](docs/screenshots/compare.png)<br>Compare by content | ![Connection manager](docs/screenshots/connections.png)<br>Connection manager | ![About](docs/screenshots/about.png)<br>About |
 | ![Command palette](docs/screenshots/command-palette.png)<br>Command palette | ![Quick View right of the file list](docs/screenshots/quick-view-right.png)<br>Quick View right of the file list | ![Picture metadata](docs/screenshots/picture-metadata.png)<br>Picture metadata |
-| ![Windows permissions](docs/screenshots/permissions.png)<br>Windows permissions | ![Restore settings from a backup](docs/screenshots/restore-backups.png)<br>Restore settings from a backup | |
+| ![Windows permissions](docs/screenshots/permissions.png)<br>Windows permissions | ![Restore settings from a backup](docs/screenshots/restore-backups.png)<br>Restore settings from a backup | ![macOS look](docs/screenshots/main-macos.png)<br>macOS look with the sidebar |
+| ![Built-in terminal](docs/screenshots/terminal.png)<br>Built-in terminal | ![AI assistant](docs/screenshots/assistant.png)<br>AI assistant organizing a folder | ![Disk cleanup](docs/screenshots/disk-cleanup.png)<br>Disk cleanup |
+| ![Picture tool](docs/screenshots/picture-tool.png)<br>Picture tool | ![Grouped by kind](docs/screenshots/group-by.png)<br>Grouped by kind | ![Hex editor](docs/screenshots/hex-editor.png)<br>Hex editor |
+| ![Add to pool](docs/screenshots/add-to-pool.png)<br>Add to a selection pool | ![Install from a disk image](docs/screenshots/install-app.png)<br>Install from a disk image | ![Welcome tour](docs/screenshots/welcome-tour.png)<br>Welcome tour |
 
 ## Guides
 

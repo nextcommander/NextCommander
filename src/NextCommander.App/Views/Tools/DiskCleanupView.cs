@@ -680,14 +680,18 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         _ => L.T("by hand"),
     };
 
+    /// <summary>The free and total bytes of the home folder's disk instead of the machine's (documentation screenshots).</summary>
+    internal static (long Free, long Total)? FreeSpaceOverride { get; set; }
+
     private void ShowFreeSpace()
     {
         try
         {
             var drive = new DriveInfo(Path.GetPathRoot(_request.Environment.Home) ?? "/");
+            var (free, total) = FreeSpaceOverride ?? (drive.AvailableFreeSpace, drive.TotalSize);
             _free.Text = _request.Environment.Os == CleanupOs.Windows
-                ? F("{0} free of {1} on {2}", SizeFormatter.Human(drive.AvailableFreeSpace), SizeFormatter.Human(drive.TotalSize), drive.Name)
-                : F("{0} free of {1}", SizeFormatter.Human(drive.AvailableFreeSpace), SizeFormatter.Human(drive.TotalSize));
+                ? F("{0} free of {1} on {2}", SizeFormatter.Human(free), SizeFormatter.Human(total), drive.Name)
+                : F("{0} free of {1}", SizeFormatter.Human(free), SizeFormatter.Human(total));
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
         {
