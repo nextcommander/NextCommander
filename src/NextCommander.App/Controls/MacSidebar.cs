@@ -167,11 +167,12 @@ public sealed class MacSidebar : Border
         if (Header("Favorites"))
         {
             var shown = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var (name, path) in UserFolders())
+            foreach (var (name, path, symbol) in UserFolders())
             {
                 if (Directory.Exists(path) && shown.Add(path))
                 {
-                    Row(name, Icon(path), path == here, () => panel.NavigateAsync(VfsPath.Local(path)));
+                    // Finder's sidebar symbols in the accent color, not the folders' icons (user's request, 13 December 2026)
+                    Row(name, null, path == here, () => panel.NavigateAsync(VfsPath.Local(path)), custom: StrokedGlyph(symbol));
                 }
             }
             foreach (var favorite in _vm.Locations(panel, LocationsTab.Favorites))
@@ -263,15 +264,23 @@ public sealed class MacSidebar : Border
         return s_systemDiskName;
     }
 
-    private static IEnumerable<(string Name, string Path)> UserFolders()
+    private static IEnumerable<(string Name, string Path, string Symbol)> UserFolders()
     {
         var home = KnownFolders.Home;
-        yield return ("Applications", "/Applications");
-        yield return ("Desktop", KnownFolders.Desktop);
-        yield return ("Documents", KnownFolders.Documents);
-        yield return ("Downloads", KnownFolders.Downloads);
-        yield return (Path.GetFileName(home.TrimEnd('/')), home);
+        yield return ("Applications", "/Applications", ApplicationsGlyph);
+        yield return ("Desktop", KnownFolders.Desktop, DesktopGlyph);
+        yield return ("Documents", KnownFolders.Documents, DocumentsGlyph);
+        yield return ("Downloads", KnownFolders.Downloads, DownloadsGlyph);
+        yield return (Path.GetFileName(home.TrimEnd('/')), home, HomeGlyph);
     }
+
+    // Finder's sidebar symbols (16 × 16, stroked): the App Store's A of Applications, SF Symbols' menubar.dock.rectangle,
+    // doc, arrow.down.circle and house
+    private const string ApplicationsGlyph = "M3,14.5 L9.4,3.2 M6.6,3.2 L13,14.5 M2,11.5 L14,11.5";
+    private const string DesktopGlyph = "M2.5,3 H13.5 A1.5,1.5 0 0 1 15,4.5 V11.5 A1.5,1.5 0 0 1 13.5,13 H2.5 A1.5,1.5 0 0 1 1,11.5 V4.5 A1.5,1.5 0 0 1 2.5,3 Z M3.5,10.5 H12.5";
+    private const string DocumentsGlyph = "M4.5,1.5 H9 L13,5.5 V13 A1.5,1.5 0 0 1 11.5,14.5 H4.5 A1.5,1.5 0 0 1 3,13 V3 A1.5,1.5 0 0 1 4.5,1.5 Z M9,1.5 V5.5 H13";
+    private const string DownloadsGlyph = "M14.5,8 A6.5,6.5 0 1 1 1.5,8 A6.5,6.5 0 1 1 14.5,8 Z M8,4.5 V11 M5.3,8.4 L8,11.1 L10.7,8.4";
+    private const string HomeGlyph = "M1.5,7.8 L8,2.2 L14.5,7.8 M3.5,6.3 V13.5 H12.5 V6.3 M6.5,13.5 V10 H9.5 V13.5";
 
     private IImage? Icon(string path)
     {
