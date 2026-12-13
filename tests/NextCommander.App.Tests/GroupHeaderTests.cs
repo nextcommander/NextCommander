@@ -46,6 +46,7 @@ public sealed class GroupHeaderTests(ITestOutputHelper output) : IDisposable
         await vm.ExecuteAsync("nc_GroupByDate");
         await SettleAsync();
         var view = w.GetVisualDescendants().OfType<FilePanelView>().First(p => ReferenceEquals(p.DataContext, vm.Left));
+        view.MacClicksOverride = false; // the classic clicks (on macOS Ctrl+click opens the menu, Cmd+click marks)
         return (w, vm, view, view.GetVisualDescendants().OfType<DetailListControl>().First(), view.GetVisualDescendants().OfType<BriefListControl>().First());
     }
 
