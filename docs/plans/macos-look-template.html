@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NextCommander — macOS look (template)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* NextCommander: the main window in a macOS look (proposal, 12 December 2026). Light / dark, English / Turkish. */
+  :root {
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    --accent: #0a84ff;
+    --desk: linear-gradient(135deg, #b9cde8 0%, #d9c7e6 45%, #f1d9c4 100%);
+    --win: rgba(255,255,255,.92);
+    --win-solid: #ffffff;
+    --chrome: rgba(246,246,248,.86);
+    --sidebar: rgba(232,234,240,.62);
+    --sidebar-line: rgba(0,0,0,.06);
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --faint: #a1a1a6;
+    --line: rgba(0,0,0,.08);
+    --stripe: rgba(0,0,0,.028);
+    --hover: rgba(0,0,0,.045);
+    --sel-inactive: rgba(0,0,0,.09);
+    --glass: rgba(255,255,255,.72);
+    --glass-line: rgba(0,0,0,.08);
+    --field: rgba(0,0,0,.05);
+    --shadow: 0 30px 80px rgba(30,40,70,.28), 0 0 0 .5px rgba(0,0,0,.18);
+    --note: #ff9f0a;
+  }
+  [data-theme="dark"] {
+    --accent: #0a84ff;
+    --desk: linear-gradient(135deg, #1b2440 0%, #2d1f3d 50%, #3b2a22 100%);
+    --win: rgba(30,30,32,.90);
+    --win-solid: #1e1e20;
+    --chrome: rgba(40,40,44,.84);
+    --sidebar: rgba(50,50,56,.55);
+    --sidebar-line: rgba(255,255,255,.06);
+    --text: #f5f5f7;
+    --muted: #a1a1a6;
+    --faint: #6e6e73;
+    --line: rgba(255,255,255,.08);
+    --stripe: rgba(255,255,255,.03);
+    --hover: rgba(255,255,255,.05);
+    --sel-inactive: rgba(255,255,255,.12);
+    --glass: rgba(60,60,66,.62);
+    --glass-line: rgba(255,255,255,.10);
+    --field: rgba(255,255,255,.07);
+    --shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 .5px rgba(255,255,255,.14);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 13px/1.35 var(--font); color: var(--text); background: var(--desk);
+    -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; align-items: center;
+    padding: 18px 24px 40px; gap: 16px; min-height: 100vh;
+  }
+
+  /* ---- the page's own controls (not part of the design) ---- */
+  .page-bar { display: flex; gap: 10px; align-items: center; width: min(1320px, 100%); }
+  .page-bar h1 { font-size: 15px; font-weight: 600; margin: 0 auto 0 0; color: var(--text); }
+  .seg { display: inline-flex; background: var(--glass); border: .5px solid var(--glass-line); border-radius: 9px; padding: 2px; backdrop-filter: blur(20px); }
+  .seg button { font: inherit; border: 0; background: transparent; color: var(--text); padding: 4px 12px; border-radius: 7px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--win-solid); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--text); cursor: pointer; user-select: none; }
+
+  /* ---- window ---- */
+  .window {
+    width: min(1320px, 100%); height: 760px; border-radius: 14px; overflow: hidden; position: relative;
+    background: var(--win); box-shadow: var(--shadow); backdrop-filter: blur(40px) saturate(1.6);
+    display: grid; grid-template-rows: 52px 1fr auto; grid-template-columns: 214px 1fr;
+  }
+  .window.no-sidebar { grid-template-columns: 0 1fr; }
+  .window.no-sidebar .sidebar { visibility: hidden; }
+
+  /* unified title bar + toolbar (1) */
+  .toolbar {
+    grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px;
+    background: var(--chrome); border-bottom: .5px solid var(--line); position: relative; z-index: 2;
+  }
+  .lights { display: flex; gap: 8px; margin-right: 8px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.18); }
+  .lights i:nth-child(1) { background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+  .capsule {
+    display: inline-flex; align-items: center; height: 30px; border-radius: 15px; padding: 0 3px;
+    background: var(--glass); border: .5px solid var(--glass-line); box-shadow: 0 1px 3px rgba(0,0,0,.06);
+  }
+  .tb { width: 30px; height: 26px; border: 0; background: transparent; border-radius: 13px; color: var(--text); display: grid; place-items: center; cursor: default; }
+  .tb:hover { background: var(--hover); }
+  .tb.on { background: var(--sel-inactive); }
+  .tb svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .title { font-weight: 600; font-size: 13.5px; margin-left: 4px; white-space: nowrap; }
+  .title small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; margin-top: -1px; }
+  .spacer { flex: 1; }
+  .search {
+    display: flex; align-items: center; gap: 6px; height: 30px; width: 220px; padding: 0 10px; border-radius: 15px;
+    background: var(--glass); border: .5px solid var(--glass-line); color: var(--muted);
+  }
+  .search svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; }
+  .search kbd { margin-left: auto; font: 11px var(--font); color: var(--faint); }
+
+  /* sidebar (2) */
+  .sidebar { grid-row: 2 / 4; padding: 8px; overflow: auto; }
+  .sidebar-inner {
+    height: 100%; border-radius: 12px; background: var(--sidebar); border: .5px solid var(--sidebar-line);
+    backdrop-filter: blur(30px) saturate(1.8); padding: 10px 8px; overflow: auto;
+  }
+  .sb-head { font-size: 11px; font-weight: 600; color: var(--muted); padding: 10px 8px 4px; display: flex; justify-content: space-between; }
+  .sb-head:first-child { padding-top: 2px; }
+  .sb-item { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 7px; color: var(--text); white-space: nowrap; }
+  .sb-item:hover { background: var(--hover); }
+  .sb-item.on { background: var(--sel-inactive); font-weight: 500; }
+  .sb-item svg { width: 16px; height: 16px; flex: none; stroke: var(--accent); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .sb-item .usage { margin-left: auto; width: 34px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .sb-item .usage b { display: block; height: 100%; background: var(--muted); border-radius: 2px; }
+  .sb-item .eject { margin-left: auto; color: var(--faint); font-size: 11px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; margin: 0 3px; }
+
+  /* the two panels (3) */
+  .panels { grid-row: 2; grid-column: 2; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+  .panel { display: grid; grid-template-rows: 34px 26px 1fr 50px; min-width: 0; min-height: 0; border-left: .5px solid var(--line); background: var(--win-solid); }
+  .panel:first-child { border-left: 0; }
+  .tabs { display: flex; align-items: flex-end; gap: 2px; padding: 0 8px; border-bottom: .5px solid var(--line); background: var(--chrome); }
+  .tab {
+    display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; border-radius: 8px 8px 0 0;
+    color: var(--muted); font-size: 12px; max-width: 180px; white-space: nowrap; overflow: hidden;
+  }
+  .tab img, .tab svg { width: 14px; height: 14px; flex: none; }
+  .tab.on { background: var(--win-solid); color: var(--text); box-shadow: 0 -.5px 0 var(--line), .5px 0 0 var(--line), -.5px 0 0 var(--line); }
+  .panel.active .tab.on { box-shadow: inset 0 2px 0 var(--accent), 0 -.5px 0 var(--line), .5px 0 0 var(--line), -.5px 0 0 var(--line); }
+  .tab.add { color: var(--faint); padding: 0 8px; font-size: 16px; }
+  .head { display: grid; align-items: center; font-size: 11.5px; color: var(--muted); padding: 0 10px; border-bottom: .5px solid var(--line); }
+  .head span { padding: 0 6px; border-left: .5px solid var(--line); white-space: nowrap; overflow: hidden; }
+  .head span:first-child { border-left: 0; padding-left: 30px; }
+  .head .sorted { color: var(--text); font-weight: 500; }
+  .grid { grid-template-columns: minmax(140px, 1fr) 150px 74px 104px; }
+  .rows { overflow: auto; padding: 4px 6px; }
+  .row { display: grid; align-items: center; height: 24px; padding: 0 4px; border-radius: 6px; white-space: nowrap; }
+  .row:nth-child(even) { background: var(--stripe); }
+  .row:hover { background: var(--hover); }
+  .row > span { padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
+  .row .name { display: flex; align-items: center; gap: 7px; }
+  .row .name svg, .row .name .appicon { width: 18px; height: 18px; flex: none; }
+  .row .num { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .row .dim { color: var(--muted); }
+  .row .tagdot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-left: 2px; }
+  .row.cursor { background: var(--sel-inactive); }
+  .panel.active .row.cursor { background: var(--accent); color: #fff; }
+  .panel.active .row.cursor .dim, .panel.active .row.cursor .num { color: rgba(255,255,255,.85); }
+  .row.marked .name { color: #e8590c; font-weight: 500; }
+  [data-theme="dark"] .row.marked .name { color: #ff9f43; }
+  .panel.active .row.cursor.marked .name { color: #fff; }
+  .row.marked .name::after { content: "●"; font-size: 8px; color: inherit; margin-left: 2px; }
+  .appicon { border-radius: 4.5px; display: grid; place-items: center; color: #fff; font-size: 10px; font-weight: 700; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.15); }
+
+  /* path bar + status (4) */
+  .foot { border-top: .5px solid var(--line); padding: 5px 12px 6px; display: flex; flex-direction: column; gap: 3px; background: var(--chrome); font-size: 11.5px; }
+  .crumbs { display: flex; align-items: center; gap: 2px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+  .crumbs b { font-weight: 400; display: inline-flex; align-items: center; gap: 4px; padding: 1px 5px; border-radius: 5px; }
+  .crumbs b:hover { background: var(--hover); color: var(--text); }
+  .crumbs b svg { width: 13px; height: 13px; }
+  .crumbs i { font-style: normal; color: var(--faint); }
+  .crumbs b:last-child { color: var(--text); }
+  .status { color: var(--muted); display: flex; justify-content: space-between; }
+  .status .free { display: inline-flex; align-items: center; gap: 6px; }
+  .status .bar { width: 60px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .status .bar b { display: block; height: 100%; width: 38%; background: var(--accent); }
+
+  /* the command line, only while typing (5) */
+  .cmd {
+    grid-column: 2; grid-row: 3; display: none; align-items: center; gap: 8px; padding: 7px 12px;
+    border-top: .5px solid var(--line); background: var(--chrome); font: 12px ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  .window.typing .cmd { display: flex; }
+  .cmd .where { color: var(--muted); }
+  .cmd .box { flex: 1; height: 26px; border-radius: 7px; background: var(--field); display: flex; align-items: center; padding: 0 8px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+  .cmd .caret { width: 1px; height: 14px; background: var(--accent); animation: blink 1s steps(1) infinite; margin-left: 1px; }
+  .cmd .hint { color: var(--faint); font-family: var(--font); font-size: 11px; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* numbered notes */
+  .pin {
+    position: absolute; width: 20px; height: 20px; border-radius: 50%; background: var(--note); color: #fff;
+    font: 700 11px var(--font); display: grid; place-items: center; z-index: 5; box-shadow: 0 2px 6px rgba(0,0,0,.25);
+  }
+  body.no-notes .pin { display: none; }
+  .notes { width: min(1320px, 100%); display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+  body.no-notes .notes { display: none; }
+  .note { background: var(--glass); border: .5px solid var(--glass-line); border-radius: 12px; padding: 12px 14px; backdrop-filter: blur(20px); }
+  .note h3 { margin: 0 0 4px; font-size: 13px; display: flex; gap: 8px; align-items: center; }
+  .note h3 .pin { position: static; }
+  .note p { margin: 0; color: var(--muted); font-size: 12.5px; }
+  .note code { font: 11.5px ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body data-theme="light">
+
+<div class="page-bar">
+  <h1 data-t="page">NextCommander — macOS look (template)</h1>
+  <div class="seg" id="theme"><button data-v="light" aria-pressed="true" data-t="light">Light</button><button data-v="dark" data-t="dark">Dark</button></div>
+  <div class="seg" id="lang"><button data-v="en" aria-pressed="true">EN</button><button data-v="tr">TR</button></div>
+  <label class="toggle"><input type="checkbox" id="sidebarSwitch" checked> <span data-t="sidebarSw">Sidebar</span></label>
+  <label class="toggle"><input type="checkbox" id="typingSwitch"> <span data-t="typingSw">Typing a command</span></label>
+  <label class="toggle"><input type="checkbox" id="notesSwitch" checked> <span data-t="notesSw">Notes</span></label>
+</div>
+
+<div class="window" id="win">
+  <!-- 1: unified title bar + toolbar -->
+  <div class="toolbar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="capsule"><button class="tb on" title="Sidebar"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button></div>
+    <div class="capsule">
+      <button class="tb"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button>
+      <button class="tb"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button>
+    </div>
+    <div class="title"><span>Downloads</span><small data-t="subtitle">Left panel · 14 items</small></div>
+    <div class="spacer"></div>
+    <div class="capsule">
+      <button class="tb on" title="Full view"><svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
+      <button class="tb" title="Brief view"><svg viewBox="0 0 16 16"><path d="M2 4h4M2 8h4M2 12h4M10 4h4M10 8h4M10 12h4"/></svg></button>
+      <button class="tb" title="Thumbnails"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg></button>
+    </div>
+    <div class="capsule">
+      <button class="tb" title="Copy (F5)"><svg viewBox="0 0 16 16"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg></button>
+      <button class="tb" title="Move (F6)"><svg viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4"/></svg></button>
+      <button class="tb" title="New folder (F7)"><svg viewBox="0 0 16 16"><path d="M1.5 4.5a1 1 0 0 1 1-1h3.5l1.5 1.5h6a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z"/><path d="M8 7.5v4M6 9.5h4"/></svg></button>
+      <button class="tb" title="Move to Trash (F8)"><svg viewBox="0 0 16 16"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4"/></svg></button>
+    </div>
+    <div class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span data-t="search">Filter or search</span><kbd>⌘F</kbd></div>
+    <div class="capsule">
+      <button class="tb" title="Share"><svg viewBox="0 0 16 16"><path d="M8 10V2M5 4.5 8 1.5l3 3"/><path d="M4.5 7H3.5a1 1 0 0 0-1 1v5.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-1"/></svg></button>
+      <button class="tb" title="More"><svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".6" fill="currentColor"/><circle cx="8" cy="8" r=".6" fill="currentColor"/><circle cx="12.5" cy="8" r=".6" fill="currentColor"/></svg></button>
+    </div>
+  </div>
+
+  <!-- 2: sidebar -->
+  <aside class="sidebar"><div class="sidebar-inner" id="sidebar"></div></aside>
+
+  <!-- 3, 4: the two panels -->
+  <div class="panels">
+    <section class="panel active" id="left"></section>
+    <section class="panel" id="right"></section>
+  </div>
+
+  <!-- 5: the command line, only while typing -->
+  <div class="cmd"><span class="where">~/Downloads&gt;</span><div class="box">zip -r photos.zip Photos<span class="caret"></span></div><span class="hint" data-t="cmdHint">Enter runs · Esc hides</span></div>
+
+  <span class="pin" style="left:600px;top:16px">1</span>
+  <span class="pin" style="left:186px;top:72px">2</span>
+  <span class="pin" style="left:380px;top:88px">3</span>
+  <span class="pin" style="left:560px;top:724px">4</span>
+  <span class="pin" style="left:700px;top:16px">6</span>
+</div>
+
+<div class="notes" id="notes"></div>
+
+<script>
+const T = {
+  en: {
+    page: "NextCommander — macOS look (template)", light: "Light", dark: "Dark", sidebarSw: "Sidebar", typingSw: "Typing a command", notesSw: "Notes",
+    subtitle: "Left panel · 14 items", search: "Filter or search", cmdHint: "Enter runs · Esc hides",
+    favorites: "Favorites", locations: "Locations", tags: "Tags", recents: "Recents", home: "Home", desktop: "Desktop", documents: "Documents", downloads: "Downloads", applications: "Applications",
+    mac: "Macintosh HD", icloud: "iCloud Drive", network: "Network", trash: "Trash", backup: "Backup",
+    red: "Important", orange: "Waiting", green: "Done", blue: "Work", purple: "Personal",
+    name: "Name", modified: "Date Modified", size: "Size", kind: "Kind",
+    folder: "Folder", app: "Application", pdf: "PDF document", image: "JPEG image", disk: "Disk image", zip: "ZIP archive", text: "Plain text", movie: "MPEG-4 movie",
+    today: "Today", yesterday: "Yesterday",
+    items: n => `${n} items`, selected: (a, b, s) => `${a} of ${b} selected, ${s}`, free: "1.62 TB available",
+    notes: [
+      ["Unified title bar", "The traffic lights, back / forward, the active folder as the title, the view modes, the file commands, the filter and ⋯ in one row (Avalonia's extended client area). The button bar and the F-key row are hidden; their commands are in the menu bar and the toolbar."],
+      ["Sidebar", "Favorites (the hotlist), Locations (drives with a used-space bar, iCloud, network, trash; eject on the right), Tags as colored dots. Translucent (vibrancy). Replaces the drive chips and the drive box in this look; ⌘⌥S hides it."],
+      ["Finder rows", "No brackets, no &lt;DIR&gt;: the kind in words, dates as “Today 14:03”. 24 px rows with stripes, the system font, the cursor as a rounded accent strip (gray in the other panel), marked items in orange with a dot."],
+      ["Path bar and status", "Under each panel: Finder's path bar (every part clickable, right click: the parents) and one status line: items, selection, free space."],
+      ["Command line while typing", "Hidden until a letter is typed (the existing setting “Command line only when it has the focus”); Enter runs, Esc hides it again. Switch “Typing a command” above to see it."],
+      ["One switch", "Settings › Layout › Look: Classic / macOS. The macOS look is the default for new settings on a Mac; Classic stays one click away. It turns the existing settings (F-key row, button bar, command line, theme) and draws the new parts."],
+    ],
+  },
+  tr: {
+    page: "NextCommander — macOS görünümü (şablon)", light: "Açık", dark: "Koyu", sidebarSw: "Kenar çubuğu", typingSw: "Komut yazılıyor", notesSw: "Notlar",
+    subtitle: "Sol panel · 14 öğe", search: "Süz veya ara", cmdHint: "Enter çalıştırır · Esc gizler",
+    favorites: "Favoriler", locations: "Konumlar", tags: "Etiketler", recents: "Son kullanılanlar", home: "Ev", desktop: "Masaüstü", documents: "Belgeler", downloads: "İndirilenler", applications: "Uygulamalar",
+    mac: "Macintosh HD", icloud: "iCloud Drive", network: "Ağ", trash: "Çöp Sepeti", backup: "Yedek",
+    red: "Önemli", orange: "Bekliyor", green: "Bitti", blue: "İş", purple: "Kişisel",
+    name: "Ad", modified: "Değiştirilme tarihi", size: "Boyut", kind: "Tür",
+    folder: "Klasör", app: "Uygulama", pdf: "PDF belgesi", image: "JPEG görüntüsü", disk: "Disk görüntüsü", zip: "ZIP arşivi", text: "Düz metin", movie: "MPEG-4 film",
+    today: "Bugün", yesterday: "Dün",
+    items: n => `${n} öğe`, selected: (a, b, s) => `${b} öğeden ${a} seçili, ${s}`, free: "1,62 TB kullanılabilir",
+    notes: [
+      ["Birleşik başlık çubuğu", "Trafik ışıkları, geri / ileri, başlık olarak etkin klasör, görünüm kipleri, dosya komutları, süzgeç ve ⋯ tek satırda (Avalonia'nın genişletilmiş istemci alanı). Düğme çubuğu ve F tuşu satırı gizli; komutları menü çubuğunda ve araç çubuğunda."],
+      ["Kenar çubuğu", "Favoriler (sık kullanılan klasörler), Konumlar (doluluk çubuklu sürücüler, iCloud, ağ, çöp; sağda çıkar), renkli noktalarla Etiketler. Yarı saydam. Bu görünümde sürücü çiplerinin ve sürücü kutusunun yerini alır; ⌘⌥S gizler."],
+      ["Finder satırları", "Köşeli parantez ve &lt;DIR&gt; yok: tür yazıyla, tarihler “Bugün 14:03”. Şeritli 24 px satırlar, sistem fontu, imleç yuvarlak vurgu şeridi (öbür panelde gri), işaretli öğeler turuncu ve noktalı."],
+      ["Yol çubuğu ve durum", "Her panelin altında Finder'ın yol çubuğu (her parçası tıklanır, sağ tık: üst klasörler) ve tek durum satırı: öğe sayısı, seçim, boş alan."],
+      ["Yazarken komut satırı", "Bir harf yazılana kadar gizli (var olan “Komut satırı yalnızca odaktayken” ayarı); Enter çalıştırır, Esc yeniden gizler. Görmek için yukarıdaki “Komut yazılıyor” anahtarını aç."],
+      ["Tek seçim", "Ayarlar › Düzen › Görünüm: Klasik / macOS. Mac'te yeni ayarlarda varsayılan macOS; Klasik bir tık uzakta. Var olan ayarları (F tuşu satırı, düğme çubuğu, komut satırı, tema) değiştirir ve yeni parçaları çizer."],
+    ],
+  },
+};
+let lang = "en";
+const t = k => T[lang][k];
+
+// icons
+const folderSvg = `<svg viewBox="0 0 18 18"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4f5"/><stop offset="1" stop-color="#4aa3ea"/></linearGradient></defs><path d="M1.5 4.2c0-.8.6-1.4 1.4-1.4h4l1.4 1.4h6.8c.8 0 1.4.6 1.4 1.4v1H1.5z" fill="#5fb0ee"/><rect x="1.5" y="5.6" width="15" height="10" rx="1.6" fill="url(#fg)"/></svg>`;
+const docSvg = (c, label) => `<svg viewBox="0 0 18 18"><path d="M4 1.5h7l3.5 3.5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-13.5a1 1 0 0 1 1-1z" fill="#fff" stroke="rgba(0,0,0,.18)" stroke-width=".6"/><path d="M11 1.5V5h3.5" fill="#eee" stroke="rgba(0,0,0,.18)" stroke-width=".6"/><rect x="3.6" y="10" width="10.8" height="4.2" rx="1" fill="${c}"/><text x="9" y="13.3" font-size="3.4" font-family="-apple-system" font-weight="700" fill="#fff" text-anchor="middle">${label}</text></svg>`;
+const app = (bg, letter) => `<span class="appicon" style="background:${bg}">${letter}</span>`;
+const icons = {
+  folder: folderSvg, pdf: docSvg("#e5484d", "PDF"), image: docSvg("#30a46c", "JPG"), disk: docSvg("#8e8e93", "DMG"),
+  zip: docSvg("#f5a524", "ZIP"), text: docSvg("#6e6e73", "TXT"), movie: docSvg("#7c4ddb", "MP4"),
+};
+const sb = {
+  clock: `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg>`,
+  home: `<svg viewBox="0 0 16 16"><path d="M2.5 7.5 8 3l5.5 4.5M4 6.5v7h8v-7"/></svg>`,
+  desktop: `<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M6 14h4M8 11.5V14"/></svg>`,
+  doc: `<svg viewBox="0 0 16 16"><path d="M4 1.5h5.5L12.5 4.5v10h-8.5z"/><path d="M6 8h5M6 11h5"/></svg>`,
+  down: `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5v6M5.5 8 8 10.5 10.5 8"/></svg>`,
+  apps: `<svg viewBox="0 0 16 16"><path d="M8 2 3 13M8 2l5 11M4.5 9.5h7"/></svg>`,
+  disk: `<svg viewBox="0 0 16 16"><rect x="1.5" y="4.5" width="13" height="7" rx="1.5"/><circle cx="11.5" cy="8" r=".7" fill="currentColor"/></svg>`,
+  cloud: `<svg viewBox="0 0 16 16"><path d="M4.5 12.5a3 3 0 0 1-.4-6 4 4 0 0 1 7.7 1A2.5 2.5 0 0 1 11.5 12.5z"/></svg>`,
+  net: `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg>`,
+  trash: `<svg viewBox="0 0 16 16"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4"/></svg>`,
+};
+
+function renderSidebar() {
+  const item = (icon, label, extra = "", on = false) => `<div class="sb-item${on ? " on" : ""}">${sb[icon]}<span>${label}</span>${extra}</div>`;
+  const usage = p => `<span class="usage"><b style="width:${p}%"></b></span>`;
+  const tag = (c, k) => `<div class="sb-item"><span class="dot" style="background:${c}"></span><span>${t(k)}</span></div>`;
+  document.getElementById("sidebar").innerHTML =
+    `<div class="sb-head">${t("favorites")}</div>` +
+    item("clock", t("recents")) + item("home", t("home")) + item("desktop", t("desktop")) + item("doc", t("documents")) +
+    item("down", t("downloads"), "", true) + item("apps", t("applications")) +
+    `<div class="sb-head">${t("locations")}</div>` +
+    item("disk", t("mac"), usage(38)) + item("disk", t("backup"), `<span class="eject">⏏</span>`) +
+    item("cloud", t("icloud")) + item("net", t("network")) + item("trash", t("trash")) +
+    `<div class="sb-head">${t("tags")}</div>` +
+    tag("#ff453a", "red") + tag("#ff9f0a", "orange") + tag("#30d158", "green") + tag("#0a84ff", "blue") + tag("#bf5af2", "purple");
+}
+
+// sample files (made up)
+const left = [
+  ["Invoices 2026", "folder", null, "today", "09:12"],
+  ["Photos from the trip", "folder", null, "yesterday", "21:40"],
+  ["Screenshots", "folder", null, "3 Dec 2026", "11:05"],
+  ["Firefox.app", "app", "184 MB", "2 Dec 2026", "23:35", ["#ff7139", "F"]],
+  ["NextCommander.app", "app", "212 MB", "today", "08:51", ["#0a84ff", "N"]],
+  ["annual-report.pdf", "pdf", "2.4 MB", "today", "10:22", null, "#ff453a"],
+  ["beach-sunset.jpg", "image", "6.8 MB", "yesterday", "19:03"],
+  ["beach-morning.jpg", "image", "5.9 MB", "yesterday", "07:44"],
+  ["install-helper.dmg", "disk", "96.1 MB", "4 Dec 2026", "16:10"],
+  ["notes.txt", "text", "4 KB", "today", "13:58", null, "#0a84ff"],
+  ["project-backup.zip", "zip", "1.2 GB", "1 Dec 2026", "22:17"],
+  ["talk-recording.mp4", "movie", "742 MB", "30 Nov 2026", "18:31"],
+  ["tickets.pdf", "pdf", "312 KB", "28 Nov 2026", "12:00"],
+  ["welcome.pdf", "pdf", "88 KB", "25 Nov 2026", "09:30"],
+];
+const right = [
+  ["Archive", "folder", null, "5 Dec 2026", "20:59"],
+  ["Client work", "folder", null, "today", "11:20", null, "#30d158"],
+  ["Design", "folder", null, "9 Dec 2026", "22:19"],
+  ["Website", "folder", null, "2 Dec 2026", "23:08"],
+  ["budget.pdf", "pdf", "1.1 MB", "today", "09:47"],
+  ["logo-final.jpg", "image", "3.2 MB", "8 Dec 2026", "15:12"],
+  ["readme.txt", "text", "2 KB", "6 Dec 2026", "10:00"],
+];
+const dateText = (d, time) => (d === "today" ? t("today") : d === "yesterday" ? t("yesterday") : lang === "tr" ? trDate(d) : d) + " " + time;
+const trDate = d => d.replace("Dec", "Ara").replace("Nov", "Kas");
+const sizeText = s => (s && lang === "tr" ? s.replace(".", ",") : s) ?? "—";
+
+function renderPanel(id, rows, opts) {
+  const crumbs = opts.path.map((p, i) => (i ? "<i>›</i>" : "") + `<b>${i === 0 ? sb.disk.replace("<svg", '<svg style="stroke:currentColor;fill:none;stroke-width:1.6"') : folderSvg}${p}</b>`).join("");
+  const list = rows.map((r, i) => {
+    const [name, kind, size, date, time, appIcon, tagColor] = r;
+    const icon = appIcon ? app(appIcon[0], appIcon[1]) : icons[kind];
+    const cls = ["row", "grid"];
+    if (i === opts.cursor) cls.push("cursor");
+    if (opts.marked?.includes(i)) cls.push("marked");
+    const tagDot = tagColor ? `<span class="tagdot" style="background:${tagColor}"></span>` : "";
+    return `<div class="${cls.join(" ")}"><span class="name">${icon}<span>${name}</span>${tagDot}</span><span class="dim">${dateText(date, time)}</span><span class="num">${sizeText(size)}</span><span class="dim">${t(kind)}</span></div>`;
+  }).join("");
+  const markedSizes = opts.marked ? (lang === "tr" ? "12,7 MB" : "12.7 MB") : "";
+  document.getElementById(id).innerHTML = `
+    <div class="tabs">${opts.tabs.map((x, i) => `<div class="tab${i === 0 ? " on" : ""}">${folderSvg}<span>${x}</span></div>`).join("")}<div class="tab add">+</div></div>
+    <div class="head grid"><span class="sorted">${t("name")} ⌃</span><span>${t("modified")}</span><span style="text-align:right">${t("size")}</span><span>${t("kind")}</span></div>
+    <div class="rows">${list}</div>
+    <div class="foot"><div class="crumbs">${crumbs}</div>
+      <div class="status"><span>${opts.marked ? t("selected")(opts.marked.length, rows.length, markedSizes) : t("items")(rows.length)}</span>
+      <span class="free"><span class="bar"><b></b></span>${t("free")}</span></div></div>`;
+}
+
+function render() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach(e => { const v = T[lang][e.dataset.t]; if (typeof v === "string") e.textContent = v; });
+  document.querySelector(".title span").textContent = t("downloads");
+  renderSidebar();
+  renderPanel("left", left, { tabs: [t("downloads"), t("applications")], path: [t("mac"), "Users", "you", t("downloads")], cursor: 5, marked: [6, 7] });
+  renderPanel("right", right, { tabs: ["Projects"], path: [t("mac"), "Users", "you", "Projects"], cursor: 1 });
+  document.getElementById("notes").innerHTML = T[lang].notes.map((n, i) => `<div class="note"><h3><span class="pin">${i + 1}</span>${n[0]}</h3><p>${n[1]}</p></div>`).join("");
+}
+
+function seg(id, apply) {
+  const el = document.getElementById(id);
+  el.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    el.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    apply(b.dataset.v);
+  });
+}
+seg("theme", v => document.body.dataset.theme = v);
+seg("lang", v => { lang = v; render(); });
+document.getElementById("sidebarSwitch").onchange = e => document.getElementById("win").classList.toggle("no-sidebar", !e.target.checked);
+document.getElementById("typingSwitch").onchange = e => document.getElementById("win").classList.toggle("typing", e.target.checked);
+document.getElementById("notesSwitch").onchange = e => document.body.classList.toggle("no-notes", !e.target.checked);
+const wanted = new URLSearchParams(location.search);
+if (wanted.get("theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) {
+  document.querySelector(`#theme [data-v="${wanted.get("theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")}"]`).click();
+}
+if (wanted.get("lang") === "tr") document.querySelector('#lang [data-v="tr"]').click();
+render();
+</script>
+</body>
+</html>

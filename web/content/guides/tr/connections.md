@@ -356,7 +356,7 @@ Yalnızca kendi programlarıyla çalışan (ağ bağdaştırıcısı olmayan) es
 1. **Bağlantı > PC bağlantısı...** paylaşan bilgisayarları listeler (bir iki saniye içinde yanıt verirler). Birini
    açın: paylaşılan klasörleri görünür ve her şey yerel bir diskteki gibi çalışır — kopyalama, taşıma, silme,
    görüntüleme, düzenleme, dosya zamanları.
-2. İlk seferde iki ekran da **aynı altı haneli kodu** gösterir: eşleşiyorsa burada kabul edin, diğer bilgisayarın
+2. İlk seferde iki ekran da **aynı sekiz haneli kodu** gösterir: eşleşiyorsa burada kabul edin, diğer bilgisayarın
    kullanıcısı **İzin ver**'e tıklar. İki bilgisayar birbirini hatırlar; sonraki bağlantı hiçbir şey sormaz.
    *Yapılandırma > İşlem > PC bağlantısı > İzin verilen bilgisayarlar* bir bilgisayarı unutturur.
 3. Listede görünmeyen bir bilgisayar elle yazılabilir: `link://169.254.12.34/` (adresi, ayar sayfasında gösterilir)
@@ -387,8 +387,11 @@ dosyalar TCP 47290 portundan geçer. Her iki bilgisayardaki bir güvenlik duvar�
 Kablo bir ağ oluşturduğunda iki bilgisayar da yeni bir ağ bağdaştırıcısı gösterir (Windows: Ayarlar > Ağ ve internet;
 Linux: `ip link`); olmadan PC bağlantısının arayacağı bir şey yoktur.
 
-Bağlantı şifrelidir (TLS). Her kurulumun kendi sertifikası vardır; kod iki sertifikadan üretilir, bu yüzden araya
-giren üçüncü bir bilgisayar farklı bir kod gösterir.
+Bağlantı şifrelidir (TLS). Her kurulumun kendi sertifikası vardır; kod iki sertifikadan ve her bilgisayarın bu bağlantı için seçtiği rastgele bir sayıdan üretilir (bağlanan
+bilgisayar, ötekinin sayısını görmeden önce kendi sayısını taahhüt eder); bu yüzden araya giren üçüncü bir
+bilgisayar iki ekranda aynı kodu verecek bir sertifikayı önceden hazırlayamaz, farklı kodlar gösterir. Kodu iki
+kullanıcı da kabul etmelidir; beş reddedilen denemeden sonra paylaşan bilgisayar bir süre sormaz. İki
+bilgisayarda da NextCommander'ın aynı sürümü olmalıdır.
 
 ### rclone uzak depoları
 rclone desteği programla birlikte gelen bir eklentidir (yanında `plugins/rclone`; Yapılandırma > Eklentiler onu

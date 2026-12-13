@@ -41,6 +41,56 @@ public sealed class ColumnsAndPluginTests : IDisposable
     }
 
     [Fact]
+    public async Task File_columns_give_modified_kind_and_version()
+    {
+        var path = Path.Combine(_dir.Root, "notes.txt");
+        File.WriteAllText(path, "x");
+        var columns = new ColumnRegistry([new FileInfoColumns()]);
+        var before = FileInfoColumns.KindOf;
+        try
+        {
+            FileInfoColumns.KindOf = null;
+            var v = await Values(columns, "notes.txt", "file.modified", "file.kind", "file.version");
+            Assert.Equal((await Entry("notes.txt")).LastWriteTime, Assert.IsType<DateTime>(v["file.modified"]));
+            Assert.Null(v["file.kind"]);
+            Assert.Null(v["file.version"]); // a text file has none
+            FileInfoColumns.KindOf = e => e.IsDirectory ? "Folder" : "Stub";
+            Assert.Equal("Stub", (await Values(columns, "notes.txt", "file.kind"))["file.kind"]);
+        }
+        finally
+        {
+            FileInfoColumns.KindOf = before;
+        }
+        Assert.Contains(columns.AllFields, f => f.Id == "file.modified" && f.Kind == ColumnKind.Date);
+    }
+
+    [Fact]
+    public async Task Version_of_an_app_bundle()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+        var contents = Directory.CreateDirectory(Path.Combine(_dir.Root, "Tool.app", "Contents")).FullName;
+        File.WriteAllText(Path.Combine(contents, "Info.plist"), """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <plist version="1.0"><dict>
+              <key>CFBundleName</key><string>Tool</string>
+              <key>CFBundleShortVersionString</key><string>1.2.3</string>
+            </dict></plist>
+            """);
+        Assert.Equal("1.2.3", FileVersions.Of(await Entry("Tool.app")));
+        Assert.Null(FileVersions.Of(await Entry("Tool.app/Contents/Info.plist")));
+        // a binary property list, as many bundles have
+        using (var plutil = System.Diagnostics.Process.Start("plutil", ["-convert", "binary1", Path.Combine(contents, "Info.plist")]))
+        {
+            await plutil.WaitForExitAsync();
+        }
+        Assert.StartsWith("bplist00", File.ReadAllText(Path.Combine(contents, "Info.plist"))[..8], StringComparison.Ordinal);
+        Assert.Equal("1.2.3", FileVersions.Of(await Entry("Tool.app")));
+    }
+
+    [Fact]
     public async Task Image_and_media_columns()
     {
         File.WriteAllBytes(Path.Combine(_dir.Root, "pic.png"), Png(37, 21));

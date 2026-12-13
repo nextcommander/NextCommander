@@ -278,6 +278,22 @@ internal sealed class LinuxPlatformService : PlatformServiceBase, IPlatformServi
 
     public override void OpenWithDefaultApp(string path) => Start("xdg-open", path);
 
+    public override IReadOnlyList<NextCommander.Platform.OpenWith.OpenWithApp> AppsToOpen(IReadOnlyList<string> paths) =>
+        paths.Count == 0 ? [] : DesktopApps.Current.AppsFor(paths);
+
+    /// <summary>The app's .desktop file's Exec line; a program file the user picked is started with the paths.</summary>
+    public override void OpenWith(NextCommander.Platform.OpenWith.OpenWithApp app, IReadOnlyList<string> paths)
+    {
+        if (app.Id.EndsWith(".desktop", StringComparison.Ordinal))
+        {
+            DesktopApps.Open(app.Id, paths);
+        }
+        else
+        {
+            base.OpenWith(app, paths);
+        }
+    }
+
     public override void RunCommandLine(string commandLine, string workingDirectory, bool keepTerminalOpen)
     {
         if (keepTerminalOpen && FindTerminal() is { } terminal)

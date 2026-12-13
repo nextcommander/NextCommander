@@ -87,7 +87,7 @@ public sealed partial class AzureFilesFileSystemProvider(RemoteHooks hooks) : Re
             using var response = await SendAsync(client, HttpMethod.Get, share, folder,
                 Query(("restype", "directory"), ("comp", "list"), ("include", "Timestamps"), ("marker", marker)), ct).ConfigureAwait(false);
             await EnsureSuccessAsync(response, "/" + share + "/" + folder).ConfigureAwait(false);
-            var root = XDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Root!;
+            var root = NextCommander.Core.Text.SafeXml.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Root!;
             result.AddRange(Child(root, "Entries")?.Elements() ?? []);
             marker = Child(root, "NextMarker")?.Value is { Length: > 0 } next ? next : null;
         }
@@ -111,7 +111,7 @@ public sealed partial class AzureFilesFileSystemProvider(RemoteHooks hooks) : Re
                 {
                     using var response = await SendAsync(client, HttpMethod.Get, null, string.Empty, Query(("comp", "list"), ("marker", marker)), cancellationToken).ConfigureAwait(false);
                     await EnsureSuccessAsync(response, "/").ConfigureAwait(false);
-                    var root = XDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false)).Root!;
+                    var root = NextCommander.Core.Text.SafeXml.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false)).Root!;
                     foreach (var s in Children(Child(root, "Shares"), "Share"))
                     {
                         if (Child(s, "Name")?.Value is { Length: > 0 } n && Child(s, "Snapshot") is null)

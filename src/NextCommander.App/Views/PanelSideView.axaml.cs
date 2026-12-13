@@ -79,6 +79,15 @@ public partial class PanelSideView : UserControl
             Activated?.Invoke(this, EventArgs.Empty);
             CommandRequested?.Invoke(this, "nc_OpenNewTab");
         };
+        PreviousTabButton.Click += (_, _) => StepTab(-1);
+        NextTabButton.Click += (_, _) => StepTab(1);
+        TabScroll.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ScrollViewer.ExtentProperty || e.Property == ScrollViewer.ViewportProperty)
+            {
+                UpdateTabArrows();
+            }
+        };
         FilePanel.Activated += (_, _) =>
         {
             Side?.FocusPane(Side.FirstPane);
@@ -237,6 +246,10 @@ public partial class PanelSideView : UserControl
         {
             ApplyTabLayout();
         }
+        else if (e.PropertyName == nameof(TabSideViewModel.ActiveTab))
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(BringActiveTabIntoView, Avalonia.Threading.DispatcherPriority.Loaded);
+        }
         else if (e.PropertyName is nameof(TabSideViewModel.Split) or nameof(TabSideViewModel.SecondPane))
         {
             ApplySplit();
@@ -250,7 +263,56 @@ public partial class PanelSideView : UserControl
         TabScroll.HorizontalScrollBarVisibility = multiline ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
             : Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden;
         TabStrip.Classes.Set("multiline", multiline);
+        UpdateTabArrows();
     }
+
+    /// <summary>
+    /// The &lt; &gt; buttons beside the new tab button, shown while the tabs of one row do not fit (user's request,
+    /// 13 December 2026): they make the previous / next tab active, which scrolls it into view.
+    /// </summary>
+    private void UpdateTabArrows()
+    {
+        var overflows = Side?.TabsMultiline != true && TabScroll.Extent.Width > TabScroll.Viewport.Width + 1;
+        PreviousTabButton.IsVisible = overflows;
+        NextTabButton.IsVisible = overflows;
+    }
+
+    /// <summary>The tab arrows show (tests).</summary>
+    internal bool TabArrowsShown => PreviousTabButton.IsVisible;
+
+    /// <summary>The previous (-1) or next (1) tab of this side made active, as the arrows do.</summary>
+    internal void StepTab(int delta)
+    {
+        if (Side is not { } side)
+        {
+            return;
+        }
+        Activated?.Invoke(this, EventArgs.Empty);
+        side.ActivateRelative(delta);
+        BringActiveTabIntoView();
+    }
+
+    /// <summary>The active tab scrolled into the visible part of the strip.</summary>
+    private void BringActiveTabIntoView()
+    {
+        if (Side?.ActiveTab is { } tab && TabStrip.ContainerFromItem(tab) is Control container)
+        {
+            var left = container.TranslatePoint(new Point(0, 0), TabStrip)?.X ?? 0;
+            var right = left + container.Bounds.Width;
+            var offset = TabScroll.Offset.X;
+            if (left < offset)
+            {
+                TabScroll.Offset = TabScroll.Offset.WithX(left);
+            }
+            else if (right > offset + TabScroll.Viewport.Width)
+            {
+                TabScroll.Offset = TabScroll.Offset.WithX(right - TabScroll.Viewport.Width);
+            }
+        }
+    }
+
+    /// <summary>The strip's scroll position (tests).</summary>
+    internal double TabScrollOffset => TabScroll.Offset.X;
 
     public TabSideViewModel? Side => DataContext as TabSideViewModel;
 
@@ -276,10 +338,42 @@ public partial class PanelSideView : UserControl
         }
         // the icons of the commands, made on every opening (the icon pack may have changed); Opening does not come when
         // the menu is opened in code, Opened does
-        menu.Opening += (_, _) => SetIcons(menu);
-        menu.Opened += (_, _) => SetIcons(menu);
+        menu.Opening += (_, _) => PrepareTabMenu(menu);
+        menu.Opened += (_, _) => PrepareTabMenu(menu);
         return menu;
     }
+
+    /// <summary>Tells whether a folder is on a server that can be disconnected (the window sets it).</summary>
+    public Func<Core.Vfs.VfsPath?, bool>? IsRemote { get; set; }
+
+    private const string DisconnectTag = "tabdisconnect";
+
+    /// <summary>
+    /// The tab's menu: Disconnect first and a line after it while the tab is on a server (user's request, 13 December
+    /// 2026), then the tab commands.
+    /// </summary>
+    internal void PrepareTabMenu(ContextMenu menu)
+    {
+        foreach (var old in menu.Items.OfType<Control>().Where(c => c.Classes.Contains(DisconnectTag)).ToList())
+        {
+            menu.Items.Remove(old);
+        }
+        if (IsRemote?.Invoke(Side?.ActiveTab.CurrentPath) == true)
+        {
+            var disconnect = new MenuItem { Header = "Disconnect", Tag = "nc_FtpDisconnect", Classes = { DisconnectTag } };
+            disconnect.Click += (_, _) =>
+            {
+                Activated?.Invoke(this, EventArgs.Empty); // the command acts on the active side's panel
+                CommandRequested?.Invoke(this, "nc_FtpDisconnect");
+            };
+            menu.Items.Insert(0, disconnect);
+            menu.Items.Insert(1, new Separator { Classes = { DisconnectTag } });
+        }
+        SetIcons(menu);
+    }
+
+    /// <summary>The tab strip's menu (tests).</summary>
+    internal ContextMenu? TabMenu => TabStrip.ContextMenu;
 
     private void SetIcons(ContextMenu menu)
     {

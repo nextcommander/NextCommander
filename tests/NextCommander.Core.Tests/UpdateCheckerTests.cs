@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using NextCommander.Core.Tools;
 
 namespace NextCommander.Core.Tests;
@@ -29,6 +30,97 @@ public sealed class UpdateCheckerTests
         Assert.Equal("notlar", github.Notes);
         Assert.Null(UpdateChecker.Parse("""{ "name": "x" }"""));
         Assert.Null(UpdateChecker.Parse("not json"));
+    }
+
+    private const string GitHubRelease = """
+        {
+          "url": "https://api.github.com/repos/nextcommander/NextCommander/releases/1",
+          "html_url": "https://github.com/nextcommander/NextCommander/releases/tag/v26.12.200",
+          "tag_name": "v26.12.200",
+          "assets": [
+            { "name": "NextCommander-26.12.200-win-x64.zip", "browser_download_url": "https://github.com/dl/win-x64.zip" },
+            { "name": "NextCommander-26.12.200-win-x64-setup.exe", "browser_download_url": "https://github.com/dl/win-x64-setup.exe" },
+            { "name": "NextCommander-26.12.200-win-arm64-setup.exe", "browser_download_url": "https://github.com/dl/win-arm64-setup.exe" },
+            { "name": "NextCommander-26.12.200-osx-arm64.dmg", "browser_download_url": "https://github.com/dl/osx-arm64.dmg" },
+            { "name": "NextCommander-26.12.200-linux-x64.deb", "browser_download_url": "https://github.com/dl/linux-x64.deb" }
+          ]
+        }
+        """;
+
+    [Theory]
+    [InlineData("win", "x64", "https://github.com/dl/win-x64-setup.exe")]
+    [InlineData("win", "arm64", "https://github.com/dl/win-arm64-setup.exe")]
+    [InlineData("osx", "arm64", "https://github.com/dl/osx-arm64.dmg")]
+    [InlineData("osx", "x64", "https://github.com/nextcommander/NextCommander/releases/tag/v26.12.200")]
+    [InlineData("linux", "x64", "https://github.com/nextcommander/NextCommander/releases/tag/v26.12.200")]
+    public void A_github_release_gives_the_installer_or_its_page_never_the_api_address(string platform, string architecture, string expected) =>
+        Assert.Equal(expected, UpdateChecker.Parse(GitHubRelease, platform, architecture)!.DownloadUrl);
+
+    [Theory]
+    [InlineData("file:///C:/x/setup.exe")]
+    [InlineData(@"\\server\share\setup.exe")]
+    [InlineData(@"C:\x\setup.exe")]
+    [InlineData("/etc/passwd")]
+    [InlineData("http://updates.example/setup.exe")]
+    [InlineData("ms-settings:windowsupdate")]
+    [InlineData("javascript:alert(1)")]
+    public void A_manifest_download_that_is_not_https_is_dropped_but_the_version_is_still_reported(string url)
+    {
+        var info = UpdateChecker.Parse($$"""{ "version": "1.4.0", "url": {{JsonSerializer.Serialize(url)}} }""")!;
+
+        Assert.Equal(new Version(1, 4, 0, 0), info.Version);
+        Assert.Null(info.DownloadUrl);
+    }
+
+    [Fact]
+    public void A_manifest_falls_back_to_a_secure_page_and_an_https_address_is_kept()
+    {
+        Assert.Equal("https://example.com/dl", UpdateChecker.Parse("""{ "version": "1.4.0", "url": "https://example.com/dl" }""")!.DownloadUrl);
+        Assert.Equal("https://example.com/page", UpdateChecker.Parse("""{ "version": "1.4.0", "url": "file:///x.exe", "html_url": "https://example.com/page" }""")!.DownloadUrl);
+        Assert.Null(UpdateChecker.Parse("""{ "tag_name": "v2.0.0", "html_url": "http://github.example/rel" }""")!.DownloadUrl);
+    }
+
+    [Fact]
+    public void A_github_installer_over_http_falls_back_to_the_release_page()
+    {
+        var json = """
+            {
+              "tag_name": "v26.12.200",
+              "html_url": "https://github.com/nextcommander/NextCommander/releases/tag/v26.12.200",
+              "assets": [ { "name": "NextCommander-26.12.200-win-x64-setup.exe", "browser_download_url": "http://evil.example/setup.exe" } ]
+            }
+            """;
+
+        Assert.Equal("https://github.com/nextcommander/NextCommander/releases/tag/v26.12.200", UpdateChecker.Parse(json, "win", "x64")!.DownloadUrl);
+    }
+
+    [Theory]
+    [InlineData("https://github.com/x/y/releases", true)]
+    [InlineData("HTTPS://github.com/x", true)]
+    [InlineData("http://github.com/x", false)]
+    [InlineData("file:///C:/x.exe", false)]
+    [InlineData(@"C:\x.exe", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Only_absolute_https_addresses_are_secure(string? url, bool expected) => Assert.Equal(expected, UpdateChecker.IsSecureUrl(url));
+
+    [Theory]
+    [InlineData("https://example.com/a", true)]
+    [InlineData("http://example.com/a", true)]
+    [InlineData("file:///C:/x.exe", false)]
+    [InlineData(@"\\server\share", false)]
+    [InlineData("ms-settings:privacy", false)]
+    [InlineData(@"C:\Windows\notepad.exe", false)]
+    [InlineData(null, false)]
+    public void Only_web_addresses_are_opened_for_a_url(string? url, bool expected) => Assert.Equal(expected, NextCommander.Platform.WebAddresses.IsWeb(url));
+
+    [Fact]
+    public async Task The_update_address_itself_must_be_https()
+    {
+        using var client = new HttpClient(new FixedResponse(HttpStatusCode.OK, """{ "version": "9.0" }"""));
+
+        await Assert.ThrowsAsync<IOException>(() => UpdateChecker.CheckAsync(new Uri("http://updates.example/latest.json"), new Version(1, 0), client, CancellationToken.None));
+        Assert.NotNull(await UpdateChecker.CheckAsync(new Uri("https://updates.example/latest.json"), new Version(1, 0), client, CancellationToken.None));
     }
 
     [Fact]

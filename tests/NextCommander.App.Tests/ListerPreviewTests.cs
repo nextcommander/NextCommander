@@ -48,6 +48,21 @@ public sealed class ListerPreviewTests : IDisposable
         Assert.False(DocumentPreview.Supports("txt"));
     }
 
+    /// <summary>
+    /// Font lists are cut to a font the computer has: with a missing first font the renderer drew the text after
+    /// an inline code over the lines above it (a large Markdown file on a Mac without Cascadia Mono).
+    /// </summary>
+    [AvaloniaFact]
+    public void Font_lists_name_one_installed_font()
+    {
+        var page = DocumentPreview.Build("md", "Text with `code` in it.\n", dark: false);
+        Assert.DoesNotContain("Cascadia Mono, Consolas", page, StringComparison.Ordinal);
+        Assert.Contains("font-family: monospace", DocumentPreview.InstalledFonts("<p style=\"font-family: No Such Font A, No Such Font B, monospace\">x</p>"), StringComparison.Ordinal);
+        Assert.Contains("style=\"font-family: monospace\">", DocumentPreview.InstalledFonts("<p style=\"font-family: 'No Such Font', monospace\">x</p>"), StringComparison.Ordinal);
+        Assert.Equal("a { font-family: Only One; }", DocumentPreview.InstalledFonts("a { font-family: Only One; }"));
+        Assert.Equal("a { font-family: X1, X2; }", DocumentPreview.InstalledFonts("a { font-family: X1, X2; }"));
+    }
+
     [AvaloniaFact]
     public async Task Markdown_and_rtf_open_in_preview_and_switch_with_keys()
     {
@@ -174,6 +189,18 @@ public sealed class ListerPreviewTests : IDisposable
         Assert.Null(reloaded.Get("c.mp4"));
         reloaded.Set("a.mp4", 0, 600);
         Assert.Null(new MediaPositions(file).Get("a.mp4"));
+    }
+
+    [AvaloniaFact]
+    public void Linux_finds_the_vlc_of_the_package_manager()
+    {
+        // the VLC packages install libvlc.so.5 only (libvlc.so comes with libvlc-dev): playback must work with it
+        if (!OperatingSystem.IsLinux() || !System.Runtime.InteropServices.NativeLibrary.TryLoad("libvlc.so.5", out _))
+        {
+            return;
+        }
+        Assert.True(MediaSupport.IsAvailable, MediaSupport.Error);
+        Assert.StartsWith("3.", MediaSupport.LibVlc!.Version, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

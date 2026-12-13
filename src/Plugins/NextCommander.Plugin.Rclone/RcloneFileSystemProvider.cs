@@ -313,7 +313,7 @@ public sealed class RcloneFileSystemProvider : IFileSystemProvider, IUploadTimeS
     /// <summary>A local temporary folder for one transfer (deleted after it).</summary>
     private static string TempFolder()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "fm-rclone-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "fm-rclone-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         return folder;
     }
@@ -344,7 +344,7 @@ public sealed class RcloneFileSystemProvider : IFileSystemProvider, IUploadTimeS
             {
                 throw new FileNotFoundException($"Not found: {path.Path}", path.Path);
             }
-            var moved = Path.Combine(Path.GetTempPath(), "fm-rclone-" + Guid.NewGuid().ToString("N"));
+            var moved = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "fm-rclone-" + Guid.NewGuid().ToString("N"));
             File.Move(local, moved);
             return new FileStream(moved, FileMode.Open, FileAccess.Read, FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
         }

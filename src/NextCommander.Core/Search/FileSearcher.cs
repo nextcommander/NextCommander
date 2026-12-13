@@ -299,7 +299,7 @@ public sealed class FileSearcher
             IReadOnlyList<VfsEntry> children;
             try
             {
-                children = await _registry.Resolve(dir).ListAsync(dir, cancellationToken).ConfigureAwait(false);
+                children = await _registry.Resolve(dir).ListListableAsync(dir, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

@@ -20,14 +20,14 @@ internal sealed class RenderedItems(Action changed)
     {
         public bool Seen;
 
-        public (TextKey Key, TextLayout Text)? First;
-
-        public (TextKey Key, TextLayout Text)? Second;
+        public (TextKey Key, TextLayout Text)?[] Slots = new (TextKey Key, TextLayout Text)?[2];
 
         public void Dispose()
         {
-            First?.Text.Dispose();
-            Second?.Text.Dispose();
+            foreach (var slot in Slots)
+            {
+                slot?.Text.Dispose();
+            }
         }
     }
 
@@ -78,11 +78,20 @@ internal sealed class RenderedItems(Action changed)
     /// item's other text (a caption).
     /// </summary>
     public TextLayout Text(FileItemViewModel item, string text, Typeface typeface, double size, IBrush brush, double width,
-        TextAlignment alignment = TextAlignment.Left, bool second = false)
+        TextAlignment alignment = TextAlignment.Left, bool second = false) =>
+        Text(item, second ? 1 : 0, text, typeface, size, brush, width, alignment);
+
+    /// <summary>The layout in a numbered slot of the item: a column of the detail list has one each.</summary>
+    public TextLayout Text(FileItemViewModel item, int slot, string text, Typeface typeface, double size, IBrush brush, double width,
+        TextAlignment alignment = TextAlignment.Left)
     {
         var entry = Watch(item);
         var key = new TextKey(text, brush, typeface, size, width, alignment);
-        var kept = second ? entry.Second : entry.First;
+        if (slot >= entry.Slots.Length)
+        {
+            Array.Resize(ref entry.Slots, slot + 1);
+        }
+        var kept = entry.Slots[slot];
         if (kept is { } k && k.Key == key)
         {
             return k.Text;
@@ -90,16 +99,14 @@ internal sealed class RenderedItems(Action changed)
         kept?.Text.Dispose();
         var layout = new TextLayout(text, typeface, size, brush, alignment, TextWrapping.NoWrap, TextTrimming.CharacterEllipsis, null,
             FlowDirection.LeftToRight, width, double.PositiveInfinity, double.NaN, 0, 1, null, null);
-        if (second)
-        {
-            entry.Second = (key, layout);
-        }
-        else
-        {
-            entry.First = (key, layout);
-        }
+        entry.Slots[slot] = (key, layout);
         return layout;
     }
+
+    /// <summary>Whether the text last drawn in a slot of the item did not fit and was cut short with an ellipsis.</summary>
+    public bool IsTrimmed(FileItemViewModel item, int slot) =>
+        _items.TryGetValue(item, out var entry) && slot < entry.Slots.Length && entry.Slots[slot] is { } kept
+            && kept.Text.TextLines.Any(l => l.HasCollapsed);
 
     /// <summary>Marks an item as drawn in this frame.</summary>
     public void Drawn(FileItemViewModel item) => Watch(item);

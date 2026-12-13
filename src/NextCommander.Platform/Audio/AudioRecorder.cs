@@ -333,7 +333,7 @@ internal sealed class CommandAudioRecorder(string name, string path, Func<string
         {
             return;
         }
-        _file = Path.Combine(Path.GetTempPath(), $"nc-speech-{Guid.NewGuid():N}.wav");
+        _file = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, $"nc-speech-{Guid.NewGuid():N}.wav");
         try
         {
             _process = Process.Start(new ProcessStartInfo(path, arguments(_file)) { UseShellExecute = false, RedirectStandardInput = true, CreateNoWindow = true });

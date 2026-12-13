@@ -32,7 +32,7 @@ public sealed class SqliteViewer : IViewerPlugin
             var path = content is FileStream { Name: { } name } && File.Exists(name) ? name : null;
             if (path is null)
             {
-                temp = Path.Combine(Path.GetTempPath(), "nc-sqlite-" + Guid.NewGuid().ToString("N") + ".db");
+                temp = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "nc-sqlite-" + Guid.NewGuid().ToString("N") + ".db");
                 await using (var copy = File.Create(temp))
                 {
                     await content.CopyToAsync(copy, cancellationToken).ConfigureAwait(false);

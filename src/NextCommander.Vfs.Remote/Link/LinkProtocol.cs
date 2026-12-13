@@ -18,11 +18,15 @@ namespace NextCommander.Vfs.Remote.Link;
 /// <item>File contents follow as data frames, ended by an empty data frame; a JSON frame in their place is an error.</item>
 /// </list>
 /// After TLS the client sends <c>hello</c> (its name and the protocol version); the server answers <c>ok</c> (a known
-/// computer), or first <c>{"pending": true}</c> while its user decides with the pairing code on both screens.
+/// computer), or <c>{"pair": true, "nonce": ...}</c>: the pairing of a new computer. The hello then carries the hash of the
+/// client's random number (<c>commit</c>); the client answers the server's number with its own (<c>reveal</c>), both show
+/// the code made from both numbers and both fingerprints, and the client's <c>confirm</c> and the server user's
+/// permission come before the final <c>ok</c>.
 /// </summary>
 public static class LinkProtocol
 {
-    public const int Version = 1;
+    /// <summary>2: the pairing code comes from both computers' random numbers (commit, nonce, reveal, confirm).</summary>
+    public const int Version = 2;
 
     /// <summary>The name in the TLS handshake (the certificates are self-signed; trust comes from the pairing code).</summary>
     public const string TlsName = "nextcommander-link";
@@ -196,17 +200,62 @@ public static class LinkProtocol
     public static string Fingerprint(X509Certificate certificate) =>
         "SHA256:" + Convert.ToHexString(SHA256.HashData(certificate.GetRawCertData()));
 
-    /// <summary>
-    /// The pairing code both screens show: six digits from the fingerprints of both computers (in a fixed order). A
-    /// computer in the middle has other certificates, so the codes on the two screens would differ.
-    /// </summary>
-    public static string PairingCode(string fingerprintA, string fingerprintB)
+    /// <summary>The length of the random numbers of the pairing (bytes).</summary>
+    public const int NonceSize = 16;
+
+    /// <summary>A random number for the pairing.</summary>
+    public static byte[] NewNonce() => RandomNumberGenerator.GetBytes(NonceSize);
+
+    /// <summary>What the client sends before it learns the server's number: the hash of its own (hex).</summary>
+    public static string Commitment(byte[] nonce) => Convert.ToHexString(SHA256.HashData(nonce));
+
+    /// <summary>Whether <paramref name="commitment"/> (hex) is the hash of <paramref name="nonce"/>.</summary>
+    public static bool MatchesCommitment(string? commitment, byte[] nonce) =>
+        commitment is { Length: 64 } && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(commitment.ToUpperInvariant()), Encoding.ASCII.GetBytes(Commitment(nonce)));
+
+    /// <summary>A number of the pairing from its hex text; null when it is not <see cref="NonceSize"/> bytes.</summary>
+    public static byte[]? ParseNonce(string? hex)
     {
-        var (first, second) = string.CompareOrdinal(fingerprintA, fingerprintB) <= 0 ? (fingerprintA, fingerprintB) : (fingerprintB, fingerprintA);
-        var hash = SHA256.HashData(Encoding.ASCII.GetBytes(first + "|" + second));
-        var number = BinaryPrimitives.ReadUInt32BigEndian(hash) % 1_000_000;
-        var digits = number.ToString("D6", CultureInfo.InvariantCulture);
-        return digits[..3] + " " + digits[3..];
+        if (hex is not { Length: NonceSize * 2 })
+        {
+            return null;
+        }
+        try
+        {
+            return Convert.FromHexString(hex);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The pairing code both screens show: eight digits from the fingerprints of both computers (client first) and a
+    /// random number from each. The client commits to its number before it sees the server's, and shows its number only
+    /// after that, so a computer in the middle must choose its certificates and numbers before it knows the other
+    /// side's: the codes on the two screens differ except by a one in 10^8 chance per attempt, which it cannot
+    /// prepare or repeat without both users seeing a code that does not match.
+    /// </summary>
+    public static string PairingCode(string clientFingerprint, string serverFingerprint, byte[] clientNonce, byte[] serverNonce)
+    {
+        var text = $"NextCommander PC link pairing 2|{clientFingerprint}|{serverFingerprint}|{Convert.ToHexString(clientNonce)}|{Convert.ToHexString(serverNonce)}";
+        var hash = SHA256.HashData(Encoding.ASCII.GetBytes(text));
+        var number = BinaryPrimitives.ReadUInt32BigEndian(hash) % 100_000_000;
+        var digits = number.ToString("D8", CultureInfo.InvariantCulture);
+        return digits[..4] + " " + digits[4..];
+    }
+
+    /// <summary>A computer's name for a question to the user: no control characters, 64 characters at most.</summary>
+    public static string DisplayName(string name)
+    {
+        var builder = new StringBuilder();
+        foreach (var c in name)
+        {
+            builder.Append(char.IsControl(c) ? ' ' : c);
+        }
+        var text = builder.ToString().Trim();
+        return text.Length > 64 ? text[..64] : text;
     }
 
     /// <summary>A computer name usable in a path (<c>link://name/</c>): letters, digits, '-', '_' and '.'.</summary>

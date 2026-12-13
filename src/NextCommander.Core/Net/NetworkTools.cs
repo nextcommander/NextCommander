@@ -159,13 +159,18 @@ public static class NetworkTools
         IProgress<int>? progress = null, Action<OpenPort>? found = null, CancellationToken cancellationToken = default)
     {
         var tried = 0;
+        var order = new Lock();
         var all = await ScanPortsAsync(host, ports, timeout, parallel, result =>
         {
             if (result.State == PortState.Open)
             {
                 found?.Invoke(new OpenPort(result.Port, result.Service, result.Milliseconds));
             }
-            progress?.Report(Interlocked.Increment(ref tried));
+            // counted and told in one step: two ports done at once must not report 2 before 1 (the count would end short)
+            lock (order)
+            {
+                progress?.Report(++tried);
+            }
         }, cancellationToken).ConfigureAwait(false);
         return [.. all.Where(r => r.State == PortState.Open).Select(r => new OpenPort(r.Port, r.Service, r.Milliseconds))];
     }

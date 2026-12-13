@@ -123,7 +123,7 @@ public sealed class WebDavFileSystemProvider(RemoteHooks hooks) : RemoteProvider
     private List<VfsEntry> ParseMultistatus(VfsPath context, string xml, string self, bool includeSelf)
     {
         var result = new List<VfsEntry>();
-        var document = XDocument.Parse(xml);
+        var document = NextCommander.Core.Text.SafeXml.Parse(xml);
         var selfPath = Normalize(self);
         foreach (var response in document.Descendants(Dav + "response"))
         {
@@ -379,7 +379,7 @@ public sealed class WebDavFileSystemProvider(RemoteHooks hooks) : RemoteProvider
         var xml = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         try
         {
-            var statuses = XDocument.Parse(xml).Descendants(Dav + "propstat").Select(p => p.Element(Dav + "status")?.Value ?? string.Empty).ToList();
+            var statuses = NextCommander.Core.Text.SafeXml.Parse(xml).Descendants(Dav + "propstat").Select(p => p.Element(Dav + "status")?.Value ?? string.Empty).ToList();
             return statuses.Count > 0 && statuses.All(s => s.Contains(" 200", StringComparison.Ordinal));
         }
         catch (System.Xml.XmlException)

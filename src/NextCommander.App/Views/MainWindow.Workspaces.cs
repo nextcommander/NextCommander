@@ -67,6 +67,52 @@ public partial class MainWindow
     }
 
     /// <summary>
+    /// Files > Recent files (user's request, 12 December 2026): Clear at the top, a line, then the files opened last, the
+    /// latest first (the same name twice: with its folder; the full path as the tip).
+    /// </summary>
+    internal void FillRecentFilesMenu()
+    {
+        if (_vm is null)
+        {
+            return;
+        }
+        var items = Menus.RecentFilesMenu.Items;
+        items.Clear();
+        var recent = _vm.RecentFiles;
+        var clear = new MenuItem { Header = "Clear", Icon = Services.MenuIcons.Create("nc_ClearRecentFiles"), IsEnabled = recent.Count > 0 };
+        clear.Click += (_, _) => _ = _vm.ExecuteAsync("nc_ClearRecentFiles");
+        items.Add(clear);
+        var show = new MenuItem { Header = "Show in the panel", Icon = Services.MenuIcons.Create("nc_ShowRecentFiles"), IsEnabled = recent.Count > 0 };
+        show.Click += (_, _) => _ = _vm.ExecuteAsync("nc_ShowRecentFiles");
+        items.Add(show);
+        items.Add(new Separator());
+        if (recent.Count == 0)
+        {
+            items.Add(new MenuItem { Header = "No recent files", IsEnabled = false });
+        }
+        var twice = recent.GroupBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+        for (var i = 0; i < recent.Count; i++)
+        {
+            var path = recent[i];
+            var folder = path.Parent?.ToString() ?? string.Empty;
+            var item = new MenuItem
+            {
+                Header = twice.Contains(path.Name) ? $"{path.Name}  ({folder})" : path.Name,
+                Icon = Services.MenuIcons.Create("nc_OpenRecentFile"),
+            };
+            item.Classes.Add("noloc"); // file names
+            ToolTip.SetTip(item, path.ToString());
+            var number = (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            item.Click += (_, _) => _ = _vm.ExecuteAsync("nc_OpenRecentFile " + number);
+            items.Add(item);
+        }
+        if (!_vm.Settings.ShowMenuIcons)
+        {
+            Services.MenuIcons.Clear(items);
+        }
+    }
+
+    /// <summary>
     /// Tools > Macros: Macros... (the window where one is deleted) and Record macro at the top (the items of the XAML), a
     /// line, then each recorded macro (runs it, with its key) (user's request, 2 December 2026).
     /// </summary>

@@ -15,6 +15,9 @@ public partial class MainWindowViewModel
     /// <summary>The tags of the files (tags.json in the settings folder).</summary>
     public TagStore Tags { get; }
 
+    /// <summary>The view each folder keeps (sorting, view mode, grouping, column widths): folderviews.json.</summary>
+    public NextCommander.Core.Config.FolderViewStore FolderViews { get; }
+
     /// <summary>The names of the tags when the settings were applied last: a tag renamed there is renamed on the files.</summary>
     private List<string> _tagNames;
 
@@ -41,6 +44,7 @@ public partial class MainWindowViewModel
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             _tagRefreshPosted = false;
+            ColumnValues.Forget("tags.names"); // the tag column shows the new tags
             foreach (var tab in LeftSide.Tabs.Concat(RightSide.Tabs))
             {
                 tab.Reapply();

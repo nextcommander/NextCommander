@@ -27,7 +27,7 @@ public static class BranchLister
             IReadOnlyList<VfsEntry> children;
             try
             {
-                children = await registry.Resolve(entry.Path).ListAsync(entry.Path, cancellationToken).ConfigureAwait(false);
+                children = await registry.Resolve(entry.Path).ListListableAsync(entry.Path, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

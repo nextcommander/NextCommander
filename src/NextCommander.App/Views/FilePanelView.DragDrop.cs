@@ -13,9 +13,15 @@ namespace NextCommander.App.Views;
 /// <summary>Drag &amp; drop between the panels, onto subfolders and breadcrumbs, and to/from the OS.</summary>
 public partial class FilePanelView
 {
-    /// <summary>Marks a drag that started in this process; the entries themselves travel in <see cref="s_activeDrag"/>
-    /// (they may be archive/remote entries without an OS path).</summary>
-    private static readonly DataFormat<string> s_entriesFormat = DataFormat.CreateStringApplicationFormat("nextcommander-entries");
+    /// <summary>
+    /// What a drag out of a panel offers other programs: the files only (one item each) on macOS and Linux. Every item
+    /// of a macOS drag is a pasteboard item of its own, and Teams refused a drag whose items were not all files (a text
+    /// item with the paths, a marker of this program's own; user's report, 12 December 2026); on Linux a text offer made
+    /// some targets drop a text snippet. Windows keeps the paths as text (one data object). The panels of this window
+    /// take the entries from <see cref="s_activeDrag"/>, not from the data.
+    /// </summary>
+    internal static Task<DataTransfer> DragTransferAsync(Avalonia.Platform.Storage.IStorageProvider? storage, IReadOnlyList<VfsEntry> entries) =>
+        FileClipboard.CreateTransferAsync(storage, entries, pathsAsText: OperatingSystem.IsWindows());
 
     private static DragPayload? s_activeDrag;
 
@@ -25,7 +31,7 @@ public partial class FilePanelView
 
     private void InitializeDragDrop()
     {
-        foreach (var target in new Control[] { Grid, Brief, Thumbs, PathBar })
+        foreach (var target in new Control[] { Brief, Thumbs, Detail, PathBar })
         {
             target.AddHandler(DragDrop.DragOverEvent, OnDragOver);
             target.AddHandler(DragDrop.DropEvent, OnDrop);
@@ -87,23 +93,30 @@ public partial class FilePanelView
                 s_activeDrag = null;
             }
         }
-        var data = await FileClipboard.CreateTransferAsync(TopLevel.GetTopLevel(this)?.StorageProvider, entries);
-        var marker = new DataTransferItem();
-        marker.Set(s_entriesFormat, vm.Name);
-        data.Add(marker);
-
         s_activeDrag = payload;
         try
         {
+            var data = await DragTransferAsync(TopLevel.GetTopLevel(this)?.StorageProvider, entries);
+            if (OperatingSystem.IsLinux())
+            {
+                // a drag to another program on Linux is told in the log (it depends on the backend: X11 or Wayland)
+                Log.Information("Drag of {Count} item(s) started ({Backend}; formats: {Formats})", entries.Count,
+                    Services.LinuxBackend.IsWayland ? "Wayland" : "X11", string.Join(", ", data.Formats.Select(f => f.Identifier)));
+            }
             var result = await DragDrop.DoDragDropAsync(candidate.Press, data, DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
+            if (OperatingSystem.IsLinux())
+            {
+                Log.Information("Drag ended: {Effect}", result);
+            }
             if (result == DragDropEffects.Move)
             {
                 // Another application moved the files: show the new state.
                 await vm.RefreshAsync();
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex)
         {
+            // an async void method: whatever the platform's drag throws must not end the program
             Log.Warning(ex, "Drag and drop failed");
         }
         finally
@@ -145,13 +158,13 @@ public partial class FilePanelView
             return treeNode;
         }
         FileItemViewModel? item = null;
-        if (visual?.FindAncestorOfType<DataGridRow>(includeSelf: true) is { DataContext: FileItemViewModel rowItem })
-        {
-            item = rowItem;
-        }
-        else if (visual is not null && (visual == Brief || visual.FindAncestorOfType<Controls.BriefListControl>() is not null))
+        if (visual is not null && (visual == Brief || visual.FindAncestorOfType<Controls.BriefListControl>() is not null))
         {
             item = Brief.HitTest(e.GetPosition(Brief));
+        }
+        else if (visual is not null && (visual == Detail || visual.FindAncestorOfType<Controls.DetailListControl>() is not null))
+        {
+            item = Detail.HitTest(e.GetPosition(Detail));
         }
         else if (visual is not null && (visual == Thumbs || visual.FindAncestorOfType<Controls.ThumbnailListControl>() is not null))
         {
@@ -241,7 +254,7 @@ public partial class FilePanelView
         else if (files is not null || nativeSaved is not null)
         {
             var list = new List<VfsEntry>();
-            var withPath = (files ?? []).Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+            var withPath = StageTemporarySources([.. (files ?? []).Select(f => f.TryGetLocalPath()).OfType<string>()]);
             IReadOnlyList<string> saved = nativeSaved ?? [];
             if (nativeSaved is null)
             {
@@ -277,7 +290,7 @@ public partial class FilePanelView
     }
 
     /// <summary>The temp folder dropped virtual files are written to (a folder per drop below it).</summary>
-    internal static string VirtualDropFolder => Path.Combine(Path.GetTempPath(), "NextCommander", "drops");
+    internal static string VirtualDropFolder => Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "NextCommander", "drops");
 
     /// <summary>
     /// Writes dropped files that have no path of their own (virtual files: Outlook's and other mail programs'
@@ -324,6 +337,82 @@ public partial class FilePanelView
             }
         }
         return saved;
+    }
+
+    /// <summary>
+    /// Dropped files that lie in the system's temp folder are copied, before anything waits, into a new folder below
+    /// <see cref="VirtualDropFolder"/> and their new paths returned (the others unchanged). 7-Zip and other archivers
+    /// extract a dragged file into a temp folder and delete it as soon as the drop has returned, while the copy runs
+    /// later (user's report, 10 December 2026: "Could not find a part of the path ...\7zE...").
+    /// </summary>
+    internal static List<string> StageTemporarySources(IReadOnlyList<string> paths)
+    {
+        var temp = Path.GetFullPath(Path.GetTempPath());
+        var own = Path.GetFullPath(VirtualDropFolder);
+        bool Temporary(string p) => IsBelow(p, temp) && !IsBelow(p, own);
+        if (!paths.Any(Temporary))
+        {
+            return [.. paths];
+        }
+        CleanVirtualDrops();
+        var folder = NewDropFolder();
+        Directory.CreateDirectory(folder);
+        var result = new List<string>();
+        foreach (var path in paths)
+        {
+            if (!Temporary(path))
+            {
+                result.Add(path);
+                continue;
+            }
+            var target = Path.Combine(folder, Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
+            try
+            {
+                if (Directory.Exists(path))
+                {
+                    CopyFolder(path, target);
+                }
+                else
+                {
+                    File.Copy(path, target);
+                }
+                result.Add(target);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Warning(ex, "A dropped file in the temp folder could not be taken over: {Path}", path);
+                result.Add(path);
+            }
+        }
+        return result;
+    }
+
+    private static bool IsBelow(string path, string folder)
+    {
+        var full = Path.GetFullPath(path);
+        var prefix = folder.EndsWith(Path.DirectorySeparatorChar) ? folder : folder + Path.DirectorySeparatorChar;
+        return full.StartsWith(prefix, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void CopyFolder(string source, string target)
+    {
+        Directory.CreateDirectory(target);
+        foreach (var entry in new DirectoryInfo(source).EnumerateFileSystemInfos())
+        {
+            if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                continue;
+            }
+            var destination = Path.Combine(target, entry.Name);
+            if (entry is DirectoryInfo)
+            {
+                CopyFolder(entry.FullName, destination);
+            }
+            else
+            {
+                File.Copy(entry.FullName, destination);
+            }
+        }
     }
 
     /// <summary>The virtual files of a Windows drop, written into a new folder below <see cref="VirtualDropFolder"/>.</summary>

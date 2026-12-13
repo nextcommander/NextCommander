@@ -78,16 +78,25 @@ public sealed class DialogService : IDialogService
         return dialog.Result;
     }
 
-    public async Task<bool> ConfirmAsync(string title, string message, string okText = "OK")
+    public Task<bool> ConfirmAsync(string title, string message, string okText = "OK", ConfirmOptions? options = null) =>
+        ConfirmCoreAsync(title, message, okText, options, CancellationToken.None);
+
+    public Task<bool> ConfirmUntilAsync(string title, string message, string okText, CancellationToken closeWhen) =>
+        ConfirmCoreAsync(title, message, okText, null, closeWhen);
+
+    private async Task<bool> ConfirmCoreAsync(string title, string message, string okText, ConfirmOptions? options, CancellationToken closeWhen)
     {
-        var dialog = new ChoiceDialog<bool>(title, message, [(okText, true), ("Cancel", false)], cancelValue: false);
+        options ??= new ConfirmOptions();
+        var dialog = new ChoiceDialog<bool>(title, message, [(okText, true), ("Cancel", false)], cancelValue: false, tone: options.Tone, icon: options.Icon,
+            items: options.Items, moreItems: options.MoreItems, dangerDefault: options.Tone == DialogTone.Bad);
+        dialog.CloseWhen(closeWhen);
         await dialog.ShowDialog(DialogOwner());
         return dialog.Result;
     }
 
-    public async Task<string?> PromptAsync(string title, string message, string initialText, bool selectBaseName = false)
+    public async Task<string?> PromptAsync(string title, string message, string initialText, bool selectBaseName = false, PromptOptions? options = null)
     {
-        var dialog = new InputDialog(title, message, initialText, selectBaseName);
+        var dialog = new InputDialog(title, message, initialText, selectBaseName, options);
         await dialog.ShowDialog(DialogOwner());
         return dialog.Result;
     }
@@ -164,7 +173,7 @@ public sealed class DialogService : IDialogService
             ("Cancel", new ConflictResponse(ConflictAction.Cancel)),
         ];
         var cancel = choices[^1].Item2;
-        var dialog = new ChoiceDialog<ConflictResponse>("File already exists", message, choices, cancel, defaultIndex: 0, width: 860);
+        var dialog = new ChoiceDialog<ConflictResponse>("File already exists", message, choices, cancel, defaultIndex: 0, width: 860, tone: DialogTone.Warn);
         await dialog.ShowDialog(DialogOwner());
 
         if (ReferenceEquals(dialog.Result, renameSentinel))
@@ -319,6 +328,9 @@ public sealed class DialogService : IDialogService
     public async Task ShowWelcomeTourAsync(IReadOnlyList<WelcomeTourStep> steps) =>
         await new WelcomeTourWindow(steps).ShowDialog(DialogOwner());
 
+    public Task ShowInstallPackageAsync(Views.Dialogs.InstallPackageRequest request) =>
+        new Views.Dialogs.InstallPackageWindow(request).ShowDialog(DialogOwner());
+
     public async Task ShowInstallAppAsync(Views.Dialogs.InstallAppRequest request)
     {
         var window = new Views.Dialogs.InstallAppWindow(request);
@@ -371,9 +383,10 @@ public sealed class DialogService : IDialogService
         return dialog.Result;
     }
 
-    public async Task<bool> ConfirmFingerprintAsync(string host, string fingerprint, string description, bool changed)
+    public async Task<bool> ConfirmFingerprintAsync(string host, string fingerprint, string description, bool changed, CancellationToken closeWhen = default)
     {
         var dialog = new FingerprintDialog(host, fingerprint, description, changed);
+        dialog.CloseWhen(closeWhen);
         await dialog.ShowDialog(DialogOwner());
         return dialog.Result;
     }
@@ -606,6 +619,13 @@ public sealed class DialogService : IDialogService
     public async Task<QuickListResult?> ShowQuickListAsync(string title, IReadOnlyList<QuickListItem> items, IReadOnlyList<string>? actions = null)
     {
         var dialog = new QuickListDialog(title, items, actions);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result;
+    }
+
+    public async Task<Views.Dialogs.AddToPoolAnswer?> ChooseAddToPoolAsync(Views.Dialogs.AddToPoolRequest request)
+    {
+        var dialog = new Views.Dialogs.AddToPoolDialog(request);
         await dialog.ShowDialog(DialogOwner());
         return dialog.Result;
     }

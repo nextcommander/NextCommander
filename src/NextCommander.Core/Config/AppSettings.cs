@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+
+
 namespace NextCommander.Core.Config;
 
 /// <summary>How names are compared when sorting (Configuration > Display > Sort method).</summary>
@@ -210,14 +213,30 @@ public sealed class PanelSettings
     /// <summary>Show only the files and folders with this tag (Mark > Tags > Show only ...); null: all.</summary>
     public string? TagFilter { get; set; }
 
-    public PanelSettings Clone() => (PanelSettings)MemberwiseClone();
+    public PanelSettings Clone()
+    {
+        var copy = (PanelSettings)MemberwiseClone();
+        copy.Columns = [.. Columns];
+        return copy;
+    }
 
     public SortColumn SortColumn { get; set; } = SortColumn.Name;
 
     public bool SortDescending { get; set; }
 
-    /// <summary>Show > Group by: groups of this tab's file list.</summary>
-    public PanelGrouping Grouping { get; set; }
+    /// <summary>Show > Group by: the column key the tab's file list is grouped by (<see cref="GroupKeys"/>); null = none.</summary>
+    public string? GroupBy { get; set; }
+
+    /// <summary>The grouping of older versions: read into <see cref="GroupBy"/>, never written.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public PanelGrouping Grouping
+    {
+        get => PanelGrouping.None;
+        set => GroupBy ??= GroupKeys.FromLegacy(value);
+    }
+
+    /// <summary>The extra columns shown (field ids: "file.created", "tags.names" ...), after the column set's.</summary>
+    public List<string> Columns { get; set; } = [];
 
     /// <summary>Custom column set chosen for this tab (null = automatic by path, "" = standard columns).</summary>
     public string? ColumnSet { get; set; }
@@ -264,6 +283,13 @@ public sealed class AppSettings
 
     /// <summary>A second start hands its folder / file to the running window.</summary>
     public bool SingleInstance { get; set; } = true;
+
+    /// <summary>
+    /// Linux: the native Wayland backend in a Wayland session instead of X11 through XWayland (dragging files out to
+    /// other programs needs it under GNOME; read before the window, applied at the next start). On by default since
+    /// settings version 14 (user's request, 10 December 2026, after trying it on Ubuntu 26.10).
+    /// </summary>
+    public bool UseWayland { get; set; } = true;
 
     /// <summary>Show the progress of running jobs in the window title (and the task bar entry).</summary>
     public bool ProgressInTitle { get; set; } = true;
@@ -437,12 +463,43 @@ public sealed class AppSettings
     /// <summary>Icons for commands in the main menu.</summary>
     public bool ShowMenuIcons { get; set; } = true;
 
+    /// <summary>macOS: the main menu in the system's menu bar at the top of the screen; off: in the window (user's request, 11 December 2026).</summary>
+    public bool UseMacMenuBar { get; set; } = true;
+
+    /// <summary>
+    /// macOS: the main window in the look of a Mac program (user's request, 12 December 2026; the template
+    /// docs/plans/macos-look-template.html): Finder's rows, kinds and dates, the path bar under each panel, no F-key row,
+    /// the command line only while it is used. Off: the classic look. Ignored on other systems.
+    /// </summary>
+    public bool MacLook { get; set; } = true;
+
+    /// <summary>The macOS look's sidebar (favorites, locations, tags) at the left of the panels (Show > Sidebar).</summary>
+    public bool MacSidebar { get; set; } = true;
+
+    /// <summary>The width of the macOS look's sidebar (dragged).</summary>
+    public double MacSidebarWidth { get; set; } = 200;
+
+    /// <summary>The macOS sidebar's sections folded at their header (user's request, 12 December 2026): "Favorites", "Locations", "Tags".</summary>
+    public List<string> MacSidebarCollapsed { get; set; } = [];
+
+    /// <summary>
+    /// The macOS look's toolbar shows the function keys F3 … F8 as icon and text, with their keys (user's choice, 12
+    /// December 2026: option B of docs/plans/macos-fkeys-template.html); off: the copy / move / new folder / delete icons.
+    /// </summary>
+    public bool MacToolbarKeys { get; set; } = true;
+
     // ---- Operation (Configuration > Operation) ----
     /// <summary>Minimizing hides the window; an icon in the notification area brings it back.</summary>
     public bool MinimizeToTray { get; set; }
 
     /// <summary>Changing the drive goes to its root (off: back to the last folder used on that drive).</summary>
     public bool DriveChangeGoesToRoot { get; set; }
+
+    /// <summary>
+    /// Each folder keeps its own sorting, view mode, grouping and column widths (<see cref="FolderViewStore"/>,
+    /// folderviews.json); a folder without them shows the defaults. Off: they belong to the tab, as before.
+    /// </summary>
+    public bool RememberFolderViews { get; set; } = true;
 
     /// <summary>One click opens files and folders (like a web page).</summary>
     public bool SingleClickOpen { get; set; }
@@ -502,7 +559,7 @@ public sealed class AppSettings
     /// tabs (a plain folder's too) are on. 9: no system terminal button. 10: "show hidden files on FTP" belongs to each
     /// FTP connection. 11: the update check of the project's GitHub releases, once a day at start. 12: the assistant's
     /// button. 13: the welcome tour only at a first start (not for those who used an older version).</summary>
-    public const int CurrentSettingsVersion = 13;
+    public const int CurrentSettingsVersion = 14;
 
     /// <summary>Default changes for files written by older versions.</summary>
     public void Upgrade()
@@ -553,6 +610,10 @@ public sealed class AppSettings
         if (SettingsVersion < 13)
         {
             WelcomeTourShown = true; // the tour is for a first start (user's request, 6 December 2026); Help > Welcome tour shows it
+        }
+        if (SettingsVersion < 14)
+        {
+            UseWayland = true; // earlier files wrote the old default off (user's request, 10 December 2026: Wayland by default)
         }
         FtpShowHidden = null;
         SettingsVersion = CurrentSettingsVersion;
@@ -686,6 +747,12 @@ public sealed class AppSettings
 
     // ---- History (Configuration > History) ----
     public int FolderHistoryLength { get; set; } = 60;
+
+    /// <summary>How many files Files > Recent files keeps (0: none).</summary>
+    public int RecentFilesLength { get; set; } = 10;
+
+    /// <summary>Files opened last (Enter, a double click, Open with), the latest first, as <c>VfsPath</c> texts.</summary>
+    public List<string> RecentFiles { get; set; } = [];
 
     /// <summary>Folders each tab keeps for Back and Forward (Alt+Left / Alt+Right, the arrow buttons of the button bar).</summary>
     public int BackForwardLength { get; set; } = 20;
@@ -1275,6 +1342,9 @@ public sealed class AppSettings
 
     /// <summary>The assistant's conversations are kept on this computer (assistant/history.json in the settings folder).</summary>
     public bool AiAssistantKeepsHistory { get; set; } = true;
+
+    /// <summary>The width of the assistant's panel, dragged at its left edge (user's request, 12 December 2026).</summary>
+    public double AiAssistantWidth { get; set; } = 390;
 
     /// <summary>The assistant asks before every change to files (default), or only before deleting, moving and overwriting.</summary>
     public bool AiAssistantAsksEveryChange { get; set; } = true;

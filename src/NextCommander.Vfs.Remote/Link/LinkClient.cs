@@ -3,8 +3,15 @@ using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Nodes;
+using NextCommander.Core.Tools;
 
 namespace NextCommander.Vfs.Remote.Link;
+
+/// <summary>
+/// Asks this computer's user to compare the pairing code (in the description) with the other screen: the other
+/// computer's fingerprint, the text, whether the fingerprint changed; true when the user accepts it.
+/// </summary>
+public delegate Task<bool> LinkConfirmPairing(string fingerprint, string description, bool changed, CancellationToken closed);
 
 /// <summary>
 /// One TLS connection to a computer that shares over PC link. One request at a time (the provider's pool hands each
@@ -43,7 +50,7 @@ public sealed class LinkClient : IAsyncDisposable
     /// to allow this one (an <see cref="UnauthorizedAccessException"/> when not).
     /// </summary>
     public static async Task<LinkClient> ConnectAsync(IReadOnlyList<IPEndPoint> endPoints, string displayName, X509Certificate2 identity, string myName,
-        string? trustedFingerprint, TimeSpan connectTimeout, CancellationToken cancellationToken)
+        string? trustedFingerprint, TimeSpan connectTimeout, CancellationToken cancellationToken, LinkConfirmPairing? confirmPairing = null)
     {
         var tcp = await ConnectTcpAsync(endPoints, displayName, connectTimeout, cancellationToken).ConfigureAwait(false);
         SslStream? ssl = null;
@@ -68,14 +75,14 @@ public sealed class LinkClient : IAsyncDisposable
                 }, handshake.Token).ConfigureAwait(false);
             }
             var fingerprint = LinkProtocol.Fingerprint(serverCertificate ?? throw new IOException($"{displayName}: no certificate."));
-            if (!string.Equals(fingerprint, trustedFingerprint, StringComparison.OrdinalIgnoreCase))
+            var unknown = !string.Equals(fingerprint, trustedFingerprint, StringComparison.OrdinalIgnoreCase);
+            if (unknown && confirmPairing is null)
             {
-                var code = LinkProtocol.PairingCode(fingerprint, LinkProtocol.Fingerprint(identity));
-                throw new UntrustedServerException(fingerprint,
-                    $"{displayName} — PC link. Code: {code}\nAccept only when the other computer shows the same code.", changed: trustedFingerprint is not null);
+                throw new IOException($"{displayName}: the other computer's certificate was not accepted.");
             }
             var client = new LinkClient(tcp, ssl, fingerprint);
-            await client.HelloAsync(myName, cancellationToken).ConfigureAwait(false);
+            await client.HelloAsync(displayName, myName, LinkProtocol.Fingerprint(identity), mustPair: unknown, changed: unknown && trustedFingerprint is not null,
+                confirmPairing, cancellationToken).ConfigureAwait(false);
             return client;
         }
         catch
@@ -113,24 +120,89 @@ public sealed class LinkClient : IAsyncDisposable
             : $"{displayName}: {last?.Message ?? "no address"}", last);
     }
 
-    private async Task HelloAsync(string myName, CancellationToken cancellationToken)
+    /// <summary>
+    /// The hello and, for a computer not known on both sides, the pairing: the hello carries the hash of this side's
+    /// random number; the server's number comes back; this side shows its own number, both show the code, and
+    /// <paramref name="confirmPairing"/> asks the user to compare it. The server answers after its user allowed this
+    /// computer too.
+    /// </summary>
+    private async Task HelloAsync(string displayName, string myName, string myFingerprint, bool mustPair, bool changed, LinkConfirmPairing? confirmPairing,
+        CancellationToken cancellationToken)
     {
-        await LinkProtocol.WriteJsonAsync(_ssl, new JsonObject { ["op"] = "hello", ["name"] = myName, ["version"] = LinkProtocol.Version }, cancellationToken)
-            .ConfigureAwait(false);
+        var clientNonce = LinkProtocol.NewNonce();
+        await LinkProtocol.WriteJsonAsync(_ssl, new JsonObject
+        {
+            ["op"] = "hello",
+            ["name"] = myName,
+            ["version"] = LinkProtocol.Version,
+            ["commit"] = LinkProtocol.Commitment(clientNonce),
+            ["pair"] = mustPair,
+        }, cancellationToken).ConfigureAwait(false);
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        wait.CancelAfter(ApprovalTimeout);
+        wait.CancelAfter(HelloTimeout);
         var answer = await LinkProtocol.ReadJsonAsync(_ssl, wait.Token).ConfigureAwait(false);
-        if (answer["pending"]?.GetValue<bool>() == true)
+        if (LinkProtocol.ToException(answer, "/") is { } refused)
         {
+            throw refused;
+        }
+        if (answer["pair"]?.GetValue<bool>() == true)
+        {
+            var serverNonce = LinkProtocol.ParseNonce(answer["nonce"]?.GetValue<string>()) ?? throw new InvalidDataException("PC link: invalid message.");
+            await LinkProtocol.WriteJsonAsync(_ssl, new JsonObject { ["op"] = "reveal", ["nonce"] = Convert.ToHexString(clientNonce) }, cancellationToken).ConfigureAwait(false);
+            var code = LinkProtocol.PairingCode(myFingerprint, PeerFingerprint, clientNonce, serverNonce);
+            // the other computer's word (its user said no, or it hung up) can come while this user still looks at the code:
+            // then the question here is closed
+            wait.CancelAfter(ApprovalTimeout);
+            var theirs = LinkProtocol.ReadJsonAsync(_ssl, wait.Token).Observe();
+            var questionOver = new CancellationTokenSource();
+            _ = theirs.ContinueWith(_ => questionOver.Cancel(), TaskScheduler.Default);
+            var accepted = false;
+            if (confirmPairing is not null)
+            {
+                try
+                {
+                    accepted = await confirmPairing(PeerFingerprint,
+                        $"{displayName} — PC link. Code: {code}\nAccept only when the other computer shows the same code.", changed, questionOver.Token)
+                        .WaitAsync(ApprovalTimeout, cancellationToken).ConfigureAwait(false);
+                }
+                catch (TimeoutException)
+                {
+                    // nobody answered the question here
+                }
+            }
+            if (theirs.IsCompletedSuccessfully && LinkProtocol.ToException(theirs.Result, "/") is { } refusedFirst)
+            {
+                throw refusedFirst;
+            }
+            try
+            {
+                await LinkProtocol.WriteJsonAsync(_ssl, new JsonObject { ["op"] = "confirm", ["ok"] = accepted }, cancellationToken).ConfigureAwait(false);
+            }
+            catch (IOException) when (accepted || theirs.IsCompleted)
+            {
+                // the other computer's user said no first and it hung up: its answer is still to be read
+            }
+            if (!accepted)
+            {
+                throw new IOException($"{displayName}: the code was not accepted.");
+            }
             // the other computer's user compares the code and allows this computer (or not)
-            answer = await LinkProtocol.ReadJsonAsync(_ssl, wait.Token).ConfigureAwait(false);
+            answer = await theirs.ConfigureAwait(false);
+            if (LinkProtocol.ToException(answer, "/") is { } error)
+            {
+                throw error;
+            }
         }
-        if (LinkProtocol.ToException(answer, "/") is { } error)
+        else if (mustPair || answer["pending"]?.GetValue<bool>() == true)
         {
-            throw error;
+            // an older program (or one in the middle) that skips the code: this certificate was never compared
+            throw new IOException($"{displayName}: the other computer did not take part in the pairing (is it an older version?).");
         }
-        PeerName = answer["name"]?.GetValue<string>() ?? string.Empty;
+        PeerName = answer["name"]?.GetValue<string>() is { } peerName ? LinkProtocol.DisplayName(peerName) : string.Empty;
     }
+
+    /// <summary>How long the other computer may take for its first answer (it answers at once; the user's decision comes later).</summary>
+    private static readonly TimeSpan HelloTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>A request and its answer; an error answer becomes its exception.</summary>
     public async Task<JsonObject> RequestAsync(JsonObject request, CancellationToken cancellationToken)

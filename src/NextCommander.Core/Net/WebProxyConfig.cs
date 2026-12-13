@@ -59,7 +59,7 @@ public enum ConnectionProxy
 /// <summary>A proxy setting: the mode and, for <see cref="ProxyMode.Manual"/>, the proxy server.</summary>
 /// <param name="FileTransfers">The manual proxy is also used by FTP, SFTP and SMB connections.</param>
 /// <param name="KeyFile">SSH proxy: the private key file (its passphrase is the password); empty: the password logs in.</param>
-/// <param name="PacUrl">PAC mode: the address of the script (http, https or file, or a local path).</param>
+/// <param name="PacUrl">PAC mode: the address of the script (https or file, or a local path).</param>
 /// <param name="SecretId">The id of the proxy's password in the password store.</param>
 public sealed record ProxyOptions(ProxyMode Mode, string Host = "", int Port = 8080, string? User = null, string Bypass = "", bool BypassLocal = true,
     ProxyKind Kind = ProxyKind.Http, bool FileTransfers = true, string? KeyFile = null, string PacUrl = "", string SecretId = WebProxyConfig.SecretId)
@@ -114,7 +114,7 @@ public sealed record ProxyOptions(ProxyMode Mode, string Host = "", int Port = 8
     public string? Problem =>
         Mode == ProxyMode.Pac
             ? string.IsNullOrWhiteSpace(PacUrl) ? "The address of the script is empty."
-                : PacScript.Location(PacUrl) is null ? "The script's address is not an http, https or file address." : null
+                : PacScript.Location(PacUrl) is null ? "The script's address must be an https or file address (plain http can be changed on the way)." : null
         : Mode != ProxyMode.Manual ? null
         : string.IsNullOrWhiteSpace(Host) ? "The proxy server is empty."
         : Port is < 1 or > 65535 ? "The port must be between 1 and 65535."

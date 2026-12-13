@@ -69,7 +69,7 @@ public sealed class ConfigViewModeTests : IDisposable
     }
 
     /// <summary>The color of one pixel of the rendered window.</summary>
-    private static Color PixelAt(Window window, Point point)
+    internal static Color PixelAt(Window window, Point point)
     {
         using var frame = window.CaptureRenderedFrame()!;
         using var buffer = frame.Lock();

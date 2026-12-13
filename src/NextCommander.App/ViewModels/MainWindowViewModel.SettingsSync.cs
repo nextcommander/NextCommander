@@ -304,7 +304,7 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private async Task SendSettingsAsync(IFileSystemProvider provider, VfsPath folder, string hash, SettingsSyncNote? note)
     {
-        var temp = Path.Combine(Path.GetTempPath(), $"nc-settings-sync-{Environment.ProcessId}.zip");
+        var temp = NextCommander.Core.Config.PrivateTemp.FilePath("nc-settings-sync", ".zip");
         try
         {
             var kept = _settings.SettingsSync.KeptHere;
@@ -342,7 +342,7 @@ public sealed partial class MainWindowViewModel
     /// <summary>The settings in the sync folder's package (null when they do not load).</summary>
     private static async Task<AppSettings?> ReadFolderSettingsAsync(IFileSystemProvider provider, VfsPath folder)
     {
-        var unpacked = Path.Combine(Path.GetTempPath(), $"nc-settings-sync-in-{Environment.ProcessId}");
+        var unpacked = NextCommander.Core.Config.PrivateTemp.FilePath("nc-settings-sync-in");
         try
         {
             await UnpackFolderSettingsAsync(provider, folder, unpacked);
@@ -366,7 +366,18 @@ public sealed partial class MainWindowViewModel
             await using (var source = await provider.OpenReadAsync(folder.Combine(SettingsSync.PackageName), CancellationToken.None))
             await using (var target = File.Create(package))
             {
-                await source.CopyToAsync(target);
+                var buffer = new byte[81920];
+                long copied = 0;
+                int read;
+                while ((read = await source.ReadAsync(buffer)) > 0)
+                {
+                    copied += read;
+                    if (copied > SettingsTransfer.MaxPackageBytes)
+                    {
+                        throw new InvalidDataException(L.T("The settings export is too big."));
+                    }
+                    await target.WriteAsync(buffer.AsMemory(0, read));
+                }
             }
             Directory.CreateDirectory(unpacked);
             await Task.Run(() => SettingsTransfer.Import(package, unpacked));
@@ -388,7 +399,7 @@ public sealed partial class MainWindowViewModel
         {
             return;
         }
-        var unpacked = Path.Combine(Path.GetTempPath(), $"nc-settings-sync-{Environment.ProcessId}");
+        var unpacked = NextCommander.Core.Config.PrivateTemp.FilePath("nc-settings-sync");
         try
         {
             var provider = _registry.Resolve(folder);

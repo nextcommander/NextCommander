@@ -37,6 +37,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         Services.StartupTiming.Mark("main window: XAML");
         WireLazyMenuIcons();
+        Dialogs.CommandPickerDialog.Categories = CommandCategories; // the command picker groups by the main menus
         // Taskbar button progress while jobs run (Windows).
         var taskbarTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(500), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
         {
@@ -50,6 +51,7 @@ public partial class MainWindow : Window
             taskbarTimer.Start();
             // the menus' items once the first frame is drawn (a menu opened before makes them at once)
             Dispatcher.UIThread.Post(EnsureMenus, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(UseMacMenuBar, DispatcherPriority.Background);
             if (DataContext is MainWindowViewModel model)
             {
                 model.WindowHandle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
@@ -132,6 +134,8 @@ public partial class MainWindow : Window
             _vm?.OnWindowDeactivated();
         };
         CommandLine.AddHandler(KeyDownEvent, OnCommandLineKeyDown, RoutingStrategies.Tunnel);
+        CommandLine.GotFocus += (_, _) => { if (_vm is not null) { _vm.CommandLineFocused = true; } };
+        CommandLine.LostFocus += (_, _) => { if (_vm is not null) { _vm.CommandLineFocused = false; } };
         CommandLineCompletion = Services.PathAutoComplete.Attach(CommandLine, files: true, lastWordOnly: true,
             baseFolder: () => _vm?.ActivePanel.CurrentPath is { IsLocal: true } here ? here.Path : null,
             settings: () => _vm?.Settings);
@@ -177,6 +181,7 @@ public partial class MainWindow : Window
                 }
             };
             sideView.CommandRequested += (_, c) => _ = _vm?.ExecuteAsync(c);
+            sideView.IsRemote = path => _vm?.IsRemotePath(path) == true;
             // a tab dragged onto the other side moves there (the only tab: the panels change places)
             sideView.OtherSide = left ? RightSideView : LeftSideView;
             sideView.TabDroppedOnOtherSide += async (_, drop) =>
@@ -345,6 +350,10 @@ public partial class MainWindow : Window
         _vm.TerminalToggleRequested += (_, _) => ToggleTerminalPage();
         _vm.TerminalHereRequested += (_, _) => Dispatcher.UIThread.Post(OpenTerminalHere, DispatcherPriority.Background);
         _vm.MainMenuRequested += (_, _) => OpenMainMenu();
+        if (IsVisible)
+        {
+            UseMacMenuBar(); // else when the window has opened
+        }
         WireWorkspaces();
         WireAssistant();
         WireNotice();
@@ -392,6 +401,7 @@ public partial class MainWindow : Window
         {
             WindowState = WindowState.Maximized;
         }
+        WireMacLook();
         UpdateButtonBars();
         UpdatePanelLayout();
         SetTreeVisible(_vm.ShowTreePane);
@@ -515,6 +525,59 @@ public partial class MainWindow : Window
                 _vm.Settings.LeftPanelPercent = Math.Round(LeftSideView.Bounds.Width * 100 / total, 1);
             }
         }
+    }
+
+    /// <summary>Show > Group by: no groups, then every column the active panel shows (and Kind), the grouping checked.</summary>
+    private void FillGroupByMenu()
+    {
+        var items = Menus.GroupByMenu.Items;
+        items.Clear();
+        foreach (var item in GroupByMenuItems())
+        {
+            items.Add(item);
+        }
+        if (_vm?.Settings.ShowMenuIcons == true)
+        {
+            Services.MenuIcons.Apply(items);
+        }
+    }
+
+    /// <summary>The items of Show > Group by for the active panel (the separator after No groups left to the caller's list).</summary>
+    internal List<MenuItem> GroupByMenuItems()
+    {
+        var list = new List<MenuItem>();
+        if (_vm is null)
+        {
+            return list;
+        }
+        var panel = _vm.ActivePanel;
+        MenuItem Item(string header, string command, string icon, bool isChecked)
+        {
+            var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.Radio, IsChecked = isChecked, Tag = icon };
+            item.Click += (_, _) => _ = _vm.ExecuteAsync(command);
+            return item;
+        }
+        list.Add(Item("No groups", "nc_GroupByNone", "nc_GroupByNone", panel.Grouping is null));
+        var columns = panel.GroupableColumns.ToList();
+        if (!columns.Any(c => c.Key == GroupKeys.Kind))
+        {
+            columns.Insert(1, (GroupKeys.Kind, "Kind")); // the former "Type", also while the column is not shown
+        }
+        foreach (var (key, header) in columns)
+        {
+            var icon = key switch
+            {
+                GroupKeys.Name => "nc_GroupByName",
+                GroupKeys.Date => "nc_GroupByDate",
+                GroupKeys.Kind => "nc_GroupByType",
+                GroupKeys.Size => "nc_SrcBySize",
+                GroupKeys.Extension => "nc_SrcByExt",
+                _ when GroupKeys.FieldOf(key) is { } field && Services.MenuIcons.Create("column." + field) is not null => "column." + field,
+                _ => "nc_GroupByColumn",
+            };
+            list.Add(Item(header, "nc_GroupByColumn " + key, icon, panel.Grouping == key));
+        }
+        return list;
     }
 
     /// <summary>Show > Custom columns mode: standard, automatic and every column set (the active one checked).</summary>
@@ -689,6 +752,7 @@ public partial class MainWindow : Window
             }
         }
         made.ColumnSetsMenu.SubmenuOpened += (_, _) => FillColumnSetsMenu();
+        made.GroupByMenu.SubmenuOpened += (_, _) => FillGroupByMenu();
         made.ColorThemeMenu.SubmenuOpened += (_, _) => FillColorThemeMenu();
         made.SavedConnectionsMenu.SubmenuOpened += (_, _) => FillSavedConnectionsMenu();
         made.WorkspacesMenu.SubmenuOpened += (_, _) => FillWorkspacesMenu();
@@ -697,6 +761,7 @@ public partial class MainWindow : Window
         made.ScriptsMenu.SubmenuOpened += (_, _) => FillScriptsMenu();
         made.MacrosMenu.SubmenuOpened += (_, _) => FillMacrosMenu();
         made.PoolsMenu.SubmenuOpened += (_, _) => FillPoolsMenu();
+        made.RecentFilesMenu.SubmenuOpened += (_, _) => FillRecentFilesMenu();
         if (_vm is { ShowMenuIcons: false })
         {
             Services.MenuIcons.Clear(MainMenu.Items);
@@ -785,6 +850,9 @@ public partial class MainWindow : Window
                 Services.UiFonts.ApplyMain(this, _vm.Settings);
                 _terminal?.SetFont(_vm.Settings.TerminalFont, _vm.Settings.TerminalFontSize);
                 break;
+            case nameof(MainWindowViewModel.UseMacMenuBar):
+                UseMacMenuBar();
+                break;
             case nameof(MainWindowViewModel.ShowMenuIcons):
                 // rebuilt when each menu opens next: frame / pressed style / icon pack may have changed
                 Services.MenuIcons.Clear(MainMenu.Items);
@@ -805,8 +873,9 @@ public partial class MainWindow : Window
         }
         _topBar.Bind(_vm, _vm.Settings.ButtonBar, _vm.Settings.ButtonBarIconSize);
         _verticalBar.Bind(_vm, _vm.Settings.VerticalButtonBar, _vm.Settings.VerticalButtonBarIconSize);
-        TopBarHost.IsVisible = _vm.Settings.ShowButtonBar;
-        VerticalBarHost.IsVisible = _vm.Settings.ShowVerticalButtonBar && !_vm.VerticalPanels;
+        TopBarHost.IsVisible = _vm.Settings.ShowButtonBar && !Services.MacLook.On; // the macOS toolbar takes its place
+        ApplyMacChrome(); // the toolbar's function keys switched in the settings
+        VerticalBarHost.IsVisible = _vm.Settings.ShowVerticalButtonBar && !_vm.VerticalPanels && !Services.MacLook.On;
         UpdateVerticalBarSpace();
     }
 
@@ -915,9 +984,10 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// The title line of a tool shown over a panel or on a page of its own (folder sizes, picture tool): its name,
-    /// Maximize (over a panel) or Back into the panel (on its page), and Close.
+    /// Maximize (over a panel) or Back into the panel (on its page), and Close. As high as the panels' tab strip, its
+    /// buttons filling it (user's request, 12 December 2026).
     /// </summary>
-    private static DockPanel ToolChrome(Control view, string name, bool page, Action resize, Action close)
+    private DockPanel ToolChrome(Control view, string name, bool page, Action resize, Action close)
     {
         if (view.Parent is Panel parent)
         {
@@ -928,11 +998,16 @@ public partial class MainWindow : Window
             var button = new Button
             {
                 Content = Services.Icons.IconPacks.Glyph(glyph, Services.Icons.IconPacks.Current) is { } geometry
-                    ? new Viewbox { Width = 12, Height = 12, Child = Services.Icons.IconPacks.Draw(geometry, Avalonia.Media.Brushes.Gray) }
+                    ? new Viewbox { Width = 16, Height = 16, Child = Services.Icons.IconPacks.Draw(geometry, Avalonia.Media.Brushes.Gray) }
                     : glyph,
-                Padding = new Avalonia.Thickness(8, 3),
+                Width = 36,
+                Padding = new Avalonia.Thickness(0),
                 MinHeight = 0,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center,
                 Background = Avalonia.Media.Brushes.Transparent,
+                CornerRadius = new Avalonia.CornerRadius(0),
                 Focusable = false,
             };
             ToolTip.SetTip(button, tip);
@@ -942,27 +1017,51 @@ public partial class MainWindow : Window
         var title = new TextBlock
         {
             Text = name, // the view shows its place itself
-            Margin = new Avalonia.Thickness(6, 3),
-            FontSize = 12,
+            Margin = new Avalonia.Thickness(10, 0, 6, 0),
+            FontSize = 13,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis,
         };
         var size = page
             ? Small("MiSplitView", "Back into the panel", resize)
             : Small("MiFullView", "Maximize: a page of its own with a tab", resize);
-        var closeButton = new Button { Content = "✕", Padding = new Avalonia.Thickness(8, 0), MinHeight = 0, Background = Avalonia.Media.Brushes.Transparent, Focusable = false };
-        ToolTip.SetTip(closeButton, "Close (Esc)");
-        closeButton.Click += (_, _) => close();
+        var closeButton = Small("MiX", "Close (Esc)", close);
         var bar = new DockPanel();
         DockPanel.SetDock(closeButton, Dock.Right);
         DockPanel.SetDock(size, Dock.Right);
         bar.Children.AddRange([closeButton, size, title]);
-        var header = new Border { Child = bar };
+        var header = new Border { Child = bar, Height = ToolChromeHeight() };
         header[!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("FmPanelHeaderBrush");
+        // the tab strip's height follows the fonts and the look: the title line goes with it
+        void Follow(object? sender, Avalonia.AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == BoundsProperty)
+            {
+                header.Height = ToolChromeHeight();
+            }
+        }
+        header.AttachedToVisualTree += (_, _) =>
+        {
+            header.Height = ToolChromeHeight();
+            LeftSideView.TabStripHost.PropertyChanged += Follow;
+            RightSideView.TabStripHost.PropertyChanged += Follow;
+        };
+        header.DetachedFromVisualTree += (_, _) =>
+        {
+            LeftSideView.TabStripHost.PropertyChanged -= Follow;
+            RightSideView.TabStripHost.PropertyChanged -= Follow;
+        };
         var dock = new DockPanel();
         DockPanel.SetDock(header, Dock.Top);
         dock.Children.AddRange([header, view]);
         return dock;
+    }
+
+    /// <summary>The height of the panels' tab strip (32 px while no side shows one yet).</summary>
+    internal double ToolChromeHeight()
+    {
+        var height = Math.Max(LeftSideView.TabStripHost.Bounds.Height, RightSideView.TabStripHost.Bounds.Height);
+        return height >= 20 ? height : 32;
     }
 
     private void UpdateQuickViewHost()
@@ -1133,7 +1232,7 @@ public partial class MainWindow : Window
         PlacePanelToolHost();
         Splitter.ResizeDirection = vertical ? GridResizeDirection.Rows : GridResizeDirection.Columns;
         Splitter.ContextMenu = vertical ? null : Splitter.ContextMenu ?? SplitterMenu();
-        VerticalBarHost.IsVisible = !vertical && _vm?.Settings.ShowVerticalButtonBar == true;
+        VerticalBarHost.IsVisible = !vertical && _vm?.Settings.ShowVerticalButtonBar == true && !Services.MacLook.On;
         UpdateVerticalBarSpace();
     }
 
@@ -1341,6 +1440,10 @@ public partial class MainWindow : Window
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        if (Services.LinuxBackend.DropRepeatOfInactive(this, e))
+        {
+            return; // Wayland: a held key repeating while a dialog it opened has the keyboard
+        }
         _suppressTextInput = false;
         if (_vm is null)
         {
@@ -1532,7 +1635,7 @@ public partial class MainWindow : Window
             _ = _vm.ExecuteAsync("nc_GoToRoot");
             return;
         }
-        if ((_vm.Settings.QuickSearchTrigger == QuickSearchTrigger.LetterOnly && e.Text != " ") || !_vm.ShowCommandLine)
+        if ((_vm.Settings.QuickSearchTrigger == QuickSearchTrigger.LetterOnly && e.Text != " ") || !_vm.CommandLineAvailable)
         {
             ActiveView.BeginQuickSearch(e.Text, filter: false);
         }
@@ -1970,6 +2073,17 @@ public partial class MainWindow : Window
 
     private void FocusCommandLine()
     {
+        if (_vm is not null && !CommandLine.IsEffectivelyVisible)
+        {
+            // the macOS look shows it only while it is used: shown first, focused once it is laid out
+            _vm.CommandLineFocused = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                CommandLine.Focus();
+                CommandLine.CaretIndex = CommandLine.Text?.Length ?? 0;
+            }, DispatcherPriority.Loaded);
+            return;
+        }
         CommandLine.Focus();
         CommandLine.CaretIndex = CommandLine.Text?.Length ?? 0;
     }

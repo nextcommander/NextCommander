@@ -259,6 +259,19 @@ built-in X11 server and XDMCP, Mosh, the built-in servers (TFTP, HTTP, SSH; PC l
 - [x] The history (7 December 2026): every cleaning (by hand, by itself, while closed) with its time and the bytes
   freed in `CleanupOptions.History` (30 at most); the view's line of the last one with the last 30 days, *History*.
 - [ ] To be tried by the user: the cleanup on Windows and Linux (only macOS and tests so far).
+  - [x] Linux, measuring only (10 December 2026, Ubuntu 26.10, nothing deleted): every rule's finding matched the
+    system's own tools (Chrome left while it runs, the NuGet caches, disabled snap revisions, no autoremove / old
+    kernel / archived journal / rotated logs). Found: `linux.vartmp` took the `systemd-private-*` folders of running
+    services (PrivateTmp) when their temp folder had not changed for 30 days; they are left out now.
+  - [x] Linux: Docker's rule showed nothing when the user may not use the Docker socket (not in the `docker` group:
+    `permission denied`); the row now says so with the command that adds the user to the group
+    (`CleanupFinding.Problem`, `CleanupCatalog.DockerPermissionProblem`), 10 December 2026.
+  - [x] Linux: the cleanup tried by the user in the program (10 December 2026): it works.
+  - [ ] Linux: the systemd user timer (cleaning while the program is closed). Seen on Ubuntu 26.10 (10 December
+    2026): the units are in place (`ExecStart` with the self-removing shell line, the program in /opt/nextcommander),
+    the timer starts the service every hour and it ends in under a second (the program open, or the weekly cleaning not
+    due: the last automatic one 7 December). Still to be seen: a real cleaning while the program is closed (after 14
+    December), a `WhileClosed` entry in the history and the strip at the next start.
 
 ## Compare and merge (user's request, 25 November 2026)
 The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
@@ -310,6 +323,10 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   (`RarArchiveTests`). They found that a wrong password for a RAR 4 archive's files was reported as damaged data
   instead of being asked again (fixed: `IsPasswordProblem` takes SharpCompress's `ArchiveOperationException`). Not
   supported: a set whose volumes are encrypted one by one (SharpCompress refuses it).
+- [ ] Large icons of the thumbnail view on Windows and Linux (13 December 2026): on macOS `LargeIcons` loads Finder's
+  icon at the tile's pixels; Windows would need the shell's jumbo image list (`SHGetImageList(SHIL_JUMBO)`, IImageList
+  through function pointers) and Linux the icon theme's file icons by MIME type. Until then their list icons are drawn
+  larger.
 - [ ] Distribution through winget, the Microsoft Store, Homebrew and an APT / RPM repository (instead of a Launchpad
   PPA): put off by the user (7 December 2026). Prerequisites (Apple Developer ID + notarization, a Windows code signing
   certificate, Partner Center, license / privacy policy) and the proposed work in `docs/plans/distribution.md`.
@@ -394,6 +411,13 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] The .deb package installs and runs on Ubuntu (17 November 2026). Ubuntu's App Center warns about any .deb that does not come from a repository; `sudo apt install ./NextCommander-....deb` does not. Removing the warning would need an APT repository / PPA, Snap or Flatpak.
 - [x] The .rpm package installed on a real Fedora system: it works (user, 21 November 2026).
 - [ ] Media playback with VLC should be tried in a real environment.
+  - [x] Linux (user, 10 December 2026, Ubuntu 26.10, VLC 3.0.24): VLC was never loaded (libvlc.so.5 only; fixed by a
+    resolver, `MediaSupport.UseVersionedLinuxLibrary`). Then on Wayland the video opened in VLC's own window, showed
+    twice, and closing that window locked the program; an mp3 showed a large empty video area. Now Wayland draws VLC's
+    frames in the Lister (`Views/Lister/VideoFrames`: RV32 callbacks into a bitmap, at most 1920 × 1080) and an audio
+    file shows its name instead of the video area. mp3 played fine.
+  - [x] Tried by the user on Wayland (26.12.454, 10 December 2026): the video plays inside the Lister, no window of
+    VLC's own; an mp3 shows its name.
 - [x] macOS checked by the user (3 December 2026): the app and its terminal, the application menu, the DMG, Spotlight,
   the folder and Trash icons, the Samsung phone over MTP, reading .dmg images and the trash in a panel all work.
 - [x] DMG packaging on a Mac (3 December 2026, macOS 27.2, Apple silicon): `publish.ps1 -Rid osx-arm64` made the .app,
@@ -428,6 +452,63 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Drive box without "My Documents" (a drive bar shortcut instead); Computer view ordered: drive letters, external disks, phones, the trash; the trash button of the drive bar is an option (Configuration > Layout); system icons for every drive box entry (Windows shell incl. Recycle Bin / This PC / Network / phones by their shell name, Linux icon theme, macOS Finder). Tried on Windows, Linux and macOS, with a phone too (14 November 2026).
 - [x] Trash: the original location of deleted items as a column ("Original location", `TrashColumns`): the trash gets its own view mode by itself unless a view mode of the user matches it.
 - [x] MTP: free space of the phone's storages in the footer (WPD storage capacity, `IVolumeSpaceProvider`); a phone folder shown in a panel is read again every 3 s (ids only) and the panel refreshes when files come or go (Configuration > Refresh: removable drives). To be tried with a real phone.
+
+## User's request (8 December 2026): each folder remembers its view
+- [x] Sorting, view mode, grouping and the column widths dragged in the full view are kept per folder
+  (`Core/Config/FolderViews.cs`: `FolderViewStore` in folderviews.json, case-insensitive local keys on Windows / macOS,
+  5,000 folders least recently used out); a folder without one shows the defaults, a tab's first folder keeps the
+  tab's saved view (`PanelViewModel.FolderViews.cs`, `FilePanelView.FolderViews.cs`: widths read at a header press and
+  at the release). Setting `RememberFolderViews` (Operation, Navigation) with the count and Forget all;
+  `nc_ForgetFolderView` (Show menu).
+- [x] The name column's own width was not kept (user's report, 8 December 2026): while it fills the width its star
+  width stays 1 when its edge is dragged, only its drawn width changes. Now its drawn width is kept as a fixed width
+  for the folder when no fixed column changed in the drag (a fixed column dragged: the name column keeps filling).
+
+## User's request (9 December 2026): group headers like Explorer's
+- [x] Show > Group by drawn like Explorer's in the full and the brief view (`Controls/GroupHeaderDrawing`): no filled
+  header, the title (panel font + 2 pt, accent color) with "(count)", a thin line to the right edge and a vector chevron
+  on the left; in the full view the header row has `DetailListControl.GroupGap` of space above it (rows have two
+  heights now: header indices kept in a sorted array, `RowTop` / `IndexAtOffset` by binary search, so hit testing,
+  scrolling and the rubber band stay O(log n)). A click on the chevron (or Left / Right / Enter on the header) folds
+  and opens the group; a plain click on the rest selects the group's files (marks elsewhere go; Ctrl+click adds /
+  removes them, Shift+click a range; a folded group's marks are kept by `PanelViewModel.SelectGroup`). A double click
+  or single-click open no longer folds a group by itself. The thumbnail view does not draw group headers specially.
+  Tests: `GroupHeaderTests`, `PanelToolsTests`.
+
+## User's request (9 December 2026): extra columns and grouping by any column
+- [x] A right click on the full view's header shows Created, Modified, Kind, Version, Comment and Tags in the folder
+  (kept per folder with its view) and groups by the column under the pointer; Show > Group by lists every column the
+  panel shows (size ranges, extensions, tag combinations, date groups for date columns, any other value). Plan:
+  `docs/plans/folder-columns-grouping.md`. Tests: `FolderViewStoreTests`, `ColumnsAndPluginTests`, `FolderViewTests`,
+  `GroupHeaderTests`.
+- [ ] To be tried by the user: the Version column on Windows (exe / dll) and with real macOS apps.
+
+## User's report (8 December 2026): Linux, dragging files out does nothing
+- [x] Ubuntu 26.10, Wayland session: a drag from a panel to Nautilus / the desktop did nothing. Avalonia's platform
+  detection always takes X11, so the program ran through XWayland, and GNOME did not pass its XDND drag on to native
+  Wayland programs. The native Wayland backend (Avalonia.Wayland, `wl_data_device.start_drag`, `text/uri-list`, copy /
+  move) is now a setting, off by default: `AppSettings.UseWayland` (Operation, Main program; Linux only), or
+  `FM_WAYLAND=1` / `0`; read before the window (`SettingsStore.PeekBool`), `UseWaylandWithFallback` falls back to X11
+  without a compositor (`Services/LinuxBackend`, the backend in the log). Under Wayland, RDP sessions open in
+  FreeRDP's own window (`RemoteDesktopLauncher.WindowsAreX11`) and the window cannot restore its position. Drags out on
+  Linux are logged (formats, result) and no longer offer the paths as text besides the files.
+- [x] Tried by the user on Ubuntu 26.10 (10 December 2026): through X11 every drag to Nautilus ended "None"; with
+  `FM_WAYLAND=1` the drag ended "Copy" and the file arrived. Wayland is now the default in a Wayland session (settings
+  version 14 turns it on for older files; the setting turns it off).
+
+## User's report (10 December 2026): Linux Wayland, one delete opened the question 300 times
+- [x] A Shift+Del opened the delete question over 300 times, and after the deleting one more question said the files
+  were not found. Cause: Avalonia.Wayland's key repeat is a timer of the window that got the key, stopped only by the
+  key's release in that window; the release went to the question, so the main window kept getting Shift+Del. The
+  repeat is now stopped when a window loses the activation (Avalonia's own `StopKeyRepeat`, reached by reflection) and a
+  key reaching a window that is not active is dropped (`LinuxBackend.GuardKeyRepeat`, `DropRepeatOfInactive`).
+- [x] Tried by the user on Ubuntu 26.10 (Wayland, 26.12.444): one question each time. The log's "cannot be stopped"
+  warning came from a dialog closing (its surface gone, nothing repeating): a missing surface is no failure now, and a
+  dropped repeat is logged ("A key repeating into an inactive window was dropped").
+- [x] Reported to Avalonia by the user (10 December 2026): https://github.com/AvaloniaUI/Avalonia/issues/23185
+  (OnKeyboardLeave should stop the key repeat).
+- [ ] Once Avalonia fixes it (a release with the fix): remove `LinuxBackend.GuardKeyRepeat` / `StopKeyRepeat` and
+  `WaylandKeyRepeatTests`.
 
 ## User's report (23 November 2026)
 - [x] Right button selection: held and dragged over the rows, it marks (or, started on a marked file, unmarks) every row
@@ -477,7 +558,9 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Packing into a new .iso (the pack dialog's ISO: ISO 9660 + Joliet with DiscUtils' CDBuilder; files up to 4 GB).
 - [x] Mounting an image through the system (Files > Archive > Mount / Unmount disc image: Windows Mount-DiskImage,
   Linux udisks, macOS hdiutil; `Platform/DiskImages`). Tried on Windows with a real mount (`FM_TEST_MOUNT=1`); the
-  Linux and macOS commands are tested with recorded output, to be tried on Linux. macOS: a real mount with
+  Linux and macOS commands are tested with recorded output; Linux: a real mount with `FM_TEST_MOUNT=1` passes (10 December
+  2026, Ubuntu 26.10: udisksctl loop-setup / mount, the file read, unmounted and the loop device gone; a real hybrid
+  ISO not tried yet). macOS: a real mount with
   `FM_TEST_MOUNT=1` passes (3 December 2026, macOS 27.2: hdiutil attach, the file read, detached again). Unmount also
   works from the image's own drive, where mounting leaves the panel (user's report and check, 3 December 2026): the
   panel goes back to the image file first.
@@ -545,9 +628,12 @@ Measured with 20,000 local files (`FM_PERF_FILES=20000`, `Phase1Tests.Local_fold
   mark, hidden "!") instead of a Panel with a Path, an Image, a PathIcon and a TextBlock; pixel for pixel the same
   (compared on screenshots, also with a junction and system icons). The start's two listed panels (published, ReadyToRun,
   median of 8 starts): 866 → 798 ms. 1 December 2026.
-- [ ] The grid's first rows, the rest: about 30 controls a row, most of them the DataGrid's own templates; a full view
-  drawn by the program itself (like the brief view) would save most of it, but is a big change (columns, headers,
-  sorting by a click, resizing, selection, rename in place, drag and drop).
+- [x] The grid's first rows, the rest: the full view is drawn by the program itself (`Controls/DetailListControl`, like the
+  brief view; the DataGrid and `RowList` are gone from the file panel, 9 December 2026; plan and decisions:
+  `docs/plans/detail-list.md`). 20,000 local files, `Local_folder_timings`, a drawn frame of the full view 8-12 ms
+  (brief 6-9 ms, thumbnails 6-10 ms), the UI jobs after a rebuild of the full view 7-14 ms, bind-through of `Items`
+  directly (no row copies); 3,000 files, one frame 12 ms (headless software drawing). The DataGrid package and its theme stay
+  for the Lister's table viewer (Viewers plugin).
 - [x] The main window's XAML (6 December 2026, measured on an M-series Mac, published, median of 8 starts): 85 → 72 ms.
   Each side made a second file panel for a split that is mostly never used; it is made when the side is first split
   (`PanelSideView.FilePanel2`, `PanelCreated`, `MainWindow.WirePanel`). What is left, measured: the main menu's 243

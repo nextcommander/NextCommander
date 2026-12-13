@@ -145,9 +145,9 @@ public sealed partial class EditorWindow
         {
             return;
         }
-        var folder = Path.Combine(Path.GetTempPath(), "NextCommander-edit-" + Guid.NewGuid().ToString("N")[..8]);
+        var folder = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "NextCommander-edit-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(folder);
-        var file = Path.Combine(folder, _entry.Name);
+        var file = Path.Combine(folder, NextCommander.Core.Vfs.EntryNames.Leaf(_entry.Name));
         await File.WriteAllBytesAsync(file, bytes);
         var info = new FileInfo(file);
         var edited = new VfsEntry { Name = _entry.Name, Path = VfsPath.Local(file), Size = info.Length, LastWriteTime = info.LastWriteTime };

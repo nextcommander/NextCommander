@@ -167,7 +167,7 @@ public partial class MainWindowViewModel
             await _dialogs.ShowMessageAsync("Apply patch", $"{file.Name}: {Describe(file)}");
             return;
         }
-        var folder = Path.Combine(Path.GetTempPath(), "nc-patch", Guid.NewGuid().ToString("N")[..8]);
+        var folder = NextCommander.Core.Config.PrivateTemp.Folder("nc-patch");
         Directory.CreateDirectory(folder);
         var leafName = file.Name.Split('/')[^1];
         var after = Path.Combine(folder, leafName);

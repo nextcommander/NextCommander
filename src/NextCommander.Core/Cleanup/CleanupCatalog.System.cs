@@ -365,6 +365,9 @@ public static partial class CleanupCatalog
         rules.Add(new PathRule("linux.vartmp", CleanupCategory.SystemCache, "Old system temp files", "Files in /var/tmp not changed for 30 days.")
         {
             Roots = [environment.System("var/tmp")],
+            // the private temp folders of running services (PrivateTmp): systemd removes them when the service stops;
+            // one running for weeks with an empty temp folder looks old
+            Include = name => !name.StartsWith("systemd-private-", StringComparison.Ordinal),
             OlderThan = TimeSpan.FromDays(30),
             Scope = CleanupScope.System,
         });

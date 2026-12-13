@@ -1,12 +1,14 @@
 using NextCommander.App.Services;
 using NextCommander.Core.Vfs;
 using NextCommander.Platform;
+using NextCommander.Platform.Linux;
 
 namespace NextCommander.App.ViewModels;
 
 /// <summary>
 /// macOS disk images (user's request, 5 December 2026): Enter mounts a .dmg like Finder (its license agreed to, its
 /// password given) and opens its volume; nc_InstallApp copies the app it holds into Applications or opens its installer.
+/// Linux: a .deb / .rpm opens its install window the same way.
 /// </summary>
 public sealed partial class MainWindowViewModel
 {
@@ -56,8 +58,9 @@ public sealed partial class MainWindowViewModel
         ActivePanel.NavigateAsync(VfsPath.Local(folder), MacAppInstaller.FindInstallables(folder).Select(Path.GetFileName).FirstOrDefault());
 
     /// <summary>
-    /// Enter or a double click on a .dmg (macOS, no association of the user): mounted like Finder does, its volume opened,
-    /// and the install window over it when it holds an app or an installer package (user's request, 5 December 2026).
+    /// Enter or a double click on a .dmg (macOS, no association of the user): mounted like Finder does; the install window
+    /// when it holds an app or an installer package (user's request, 5 December 2026), the panel staying where it is
+    /// (user's request, 12 December 2026: the volume opened first, then the window), else its volume opened.
     /// </summary>
     private async Task<bool> MountAppleImageOnEnterAsync(VfsEntry entry)
     {
@@ -67,10 +70,13 @@ public sealed partial class MainWindowViewModel
         }
         if (await MountWithQuestionsAsync(entry.Path.Path, "Mount disc image") is { } folder)
         {
-            await OpenMountedAsync(folder);
             if (MacAppInstaller.FindInstallables(folder) is { Count: > 0 } items)
             {
                 await ShowInstallWindowAsync(entry.Path.Path, folder, items);
+            }
+            else
+            {
+                await OpenMountedAsync(folder);
             }
         }
         return true;
@@ -84,6 +90,18 @@ public sealed partial class MainWindowViewModel
     private async Task InstallAppAsync()
     {
         const string title = "Install application";
+        if (LinuxPackageInstaller.Supported)
+        {
+            if (ActivePanel.CursorItem?.Entry is { IsDirectory: false, Path.IsLocal: true } package && LinuxPackageInstaller.IsPackage(package.Name))
+            {
+                await ShowPackageWindowAsync(package.Path.Path);
+            }
+            else
+            {
+                await _dialogs.ShowMessageAsync(title, "Put the cursor on a .deb or .rpm package.");
+            }
+            return;
+        }
         if (!OperatingSystem.IsMacOS())
         {
             await _dialogs.ShowMessageAsync(title, "Installing applications from disk images is for macOS.");
@@ -126,6 +144,31 @@ public sealed partial class MainWindowViewModel
         }
         await ShowInstallWindowAsync(image, folder ?? Path.GetDirectoryName(chosen!)!, items);
     }
+
+    /// <summary>
+    /// Enter or a double click on a .deb / .rpm (Linux, no association of the user): the install window, as a .dmg's on
+    /// macOS (user's request, 13 December 2026); Ctrl+PgDn still opens the package as a folder.
+    /// </summary>
+    private async Task<bool> InstallLinuxPackageOnEnterAsync(VfsEntry entry)
+    {
+        if (!LinuxPackageInstaller.Supported || !entry.Path.IsLocal || entry.IsDirectory || !LinuxPackageInstaller.IsPackage(entry.Name))
+        {
+            return false;
+        }
+        await ShowPackageWindowAsync(entry.Path.Path);
+        return true;
+    }
+
+    private Task ShowPackageWindowAsync(string package) =>
+        _dialogs.ShowInstallPackageAsync(new Views.Dialogs.InstallPackageRequest
+        {
+            PackagePath = package,
+            MoveToTrash = async path =>
+            {
+                await TrashAsync(path);
+                await ActivePanel.RefreshAsync();
+            },
+        });
 
     /// <summary>The install window for the apps / packages on a volume (of the image, when it is a mounted one).</summary>
     private async Task ShowInstallWindowAsync(string? image, string volume, IReadOnlyList<string> items)

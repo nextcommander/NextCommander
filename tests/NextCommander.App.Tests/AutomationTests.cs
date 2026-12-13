@@ -134,7 +134,7 @@ public sealed class AutomationTests : IDisposable
         await vm.Right.RefreshAsync();
         vm.Right.CursorItem = vm.Right.Items.First(i => i.FullName == "inner.txt");
         // the list draws its new rows first: the name is edited in its cell (without a drawn row, Shift+F6 asks in a dialog)
-        await WaitUntilAsync(() => w.RightPanel.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Classes.Contains("cell") && t.Text == "inner.txt"));
+        await WaitUntilAsync(() => w.RightPanel.GetVisualDescendants().OfType<Controls.DetailListControl>().First(l => l.IsEffectivelyVisible).NameRect(vm.Right.CursorItem!) is not null);
         await SettleAsync(2);
         Press(w, Key.F6, RawInputModifiers.Shift);
         await WaitUntilAsync(() => w.RightPanel.IsRenaming && w.RightPanel.RenameBox is not null);

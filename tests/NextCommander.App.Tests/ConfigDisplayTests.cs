@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -149,10 +150,12 @@ public sealed class ConfigDisplayTests : IDisposable
 
         var item = vm.Left.Items.First(i => i.FullName == "a.txt");
         Assert.Equal("ilk dosya", vm.Left.CommentOf(item));
-        var cell = new TextBlock { Text = item.ShownName, Classes = { "cell" } };
-        Assert.Null(w.LeftPanel.TipFor(cell, item)); // tips off by default
+        var list = w.LeftPanel.GetVisualDescendants().OfType<Controls.DetailListControl>().First(l => l.IsEffectivelyVisible);
+        var name = list.NameRect(item)!.Value;
+        var cell = new Avalonia.Point(name.X + 5, name.Center.Y);
+        Assert.Null(w.LeftPanel.TipAt(cell)); // tips off by default
         vm.Settings.ShowCommentTips = true;
-        Assert.Equal("a.txt\nilk dosya", w.LeftPanel.TipFor(cell, item));
+        Assert.Equal("a.txt\nilk dosya", w.LeftPanel.TipAt(cell));
 
         Assert.True(vm.Left.ShowDriveLabels);
         vm.Settings.ShowDriveLabels = false;

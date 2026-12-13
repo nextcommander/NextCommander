@@ -299,6 +299,12 @@ public sealed class CloudDriveTests : IDisposable
     [Fact]
     public async Task Browser_sign_in_over_the_loopback_port()
     {
+        if (!LoopbackPortFree(OAuthService.RedirectPort))
+        {
+            // another program holds it (rclone uses the same port), or Windows keeps it in a reserved range
+            // (Hyper-V / WSL: netsh interface ipv4 show excludedportrange protocol=tcp)
+            Assert.Skip($"Local port {OAuthService.RedirectPort} cannot be opened on this computer.");
+        }
         var s = Create(RemoteProtocol.OneDrive, savedToken: null);
         string? deniedState = null;
         using var browser = new HttpClient();
@@ -328,6 +334,80 @@ public sealed class CloudDriveTests : IDisposable
         };
         var error = await Assert.ThrowsAnyAsync<IOException>(() => refused.Provider.ListAsync(P(refused, "/"), CancellationToken.None));
         Assert.Contains("access_denied", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_port_in_use_and_a_port_windows_keeps_reserved_are_told_apart()
+    {
+        // held by another listener: "another program"
+        var holder = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        holder.Start();
+        try
+        {
+            var port = ((System.Net.IPEndPoint)holder.LocalEndpoint).Port;
+            var busy = Assert.Throws<IOException>(() => LoopbackReceiver.Start("127.0.0.1", port).Dispose());
+            Assert.Contains("another program", busy.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            holder.Stop();
+        }
+
+        // on a Windows computer that keeps the sign-in's port in a reserved range: said so, and the guide explains it
+        if (!LoopbackPortFree(OAuthService.RedirectPort) && OperatingSystem.IsWindows())
+        {
+            try
+            {
+                using var _ = LoopbackReceiver.Start("127.0.0.1", OAuthService.RedirectPort);
+            }
+            catch (IOException ex) when (ex.InnerException is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.AccessDenied })
+            {
+                Assert.Contains("reserved", ex.Message, StringComparison.Ordinal);
+                Assert.Contains("winnat", AppRegistrationGuides.Explain(AppRegistrationService.OneDrive, ex), StringComparison.Ordinal);
+            }
+            catch (IOException ex)
+            {
+                Assert.Contains("another program", ex.Message, StringComparison.Ordinal); // held by a program here
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_silent_local_connection_does_not_hold_up_the_browsers_answer()
+    {
+        var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        using var receiver = LoopbackReceiver.Start("127.0.0.1", port);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var waiting = receiver.WaitAsync("st", cts.Token);
+
+        using var silent = new System.Net.Sockets.TcpClient();
+        await silent.ConnectAsync(System.Net.IPAddress.Loopback, port);
+        using var browser = new System.Net.Sockets.TcpClient();
+        await browser.ConnectAsync(System.Net.IPAddress.Loopback, port);
+        var request = System.Text.Encoding.ASCII.GetBytes("GET /?code=abc&state=st HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        await browser.GetStream().WriteAsync(request);
+
+        var answer = await waiting.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Equal("abc", answer["code"]);
+    }
+
+    /// <summary>Whether this computer lets a program listen on the loopback port (the sign-in's receiver needs it).</summary>
+    private static bool LoopbackPortFree(int port)
+    {
+        try
+        {
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, port);
+            listener.Start();
+            listener.Stop();
+            return true;
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            return false;
+        }
     }
 
     [Theory]

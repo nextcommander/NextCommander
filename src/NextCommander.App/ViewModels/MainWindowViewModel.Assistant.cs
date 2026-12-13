@@ -210,7 +210,7 @@ public sealed partial class MainWindowViewModel
     {
         try
         {
-            var all = await _registry.Resolve(folder).ListAsync(folder, CancellationToken.None);
+            var all = await _registry.Resolve(folder).ListListableAsync(folder, CancellationToken.None);
             return [.. all.Where(e => _settings.ShowHidden || !e.IsHidden)];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)

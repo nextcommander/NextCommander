@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -83,14 +84,16 @@ public sealed class ConfigColorTests : IDisposable
         Assert.Equal(Color.Parse("#000080"), Brush("FmListerBackgroundBrush"));
 
         // every second row is "alt" (background 2)
-        var rows = w.LeftPanel.GetVisualDescendants().OfType<DataGridRow>().OrderBy(r => r.Index).ToList();
-        Assert.True(rows.Count >= 3);
-        Assert.All(rows, r => Assert.Equal(r.Index % 2 == 1, r.Classes.Contains("alt")));
+        var list = w.LeftPanel.GetVisualDescendants().OfType<Controls.DetailListControl>().First(l => l.IsEffectivelyVisible);
+        Assert.True(vm.Left.Items.Count >= 4);
+        Avalonia.Point Edge(int row) => list.TranslatePoint(new Avalonia.Point(list.Bounds.Width - 2, list.HeaderHeight + (row * list.RowHeight) + (list.RowHeight / 2)), w)!.Value;
+        Assert.Equal(Color.Parse("#202020"), ConfigViewModeTests.PixelAt(w, Edge(3)));
+        Assert.NotEqual(Color.Parse("#202020"), ConfigViewModeTests.PixelAt(w, Edge(2)));
 
         vm.Settings.InvertedSelection = true;
         vm.ApplySettings();
         await SettleAsync();
-        Assert.Contains("invsel", w.LeftPanel.GetVisualDescendants().OfType<DataGrid>().First().Classes);
+        Assert.True(list.InvertedSelection);
 
         // no theme: the system colors, nothing of the theme left
         vm.Settings.ColorThemeFile = string.Empty;

@@ -190,7 +190,18 @@ public sealed class CopyMoveJob : FileJob
         foreach (var source in _sources)
         {
             await CheckpointAsync(ct).ConfigureAwait(false);
-            var destination = _targetDirectory.Combine(MapTopLevelName(source));
+            VfsPath destination;
+            try
+            {
+                destination = _targetDirectory.Combine(MapTopLevelName(source));
+            }
+            catch (UnsafeEntryNameException ex)
+            {
+                AddError(source.Path.ToDisplayString(), ex.Message);
+                Progress.AddCounted(0, 1);
+                Progress.CompleteFile();
+                continue;
+            }
             var sourceProvider = _registry.Resolve(source.Path);
             if (_options.RelativeBase is not null && destination.Parent is { } destinationParent && destinationParent != _targetDirectory)
             {
@@ -341,16 +352,32 @@ public sealed class CopyMoveJob : FileJob
 
         foreach (var child in children)
         {
-            var childName = child.IsDirectory ? child.Name : MapName(child);
-            await CollectAsync(child, destination.Combine(childName), plan, depth + 1, ct).ConfigureAwait(false);
+            VfsPath childDestination;
+            try
+            {
+                childDestination = destination.Combine(child.IsDirectory ? child.Name : MapName(child));
+            }
+            catch (UnsafeEntryNameException ex)
+            {
+                AddError(child.Path.ToDisplayString(), ex.Message);
+                continue;
+            }
+            await CollectAsync(child, childDestination, plan, depth + 1, ct).ConfigureAwait(false);
         }
     }
+
+    private static bool MayRecreateLink(VfsEntry source) => source.Path.IsLocal || EntryNames.IsSafeLinkTarget(source.LinkTarget);
 
     private async Task CreateDirectoryAsync(IFileSystemProvider target, PlanItem item, CancellationToken ct)
     {
         var display = item.Destination.ToDisplayString();
         if (item.Source.IsLink && item.Source.LinkTarget is not null && target is ILinkSupport links)
         {
+            if (!MayRecreateLink(item.Source))
+            {
+                AddError(item.Source.Path.ToDisplayString(), $"The link points to '{item.Source.LinkTarget}', outside its folder, and is not recreated.");
+                return;
+            }
             await WithErrorHandlingAsync(display, async () =>
             {
                 if (await target.GetEntryAsync(item.Destination, ct).ConfigureAwait(false) is null)
@@ -555,7 +582,7 @@ public sealed class CopyMoveJob : FileJob
         }
 
         // File symlink recreated as a link.
-        if (_options.CopyFileLinksAsLinks && source.IsLink && source.LinkTarget is not null && target is ILinkSupport fileLinks
+        if (_options.CopyFileLinksAsLinks && source.IsLink && source.LinkTarget is not null && target is ILinkSupport fileLinks && MayRecreateLink(source)
             && !(_move && CanRename(sourceProvider, target)))
         {
             var linked = await WithErrorHandlingAsync(destination.ToDisplayString(), async () =>

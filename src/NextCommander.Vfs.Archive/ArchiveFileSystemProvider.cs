@@ -79,7 +79,7 @@ public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerP
     {
         var dir = Path.Combine(_tempDirectory, Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(dir);
-        return Path.Combine(dir, string.Concat(name.Split(Path.GetInvalidFileNameChars())));
+        return Path.Combine(dir, EntryNames.Leaf(name));
     }
 
     /// <summary>Runs an archive operation, asking for the password when the archive needs one (again if it was wrong).</summary>

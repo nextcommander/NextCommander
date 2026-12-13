@@ -35,6 +35,8 @@ public partial class App : Application
         Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) =>
         {
             NextCommander.App.Services.ColorThemes.Track(window); // the class "highcontrast" of a high-contrast theme
+            NextCommander.App.Services.LinuxBackend.Observe(window); // X11 or Wayland: logged, RDP tabs need X11
+            NextCommander.App.Services.LinuxBackend.GuardKeyRepeat(window); // Wayland: a held key repeated into dialogs
             if (OperatingSystem.IsWindows())
             {
                 NextCommander.Platform.Windows.WindowClassIcon.Apply(window.TryGetPlatformHandle()?.Handle ?? 0);
@@ -85,6 +87,7 @@ public partial class App : Application
             ApplyAppearance(settings);
             NextCommander.App.Services.TitleBarTheme.Install(this);
             ApplyPanelFont(settings);
+            NextCommander.App.Services.MacLook.Apply(settings);
             ApplyIconSettings(settings);
             NextCommander.App.Services.UiFonts.Apply(this, settings);
             StartupTiming.Mark("appearance");
@@ -126,28 +129,34 @@ public partial class App : Application
             desktop.Exit += (_, _) =>
             {
                 vm.Tunnels.StopAll();
-                // Write buffered archive changes and remove temp copies.
-                Services.GetRequiredService<NextCommander.Vfs.Archive.ArchiveFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.Vfs.Remote.SftpFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.Vfs.Remote.Link.LinkFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.App.Services.LinkService>().Dispose(); // stops sharing
-                Services.GetRequiredService<NextCommander.Vfs.Remote.FtpFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.Vfs.Remote.WebDavFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.Vfs.Remote.S3FileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.Vfs.Remote.AzureBlobFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.Vfs.Remote.AzureFilesFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.Vfs.Remote.Cloud.GoogleDriveFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.Vfs.Remote.Cloud.OneDriveFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.Vfs.Remote.Cloud.DropboxFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.Vfs.Remote.Cloud.BoxFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.Vfs.Remote.SmbFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.Vfs.Remote.NfsFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.Vfs.Remote.SwiftFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
-                Services.GetRequiredService<NextCommander.Vfs.Remote.ScpFileSystemProvider>().DisposeAsync().AsTask().GetAwaiter().GetResult();
+                // Write buffered archive changes and remove temp copies (local work: waited for, on the pool).
+                Task.Run(() => Services.GetRequiredService<NextCommander.Vfs.Archive.ArchiveFileSystemProvider>().DisposeAsync().AsTask()).GetAwaiter().GetResult();
+                // the connections and the plugins (the rclone plugin stops its API server) closed side by side, waited
+                // for a short while at most: a server that no longer answered held the quit (user's report, 13 December 2026)
+                List<(string, Func<Task>)> closes =
+                [
+                    ("SftpFileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.SftpFileSystemProvider>().DisposeAsync().AsTask()),
+                    ("LinkFileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.Link.LinkFileSystemProvider>().DisposeAsync().AsTask()),
+                    ("FtpFileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.FtpFileSystemProvider>().DisposeAsync().AsTask()),
+                    ("WebDavFileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.WebDavFileSystemProvider>().DisposeAsync().AsTask()),
+                    ("S3FileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.S3FileSystemProvider>().DisposeAsync().AsTask()),
+                    ("AzureBlobFileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.AzureBlobFileSystemProvider>().DisposeAsync().AsTask()),
+                    ("AzureFilesFileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.AzureFilesFileSystemProvider>().DisposeAsync().AsTask()),
+                    ("GoogleDriveFileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.Cloud.GoogleDriveFileSystemProvider>().DisposeAsync().AsTask()),
+                    ("OneDriveFileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.Cloud.OneDriveFileSystemProvider>().DisposeAsync().AsTask()),
+                    ("DropboxFileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.Cloud.DropboxFileSystemProvider>().DisposeAsync().AsTask()),
+                    ("BoxFileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.Cloud.BoxFileSystemProvider>().DisposeAsync().AsTask()),
+                    ("SmbFileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.SmbFileSystemProvider>().DisposeAsync().AsTask()),
+                    ("NfsFileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.NfsFileSystemProvider>().DisposeAsync().AsTask()),
+                    ("SwiftFileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.SwiftFileSystemProvider>().DisposeAsync().AsTask()),
+                    ("ScpFileSystemProvider", () => Services.GetRequiredService<NextCommander.Vfs.Remote.ScpFileSystemProvider>().DisposeAsync().AsTask()),
+                    ("LinkService", () => { Services.GetRequiredService<NextCommander.App.Services.LinkService>().Dispose(); return Task.CompletedTask; }), // stops sharing
+                ];
                 foreach (var disposable in vm.Plugins.SelectMany(p => p.FileSystems).OfType<IDisposable>())
                 {
-                    disposable.Dispose(); // e.g. the rclone plugin stops its API server
+                    closes.Add((disposable.GetType().Name, () => { disposable.Dispose(); return Task.CompletedTask; }));
                 }
+                ShutdownWork.CloseAll(closes, ShutdownWork.Limit);
                 s_listen.Cancel();
                 Program.ReleasePrimary(); // a new start need not wait for the index to be saved
                 NextCommander.App.Services.FileIndexService.Stop();
@@ -346,7 +355,8 @@ public partial class App : Application
         {
             app.Resources["FmIconSize"] = (double)size;
             app.Resources["FmIconMargin"] = new Thickness(4 + h, 0, h, 0);
-            app.Resources["FmRowHeight"] = Math.Max(20d, size + (2 * v) + 2);
+            // the macOS look: Finder's 24 px rows at least
+            app.Resources["FmRowHeight"] = Math.Max(NextCommander.App.Services.MacLook.On ? NextCommander.App.Services.MacLook.RowHeight : 20d, size + (2 * v) + 2);
             app.Resources["FmMenuIconSize"] = (double)(settings.MenuIconSize is 16 or 20 or 24 ? settings.MenuIconSize : 16);
         }
         Controls.BriefListControl.IconSize = size;
@@ -354,7 +364,7 @@ public partial class App : Application
         NextCommander.App.Services.MenuIcons.PressedChecks = settings.MenuChecksAsPressed;
     }
 
-    /// <summary>File list font (settings window): DataGrid via resources, brief view via its static typeface.</summary>
+    /// <summary>File list font (settings window): the drawn lists read it from the resources and the static typeface.</summary>
     public static void ApplyPanelFont(AppSettings settings)
     {
         var family = string.IsNullOrWhiteSpace(settings.PanelFontFamily) ? Avalonia.Media.FontFamily.Default : new Avalonia.Media.FontFamily(settings.PanelFontFamily);
@@ -396,7 +406,7 @@ public partial class App : Application
         var window = new Views.Search.FindFilesWindow(new FindFilesRequest(context, searchIn, null, false,
             async (_, entries) =>
             {
-                var list = Path.Combine(Path.GetTempPath(), "NextCommander-results-" + Guid.NewGuid().ToString("N")[..8] + ".lst");
+                var list = NextCommander.Core.Config.PrivateTemp.FilePath("NextCommander-results", ".lst");
                 await File.WriteAllLinesAsync(list, entries.Select(e => e.Path.ToString()));
                 await Send(["--loadlist", list]);
             },

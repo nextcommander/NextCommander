@@ -200,24 +200,46 @@ internal sealed class FakeDialogs : IDialogService
         return Task.FromResult(CommentAnswer(suggestions));
     }
 
+    /// <summary>ChooseAddToPoolAsync: the last request, and the answer (default: the first pool offered).</summary>
+    public NextCommander.App.Views.Dialogs.AddToPoolRequest? LastAddToPool { get; private set; }
+
+    public Func<NextCommander.App.Views.Dialogs.AddToPoolRequest, NextCommander.App.Views.Dialogs.AddToPoolAnswer?> AddToPoolHandler { get; set; } =
+        request => request.Pools.Count == 0 ? null : new(request.Pools[0].Name, false);
+
+    public Task<NextCommander.App.Views.Dialogs.AddToPoolAnswer?> ChooseAddToPoolAsync(NextCommander.App.Views.Dialogs.AddToPoolRequest request)
+    {
+        LastAddToPool = request;
+        return Task.FromResult(AddToPoolHandler(request));
+    }
+
     public Task ShowAiAnswerAsync(string title, NextCommander.Core.Ai.AiAnswer answer)
     {
         AiAnswers.Add(answer);
         return Task.CompletedTask;
     }
 
-    public Task<bool> ConfirmAsync(string title, string message, string okText = "OK")
+    public Task<bool> ConfirmUntilAsync(string title, string message, string okText, CancellationToken closeWhen) => ConfirmAsync(title, message, okText);
+
+    public Task<bool> ConfirmAsync(string title, string message, string okText = "OK", NextCommander.App.Views.Dialogs.ConfirmOptions? options = null)
     {
         Confirmations++;
         ConfirmMessages.Add(message);
+        LastConfirmOptions = options;
         return Task.FromResult(ConfirmAnswer);
     }
 
+    /// <summary>The look asked for by the last confirmation.</summary>
+    public NextCommander.App.Views.Dialogs.ConfirmOptions? LastConfirmOptions { get; private set; }
+
+    /// <summary>The look asked for by the last text input.</summary>
+    public NextCommander.App.Views.Dialogs.PromptOptions? LastPromptOptions { get; private set; }
+
     public bool? LastSelectBaseName { get; private set; }
 
-    public Task<string?> PromptAsync(string title, string message, string initialText, bool selectBaseName = false)
+    public Task<string?> PromptAsync(string title, string message, string initialText, bool selectBaseName = false, NextCommander.App.Views.Dialogs.PromptOptions? options = null)
     {
         LastSelectBaseName = selectBaseName;
+        LastPromptOptions = options;
         var result = NextPrompt;
         NextPrompt = null;
         return Task.FromResult(result);
@@ -379,7 +401,7 @@ internal sealed class FakeDialogs : IDialogService
     public Task<(string Password, bool Save)?> PromptLoginAsync(RemoteConnection connection, bool retry) =>
         Task.FromResult(Logins.Count > 0 ? Logins.Dequeue() : null);
 
-    public Task<bool> ConfirmFingerprintAsync(string host, string fingerprint, string description, bool changed) => Task.FromResult(TrustFingerprints);
+    public Task<bool> ConfirmFingerprintAsync(string host, string fingerprint, string description, bool changed, CancellationToken closeWhen = default) => Task.FromResult(TrustFingerprints);
 
     /// <summary>The last connection manager opened.</summary>
     public NextCommander.App.Views.Connections.ConnectionManagerRequest? LastManager { get; private set; }
@@ -439,6 +461,14 @@ internal sealed class FakeDialogs : IDialogService
     public Task ShowWelcomeTourAsync(IReadOnlyList<WelcomeTourStep> steps)
     {
         Tours.Add(steps);
+        return Task.CompletedTask;
+    }
+
+    public NextCommander.App.Views.Dialogs.InstallPackageRequest? LastPackageRequest { get; private set; }
+
+    public Task ShowInstallPackageAsync(NextCommander.App.Views.Dialogs.InstallPackageRequest request)
+    {
+        LastPackageRequest = request;
         return Task.CompletedTask;
     }
 

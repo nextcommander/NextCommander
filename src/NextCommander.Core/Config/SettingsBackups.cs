@@ -55,6 +55,7 @@ public static class SettingsDiff
         nameof(AppSettings.Window), nameof(AppSettings.Left), nameof(AppSettings.Right),
         nameof(AppSettings.LeftActive), nameof(AppSettings.SettingsLastPage), nameof(AppSettings.CommandLineHistory),
         nameof(AppSettings.FrequentDirectories), nameof(AppSettings.CommandPaletteRecent), nameof(AppSettings.SettingsVersion),
+        nameof(AppSettings.RecentFiles),
     };
 
     public static IReadOnlyList<SettingsPart> Parts { get; } = Enum.GetValues<SettingsPart>();

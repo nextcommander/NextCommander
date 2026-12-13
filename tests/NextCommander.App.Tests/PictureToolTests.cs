@@ -780,7 +780,7 @@ public sealed class PictureToolTests : IDisposable
         var exportAll = window.GetLogicalDescendants().OfType<Button>().Single(b => Nc.TextOf(b) == "Export all…");
         Assert.True(exportAll.IsVisible);
         exportAll.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await WaitUntilAsync(() => File.Exists(allData));
+        await WaitUntilAsync(() => IsWritten(allData));
         using (var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(allData)))
         {
             Assert.Equal(3, json.RootElement.GetArrayLength());
@@ -901,7 +901,7 @@ public sealed class PictureToolTests : IDisposable
                 return Task.FromResult<string?>(target);
             };
             ButtonOf("Export…").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            await WaitUntilAsync(() => File.Exists(target));
+            await WaitUntilAsync(() => IsWritten(target));
             Assert.Equal("gps-data.txt", suggested);
             var written = File.ReadAllText(target);
             switch (extension)
@@ -956,5 +956,19 @@ public sealed class PictureToolTests : IDisposable
         Assert.Equal(a.ToString("yyyyMMdd_HHmmss", System.Globalization.CultureInfo.InvariantCulture) + ".txt", window.Plan.Single(p => p.Source.Name == "a.txt").NewName);
         Assert.Contains(window.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "1 of 2 files have a date taken; the others use their last change.");
         Assert.Equal(RenameDateSource.Taken, window.Options.DateSource);
+    }
+
+    /// <summary>The file is there and its writer has closed it (on Windows a file being written cannot be read).</summary>
+    private static bool IsWritten(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 }

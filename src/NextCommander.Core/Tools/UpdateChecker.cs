@@ -16,6 +16,10 @@ public static class UpdateChecker
     /// <exception cref="IOException">Address unreachable or the answer is not understood.</exception>
     public static async Task<UpdateInfo?> CheckAsync(Uri address, Version current, HttpClient client, CancellationToken cancellationToken)
     {
+        if (address.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new IOException("The update URL must start with https://.");
+        }
         using var request = new HttpRequestMessage(HttpMethod.Get, address);
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("NextCommander", current.ToString()));
         request.Headers.Accept.ParseAdd("application/json");
@@ -38,7 +42,12 @@ public static class UpdateChecker
     }
 
     /// <summary>Reads a manifest or a GitHub release; null when it has no usable version.</summary>
-    public static UpdateInfo? Parse(string json)
+    public static UpdateInfo? Parse(string json) => Parse(json, CurrentPlatform(), CurrentArchitecture());
+
+    /// <summary>
+    /// A GitHub release's own "url" is its API address (JSON): the download is this system's installer, else the release page.
+    /// </summary>
+    public static UpdateInfo? Parse(string json, string platform, string architecture)
     {
         try
         {
@@ -48,18 +57,51 @@ public static class UpdateChecker
             {
                 return null;
             }
-            var versionText = Text(root, "version") ?? Text(root, "tag_name");
-            if (ParseVersion(versionText) is not { } version)
+            var manifestVersion = Text(root, "version");
+            if (ParseVersion(manifestVersion ?? Text(root, "tag_name")) is not { } version)
             {
                 return null;
             }
-            return new UpdateInfo(version, Text(root, "url") ?? Text(root, "html_url"), Text(root, "notes") ?? Text(root, "body"));
+            var url = manifestVersion is null
+                ? InstallerAsset(root, platform, architecture) ?? Secure(Text(root, "html_url"))
+                : Secure(Text(root, "url")) ?? Secure(Text(root, "html_url"));
+            return new UpdateInfo(version, url, Text(root, "notes") ?? Text(root, "body"));
         }
         catch (JsonException)
         {
             return null;
         }
     }
+
+    private static string CurrentPlatform() => OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
+
+    private static string CurrentArchitecture() =>
+        System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x64";
+
+    private static string? InstallerAsset(JsonElement release, string platform, string architecture)
+    {
+        var extension = platform switch { "win" => "-setup.exe", "osx" => ".dmg", _ => null };
+        if (extension is null || !release.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+        var rid = $"-{platform}-{architecture}";
+        foreach (var asset in assets.EnumerateArray())
+        {
+            if (Text(asset, "name") is { } name && name.Contains(rid, StringComparison.OrdinalIgnoreCase)
+                && name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+            {
+                return Secure(Text(asset, "browser_download_url"));
+            }
+        }
+        return null;
+    }
+
+    /// <summary>An absolute https address: a manifest decides what the program opens, so a file, UNC or custom-scheme address never gets there.</summary>
+    public static bool IsSecureUrl(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
+
+    private static string? Secure(string? url) => IsSecureUrl(url) ? url : null;
 
     /// <summary>"v1.2", "1.2.3-beta", "release-2.0" → 1.2(.0.0) etc.</summary>
     public static Version? ParseVersion(string? text)

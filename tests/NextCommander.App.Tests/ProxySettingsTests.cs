@@ -41,11 +41,11 @@ public sealed class ProxySettingsTests : IDisposable
         // the PAC script: its address, the server of the manual proxy stays off
         radios[3].IsChecked = true;
         await SettleAsync();
-        var pac = boxes.First(b => b.PlaceholderText == "http://wpad.example.com/wpad.dat");
+        var pac = boxes.First(b => b.PlaceholderText == "https://wpad.example.com/wpad.dat");
         Assert.True(pac.IsEffectivelyEnabled);
         Assert.False(host.IsEffectivelyEnabled);
         Assert.False(window.CanApply()); // no script yet
-        pac.Text = "http://wpad.corp/wpad.dat";
+        pac.Text = "https://wpad.corp/wpad.dat";
         await SettleAsync();
         Assert.True(window.CanApply());
 
@@ -65,7 +65,7 @@ public sealed class ProxySettingsTests : IDisposable
 
         window.Apply();
         vm.ApplySettings();
-        Assert.Equal(new ProxyOptions(ProxyMode.Manual, "proxy.corp", 8080, "alice", "localhost; 127.0.0.1", true, PacUrl: "http://wpad.corp/wpad.dat"), WebProxyConfig.Current);
+        Assert.Equal(new ProxyOptions(ProxyMode.Manual, "proxy.corp", 8080, "alice", "localhost; 127.0.0.1", true, PacUrl: "https://wpad.corp/wpad.dat"), WebProxyConfig.Current);
         Assert.Equal("s3cret", WebProxyConfig.Password);
         Assert.Null(vm.Settings.ProxyPasswordChange); // handed over, never in settings.json
         vm.SaveSettings();

@@ -40,10 +40,13 @@ namespace NextCommander.App.Tests;
 /// The screenshots of the documentation (docs/screenshots): 1920x1080, English, made from sample files only. Nothing of
 /// the machine shows: the sample folder is mapped to a drive letter of its own (subst), the drive list and the free space
 /// are fixed, the file times are fixed, the culture is en-US.
-/// Run alone: FM_DOC_SCREENSHOTS=&lt;folder&gt; dotnet test --filter DocScreenshots (Windows; does nothing without it).
+/// Run alone: FM_DOC_SCREENSHOTS=&lt;folder&gt; dotnet test --filter DocScreenshots (does nothing without it). On Windows it
+/// makes the screens of every system; on macOS the screens of the macOS look and the newer tools (DocScreenshots.Mac.cs)
+/// and then the screens of every system in the program's own look, the samples in /Users/Shared/alex, which is the home
+/// folder meanwhile (the folders above it list only the way to it: <see cref="OnlyPathProxy"/>).
 /// </summary>
 [Collection("Appearance")]
-public sealed class DocScreenshots
+public sealed partial class DocScreenshots
 {
     private const int Width = 1920;
     private const int Height = 1080;
@@ -53,16 +56,18 @@ public sealed class DocScreenshots
     private readonly List<Window> _windows = [];
     private string _out = string.Empty;
     private string _drive = string.Empty; // "X:"
+    private string _root = string.Empty; // "X:\" on Windows, the sample home on macOS
+    private string _settingsDir = string.Empty;
     private string _temp = string.Empty;
     private FakeDialogs _dialogs = new();
     private NextCommander.Vfs.Archive.ArchiveFileSystemProvider _archives = new();
 
-    private string D(params string[] parts) => Path.Combine([_drive + "\\", .. parts]);
+    private string D(params string[] parts) => Path.Combine([_root, .. parts]);
 
     [AvaloniaFact]
     public async Task Make_documentation_screenshots()
     {
-        if (Environment.GetEnvironmentVariable("FM_DOC_SCREENSHOTS") is not { Length: > 0 } output || !OperatingSystem.IsWindows())
+        if (Environment.GetEnvironmentVariable("FM_DOC_SCREENSHOTS") is not { Length: > 0 } output || !(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()))
         {
             return;
         }
@@ -77,20 +82,50 @@ public sealed class DocScreenshots
         CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("en-US");
         CultureInfo.CurrentUICulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("en-US");
         Localizer.Current = null;
-        _temp = Path.Combine(Path.GetTempPath(), "nc-doc-" + Guid.NewGuid().ToString("N")[..8]);
-        Directory.CreateDirectory(_temp);
-        _drive = Subst(_temp);
-        PanelViewModel.DriveSpaceOverride = path => path.StartsWith(_drive, StringComparison.OrdinalIgnoreCase)
-            ? ("Data", 612L * 1024 * 1024 * 1024 + 345_678_912, 931L * 1024 * 1024 * 1024 + 512_000_000)
-            : ("System", 238L * 1024 * 1024 * 1024 + 123_456_789, 476L * 1024 * 1024 * 1024 + 734_003_200);
+        var mac = OperatingSystem.IsMacOS();
+        var home = Environment.GetEnvironmentVariable("HOME");
+        _settingsDir = Path.Combine(Path.GetTempPath(), "nc-doc-settings-" + Guid.NewGuid().ToString("N")[..8]);
+        if (mac)
+        {
+            // a home folder of its own: the sidebar's favorites and the path show the sample user, nothing of the machine
+            _temp = _root = MacHome;
+            Assert.False(Directory.Exists(_temp), _temp + " is there already");
+            Directory.CreateDirectory(_temp);
+            Environment.SetEnvironmentVariable("HOME", _temp);
+            PanelViewModel.DriveSpaceOverride = _ => ("Macintosh HD", 382L * 1024 * 1024 * 1024 + 345_678_912, 994L * 1024 * 1024 * 1024 + 662_353_920);
+        }
+        else
+        {
+            _temp = Path.Combine(Path.GetTempPath(), "nc-doc-" + Guid.NewGuid().ToString("N")[..8]);
+            Directory.CreateDirectory(_temp);
+            _drive = Subst(_temp);
+            _root = _drive + "\\";
+            _settingsDir = D("Settings");
+            PanelViewModel.DriveSpaceOverride = path => path.StartsWith(_drive, StringComparison.OrdinalIgnoreCase)
+                ? ("Data", 612L * 1024 * 1024 * 1024 + 345_678_912, 931L * 1024 * 1024 * 1024 + 512_000_000)
+                : ("System", 238L * 1024 * 1024 * 1024 + 123_456_789, 476L * 1024 * 1024 * 1024 + 734_003_200);
+        }
         try
         {
             MakeSampleFiles();
-            await MainWindowsAsync();
-            await ToolWindowsAsync();
-            await SettingsAsync();
-            await DialogsAsync();
-            await NewScreensAsync();
+            if (mac)
+            {
+                await MacScreensAsync();
+                // the screens of every system: the program's own look (as on Windows and Linux)
+                MacLook.Set(false);
+            }
+            try
+            {
+                await MainWindowsAsync();
+                await ToolWindowsAsync();
+                await SettingsAsync();
+                await DialogsAsync();
+                await NewScreensAsync();
+            }
+            finally
+            {
+                MacLook.Set(null);
+            }
         }
         finally
         {
@@ -106,12 +141,16 @@ public sealed class DocScreenshots
             CultureInfo.DefaultThreadCurrentUICulture = defaultUiCulture;
             Localizer.Current = localizer;
             Unsubst(_drive);
-            try
+            Environment.SetEnvironmentVariable("HOME", home);
+            foreach (var folder in new[] { _temp, _settingsDir })
             {
-                Directory.Delete(_temp, recursive: true);
-            }
-            catch (IOException)
-            {
+                try
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
+                catch (IOException)
+                {
+                }
             }
         }
     }
@@ -179,7 +218,7 @@ public sealed class DocScreenshots
             ("Source", "file", ".cs", 80, 3_000), ("Source/bin", "library", ".dll", 10, 50_000),
         })
         {
-            var dir = D("Media", folder.Replace('/', '\\'));
+            var dir = D("Media", folder.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(dir);
             for (var i = 0; i < count; i++)
             {
@@ -317,14 +356,18 @@ public sealed class DocScreenshots
         configure?.Invoke(settings);
         _dialogs = new FakeDialogs();
         _archives = new NextCommander.Vfs.Archive.ArchiveFileSystemProvider();
-        var registry = new ProviderRegistry([new LocalFileSystemProvider(), _archives]);
+        // on a Mac the folders above the sample home show only the way to it (the tree starts at "/")
+        IFileSystemProvider local = OperatingSystem.IsMacOS() ? OnlyPathProxy.Create(new LocalFileSystemProvider(), _root) : new LocalFileSystemProvider();
+        var registry = new ProviderRegistry([local, _archives]);
         _archives.Registry = registry;
-        var platform = PlatformProxy.Create(PlatformServiceFactory.Create(),
-        [
-            new DriveItem("C:\\", "C:\\", "System", 476L * 1024 * 1024 * 1024, 238L * 1024 * 1024 * 1024, DriveKind.Fixed, true),
-            new DriveItem(_drive + "\\", _drive + "\\", "Data", 931L * 1024 * 1024 * 1024, 612L * 1024 * 1024 * 1024, DriveKind.Fixed, true),
-        ]);
-        var vm = new MainWindowViewModel(registry, platform, settings, new SettingsStore(D("Settings")), _dialogs, new JobQueue(), new CommandRegistry());
+        var platform = PlatformProxy.Create(PlatformServiceFactory.Create(), OperatingSystem.IsMacOS()
+            ? [new DriveItem("/", "/", "Macintosh HD", 994L * 1024 * 1024 * 1024, 382L * 1024 * 1024 * 1024, DriveKind.Fixed, true)]
+            :
+            [
+                new DriveItem("C:\\", "C:\\", "System", 476L * 1024 * 1024 * 1024, 238L * 1024 * 1024 * 1024, DriveKind.Fixed, true),
+                new DriveItem(_drive + "\\", _drive + "\\", "Data", 931L * 1024 * 1024 * 1024, 612L * 1024 * 1024 * 1024, DriveKind.Fixed, true),
+            ]);
+        var vm = new MainWindowViewModel(registry, platform, settings, new SettingsStore(_settingsDir), _dialogs, new JobQueue(), new CommandRegistry());
         var window = new MainWindow { DataContext = vm, Width = Width, Height = Height };
         _windows.Add(window);
         window.Show();
@@ -403,7 +446,8 @@ public sealed class DocScreenshots
         await SettleAsync(4);
 
         // other themes with the Files menu open
-        foreach (var (theme, name) in new[] { ("ubuntu", "main-ubuntu.png"), ("macos-dark", "main-macos-dark.png") })
+        // (the macOS look in light and dark is made on a Mac: DocScreenshots.Mac.cs)
+        foreach (var (theme, name) in new[] { ("ubuntu", "main-ubuntu.png") })
         {
             App.ApplyColorTheme(theme);
             await SettleAsync(6);
@@ -669,8 +713,10 @@ public sealed class DocScreenshots
 
         // About (neutral folders)
         var info = new AboutInfo(UpdateChecker.DisplayVersion(typeof(MainWindowViewModel).Assembly), "© 2026 NextCommander", Environment.Version.ToString(),
-            typeof(Avalonia.Application).Assembly.GetName().Version?.ToString(3) ?? "?", "Windows 11 (x64)", @"C:\Program Files\NextCommander",
-            @"C:\Users\user\AppData\Roaming\NextCommander", AboutInfo.BuiltInComponents, () => Task.CompletedTask, _ => Task.CompletedTask);
+            typeof(Avalonia.Application).Assembly.GetName().Version?.ToString(3) ?? "?",
+            OperatingSystem.IsMacOS() ? "macOS 26 (Arm64)" : "Windows 11 (x64)",
+            OperatingSystem.IsMacOS() ? "/Applications/NextCommander.app" : @"C:\Program Files\NextCommander",
+            OperatingSystem.IsMacOS() ? MacHome + "/Library/Application Support/NextCommander" : @"C:\Users\user\AppData\Roaming\NextCommander", AboutInfo.BuiltInComponents, () => Task.CompletedTask, _ => Task.CompletedTask);
         var about = new AboutDialog(info);
         _windows.Add(about);
         about.Show();
@@ -843,6 +889,10 @@ public sealed class DocScreenshots
 
     private static Bitmap Compose(Bitmap background, Bitmap window, string title, bool dark = false)
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            return ComposeMac(background, window, title, dark);
+        }
         const double bar = 34;
         var size = window.Size;
         var x = Math.Round((Width - size.Width) / 2);
@@ -916,6 +966,52 @@ internal sealed class LocalEntryReader
     private readonly LocalFileSystemProvider _provider = new();
 
     public VfsEntry Read(string path) => _provider.GetEntryAsync(VfsPath.Local(path), CancellationToken.None).GetAwaiter().GetResult()!;
+}
+
+/// <summary>The local file system where a folder above <c>root</c> lists only the folder leading to it, so nothing else
+/// of the machine shows (documentation screenshots on a Mac).</summary>
+public class OnlyPathProxy : DispatchProxy
+{
+    private IFileSystemProvider _inner = null!;
+    private string _root = string.Empty;
+
+    public static IFileSystemProvider Create(IFileSystemProvider inner, string root)
+    {
+        var proxy = Create<IFileSystemProvider, OnlyPathProxy>();
+        var self = (OnlyPathProxy)(object)proxy;
+        self._inner = inner;
+        self._root = root.TrimEnd('/');
+        return proxy;
+    }
+
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+    {
+        object? result;
+        try
+        {
+            result = targetMethod!.Invoke(_inner, args);
+        }
+        catch (TargetInvocationException ex) when (ex.InnerException is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+            throw;
+        }
+        if (targetMethod.Name == nameof(IFileSystemProvider.ListAsync) && args is [VfsPath { IsLocal: true } folder, ..]
+            && Above(folder.Path) && result is Task<IReadOnlyList<VfsEntry>> listing)
+        {
+            return Only(listing);
+        }
+        return result;
+    }
+
+    private bool Above(string folder)
+    {
+        var path = folder.TrimEnd('/') + "/";
+        return _root.StartsWith(path, StringComparison.Ordinal) && _root.Length + 1 > path.Length;
+    }
+
+    private async Task<IReadOnlyList<VfsEntry>> Only(Task<IReadOnlyList<VfsEntry>> listing) =>
+        (await listing).Where(e => (_root + "/").StartsWith(e.Path.Path.TrimEnd('/') + "/", StringComparison.Ordinal)).ToList();
 }
 
 /// <summary>The real platform service with a fixed drive list (documentation screenshots).</summary>

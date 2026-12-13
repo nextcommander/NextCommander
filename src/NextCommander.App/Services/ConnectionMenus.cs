@@ -100,12 +100,12 @@ public static class PluginMenus
         // the plugins' actions for the folder and its selection (Git: stage, commit, switch branch ...)
         if (vm.ActivePanel.CurrentPath is { } folder)
         {
-            foreach (var action in vm.PluginFolderActionsFor(folder, vm.ActivePanel.GetSelectedEntries()))
+            items.AddRange(PluginActionGroup.MenuItems(vm.PluginFolderActionGroupsFor(folder, vm.ActivePanel.GetSelectedEntries()), action =>
             {
                 var item = new MenuItem { Header = action.Name, Icon = MenuIcons.Create("plugin." + action.Icon), Tag = "plugins.action" };
                 item.Click += (_, _) => _ = vm.ActivePanel.RunPluginActionAsync(action);
-                items.Add(item);
-            }
+                return item;
+            }));
         }
         if (items.Count > 0)
         {

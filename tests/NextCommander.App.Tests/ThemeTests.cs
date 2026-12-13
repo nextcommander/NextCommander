@@ -240,9 +240,8 @@ public sealed class ThemeTests : IDisposable
             Assert.Equal(Colors.White, ((ISolidColorBrush)Application.Current!.Resources["NcMwStrongStrokeBrush"]!).Color);
             Assert.Equal(Color.Parse("#1AEBFF"), ((ISolidColorBrush)Application.Current.Resources["NcMwCursorBrush"]!).Color);
             Assert.Contains("highcontrast", w.Classes); // the cursor's text in the cursor text color
-            var cursorCell = w.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsSelected && r.IsEffectivelyVisible)
-                .SelectMany(r => r.GetVisualDescendants().OfType<TextBlock>()).First(t => t.Classes.Contains("cell") && !string.IsNullOrEmpty(t.Text));
-            Assert.Equal(Colors.Black, ((ISolidColorBrush)cursorCell.Foreground!).Color);
+            Assert.Equal(Colors.Black, ((ISolidColorBrush)Application.Current.Resources["FmCursorTextBrush"]!).Color);
+            Assert.Contains(w.GetVisualDescendants().OfType<Controls.DetailListControl>(), l => l.IsEffectivelyVisible);
 
             ColorThemes.SystemIsDarkOverride = false;
             App.ApplyAppearance(vm.Settings);

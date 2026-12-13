@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using NextCommander.Core.Config;
 
 namespace NextCommander.Platform;
 
@@ -23,9 +24,11 @@ public sealed class SecretStore
 
     public SecretStore(string directory)
     {
-        Directory.CreateDirectory(directory);
+        PrivateFiles.CreateDirectory(directory);
         _file = Path.Combine(directory, "secrets.json");
         _keyFile = Path.Combine(directory, "secrets.key");
+        PrivateFiles.Restrict(_file);
+        PrivateFiles.Restrict(_keyFile);
         _data = Load();
         if (!_data.UsesMasterPassword)
         {
@@ -228,15 +231,7 @@ public sealed class SecretStore
             }
         }
         var key = RandomNumberGenerator.GetBytes(32);
-        if (OperatingSystem.IsWindows())
-        {
-            File.WriteAllBytes(_keyFile, ProtectedData.Protect(key, null, DataProtectionScope.CurrentUser));
-        }
-        else
-        {
-            File.WriteAllBytes(_keyFile, key);
-            File.SetUnixFileMode(_keyFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        }
+        PrivateFiles.WriteAllBytes(_keyFile, OperatingSystem.IsWindows() ? ProtectedData.Protect(key, null, DataProtectionScope.CurrentUser) : key);
         return key;
     }
 
@@ -257,6 +252,7 @@ public sealed class SecretStore
         catch (JsonException)
         {
             File.Copy(_file, _file + ".bad", overwrite: true);
+            PrivateFiles.Restrict(_file + ".bad");
         }
         return new SecretFile();
     }
@@ -264,12 +260,8 @@ public sealed class SecretStore
     private void Save()
     {
         var temp = _file + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(_data, s_json));
+        PrivateFiles.WriteAllText(temp, JsonSerializer.Serialize(_data, s_json));
         File.Move(temp, _file, overwrite: true);
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(_file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        }
     }
 
     private sealed class SecretFile

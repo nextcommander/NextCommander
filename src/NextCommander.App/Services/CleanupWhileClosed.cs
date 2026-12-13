@@ -164,7 +164,7 @@ public static class CleanupWhileClosed
     private static bool RegisterScheduledTask(IReadOnlyList<string> command)
     {
         var now = DateTime.Now;
-        var xml = Path.Combine(Path.GetTempPath(), $"nc-cleanup-task-{Environment.ProcessId}.xml");
+        var xml = NextCommander.Core.Config.PrivateTemp.FilePath("nc-cleanup-task", ".xml");
         File.WriteAllText(xml, CleanupTask.TaskSchedulerXml(command, now, now + CleanupTask.Lifetime), System.Text.Encoding.Unicode);
         try
         {

@@ -130,7 +130,10 @@ public static class SystemFolderIcons
     /// A named image of AppKit (<c>[NSImage imageNamed:]</c>, e.g. "NSTrashEmpty" / "NSTrashFull": the Dock's and
     /// Finder's Trash) as PNG; the Trash folder itself (~/.Trash) only has a plain folder icon.
     /// </summary>
-    internal static Bitmap? MacNamedIcon(string name) => MacImage(Size, () =>
+    internal static Bitmap? MacNamedIcon(string name) => MacNamedIcon(name, Size);
+
+    /// <summary>A named image of AppKit (e.g. "NSFolder": Finder's folder) at <paramref name="size"/> pixels.</summary>
+    internal static Bitmap? MacNamedIcon(string name, int size) => MacImage(size, () =>
     {
         var nsName = WithUtf8(name, p => Send(Class("NSString"), Sel("stringWithUTF8String:"), p));
         var image = Send(Class("NSImage"), Sel("imageNamed:"), nsName);

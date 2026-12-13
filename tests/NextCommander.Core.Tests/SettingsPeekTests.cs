@@ -28,4 +28,51 @@ public sealed class SettingsPeekTests
         File.WriteAllText(store.FilePath, """{ "Hotlist": [ { "SingleInstance": false } ] }""");
         Assert.True(store.PeekSingleInstance()); // a member of something else does not count
     }
+
+    [Fact]
+    public void The_Wayland_backend_is_read_before_the_window()
+    {
+        using var dir = new TempDir();
+        var store = new SettingsStore(dir.Root);
+        Assert.False(store.PeekBool(nameof(AppSettings.UseWayland), false)); // no file: off
+
+        var settings = new AppSettings { UseWayland = true };
+        settings.Hotlist.Add(new HotlistEntry { Name = "Home", Path = "/home/user" });
+        store.Save(settings);
+        Assert.True(store.PeekBool(nameof(AppSettings.UseWayland), false));
+        Assert.Equal(store.Load(backups: false).UseWayland, store.PeekBool(nameof(AppSettings.UseWayland), false));
+
+        settings.UseWayland = false;
+        store.Save(settings);
+        Assert.False(store.PeekBool(nameof(AppSettings.UseWayland), true));
+
+        File.WriteAllText(store.FilePath, "{ \"UseWayland\": ");
+        Assert.False(store.PeekBool(nameof(AppSettings.UseWayland), false)); // damaged: the fallback
+    }
+
+    [Fact]
+    public void Wayland_is_on_by_default_also_for_files_of_earlier_versions()
+    {
+        using var dir = new TempDir();
+        var store = new SettingsStore(dir.Root);
+        Assert.True(store.PeekUseWayland()); // no file: the default
+        Assert.True(new AppSettings().UseWayland);
+
+        // version 13 wrote the old default off: the first start after the update is already Wayland, as the upgrade turns it on
+        File.WriteAllText(store.FilePath, "{ \"SingleInstance\": true, \"UseWayland\": false, \"SettingsVersion\": 13 }");
+        Assert.True(store.PeekUseWayland());
+        var loaded = store.Load(backups: false);
+        Assert.True(loaded.UseWayland);
+        Assert.Equal(AppSettings.CurrentSettingsVersion, loaded.SettingsVersion);
+
+        // turned off by the user in version 14: it stays off
+        loaded.UseWayland = false;
+        store.Save(loaded);
+        Assert.False(store.PeekUseWayland());
+        Assert.False(store.Load(backups: false).UseWayland);
+
+        File.WriteAllText(store.FilePath, "{ \"UseWayland\": false }"); // written before versions existed
+        Assert.True(store.PeekUseWayland());
+        Assert.Null(store.PeekInt("Missing"));
+    }
 }

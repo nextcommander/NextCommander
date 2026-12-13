@@ -59,7 +59,10 @@ public interface IDialogService
     /// <summary>Help > About window.</summary>
     Task ShowAboutAsync(Views.Dialogs.AboutInfo info);
 
-    Task<bool> ConfirmAsync(string title, string message, string okText = "OK");
+    Task<bool> ConfirmAsync(string title, string message, string okText = "OK", Views.Dialogs.ConfirmOptions? options = null);
+
+    /// <summary>A question that closes (answered no) when <paramref name="closeWhen"/> is raised: it became pointless while it was open.</summary>
+    Task<bool> ConfirmUntilAsync(string title, string message, string okText, CancellationToken closeWhen);
 
     /// <summary>A message with several buttons: the index of the one clicked (-1: closed).</summary>
     Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons);
@@ -77,7 +80,7 @@ public interface IDialogService
     Task<IReadOnlyList<(string Name, string Comment)>?> ChooseCommentsAsync(IReadOnlyList<Views.Dialogs.CommentSuggestion> suggestions, NextCommander.Core.Ai.AiAnswer answer);
 
     /// <summary>Text input. <paramref name="selectBaseName"/> selects the name without extension.</summary>
-    Task<string?> PromptAsync(string title, string message, string initialText, bool selectBaseName = false);
+    Task<string?> PromptAsync(string title, string message, string initialText, bool selectBaseName = false, Views.Dialogs.PromptOptions? options = null);
 
     /// <summary>F5/F6 dialog. <paramref name="suggestions"/> fill the target drop-down (history, other panel, subfolders).</summary>
     Task<CopyDialogResult?> ShowCopyDialogAsync(bool move, string description, string target, bool verifyDefault, IReadOnlyList<string> suggestions,
@@ -129,6 +132,9 @@ public interface IDialogService
     /// <summary>macOS: the install window of a disk image's apps (like Finder's image window).</summary>
     Task ShowInstallAppAsync(Views.Dialogs.InstallAppRequest request);
 
+    /// <summary>Linux: the install window of a .deb / .rpm.</summary>
+    Task ShowInstallPackageAsync(Views.Dialogs.InstallPackageRequest request);
+
     /// <summary>Help > Welcome tour (and the first start): the main keys, page by page.</summary>
     Task ShowWelcomeTourAsync(IReadOnlyList<WelcomeTourStep> steps);
 
@@ -149,7 +155,7 @@ public interface IDialogService
     Task<(string Password, bool Save)?> PromptLoginAsync(RemoteConnection connection, bool retry);
 
     /// <summary>Unknown or changed server key / certificate: trust it?</summary>
-    Task<bool> ConfirmFingerprintAsync(string host, string fingerprint, string description, bool changed);
+    Task<bool> ConfirmFingerprintAsync(string host, string fingerprint, string description, bool changed, CancellationToken closeWhen = default);
 
     /// <summary>Ctrl+F connection manager (edits the list in place); returns the connection to open.</summary>
     /// <summary>The connection manager (also for a new connection of a type); the connections to open, or null.</summary>
@@ -193,6 +199,9 @@ public interface IDialogService
 
     /// <summary>Searchable list with optional extra action buttons.</summary>
     Task<QuickListResult?> ShowQuickListAsync(string title, IReadOnlyList<QuickListItem> items, IReadOnlyList<string>? actions = null);
+
+    /// <summary>Add to pool: the pool chosen, or a new one's name; null when cancelled.</summary>
+    Task<Views.Dialogs.AddToPoolAnswer?> ChooseAddToPoolAsync(Views.Dialogs.AddToPoolRequest request);
 
     /// <summary>Commands and shortcuts (nc_CommandBrowser): browse, search, run, change shortcuts, add to the button bar.</summary>
     Task ShowCommandBrowserAsync(Views.Dialogs.CommandBrowserRequest request);

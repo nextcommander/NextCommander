@@ -287,7 +287,7 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         _list.Children.Clear();
         _switches.Clear();
         _groups.Clear();
-        foreach (var group in _rules.Where(r => _findings.TryGetValue(r.Id, out var f) && (f.Items.Count > 0 || f.Incomplete)).GroupBy(r => r.Category).OrderBy(g => g.Key))
+        foreach (var group in _rules.Where(r => _findings.TryGetValue(r.Id, out var f) && (f.Items.Count > 0 || f.Incomplete || f.Problem is not null)).GroupBy(r => r.Category).OrderBy(g => g.Key))
         {
             _list.Children.Add(Group(group.Key, [.. group]));
         }
@@ -396,7 +396,7 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
 
         var size = new TextBlock
         {
-            Text = finding.SizeUnknown ? L.T("size not known") : (finding.Incomplete ? "≥ " : string.Empty) + SizeFormatter.Human(finding.Size),
+            Text = finding.Problem is not null ? "—" : finding.SizeUnknown ? L.T("size not known") : (finding.Incomplete ? "≥ " : string.Empty) + SizeFormatter.Human(finding.Size),
             Classes = { "noloc" },
             FontWeight = FontWeight.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,
@@ -405,7 +405,11 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         DockPanel.SetDock(size, Dock.Right);
         dock.Children.Insert(1, size);
 
-        if (finding.RunningProgram is { } program)
+        if (finding.Problem is { } problem)
+        {
+            texts.Children.Add(Warning(L.T(problem)));
+        }
+        else if (finding.RunningProgram is { } program)
         {
             texts.Children.Add(Warning(F("{0} is open: close it to clean its cache.", program)));
         }
@@ -676,14 +680,18 @@ public sealed class DiskCleanupView : UserControl, IPanelTool
         _ => L.T("by hand"),
     };
 
+    /// <summary>The free and total bytes of the home folder's disk instead of the machine's (documentation screenshots).</summary>
+    internal static (long Free, long Total)? FreeSpaceOverride { get; set; }
+
     private void ShowFreeSpace()
     {
         try
         {
             var drive = new DriveInfo(Path.GetPathRoot(_request.Environment.Home) ?? "/");
+            var (free, total) = FreeSpaceOverride ?? (drive.AvailableFreeSpace, drive.TotalSize);
             _free.Text = _request.Environment.Os == CleanupOs.Windows
-                ? F("{0} free of {1} on {2}", SizeFormatter.Human(drive.AvailableFreeSpace), SizeFormatter.Human(drive.TotalSize), drive.Name)
-                : F("{0} free of {1}", SizeFormatter.Human(drive.AvailableFreeSpace), SizeFormatter.Human(drive.TotalSize));
+                ? F("{0} free of {1} on {2}", SizeFormatter.Human(free), SizeFormatter.Human(total), drive.Name)
+                : F("{0} free of {1}", SizeFormatter.Human(free), SizeFormatter.Human(total));
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
         {

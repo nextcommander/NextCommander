@@ -521,7 +521,13 @@ public abstract class RepositoryFileSystemProvider : IFileSystemProvider, IPlugi
     // ---------------------------------------------------------------- the menus
 
     /// <summary>Opens an address in the browser (tests replace it).</summary>
-    internal static Action<string> OpenBrowser { get; set; } = url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+    internal static Action<string> OpenBrowser { get; set; } = url =>
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+        }
+    };
 
     /// <summary>The web page of a path: an owner, a repository, a branch, a folder or file, a release; null for the root.</summary>
     internal string? PageOf(VfsPath path, bool isDirectory)
@@ -698,6 +704,10 @@ public abstract class RepositoryFileSystemProvider : IFileSystemProvider, IPlugi
             return $"The folder does not exist: {folder}";
         }
         s_cloneFolder = folder;
+        if (!NextCommander.Core.Vfs.EntryNames.IsSafe(name))
+        {
+            return $"The repository name '{name}' cannot be used as a folder name.";
+        }
         var target = Path.Combine(folder, name);
         var token = await host.TokenAsync().ConfigureAwait(false);
         await GitCloner.CloneAsync(git, host.CloneUrl(owner, name), target, branch, token is null ? null : (host.CloneUser, token), ct).ConfigureAwait(false);

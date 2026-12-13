@@ -1,4 +1,7 @@
 using System.ComponentModel;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
 using NextCommander.App.ViewModels;
 
 namespace NextCommander.App.Views;
@@ -52,8 +55,72 @@ public partial class MainWindow
         if (open && _assistant is null)
         {
             _assistant = new AssistantPanel(_vm);
-            AssistantHost.Child = _assistant;
+            var grip = new Border
+            {
+                Width = 5,
+                Background = Brushes.Transparent,
+                Cursor = new Cursor(StandardCursorType.SizeWestEast),
+            };
+            DockPanel.SetDock(grip, Dock.Left);
+            WireAssistantGrip(grip);
+            AssistantHost.Child = new DockPanel { Children = { grip, _assistant } };
+            AssistantHost.Width = AssistantWidth(_vm.Settings.AiAssistantWidth);
         }
         AssistantHost.IsVisible = open;
     }
+
+    /// <summary>The narrowest and the widest the assistant's panel is dragged to (at most 70% of the window).</summary>
+    internal const double AssistantMinWidth = 300;
+
+    private double AssistantWidth(double wanted) =>
+        Math.Clamp(wanted, AssistantMinWidth, Math.Max(AssistantMinWidth, (Bounds.Width > 0 ? Bounds.Width : 1400) * 0.7));
+
+    /// <summary>The panel's left edge: dragged to the left it gets wider; the width is kept in the settings.</summary>
+    private void WireAssistantGrip(Border grip)
+    {
+        double? start = null;
+        var startWidth = 0d;
+        grip.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+            start = e.GetPosition(this).X;
+            startWidth = AssistantHost.Bounds.Width;
+            e.Pointer.Capture(grip);
+            e.Handled = true;
+        };
+        grip.PointerMoved += (_, e) =>
+        {
+            if (start is { } x)
+            {
+                AssistantHost.Width = AssistantWidth(startWidth - (e.GetPosition(this).X - x));
+            }
+        };
+        grip.PointerReleased += (_, e) =>
+        {
+            if (start is null || _vm is null)
+            {
+                return;
+            }
+            start = null;
+            e.Pointer.Capture(null);
+            _vm.Settings.AiAssistantWidth = AssistantHost.Width;
+            _vm.SaveSettings();
+        };
+    }
+
+    /// <summary>Drags the panel's edge by <paramref name="dx"/> pixels (tests).</summary>
+    internal void DragAssistantEdge(double dx)
+    {
+        AssistantHost.Width = AssistantWidth(AssistantHost.Bounds.Width - dx);
+        if (_vm is not null)
+        {
+            _vm.Settings.AiAssistantWidth = AssistantHost.Width;
+        }
+    }
+
+    /// <summary>The panel's width now (tests).</summary>
+    internal double AssistantPanelWidth => AssistantHost.Width;
 }

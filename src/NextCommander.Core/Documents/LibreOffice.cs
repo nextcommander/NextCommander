@@ -70,7 +70,7 @@ public static class LibreOffice
     }
 
     /// <summary>The folder of the converted PDFs (and LibreOffice's own profile).</summary>
-    public static string CacheFolder => Path.Combine(Path.GetTempPath(), "NextCommander-preview");
+    public static string CacheFolder => Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "NextCommander-preview");
 
     /// <summary>
     /// The PDF of a local file (converted now, or the one kept from before). One conversion runs at a time; an

@@ -77,6 +77,31 @@ shown:
 
 ![The Show menu](../screenshots/menu-show.png)
 
+## The macOS look
+
+On macOS the window looks and works like Finder (Configuration > Options > Layout > *Use the macOS look*, on by
+default):
+
+- **The sidebar** on the left (*Show > Sidebar*; drag its edge to make it wider): *Recent* (the files you opened
+  lately) and *Shared* (files shared with you through iCloud) at the top, then **Favorites** (Applications, Desktop,
+  Documents, Downloads, your home folder and the folders you starred with the ☆ of the path row), **Locations** (the
+  disks with a used-space bar, an eject button for disks and disk images that can be taken away, Network, Trash),
+  **Remotes** (your saved connections; an open one has an eject button that disconnects it) and **Tags** (a click shows
+  only the files with that tag). Click a section's header to fold it.
+- **The toolbar** in the title bar: back / forward, the active panel's folder (hover over its name to see its icon,
+  right-click it for the folders above it), the view modes and Quick View, the function keys F3 … F8 with their key
+  caps (hold Shift to see and run the Shift commands), Terminal and Hidden files, a filter box for the active panel,
+  the assistant and ⋯ for the command palette.
+- Finder's rows (Name, Date Modified, Size, Kind; today / yesterday for recent dates), its folder and app icons, the
+  path bar under the list and the status line ("14 items", "3 of 14 selected").
+- The menu is in the menu bar at the top of the screen; right-click menus are see-through like the system's.
+- *Configuration > Options > Layout* turns the look off, or only the function keys in the toolbar. *macOS* and *macOS
+  Dark* are the color themes made for it (Configuration > Color theme).
+
+![The macOS look](../screenshots/main-macos.png)
+
+![The macOS look in the dark theme](../screenshots/main-macos-dark.png)
+
 ## Moving around
 
 - **Up / Down, Page Up / Page Down, Home / End** move the cursor.
@@ -148,10 +173,23 @@ shown:
   background, tab color and icon; and the commands run on entering and leaving. Changes are made on a copy:
   **Apply** shows them in the panels, **OK** applies and closes, **Cancel** drops them.
 - **Ctrl+F3 … Ctrl+F6** sort by name, extension, time and size. Click a column header to sort by it.
-- **Show > Group by** shows the files in groups: by **type** (documents, images, archives ...), by **date** (today,
-  yesterday, earlier this week ... older years) or by the **first letter** of the name; folders come first. A
-  group's header shows how many files it has; Enter or a double click on it folds the group away and opens it
-  again, Insert / Space on it marks all its files. Each tab keeps its own grouping; *No groups* turns it off.
+- **Right-click a column header** in the full view to show more columns in this folder: **Created**, **Modified**,
+  **Kind** (documents, images ...), **Version** (of programs: the version resource on Windows, an app's version on
+  macOS), **Comment** and **Tags**. The same menu groups the list by the column under the pointer.
+- **Show > Group by** shows the files in groups by any column the panel shows: by **kind** (documents, images,
+  archives ...), by **date** (today, yesterday, earlier this week ... older years; also for Created and Modified), by
+  the **first letter** of the name, by **size** (empty, tiny, small, medium, large, huge), by extension, by tags (the
+  same tags together), or by the value of any other column; folders come first. Values read from the files (line
+  counts, photo details ...) are grouped once they are read. A
+  group's header is drawn like Explorer's (a chevron, the title with the number of its files, a thin line): click the
+  chevron, or press Left / Right or Enter on the header, to fold the group away and open it again; a click on the
+  rest of the header selects all the files of the group (Ctrl+click adds or removes the group, Shift+click marks a
+  range), Insert / Space on it marks all its files. *No groups* turns it off.
+- **Each folder remembers its view**: the sorting, the view mode, the grouping, the extra columns and the column widths
+  you drag in the full view are kept for the folder and come back when you open it again; a folder you have not changed shows the
+  defaults. *Show > Forget this folder's view* returns the current folder to the defaults;
+  *Configuration > Options > Operation > Navigation* shows how many folders have their own view, forgets them all, or
+  turns the feature off (the view then belongs to the tab, as before).
 - **Ctrl+H** shows or hides hidden and system files.
 
 ![Tree panel and thumbnail view](../screenshots/tree-and-thumbnails.png)
@@ -159,6 +197,16 @@ shown:
 A custom column set with line count and encoding columns in the left panel:
 
 ![Custom columns](../screenshots/custom-columns.png)
+
+Documents grouped by kind:
+
+![Grouped by kind](../screenshots/group-by.png)
+
+### Recent files
+
+*Files > Recent files* lists the files you opened last (with Enter, a double click or *Open with*); a click opens one
+again. *Show in the panel* lists them in the panel as a file list, where they can be copied, packed or deleted like
+any other files; *Clear* empties the list. Configuration > Options > History sets how many are kept (0: none).
 
 ## Selecting files
 
@@ -280,7 +328,9 @@ On macOS a right click with the mouse (two fingers, or Ctrl+click) always opens 
 
 - Drag files to the other panel to copy them; hold **Shift** to move them instead.
 - Drop on a folder to copy into it, or on a part of the path line to copy into that folder.
-- Drag files to and from other programs and your system's file manager.
+- Drag files to and from other programs and your system's file manager. On Linux in a Wayland session (Ubuntu's
+  default) the program uses the native Wayland backend, which dragging files out to other programs needs; it is the
+  setting *Configuration > Options > Operation > Use the native Wayland backend* (applied after a restart).
 - Drop a file on the F8 Delete button to delete it.
 - Drop a program on the button bar to make a button for it.
 
@@ -347,6 +397,21 @@ You can start NextCommander with a folder or a file: `NextCommander C:\Projects`
 window, and a file opens in its folder with the cursor on it. `NextCommander --lister file` opens only the viewer
 and `NextCommander --edit file` only the editor.
 
+## Installing apps and packages
+
+- **macOS:** Enter (or a double click) on a `.dmg` attaches it like Finder does and, when it holds an app or an
+  installer package, opens the **install window**: the app's own icon, an arrow and the Applications folder. Click
+  *Install* or drag the app onto the folder; an app already there can be replaced. Afterwards *Open* starts it and
+  *Show in folder* shows it; the switches eject the image and move the `.dmg` to the trash when the window closes. A
+  `.pkg` goes to the system's Installer. *Install...* (bold, first in the right-click menu of a `.dmg` / `.pkg`) does
+  the same.
+- **Linux:** Enter on a `.deb` or `.rpm` opens a window with the package's name, version, description and the version
+  installed now. *Install* (or *Update* / *Reinstall*) installs it through apt, dnf, zypper or yum (else dpkg / rpm),
+  after the system's password prompt; the output is shown as it comes. A switch moves the package to the trash
+  afterwards. Ctrl+PgDn still opens the package to look at its files.
+
+![Installing an app from a disk image](../screenshots/install-app.png)
+
 ## Administrator rights
 
 Some files and folders can only be changed with administrator (root) rights, for example program folders or
@@ -375,6 +440,11 @@ On a button bar button, a `*` in front of a program name runs that program as ad
   command palette (Ctrl+Shift+P) and given a key of your own in Configuration > Commands and shortcuts.
 
 ## Next steps
+
+- *Help > Welcome tour* shows the main keys and features again, page by page (it opens by itself at
+  the first start).
+
+![The welcome tour](../screenshots/welcome-tour.png)
 
 - [Keyboard shortcuts](keyboard-shortcuts.md)
 - [Tools](tools.md)

@@ -56,13 +56,13 @@ public sealed class DmgInstallTests : IDisposable
         vm.MoveToTrash = path => { trashed.Add(path); Directory.Delete(path, recursive: true); return Task.CompletedTask; };
         try
         {
-            // Enter on the image: mounted, the panel on its volume with the cursor on the app
+            // Enter on the image: mounted and the install window at once, like Finder's image window (Enter / double click,
+            // 5 December 2026); the panel stays on the image's folder (12 December 2026)
             await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "Demo.dmg");
             await vm.Left.OpenCursorAsync();
-            await WaitUntilAsync(() => vm.Left.CurrentPath!.Path.StartsWith("/Volumes/" + volumeName, StringComparison.Ordinal));
-            Assert.Equal("/Volumes/" + volumeName, vm.Left.CurrentPath!.Path);
-            Assert.Equal("Demo.app", vm.Left.CursorItem?.Entry?.Name);
-            // and the install window over it, like Finder's image window (Enter / double click, 5 December 2026)
+            await WaitUntilAsync(() => _fx.Dialogs.LastInstallRequest is not null);
+            Assert.Equal(_fx.L(), vm.Left.CurrentPath!.Path);
+            Assert.Equal("Demo.dmg", vm.Left.CursorItem?.Entry?.Name);
             Assert.Equal(image, _fx.Dialogs.LastInstallRequest?.ImagePath);
             Assert.Equal(["Demo.app"], _fx.Dialogs.LastInstallRequest!.Items.Select(Path.GetFileName));
             _fx.Dialogs.LastInstallRequest = null;

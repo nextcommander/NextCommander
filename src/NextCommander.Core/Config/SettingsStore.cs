@@ -290,12 +290,56 @@ public sealed class SettingsStore
 
     /// <summary>
     /// <see cref="AppSettings.SingleInstance"/> of the settings file without reading the rest: the check before the
-    /// window starts (the whole file is read once the program starts). The default when the file is missing, or damaged
-    /// before the setting, as <see cref="Load"/> gives then.
+    /// window starts (the whole file is read once the program starts).
     /// </summary>
-    public bool PeekSingleInstance()
+    public bool PeekSingleInstance() => PeekBool(nameof(AppSettings.SingleInstance), new AppSettings().SingleInstance);
+
+    /// <summary>
+    /// <see cref="AppSettings.UseWayland"/> before the window: a file of a settings version before 14 counts as on, as
+    /// <see cref="AppSettings.Upgrade"/> turns it on (else the first start after the update would still be X11).
+    /// </summary>
+    public bool PeekUseWayland() =>
+        PeekInt(nameof(AppSettings.SettingsVersion)) is not { } version || version < 14 || PeekBool(nameof(AppSettings.UseWayland), true);
+
+    /// <summary>A whole number of the top level of the settings file (null: no file, no such setting, damaged).</summary>
+    public int? PeekInt(string setting)
     {
-        var fallback = new AppSettings().SingleInstance;
+        try
+        {
+            if (!File.Exists(FilePath))
+            {
+                return null;
+            }
+            var reader = new Utf8JsonReader(File.ReadAllBytes(FilePath), new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+            {
+                return null;
+            }
+            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+            {
+                var name = reader.ValueTextEquals(setting);
+                reader.Read();
+                if (name)
+                {
+                    return reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var value) ? value : null;
+                }
+                reader.Skip();
+            }
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// A true / false setting of the top level of the settings file without reading the rest (settings needed before
+    /// the window: single instance, the Wayland backend). The fallback when the file is missing, or damaged before the
+    /// setting, as <see cref="Load"/> gives then.
+    /// </summary>
+    public bool PeekBool(string setting, bool fallback)
+    {
         try
         {
             if (!File.Exists(FilePath))
@@ -309,7 +353,7 @@ public sealed class SettingsStore
             }
             while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
             {
-                var name = reader.ValueTextEquals(nameof(AppSettings.SingleInstance));
+                var name = reader.ValueTextEquals(setting);
                 reader.Read();
                 if (name)
                 {

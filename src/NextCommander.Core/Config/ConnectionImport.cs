@@ -26,7 +26,7 @@ public static partial class ConnectionImport
     public static IReadOnlyList<ImportedConnection> FromFileZilla(string xml, string baseFolder = "FileZilla")
     {
         var result = new List<ImportedConnection>();
-        var servers = XDocument.Parse(xml).Root?.Element("Servers");
+        var servers = NextCommander.Core.Text.SafeXml.Parse(xml).Root?.Element("Servers");
         if (servers is not null)
         {
             ReadFileZillaFolder(servers, baseFolder, result);

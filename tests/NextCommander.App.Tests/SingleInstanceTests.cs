@@ -35,6 +35,31 @@ public sealed class SingleInstanceTests
     }
 
     [Fact]
+    public async Task The_listening_socket_is_for_its_user_only_on_unix()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        var name = "NextCommander-test-" + Guid.NewGuid().ToString("N")[..8];
+        using var cts = new CancellationTokenSource();
+        var listening = Task.Run(() => SingleInstance.ListenAsync(name, _ => Task.CompletedTask, cts.Token));
+        await Task.Delay(300);
+        var mode = File.GetUnixFileMode(Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + name));
+        // connecting to a Unix socket needs write permission: no one else may write (the runtime leaves the umask's
+        // read / execute bits, 0755, and checks the connecting user itself with CurrentUserOnly)
+        Assert.Equal(UnixFileMode.None, mode & (UnixFileMode.GroupWrite | UnixFileMode.OtherWrite));
+        cts.Cancel();
+        try
+        {
+            await listening.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    [Fact]
     public async Task A_running_instance_that_does_not_answer_lets_the_start_open_its_own_window()
     {
         // its window hangs: the arguments arrive, but the answer never comes

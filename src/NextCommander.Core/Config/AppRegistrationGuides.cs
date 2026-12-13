@@ -141,6 +141,10 @@ public static partial class AppRegistrationGuides
     {
         var text = string.Join("\n", Causes(error));
         bool Has(string code) => text.Contains(code, StringComparison.OrdinalIgnoreCase);
+        if (Has("53682") && Has("reserved"))
+        {
+            return "Windows keeps port 53682 reserved (Hyper-V, WSL and Docker reserve ranges of ports), so the sign-in cannot receive its answer. The ranges show with: netsh interface ipv4 show excludedportrange protocol=tcp. Restarting Windows' NAT service in a terminal opened as administrator (net stop winnat, then net start winnat) usually moves them.";
+        }
         if (Has("53682") && (Has("port") || Has("in use")))
         {
             return "Port 53682 of this computer is used by another program (rclone uses the same one). Close it and try again.";

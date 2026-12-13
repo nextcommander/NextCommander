@@ -111,7 +111,10 @@ public sealed partial class ListerView : UserControl
         _editor.Options.RequireControlModifierForHyperlinkClick = false;
         _editor.TextArea.AddHandler(VisualLineLinkText.OpenUriEvent, (_, e) =>
         {
-            context.Platform.OpenWithDefaultApp(e.Uri.ToString());
+            if (e.Uri.Scheme is "http" or "https" or "mailto")
+            {
+                context.Platform.OpenWithDefaultApp(e.Uri.ToString());
+            }
             e.Handled = true;
         });
         _editor.TextArea.Caret.PositionChanged += (_, _) => UpdateStatus();
@@ -505,7 +508,8 @@ public sealed partial class ListerView : UserControl
                     var entry = Entry;
                     var registry = _context.Registry;
                     _mediaView.Play(entry.Path.ToDisplayString(), entry.Path.IsLocal ? entry.Path.Path : null,
-                        () => registry.Resolve(entry.Path).OpenReadAsync(entry.Path, CancellationToken.None).GetAwaiter().GetResult());
+                        () => registry.Resolve(entry.Path).OpenReadAsync(entry.Path, CancellationToken.None).GetAwaiter().GetResult(),
+                        audio: FileKinds.Classify(entry) == FileKind.Audio);
                 }
                 _host.Content = _mediaView;
                 break;
@@ -554,7 +558,7 @@ public sealed partial class ListerView : UserControl
                     // LibreOffice reads files: one from an archive or a server is put into the temporary folder first
                     var folder = Path.Combine(Core.Documents.LibreOffice.CacheFolder, "sources", Guid.NewGuid().ToString("N")[..12]);
                     Directory.CreateDirectory(folder);
-                    var copy = Path.Combine(folder, entry.Name);
+                    var copy = Path.Combine(folder, Core.Vfs.EntryNames.Leaf(entry.Name));
                     // piece by piece, not the whole file in memory at once
                     using var output = File.Create(copy);
                     var buffer = new byte[1 << 20];
@@ -651,7 +655,7 @@ public sealed partial class ListerView : UserControl
             else if (content.Html is { } html)
             {
                 _previewText = null;
-                _preview.Text = html;
+                _preview.Text = DocumentPreview.InstalledFonts(html);
                 _host.Content = _preview;
             }
             else

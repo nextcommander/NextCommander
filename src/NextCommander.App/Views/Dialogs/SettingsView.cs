@@ -1007,6 +1007,66 @@ public sealed partial class SettingsView : UserControl
             return box;
         }, CopyOf(get, set), IsCheckBox: true, Indent: indent);
 
+    /// <summary>
+    /// The macOS look and the menu bar switch: while the look is on, the menu is always in the macOS menu bar and its switch
+    /// is shown on and disabled (user's request, 12 December 2026); the switch keeps its own value for the classic look.
+    /// </summary>
+    private static SettingItem[] MacLookAndMenuBar(string page, string group)
+    {
+        CheckBox? look = null;
+        CheckBox? menuBar = null;
+        var menuBarValue = false;
+        void Sync()
+        {
+            if (look is null || menuBar is null)
+            {
+                return;
+            }
+            var on = look.IsChecked == true;
+            menuBar.IsEnabled = !on;
+            menuBar.Tag = on; // shown checked without writing it while disabled
+            menuBar.IsChecked = on || menuBarValue;
+            menuBar.Tag = null;
+        }
+        const string menuLabel = "Show the main menu in the macOS menu bar";
+        var menuItem = new SettingItem(page, group, menuLabel,
+            "At the top of the screen, as in other Mac programs. When off, the menu is in the window. Always on in the macOS look.",
+            (s, changed) =>
+            {
+                menuBarValue = s.UseMacMenuBar;
+                menuBar = new CheckBox { Content = menuLabel, IsChecked = menuBarValue };
+                var box = menuBar;
+                box.IsCheckedChanged += (_, _) =>
+                {
+                    if (box.Tag is null)
+                    {
+                        menuBarValue = box.IsChecked == true;
+                        s.UseMacMenuBar = menuBarValue;
+                        changed();
+                    }
+                };
+                Sync();
+                return box;
+            }, CopyOf(s => s.UseMacMenuBar, (s, v) => s.UseMacMenuBar = v), IsCheckBox: true);
+        const string lookLabel = "Use the macOS look";
+        var lookItem = new SettingItem(page, group, lookLabel,
+            "Finder's lists (Date Modified and Kind columns, a rounded cursor), the path bar under each panel, no function key row; the command line shows up while you type a command.",
+            (s, changed) =>
+            {
+                look = new CheckBox { Content = lookLabel, IsChecked = s.MacLook };
+                var box = look;
+                box.IsCheckedChanged += (_, _) =>
+                {
+                    s.MacLook = box.IsChecked == true;
+                    Sync();
+                    changed();
+                };
+                Sync();
+                return box;
+            }, CopyOf(s => s.MacLook, (s, v) => s.MacLook = v), IsCheckBox: true);
+        return [menuItem, lookItem];
+    }
+
     private static SettingItem Choice<T>(string page, string group, string label, string? description, (string Text, T Value)[] options,
         Func<AppSettings, T> get, Action<AppSettings, T> set) =>
         new(page, group, label, description, (s, changed) =>
@@ -2003,7 +2063,7 @@ public sealed partial class SettingsView : UserControl
                 var kinds = ProxyKinds;
                 var kind = new ComboBox { ItemsSource = kinds.Select(k => k.Text).ToList(), Width = 220, SelectedIndex = Math.Max(0, Array.FindIndex(kinds, k => k.Kind == s.ProxyKind)) };
                 var keyFile = new TextBox { Text = s.ProxyKeyFile, PlaceholderText = "empty: the password logs in", MinWidth = 300, Classes = { "noloc" } };
-                var pac = new TextBox { Text = s.ProxyPacUrl, PlaceholderText = "http://wpad.example.com/wpad.dat", MinWidth = 300, Classes = { "noloc" }, Margin = new Thickness(26, 2, 0, 0) };
+                var pac = new TextBox { Text = s.ProxyPacUrl, PlaceholderText = "https://wpad.example.com/wpad.dat", MinWidth = 300, Classes = { "noloc" }, Margin = new Thickness(26, 2, 0, 0) };
                 var fileTransfers = new CheckBox { Content = "Also for FTP, SFTP and SMB connections", IsChecked = s.ProxyFileTransfers };
                 ToolTip.SetTip(fileTransfers, "An HTTP proxy has to allow CONNECT to their ports (21, 22, 445 ...); SOCKS and SSH proxies take any connection.");
                 var user = new TextBox { Text = s.ProxyUser, PlaceholderText = "only when the proxy asks for one", MinWidth = 300, Classes = { "noloc" } };
@@ -2260,6 +2320,12 @@ public sealed partial class SettingsView : UserControl
         return
         [
             // Layout
+            .. (OperatingSystem.IsMacOS()
+                ? (SettingItem[])[.. MacLookAndMenuBar(layout, screen),
+                    Bool(layout, screen, "Function keys in the toolbar",
+                    "In the macOS look: View, Edit, Copy, Move, New folder and Delete with their keys under the icons; holding Shift shows the Shift commands.",
+                    s => s.MacToolbarKeys, (s, v) => s.MacToolbarKeys = v)]
+                : []),
             Bool(layout, screen, "Show button bar", null, s => s.ShowButtonBar, (s, v) => s.ShowButtonBar = v),
             Bool(layout, screen, "Show button bar 2 (vertical)", null, s => s.ShowVerticalButtonBar, (s, v) => s.ShowVerticalButtonBar = v),
             Bool(layout, screen, "Show drive buttons", "Drive button bar above each panel.", s => s.ShowDriveButtons, (s, v) => s.ShowDriveButtons = v),
@@ -2441,11 +2507,19 @@ public sealed partial class SettingsView : UserControl
 
             // Operation
             Bool(operation, "Main program", "Single instance", "A second launch sends the folder/file to the running window.", s => s.SingleInstance, (s, v) => s.SingleInstance = v),
+            .. (OperatingSystem.IsLinux()
+                ? new[] { Bool(operation, "Main program", "Use the native Wayland backend",
+                    "Takes effect after a restart. Dragging files to other programs works in a Wayland session; the window cannot restore its saved position and remote desktop sessions open in their own window.",
+                    s => s.UseWayland, (s, v) => s.UseWayland = v) }
+                : []),
             Bool(operation, "Main program", "Move to the system tray when minimized", "The window leaves the taskbar; clicking the tray icon brings it back.",
                 s => s.MinimizeToTray, (s, v) => s.MinimizeToTray = v),
             Bool(operation, "Main program", "Show progress in the title", "Percentage in the window title during long operations.", s => s.ProgressInTitle, (s, v) => s.ProgressInTitle = v),
             Bool(operation, "Navigation", "Always go to the root when changing drives", "When off, goes back to the folder last used on that drive.",
                 s => s.DriveChangeGoesToRoot, (s, v) => s.DriveChangeGoesToRoot = v),
+            Bool(operation, "Navigation", "Remember the view of each folder", "Each folder keeps its sorting, view mode, grouping and column widths; a folder you have not changed shows the defaults. When off, they belong to the tab.",
+                s => s.RememberFolderViews, (s, v) => s.RememberFolderViews = v),
+            FolderViewsItem(operation),
             Bool(operation, "Navigation", "Open with a single click", "Files and folders open with one click (Ctrl / Shift click selects).", s => s.SingleClickOpen, (s, v) => s.SingleClickOpen = v),
             Bool(operation, "Navigation", "Complete paths automatically", "In the path bar, the copy / move target and the command line, folders matching the typed path are listed (Tab, or Enter after choosing with ↑ / ↓, takes a suggestion; Enter alone goes to what is typed).",
                 s => s.AutoCompletePaths, (s, v) => s.AutoCompletePaths = v),
@@ -2690,6 +2764,8 @@ public sealed partial class SettingsView : UserControl
 
             // History
             Number(history, "History", "Folder history length", "Number of folders in the Alt+Down list.", 5, 500, s => s.FolderHistoryLength, (s, v) => s.FolderHistoryLength = (int)v),
+            Number(history, "History", "Recent files", "Files opened last (Enter, a double click, Open with) listed in Files > Recent files. 0: none kept.",
+                0, 50, s => s.RecentFilesLength, (s, v) => s.RecentFilesLength = (int)v),
             Number(history, "History", "Back / forward steps", "Folders each tab keeps for Back and Forward (Alt+Left / Alt+Right, the arrow buttons of the button bar; right click on them lists the folders). Kept on exit with the folder history.",
                 1, 200, s => s.BackForwardLength, (s, v) => s.BackForwardLength = (int)v),
             Number(history, "History", "Command line history length", null, 5, 500, s => s.CommandLineHistoryLength, (s, v) => s.CommandLineHistoryLength = (int)v),

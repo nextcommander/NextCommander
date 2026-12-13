@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>NextCommander — basit diyaloglar şablonu</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --accent: #2f6fdb; --accent-hover: #2560c4; --accent-soft: rgba(47,111,219,.10); --on-accent: #fff;
+    --ring: 0 0 0 3px rgba(47,111,219,.22);
+    --surface: #ffffff; --surface2: #f6f6f7; --card: #fbfbfb; --field: #ffffff;
+    --text: #1b1b1d; --muted: #5d5d63; --faint: #8b8b92;
+    --line: rgba(0,0,0,.075); --line-strong: rgba(0,0,0,.14);
+    --hover: rgba(0,0,0,.04); --press: rgba(0,0,0,.08);
+    --bad: #c4302b; --bad-soft: rgba(196,48,43,.10); --ok: #17804f; --warn: #b26b00; --warn-soft: rgba(178,107,0,.10);
+    --shadow: 0 12px 36px rgba(0,0,0,.18), 0 1px 3px rgba(0,0,0,.10);
+    --stage: #e9eaee;
+  }
+  .dark {
+    --accent: #4c9aff; --accent-hover: #6aacff; --accent-soft: rgba(76,154,255,.14); --on-accent: #0b1a2e;
+    --ring: 0 0 0 3px rgba(76,154,255,.28);
+    --surface: #242424; --surface2: #2c2c2c; --card: #2a2a2a; --field: #1e1e1e;
+    --text: #f1f1f3; --muted: #b6b6bd; --faint: #85858d;
+    --line: rgba(255,255,255,.08); --line-strong: rgba(255,255,255,.16);
+    --hover: rgba(255,255,255,.06); --press: rgba(255,255,255,.10);
+    --bad: #ff6b64; --bad-soft: rgba(255,107,100,.14); --ok: #4cc38a; --warn: #f0a93b; --warn-soft: rgba(240,169,59,.14);
+    --shadow: 0 12px 36px rgba(0,0,0,.6), 0 1px 3px rgba(0,0,0,.5);
+    --stage: #141414;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.45 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,-apple-system,sans-serif; color: #222; background: #f2f3f5; }
+  header.page { padding: 28px 36px 8px; }
+  header.page h1 { margin: 0 0 6px; font-size: 22px; }
+  header.page p { margin: 0; color: #555; max-width: 900px; }
+  .note { margin: 14px 36px 0; padding: 12px 14px; border-radius: 8px; background: #fff; border: 1px solid rgba(0,0,0,.08); max-width: 960px; }
+  .note b { color: #2f6fdb; }
+  h2.sec { margin: 34px 36px 4px; font-size: 16px; }
+  p.sub { margin: 0 36px 14px; color: #666; max-width: 900px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 0 36px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(0,0,0,.08); }
+  .stage { padding: 30px 24px 34px; display: flex; flex-direction: column; align-items: center; gap: 12px; background: var(--stage); color: var(--text); }
+  .stage .tag { align-self: flex-start; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+  .stage.dim { background: color-mix(in srgb, var(--stage) 92%, #888); }
+
+  /* ---- the window ---- */
+  .win { width: 460px; max-width: 100%; background: var(--surface); color: var(--text); border-radius: 10px; box-shadow: var(--shadow); border: 1px solid var(--line-strong); overflow: hidden; }
+  .win .titlebar { display: flex; align-items: center; height: 32px; padding: 0 4px 0 12px; font-size: 12px; color: var(--muted); }
+  .win .titlebar .x { margin-left: auto; width: 40px; height: 32px; display: grid; place-items: center; color: var(--muted); }
+
+  /* ---- before ---- */
+  .old .body { padding: 14px 16px 8px; display: flex; flex-direction: column; gap: 10px; }
+  .old input[type=text], .old textarea { width: 100%; font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--line-strong); border-radius: 4px; padding: 5px 8px; }
+  .old .buttons { padding: 4px 16px 14px; display: flex; justify-content: flex-end; gap: 8px; }
+  .old button { min-width: 88px; height: 28px; font: inherit; color: var(--text); background: var(--surface2); border: 1px solid var(--line-strong); border-radius: 4px; }
+  .old button.def { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+  /* ---- after ---- */
+  .nc .head { display: flex; gap: 14px; padding: 8px 22px 4px; align-items: flex-start; }
+  .nc .badge { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+  .nc .badge.bad { background: var(--bad-soft); color: var(--bad); }
+  .nc .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .nc .badge svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .nc .title { font-size: 16px; font-weight: 600; line-height: 1.3; margin: 1px 0 2px; }
+  .nc .meta { color: var(--muted); font-size: 12.5px; }
+  .nc .content { padding: 12px 22px 6px; display: flex; flex-direction: column; gap: 14px; }
+  .nc .label { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; display: block; }
+  .nc .hint { font-size: 12px; color: var(--faint); margin-top: 6px; display: block; }
+  .nc .hint.bad { color: var(--bad); }
+  .combo { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px; background: var(--field); border: 1px solid var(--line-strong); border-radius: 8px; transition: box-shadow .12s, border-color .12s; }
+  .combo.focus { border-color: var(--accent); box-shadow: var(--ring); }
+  .combo.err { border-color: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
+  .combo svg { width: 17px; height: 17px; flex: none; stroke: var(--faint); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .combo.focus svg { stroke: var(--accent); }
+  .combo input, .combo textarea { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13.5px; color: var(--text); }
+  .combo .sel { background: var(--accent-soft); border-radius: 3px; padding: 1px 0; }
+  .combo.area { height: auto; align-items: flex-start; padding: 9px 10px; }
+  .combo.area svg { margin-top: 2px; }
+  .combo.area textarea { resize: none; height: 96px; line-height: 1.5; }
+  .nc .footer { display: flex; align-items: center; gap: 8px; padding: 12px 16px 14px 22px; margin-top: 8px; background: var(--surface2); border-top: 1px solid var(--line); }
+  .nc .footer .keys { margin-right: auto; display: flex; gap: 14px; color: var(--faint); font-size: 12px; align-items: center; }
+  .kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 5px; text-align: center; font: 11px/16px ui-monospace,Consolas,Menlo,monospace; color: var(--muted); background: var(--surface); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; }
+  .btn { height: 32px; padding: 0 16px; min-width: 88px; font: inherit; font-size: 13px; border-radius: 5px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: default; }
+  .btn:hover { background: var(--hover); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .btn.primary:hover { background: var(--accent-hover); }
+  .btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; font-weight: 600; }
+  .btn.ghost { border-color: transparent; background: transparent; }
+  .btn .kbd { margin: 0; background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.28); color: inherit; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
+  .list { border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
+  .list .it { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 13px; }
+  .list .it + .it { border-top: 1px solid var(--line); }
+  .list .it svg { width: 16px; height: 16px; stroke: var(--muted); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .list .it .r { margin-left: auto; color: var(--faint); font-size: 12px; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; row-gap: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
+  .kv > * { padding: 8px 12px; }
+  .kv > .k { color: var(--muted); font-size: 12.5px; }
+  .kv > .k:not(:first-child), .kv > .v:not(:nth-child(2)) { border-top: 1px solid var(--line); }
+  .kv > .v { font-size: 13px; }
+
+  .spec { margin: 28px 36px 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .spec > div { background: #fff; border: 1px solid rgba(0,0,0,.08); border-radius: 10px; padding: 14px 16px; }
+  .spec h3 { margin: 0 0 6px; font-size: 13px; }
+  .spec ul { margin: 0; padding-left: 18px; color: #444; }
+  .spec li { margin: 3px 0; }
+  code { font: 12px ui-monospace,Consolas,Menlo,monospace; background: rgba(0,0,0,.06); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<header class="page">
+  <h1>Basit veri alan diyaloglar — tasarım şablonu</h1>
+  <p>Yeni klasör, yeniden adlandırma, yorum, onay ve özellikler gibi küçük diyaloglar şu an düz bir pencere ve iki düğmeden oluşuyor. Aşağıda her biri <b>şimdiki</b> halleriyle ve uygulamanın <b>Nc tasarım diline</b> uyarlanmış halleriyle, açık ve koyu temada gösteriliyor.</p>
+</header>
+
+<div class="note">
+  <b>Ne değişiyor?</b> Başlıkta rozetli ikon + başlık + açıklama satırı; alanlar <code>nc-combo</code> (38 px, 8 px köşe, odakta vurgu halkası); altta ayrı bir alt çubuk (kısayol ipuçları solda, düğmeler sağda; Enter'a bağlı düğme vurgu renginde, silme gibi yıkıcı işlemler kırmızı); hata durumunda alanın kırmızı çerçevesi ve altında açıklama. Renkler yalnızca <code>Nc*Brush</code> anahtarlarından gelir, yani renk temasıyla birlikte değişir.
+</div>
+
+<!-- =============== 1. InputDialog =============== -->
+<h2 class="sec">1. Tek satır girdi — Yeni klasör, Yeniden adlandır (<code>InputDialog</code>)</h2>
+<p class="sub">En çok kullanılan diyalog. Ad girişi, seçili ad kısmı, geçersiz ad uyarısı.</p>
+
+<div class="row">
+  <div class="stage"><span class="tag">Şimdi · açık</span>
+    <div class="win old"><div class="titlebar">Yeni klasör<span class="x">✕</span></div>
+      <div class="body"><div>Yeni klasörün adı:</div><input type="text" value="Yeni klasör"></div>
+      <div class="buttons"><button class="def">OK</button><button>Cancel</button></div></div></div>
+  <div class="stage dim"><span class="tag">Şimdi · koyu</span>
+    <div class="win old dark"><div class="titlebar">Yeni klasör<span class="x">✕</span></div>
+      <div class="body"><div>Yeni klasörün adı:</div><input type="text" value="Yeni klasör"></div>
+      <div class="buttons"><button class="def">OK</button><button>Cancel</button></div></div></div>
+</div>
+<div class="row" style="margin-top:12px">
+  <div class="stage"><span class="tag">Önerilen · açık</span>
+    <div class="win nc"><div class="titlebar">Yeni klasör<span class="x">✕</span></div>
+      <div class="head"><div class="badge"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></div>
+        <div><div class="title">Yeni klasör</div><div class="meta">N:\Projects\Website içinde oluşturulacak</div></div></div>
+      <div class="content"><div><label class="label">Klasör adı</label>
+        <div class="combo focus"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><input value="Yeni klasör"></div>
+        <span class="hint">Birden çok klasör için <code>a\b\c</code> yazabilirsiniz.</span></div></div>
+      <div class="footer"><div class="keys"><span><span class="kbd">Enter</span>Oluştur</span><span><span class="kbd">Esc</span>Vazgeç</span></div>
+        <button class="btn">Vazgeç</button><button class="btn primary">Oluştur</button></div></div></div>
+  <div class="stage dark"><span class="tag">Önerilen · koyu</span>
+    <div class="win nc"><div class="titlebar">Yeni klasör<span class="x">✕</span></div>
+      <div class="head"><div class="badge"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></div>
+        <div><div class="title">Yeni klasör</div><div class="meta">N:\Projects\Website içinde oluşturulacak</div></div></div>
+      <div class="content"><div><label class="label">Klasör adı</label>
+        <div class="combo err"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><input value="assets: yeni"></div>
+        <span class="hint bad">Ad şu karakterleri içeremez: \ / : * ? " &lt; &gt; |</span></div></div>
+      <div class="footer"><div class="keys"><span><span class="kbd">Enter</span>Oluştur</span><span><span class="kbd">Esc</span>Vazgeç</span></div>
+        <button class="btn">Vazgeç</button><button class="btn primary" style="opacity:.5">Oluştur</button></div></div></div>
+</div>
+
+<!-- =============== 2. Rename =============== -->
+<h2 class="sec">2. Yeniden adlandırma (<code>InputDialog</code>, uzantı hariç seçili)</h2>
+<p class="sub">Aynı iskelet; başlıkta dosya türü ikonu, mevcut ad ve boyut bilgisi meta satırında. Yalnızca ad kısmı seçili gelir.</p>
+<div class="row">
+  <div class="stage"><span class="tag">Önerilen · açık</span>
+    <div class="win nc"><div class="titlebar">Yeniden adlandır<span class="x">✕</span></div>
+      <div class="head"><div class="badge"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></div>
+        <div><div class="title">Yeniden adlandır</div><div class="meta">README.md · 448 bayt · değiştirilme 30.10.2026</div></div></div>
+      <div class="content"><div><label class="label">Yeni ad</label>
+        <div class="combo focus"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><input value="README.md"></div>
+        <span class="hint">Aynı klasörde bu adda bir dosya yok.</span></div></div>
+      <div class="footer"><div class="keys"><span><span class="kbd">Enter</span>Uygula</span><span><span class="kbd">Esc</span>Vazgeç</span></div>
+        <button class="btn">Vazgeç</button><button class="btn primary">Yeniden adlandır</button></div></div></div>
+  <div class="stage dark"><span class="tag">Önerilen · koyu</span>
+    <div class="win nc"><div class="titlebar">Yeniden adlandır<span class="x">✕</span></div>
+      <div class="head"><div class="badge"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></div>
+        <div><div class="title">Yeniden adlandır</div><div class="meta">README.md · 448 bayt · değiştirilme 30.10.2026</div></div></div>
+      <div class="content"><div><label class="label">Yeni ad</label>
+        <div class="combo focus"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><input value="README.md"></div>
+        <span class="hint">Aynı klasörde bu adda bir dosya yok.</span></div></div>
+      <div class="footer"><div class="keys"><span><span class="kbd">Enter</span>Uygula</span><span><span class="kbd">Esc</span>Vazgeç</span></div>
+        <button class="btn">Vazgeç</button><button class="btn primary">Yeniden adlandır</button></div></div></div>
+</div>
+
+<!-- =============== 3. ChoiceDialog =============== -->
+<h2 class="sec">3. Onay ve seçim mesajları (<code>ChoiceDialog</code>)</h2>
+<p class="sub">Düğme sayısı değişken. Soruya göre rozetin rengi: bilgi (vurgu), uyarı (sarı), yıkıcı (kırmızı). Enter'a bağlı düğme vurgulu, iptal düğmesi sade.</p>
+<div class="row">
+  <div class="stage"><span class="tag">Şimdi · açık</span>
+    <div class="win old"><div class="titlebar">Delete<span class="x">✕</span></div>
+      <div class="body"><div>Delete 3 selected items to the Recycle Bin?</div></div>
+      <div class="buttons"><button class="def">Yes</button><button>No</button></div></div></div>
+  <div class="stage"><span class="tag">Önerilen · açık (yıkıcı)</span>
+    <div class="win nc"><div class="titlebar">Sil<span class="x">✕</span></div>
+      <div class="head"><div class="badge bad"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg></div>
+        <div><div class="title">3 öğe Geri Dönüşüm Kutusu'na taşınsın mı?</div><div class="meta">Geri almak için Ctrl+Z kullanabilirsiniz.</div></div></div>
+      <div class="content"><div class="list">
+        <div class="it"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>assets<span class="r">klasör</span></div>
+        <div class="it"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/></svg>app.js<span class="r">82 bayt</span></div>
+        <div class="it"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/></svg>styles.css<span class="r">109 bayt</span></div></div></div>
+      <div class="footer"><div class="keys"><span><span class="kbd">Enter</span>Sil</span><span><span class="kbd">Esc</span>Vazgeç</span></div>
+        <button class="btn">Vazgeç</button><button class="btn danger">Çöpe taşı</button></div></div></div>
+</div>
+<div class="row" style="margin-top:12px">
+  <div class="stage dark"><span class="tag">Önerilen · koyu (soru, üç seçenek)</span>
+    <div class="win nc"><div class="titlebar">Dosya zaten var<span class="x">✕</span></div>
+      <div class="head"><div class="badge warn"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></div>
+        <div><div class="title">Hedefte aynı adlı bir dosya var</div><div class="meta">robots.txt — hedefteki daha yeni (13:40 · 23 bayt)</div></div></div>
+      <div class="content"></div>
+      <div class="footer"><div class="keys"><span><span class="kbd">Esc</span>Vazgeç</span></div>
+        <button class="btn ghost">Atla</button><button class="btn">Yeniden adlandır</button><button class="btn primary">Üzerine yaz</button></div></div></div>
+  <div class="stage"><span class="tag">Önerilen · açık (bilgi)</span>
+    <div class="win nc"><div class="titlebar">NextCommander<span class="x">✕</span></div>
+      <div class="head"><div class="badge"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></div>
+        <div><div class="title">Ayarlar kaydedildi</div><div class="meta">Değişiklikler hemen uygulandı.</div></div></div>
+      <div class="content"></div>
+      <div class="footer"><div class="keys"></div><button class="btn primary">Tamam</button></div></div></div>
+</div>
+
+<!-- =============== 4. CommentDialog =============== -->
+<h2 class="sec">4. Çok satırlı girdi — Yorum (<code>CommentDialog</code>)</h2>
+<div class="row">
+  <div class="stage"><span class="tag">Şimdi · açık</span>
+    <div class="win old"><div class="titlebar">Comment — README.md<span class="x">✕</span></div>
+      <div class="body"><div>Comment (descript.ion; deleted if left empty):</div><textarea rows="5"></textarea></div>
+      <div class="buttons"><button class="def">Save</button><button>Cancel</button></div></div></div>
+  <div class="stage"><span class="tag">Önerilen · açık</span>
+    <div class="win nc"><div class="titlebar">Yorum<span class="x">✕</span></div>
+      <div class="head"><div class="badge"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></div>
+        <div><div class="title">Yorum</div><div class="meta">README.md · descript.ion dosyasına yazılır</div></div></div>
+      <div class="content"><div><label class="label">Yorum metni</label>
+        <div class="combo area focus"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><textarea>Proje tanıtım dosyası.&#10;Yayından önce güncellenecek.</textarea></div>
+        <span class="hint">Boş bırakırsanız yorum silinir. Birden çok satır yazılabilir.</span></div></div>
+      <div class="footer"><div class="keys"><span><span class="kbd">Ctrl+Enter</span>Kaydet</span><span><span class="kbd">Esc</span>Vazgeç</span></div>
+        <button class="btn">Vazgeç</button><button class="btn primary">Kaydet</button></div></div></div>
+</div>
+
+<!-- =============== 5. Properties =============== -->
+<h2 class="sec">5. Bilgi gösteren — Özellikler (<code>PropertiesDialog</code>)</h2>
+<div class="row">
+  <div class="stage dark"><span class="tag">Önerilen · koyu</span>
+    <div class="win nc" style="width:500px"><div class="titlebar">Özellikler<span class="x">✕</span></div>
+      <div class="head"><div class="badge"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></div>
+        <div><div class="title">README.md</div><div class="meta">Markdown dosyası · <span class="tag">salt okunur</span></div></div></div>
+      <div class="content"><div class="kv">
+        <div class="k">Konum</div><div class="v">N:\Projects\Website</div>
+        <div class="k">Boyut</div><div class="v">448 bayt (448 B)</div>
+        <div class="k">Değiştirilme</div><div class="v">30 Ekim 2026 Cuma 10:12</div>
+        <div class="k">Oluşturulma</div><div class="v">19 Ekim 2026 Pazartesi 21:04</div>
+        <div class="k">Öznitelikler</div><div class="v">arşiv, salt okunur</div></div></div>
+      <div class="footer"><div class="keys"><span><span class="kbd">Esc</span>Kapat</span></div><button class="btn primary">Kapat</button></div></div></div>
+  <div class="stage"><span class="tag">Şimdi · açık</span>
+    <div class="win old" style="width:500px"><div class="titlebar">Properties — README.md<span class="x">✕</span></div>
+      <div class="body"><div style="display:grid;grid-template-columns:130px 1fr;gap:6px"><span style="opacity:.7">Name</span><span>README.md</span><span style="opacity:.7">Location</span><span>N:\Projects\Website</span><span style="opacity:.7">Size</span><span>448 B (448 bytes)</span><span style="opacity:.7">Modified</span><span>Friday, 30 October 2026 10:12:00</span></div></div>
+      <div class="buttons"><button class="def">Close</button></div></div></div>
+</div>
+
+<div class="spec">
+  <div><h3>Ortak iskelet</h3><ul>
+    <li>Başlık satırı: 40 px rozet (ikon) + 16 px başlık + 12.5 px açıklama</li>
+    <li>İçerik: 22 px yan boşluk, alanlar arası 14 px</li>
+    <li>Alt çubuk: <code>NcSurface2</code> zemin, üstte 1 px çizgi, düğmeler sağda</li>
+    <li>Pencere: 460 px (içeriğe göre 500/520), köşe 10 px, açılışta alan odaklı</li></ul></div>
+  <div><h3>Alanlar</h3><ul>
+    <li><code>nc-combo</code>: 38 px, 8 px köşe, solda ikon; odakta vurgu rengi + halka</li>
+    <li>Hata: kırmızı çerçeve, altında kırmızı açıklama, ana düğme pasif</li>
+    <li>Yardım metni <code>nc-hint</code> ile alanın altında</li></ul></div>
+  <div><h3>Düğmeler</h3><ul>
+    <li>32 px, köşe 5 px; Enter düğmesi <code>primary</code>, yıkıcı işlem <code>danger</code></li>
+    <li>"OK / Cancel" yerine eylemi söyleyen ad (Oluştur, Kaydet, Çöpe taşı)</li>
+    <li>Esc ve Enter ipuçları solda <code>nc-kbd</code> ile</li></ul></div>
+  <div><h3>Uygulama</h3><ul>
+    <li><code>DialogWindow</code> tabanı yeni iskeleti kurar; <code>InputDialog</code>, <code>ChoiceDialog</code>, <code>CommentDialog</code>, <code>PropertiesDialog</code> ve onu kullanan diğer küçük diyaloglar otomatik uyum sağlar</li>
+    <li>Yeni metinler için altı dil dosyasına anahtar eklenir</li>
+    <li>Hepsi açık/koyu tema, yüksek kontrast ve ekran okuyucuyla denenir</li></ul></div>
+</div>
+
+</body>
+</html>

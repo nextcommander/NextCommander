@@ -553,7 +553,7 @@ public sealed class PluginsDialog : Window
         }
         else
         {
-            temporary = Path.Combine(Path.GetTempPath(), "nc-plugin-" + Guid.NewGuid().ToString("N"));
+            temporary = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "nc-plugin-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temporary); // an empty zip file makes no folder
             ZipFile.ExtractToDirectory(file, temporary);
             var manifest = Directory.GetFiles(temporary, "plugin.json", SearchOption.AllDirectories).OrderBy(p => p.Length).FirstOrDefault();

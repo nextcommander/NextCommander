@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using NextCommander.App.Services;
 using NextCommander.App.Services.Icons;
 using NextCommander.Core.Config;
 using NextCommander.Core.Formatting;
@@ -128,12 +129,11 @@ public sealed partial class FileItemViewModel : ObservableObject
     public static FileItemViewModel CreateError(string message) => new(FileKind.Error, "<Read error!>", message);
 
     /// <summary>
-    /// The header of a group (Show > Group by): "▾ Today", folded "▸ Today", the number of its files in the size column
-    /// (the brief view: "▾ Today (12)"); <paramref name="title"/> is shown as given (the name column is not translated
-    /// by the text hook: translate it first).
+    /// The header of a group (Show > Group by): the title as given (the lists draw the chevron and "(12)" themselves, like
+    /// Explorer); <paramref name="title"/> is not translated by the text hook: translate it first.
     /// </summary>
     public static FileItemViewModel CreateGroupHeader(string key, string title, int count, bool collapsed) =>
-        new(FileKind.GroupHeader, (collapsed ? "▸ " : "▾ ") + title)
+        new(FileKind.GroupHeader, title)
         {
             GroupKey = key,
             IsCollapsed = collapsed,
@@ -195,12 +195,21 @@ public sealed partial class FileItemViewModel : ObservableObject
     /// <summary>Brief / thumbnail text: <see cref="FullName"/> decorated like <see cref="ShownName"/>.</summary>
     public string BriefName => IsGroupHeader ? $"{Name} ({GroupCount.ToString(CultureInfo.CurrentCulture)})" : Decorate(FullName);
 
+    /// <summary>Thumbnail caption: <see cref="FullName"/>, an application without its .app like the list (no brackets or suffix).</summary>
+    public string ThumbnailName => IsDirectory ? WithoutAppExtension(FullName) : FullName;
+
+    private string WithoutAppExtension(string name) =>
+        !IsParent && MacLook.On && Entry is { Path.IsLocal: true } && name.Length > 4 && name.EndsWith(".app", StringComparison.OrdinalIgnoreCase)
+            ? name[..^4] // an application without its .app, as in Finder (user's request, 12 December 2026)
+            : name;
+
     private string Decorate(string name)
     {
         if (!IsDirectory)
         {
             return ExtensionInName && Extension.Length > 0 && ReferenceEquals(name, Name) ? name + "." + Extension : name;
         }
+        name = WithoutAppExtension(name);
         var text = IsParent ? name : name + DirectorySuffix;
         return Brackets ? "[" + text + "]" : text;
     }
@@ -218,7 +227,14 @@ public sealed partial class FileItemViewModel : ObservableObject
 
     public string DateText => _dateText ??= Entry is not { } entry || entry.LastWriteTime == DateTime.MinValue
         ? string.Empty
-        : entry.LastWriteTime.ToString(_options.DateFormat, _options.Culture);
+        : MacLook.On
+            ? MacLook.DateText(entry.LastWriteTime, DateTime.Now, _options.Culture)
+            : entry.LastWriteTime.ToString(_options.DateFormat, _options.Culture);
+
+    private string? _kindText;
+
+    /// <summary>The macOS look's Kind column: Finder's kind of the entry ("PDF document", "Folder").</summary>
+    public string KindText => _kindText ??= Entry is { } entry ? MacLook.KindText(entry) : string.Empty;
 
     public string AttrText => _attrText ??= Entry is { } entry ? FormatAttributes(entry) : string.Empty;
 
@@ -245,11 +261,7 @@ public sealed partial class FileItemViewModel : ObservableObject
         {
             if (IsParent)
             {
-                return "<UP>";
-            }
-            if (IsGroupHeader)
-            {
-                return "(" + GroupCount.ToString(CultureInfo.CurrentCulture) + ")";
+                return MacLook.On ? string.Empty : "<UP>";
             }
             if (Entry is null)
             {
@@ -257,13 +269,13 @@ public sealed partial class FileItemViewModel : ObservableObject
             }
             if (Entry.IsDirectory)
             {
-                return DirectorySize is { } size ? _options.FormatSize(size) : Entry.IsLink ? "<LINK>" : "<DIR>";
+                return DirectorySize is { } size ? _options.FormatSize(size) : MacLook.On ? "—" : Entry.IsLink ? "<LINK>" : "<DIR>";
             }
             return _options.FormatSize(Entry.Size);
         }
     }
 
-    private static string FormatAttributes(VfsEntry entry)
+    internal static string FormatAttributes(VfsEntry entry)
     {
         if (entry.UnixMode is { } mode)
         {

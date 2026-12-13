@@ -500,7 +500,7 @@ public static class DiskImages
     /// </summary>
     internal static async Task<(int Exit, string Output, string Error)> ElevatedPowerShellAsync(string script, CancellationToken cancellationToken)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "nc-elevated-" + Guid.NewGuid().ToString("N")[..8]);
+        var folder = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "nc-elevated-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(folder);
         var outFile = Path.Combine(folder, "out.txt");
         var errFile = Path.Combine(folder, "err.txt");

@@ -17,7 +17,7 @@ public sealed class PanelFocusTests : IDisposable
 
     public void Dispose() => _fx.Dispose();
 
-    private static bool InList(MainWindow w) => w.LeftPanel.GetVisualDescendants().OfType<DataGrid>().First().IsKeyboardFocusWithin;
+    private static bool InList(MainWindow w) => w.LeftPanel.GetVisualDescendants().OfType<Controls.DetailListControl>().First(l => l.IsEffectivelyVisible).IsKeyboardFocusWithin;
 
     [AvaloniaFact]
     public async Task The_focus_left_on_the_main_menu_goes_back_to_the_panel()

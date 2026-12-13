@@ -1834,7 +1834,7 @@ public sealed class PictureToolView : UserControl, IPanelTool
             {
                 try
                 {
-                    foreach (var entry in await _request.Registry.Resolve(other).ListAsync(other, _cts.Token))
+                    foreach (var entry in await _request.Registry.Resolve(other).ListListableAsync(other, _cts.Token))
                     {
                         _existing.Add(entry.Name);
                     }

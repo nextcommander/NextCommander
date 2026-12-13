@@ -90,13 +90,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LoadIgnoreListFile();
         Commands = commands;
         // the command lists of the button bar, hotlist, view mode ... editors choose from these
-        Views.Dialogs.CommandPickerDialog.Source = () => [.. Commands.All.Select(c => new Views.Dialogs.CommandPickerDialog.Entry(c.Name, c.Description))];
+        Views.Dialogs.CommandPickerDialog.Source = () => [.. Commands.All.Select(c => new Views.Dialogs.CommandPickerDialog.Entry(c.Name, c.Description) { Gesture = Hotkeys?.GestureFor(c.Name) })];
         FileClipboard = fileClipboard ?? new FileClipboard();
         Hotkeys = new HotkeyMap(settings);
         Tags = new NextCommander.Core.Tags.TagStore(Path.Combine(store.Directory, "tags.json"));
         NextCommander.Core.Tags.TagStore.Current = Tags;
+        FolderViews = new FolderViewStore(Path.Combine(store.Directory, "folderviews.json"));
+        FolderViewStore.Current = FolderViews;
         CreatePools(store.Directory, registry);
         _tagNames = [.. settings.Tags.Select(t => t.Name)];
+        NextCommander.Core.Columns.FileInfoColumns.KindOf = e => Localizer.T(PanelViewModel.KindTitle(e));
         ColumnValues = new ColumnValueService(new NextCommander.Core.Columns.ColumnRegistry(
         [
             new NextCommander.Core.Columns.FileInfoColumns(), new NextCommander.Core.Columns.TextColumns(), new NextCommander.Core.Columns.CommentColumns(),
@@ -108,7 +111,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ]), registry);
 
         thumbnails ??= new ThumbnailService(registry, cacheDirectory: null);
-        PanelViewModel Create(string name, PanelSettings state) => new(name, registry, platform, settings, state, icons) { Thumbnails = thumbnails, Tags = Tags, FolderActions = PluginFolderActionsFor };
+        PanelViewModel Create(string name, PanelSettings state) => new(name, registry, platform, settings, state, icons) { Thumbnails = thumbnails, Tags = Tags, FolderViews = FolderViews, FolderActions = PluginFolderActionGroupsFor };
         LeftSide = new TabSideViewModel("left", settings, settings.LeftTabs.Count > 0 ? settings.LeftTabs : [settings.Left],
             settings.LeftActiveTab, s => Create("left", s));
         RightSide = new TabSideViewModel("right", settings, settings.RightTabs.Count > 0 ? settings.RightTabs : [settings.Right],
@@ -234,11 +237,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>Button bars changed (edited, shown/hidden).</summary>
     public event EventHandler? ButtonBarsChanged;
 
+    /// <summary>
+    /// The hotlist (the favorites) changed: the star, Add to Hotlist, Edit Hotlist; the macOS sidebar shows it at once
+    /// (user's report, 13 December 2026: a favorite came only when the panel was left).
+    /// </summary>
+    public event EventHandler? HotlistChanged;
+
     public async Task InitializeAsync()
     {
         AddBackForwardButtons();
         ApplyOperationSettings();
-        Views.Dialogs.SettingsView.OpenUrl = _platform.OpenWithDefaultApp; // a secret setting's Get a token... button
+        Views.Dialogs.SettingsView.OpenUrl = url => _platform.OpenWebAddress(url); // a secret setting's Get a token... button
         var sides = new[] { LeftSide, RightSide };
         var drivesRead = RefreshDriveListsAsync(); // the letters now, labels / free space / phones when a worker has read them
         Services.StartupTiming.Mark("drives");
@@ -316,13 +325,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 return;
             }
             var notes = string.IsNullOrWhiteSpace(update.Notes) ? string.Empty : "\n\n" + (update.Notes.Length > 600 ? update.Notes[..600] + "..." : update.Notes);
-            if (update.DownloadUrl is { } url && await _dialogs.ConfirmAsync("Updates",
+            var downloadUrl = UpdateChecker.IsSecureUrl(update.DownloadUrl) ? update.DownloadUrl : null;
+            if (downloadUrl is { } url && await _dialogs.ConfirmAsync("Updates",
                     $"A new version is available: {update.Version} (current: {current}){notes}\n\nNextCommander will close so you can install the update.", "Download update"))
             {
                 _platform.OpenWithDefaultApp(url);
                 ExitRequested?.Invoke(this, EventArgs.Empty);
             }
-            else if (update.DownloadUrl is null)
+            else if (downloadUrl is null)
             {
                 await _dialogs.ShowMessageAsync("Updates", $"A new version is available: {update.Version} (current: {current}){notes}");
             }
@@ -362,6 +372,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         panel.ResolveNetworkTarget = ResolveNetworkTargetAsync;
         panel.PropertyChanged += OnPanelPropertyChanged;
         panel.ErrorOccurred += OnPanelError;
+        panel.FileOpened += (_, path) => RecordRecentFile(path);
         panel.ConnectionFailed += OnConnectionFailed;
         panel.PermissionNeeded += OnPermissionNeeded;
         panel.Navigated += OnPanelNavigated;
@@ -1035,18 +1046,30 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private Services.PluginDialogs? _pluginDialogs;
 
     /// <summary>The loaded plugins' actions for a folder and its selected entries (Git: stage, commit, switch branch ...).</summary>
-    public IReadOnlyList<NextCommander.Core.Plugins.PluginAction> PluginFolderActionsFor(VfsPath folder, IReadOnlyList<VfsEntry> selected)
+    public IReadOnlyList<NextCommander.Core.Plugins.PluginAction> PluginFolderActionsFor(VfsPath folder, IReadOnlyList<VfsEntry> selected) =>
+        [.. PluginFolderActionGroupsFor(folder, selected).SelectMany(g => g.Actions)];
+
+    /// <summary>The same actions by plugin (the menus put a plugin with many of them into a submenu of its name).</summary>
+    public IReadOnlyList<Services.PluginActionGroup> PluginFolderActionGroupsFor(VfsPath folder, IReadOnlyList<VfsEntry> selected)
     {
-        var result = new List<NextCommander.Core.Plugins.PluginAction>();
-        foreach (var plugin in Plugins.SelectMany(p => p.FileSystems).OfType<NextCommander.Core.Plugins.IPluginFolderActions>())
+        var result = new List<Services.PluginActionGroup>();
+        foreach (var plugin in Plugins)
         {
-            try
+            var actions = new List<NextCommander.Core.Plugins.PluginAction>();
+            foreach (var provider in plugin.FileSystems.OfType<NextCommander.Core.Plugins.IPluginFolderActions>())
             {
-                result.AddRange(plugin.ActionsFor(folder, selected, PluginDialogs));
+                try
+                {
+                    actions.AddRange(provider.ActionsFor(folder, selected, PluginDialogs));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+                {
+                    // a plugin that cannot tell is left out of the menu
+                }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+            if (actions.Count > 0)
             {
-                // a plugin that cannot tell is left out of the menu
+                result.Add(new Services.PluginActionGroup(plugin.Name, actions));
             }
         }
         return result;
@@ -1286,7 +1309,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         IReadOnlyList<VfsEntry> entries;
         try
         {
-            entries = await _registry.Resolve(dir).ListAsync(dir, CancellationToken.None);
+            entries = await _registry.Resolve(dir).ListListableAsync(dir, CancellationToken.None);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -1424,7 +1447,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_CompareDirsHideSame", "Mark newer, hide identical", _ => CompareDirectoriesAsync(hideSame: true));
         c.Register("nc_SrcCustomViewMenu", "Choose column set", _ => ChooseColumnSetAsync());
         c.Register("nc_EditColumnSets", "Edit column sets", _ => EditColumnSetsAsync());
-        c.Register("nc_OpenWith", "Open with (internal associations)", _ => OpenWithAsync());
+        c.Register("nc_OpenWith", "Open with: the internal associations and the system's apps for the selection", _ => OpenWithAsync());
+        c.Register("nc_OpenWithApp", "Open the selection with an app (parameter: the app's path or the .desktop file)", p => OpenWithAppAsync(p));
+        c.Register("nc_OpenWithOther", "Open the selection with another program, chosen in a dialog", _ => OpenWithOtherAsync());
         c.Register("nc_Plugins", "Loaded plugins", _ => ShowPluginsAsync());
         c.Register("nc_RemoteConnection", "Connection manager: FTP, SFTP, SCP, WebDAV, SMB, S3, Azure, Google Drive, OneDrive, Dropbox, Box (Ctrl+F)", _ => ConnectAsync());
         c.Register("nc_NewConnection", "New connection (parameter: sftp, scp, ftp, ftps, davs, dav, smb, s3, azblob, azfile, gdrive, onedrive, dropbox, box, rdp, vnc, ssh, telnet, rsh, serial)", p => NewConnectionAsync(p));
@@ -1462,7 +1487,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_MountImage", "Mount the disc image under the cursor and open its drive", _ => MountImageAsync());
         c.Register("nc_UnmountImage", "Unmount the disc image under the cursor", _ => UnmountImageAsync());
         c.Register("nc_Eject", "Eject the external disk or disk image under the cursor or of the panel", _ => EjectAsync());
-        c.Register("nc_InstallApp", "Install the app of the disk image under the cursor or of the mounted image (macOS)", _ => InstallAppAsync());
+        c.Register("nc_InstallApp", "Install the app of the disk image under the cursor or of the mounted image (macOS), or the .deb / .rpm package under the cursor (Linux)", _ => InstallAppAsync());
         c.Register("nc_OpenArchive", "Open file under cursor as archive (Ctrl+PgDn)", _ => ActivePanel.OpenAsArchiveAsync());
         c.Register("nc_SearchFor", "Find files (Alt+F7)", _ => FindFilesAsync(null, autoStart: false));
         c.Register("LOADSEARCH", "Open and start saved search (LOADSEARCH name)", p => LoadSearchAsync(p));
@@ -1487,6 +1512,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterSplitCommands(c);
         RegisterMacroCommands(c);
         RegisterPoolCommands(c);
+        RegisterRecentFileCommands(c);
         RegisterPictureCommands(c);
         RegisterDiskCleanupCommands(c);
         RegisterSettingsSyncCommands(c);
@@ -1502,10 +1528,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_SrcThumbs", "Thumbnails view", () => ActivePanel.ViewMode = PanelViewMode.Thumbnails);
         c.Register("nc_SrcByName", "Sort by name", () => ActivePanel.SetSort(SortColumn.Name));
         c.Register("nc_SrcByExt", "Sort by extension", () => ActivePanel.SetSort(SortColumn.Extension));
-        c.Register("nc_GroupByNone", "No groups", () => ActivePanel.SetGrouping(PanelGrouping.None));
-        c.Register("nc_GroupByType", "Group by type", () => ActivePanel.SetGrouping(PanelGrouping.Type));
-        c.Register("nc_GroupByDate", "Group by date", () => ActivePanel.SetGrouping(PanelGrouping.Date));
-        c.Register("nc_GroupByName", "Group by first letter", () => ActivePanel.SetGrouping(PanelGrouping.FirstLetter));
+        c.Register("nc_GroupByNone", "No groups", () => ActivePanel.SetGrouping(null));
+        c.Register("nc_ForgetFolderView", "Forget this folder's view", () => ActivePanel.ForgetFolderView());
+        c.Register("nc_ToggleSidebar", "Sidebar", () => ToggleMacSidebar());
+        c.Register("nc_GroupByType", "Group by type", () => ActivePanel.SetGrouping(GroupKeys.Kind));
+        c.Register("nc_GroupByColumn", "Group by a column (parameter: the column's key)", key => { ActivePanel.SetGrouping(key); return Task.CompletedTask; });
+        c.Register("nc_ToggleColumn", "Show or hide a column in this folder (parameter: the field)", field =>
+        {
+            ActivePanel.ToggleColumn(field ?? string.Empty);
+            return Task.CompletedTask;
+        });
+        c.Register("nc_GroupByDate", "Group by date", () => ActivePanel.SetGrouping(GroupKeys.Date));
+        c.Register("nc_GroupByName", "Group by first letter", () => ActivePanel.SetGrouping(GroupKeys.Name));
         c.Register("nc_SrcByDateTime", "Sort by date", () => ActivePanel.SetSort(SortColumn.Date));
         c.Register("nc_SrcBySize", "Sort by size", () => ActivePanel.SetSort(SortColumn.Size));
         c.Register("nc_DirBranch", "Branch View (files in all subfolders)", _ => ActivePanel.ToggleBranchViewAsync(selectedOnly: false));
@@ -1568,6 +1602,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             if (await _dialogs.EditHotlistAsync(_settings.Hotlist, ActivePanel.CurrentPath?.ToDisplayString(), OtherPanel.CurrentPath?.ToDisplayString()))
             {
                 SaveSettings();
+                HotlistChanged?.Invoke(this, EventArgs.Empty);
             }
         });
         c.Register("nc_SyncChangeDir", "Toggle synchronous directory changing", ToggleSyncChangeDir);
@@ -1773,7 +1808,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var parameters = string.Join(' ', new[] { button.Parameters, extraParameters }.Where(s => !string.IsNullOrWhiteSpace(s)));
         var prompt = ParameterExpander.NeedsPrompt(parameters, out parameters);
         var context = await BuildParameterContextAsync();
-        var expanded = ParameterExpander.Expand(parameters, context).Trim();
+
+        // Internal commands (nc_, uc_, LOADLIST...) may be chained with commas.
+        var firstName = CommandRegistry.Parse(command).FirstOrDefault().Name;
+        var internalCommand = firstName is not null && Commands.Contains(firstName);
+        var chained = command.Contains(',', StringComparison.Ordinal);
+        var elevated = command.StartsWith('*');
+        var program = Environment.ExpandEnvironmentVariables(elevated ? command[1..] : command);
+
+        // what reads the text decides how names are quoted: a shell (elevated launch on Linux / macOS), cmd.exe (a batch
+        // file), the command chain (commas split it) or the program's own argument parser
+        var quoting = internalCommand ? (chained ? ArgumentQuoting.Command : ArgumentQuoting.Direct) : QuotingFor(program, elevated);
+        string expanded;
+        try
+        {
+            expanded = ParameterExpander.Expand(parameters, context, null, quoting).Trim();
+        }
+        catch (InvalidOperationException ex)
+        {
+            await _dialogs.ShowMessageAsync("Could not start program", $"{command}\n\n{ex.Message}");
+            return;
+        }
         if (prompt)
         {
             var edited = await _dialogs.PromptAsync("Parameters", command, expanded);
@@ -1784,19 +1839,25 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             expanded = edited;
         }
 
-        // Internal commands (nc_, uc_, LOADLIST...) may be chained with commas.
-        var firstName = CommandRegistry.Parse(command).FirstOrDefault().Name;
-        if (firstName is not null && Commands.Contains(firstName))
+        if (internalCommand)
         {
-            await ExecuteAsync(expanded.Length > 0 ? command + " " + expanded : command);
+            if (chained)
+            {
+                await ExecuteAsync(expanded.Length > 0 ? command + " " + expanded : command);
+            }
+            else
+            {
+                // one command: its parameter is passed as it is, a comma in a file name does not start another command
+                var (name, own) = CommandRegistry.ParseStep(command);
+                var parameter = string.Join(' ', new[] { own, expanded }.Where(s => !string.IsNullOrEmpty(s)));
+                await Commands.ExecuteStepAsync(name, parameter.Length > 0 ? parameter : null);
+            }
             return;
         }
 
-        var elevated = command.StartsWith('*');
-        var program = Environment.ExpandEnvironmentVariables(elevated ? command[1..] : command);
         var startPath = string.IsNullOrWhiteSpace(button.StartPath)
             ? (ActivePanel.CurrentPath is { IsLocal: true } cwd ? cwd.Path : _platform.HomeDirectory)
-            : Environment.ExpandEnvironmentVariables(ParameterExpander.Expand(button.StartPath, context).Trim().Trim('"'));
+            : Environment.ExpandEnvironmentVariables(ParameterExpander.Expand(button.StartPath, context, null, ArgumentQuoting.None).Trim().Trim('"'));
         try
         {
             // (a macOS .app bundle is a folder too, but a program: StartProgram opens it)
@@ -1821,6 +1882,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             await _dialogs.ShowMessageAsync("Could not start program", $"{program}\n\n{ex.Message}");
         }
+    }
+
+    /// <summary>How the parameters of a program must be quoted for what will read them.</summary>
+    internal static ArgumentQuoting QuotingFor(string program, bool elevated)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return Path.GetExtension(program.Trim().Trim('"')).ToUpperInvariant() is ".BAT" or ".CMD" ? ArgumentQuoting.CmdBatch : ArgumentQuoting.Direct;
+        }
+        return elevated ? ArgumentQuoting.Posix : ArgumentQuoting.Direct; // pkexec / osascript hand the line to sh -c
     }
 
     private static bool IsExecutable(string path)
@@ -2188,6 +2259,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             text = "%NC_PATH%" + text[appDir.Length..];
         }
         _settings.Hotlist.Add(new HotlistEntry { Name = name.Trim(), Path = text });
+        HotlistChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>The commands and shortcuts window: categories, search (also by pressing keys), shortcuts, favorites, run.</summary>
@@ -2247,7 +2319,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         switch (command)
         {
             case "tree_mkdir":
-                var name = await _dialogs.PromptAsync("New folder", $"New folder in {path.ToDisplayString()}:", string.Empty);
+                var name = await _dialogs.PromptAsync("New folder", $"New folder in {path.ToDisplayString()}:", string.Empty,
+                    options: new NextCommander.App.Views.Dialogs.PromptOptions(NextCommander.App.Services.Design.Nc.Icons.FolderPlus, NextCommander.App.Services.Design.Nc.Icons.Folder, path.ToDisplayString(), "Create"));
                 if (!string.IsNullOrWhiteSpace(name))
                 {
                     await CreateDirectoriesAsync(ActivePanel.CurrentPath == path ? ActivePanel : OtherPanel.CurrentPath == path ? OtherPanel : ActivePanel, path, name);
@@ -2255,7 +2328,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 }
                 break;
             case "tree_rename" when path.Parent is { } parent:
-                var newName = await _dialogs.PromptAsync("Rename", "New name:", path.Name);
+                var newName = await _dialogs.PromptAsync("Rename", "New name:", path.Name, options: RenamePrompt(path));
                 if (!string.IsNullOrWhiteSpace(newName) && newName != path.Name)
                 {
                     try
@@ -2334,7 +2407,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             await _dialogs.ShowMessageAsync("Find files", "A separate process can only be started from the installed program.");
             return;
         }
-        _platform.StartProgram(exe, $"--find \"{dir}\"", Path.GetDirectoryName(exe)!);
+        _platform.StartProgram(exe, "--find " + ParameterExpander.QuoteArgument(dir), Path.GetDirectoryName(exe)!);
     }
 
     private async Task VolumeLabelAsync()
@@ -2417,7 +2490,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task EmptyTrashAsync()
     {
         if (TrashProvider is not { } trash
-            || !await _dialogs.ConfirmAsync("Empty the trash", "Delete everything in the trash for good? This cannot be undone.", "Empty"))
+            || !await _dialogs.ConfirmAsync("Empty the trash", "Delete everything in the trash for good? This cannot be undone.", "Empty", new NextCommander.App.Views.Dialogs.ConfirmOptions(NextCommander.App.Views.Dialogs.DialogTone.Bad, NextCommander.App.Services.Design.Nc.Icons.Trash)))
         {
             return;
         }
@@ -2560,7 +2633,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             }
             try
             {
-                foreach (var child in await _registry.Resolve(entry.Path).ListAsync(entry.Path, cancellationToken))
+                foreach (var child in await _registry.Resolve(entry.Path).ListListableAsync(entry.Path, cancellationToken))
                 {
                     pending.Push(child);
                 }
@@ -2692,7 +2765,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
               .Append(E(item.DateText)).Append("</td><td>").Append(E(item.AttrText)).Append("</td></tr>");
         }
         sb.Append("</table><p>").Append(E(Localizer.T($"{items.Count} items"))).Append("</p></body></html>");
-        var file = Path.Combine(Path.GetTempPath(), "NextCommander-list-" + Guid.NewGuid().ToString("N")[..8] + ".html");
+        var file = NextCommander.Core.Config.PrivateTemp.FilePath("NextCommander-list", ".html");
         File.WriteAllText(file, sb.ToString());
         _platform.OpenWithDefaultApp(file);
         return Task.CompletedTask;
@@ -2885,6 +2958,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Views.Dialogs.SettingsView.PickSyncFolder = PickSyncFolderAsync;
         Views.Dialogs.SettingsView.SemanticIndexSize = () => Ai.SemanticIndexSize;
         Views.Dialogs.SettingsView.ClearSemanticIndex = Ai.ClearSemanticIndex;
+        Views.Dialogs.SettingsView.FolderViewCount = () => FolderViews.Count;
+        Views.Dialogs.SettingsView.ClearFolderViews = FolderViews.Clear;
         Views.Dialogs.SettingsView.SemanticStatus = () => Ai.SemanticStatus;
         Views.Dialogs.SettingsView.AskAiForSettings = AiOffered ? FindSettingsWithAiAsync : null;
         Views.Dialogs.ThemeEditorDialog.AskAi = AiOffered ? ThemeFromDescriptionAsync : null;
@@ -2909,6 +2984,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         App.ApplyProgramLog(_settings.ProgramLog);
         App.ApplyAppearance(_settings);
         App.ApplyPanelFont(_settings);
+        Services.MacLook.Apply(_settings); // before the rows are made again below
         App.ApplyIconSettings(_settings);
         Services.FileIndexService.Apply(_settings);
         ApplyPluginSettings();
@@ -2952,6 +3028,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Settings));
         OnPropertyChanged(nameof(ShowFunctionKeys));
         OnPropertyChanged(nameof(ShowMenuIcons));
+        OnPropertyChanged(nameof(UseMacMenuBar));
+        OnPropertyChanged(nameof(IsMacLook));
+        OnPropertyChanged(nameof(ShowMacSidebar));
         NextCommander.Vfs.Archive.SevenZipCli.ExecutableOverride = string.IsNullOrWhiteSpace(_settings.SevenZipPath) ? null : _settings.SevenZipPath;
         LeftSide.RefreshTabStrip();
         RightSide.RefreshTabStrip();
@@ -3133,7 +3212,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var association = _settings.Associations.FirstOrDefault(a => WildcardMatcher.Parse(a.Mask).MatchesFile(entry.Name));
         if (association is null)
         {
-            return await MountAppleImageOnEnterAsync(entry); // macOS: a .dmg is mounted like Finder does
+            // macOS: a .dmg is mounted like Finder does; Linux: a .deb / .rpm offers to install
+            return await MountAppleImageOnEnterAsync(entry) || await InstallLinuxPackageOnEnterAsync(entry);
         }
         await RunAssociationAsync(association, entry);
         return true;
@@ -3162,21 +3242,87 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         await ExecuteButtonAsync(new ButtonDefinition { Command = command, Parameters = association.Parameters ?? "\"%P%N\"" });
     }
 
-    /// <summary>Shift+Enter: choose among the matching associations (and the system application).</summary>
+    /// <summary>
+    /// Shift+Enter: choose among the matching associations, the system's apps for the selection (the default first),
+    /// the Lister, the editor and another program.
+    /// </summary>
     private async Task OpenWithAsync()
     {
-        if (ActivePanel.CursorItem?.Entry is not { IsDirectory: false } entry)
+        if (ActivePanel.CursorItem?.Entry is not { } entry)
         {
             return;
         }
-        var matches = _settings.Associations.Where(a => WildcardMatcher.Parse(a.Mask).MatchesFile(entry.Name)).ToList();
-        var items = matches.Select(a => new QuickListItem(a.Label ?? Path.GetFileNameWithoutExtension(a.Command), a.Command + " " + a.Parameters, a)).ToList();
-        items.Add(new QuickListItem("System application", null, new FileAssociation { Command = "system" }));
-        items.Add(new QuickListItem("Lister (F3)", null, new FileAssociation { Command = "lister" }));
-        items.Add(new QuickListItem("Editor (F4)", null, new FileAssociation { Command = "editor" }));
-        if (await _dialogs.ShowQuickListAsync($"Open with: {entry.Name}", items) is { Item.Value: FileAssociation chosen })
+        var items = new List<QuickListItem>();
+        if (!entry.IsDirectory)
         {
-            await RunAssociationAsync(chosen, entry);
+            items.AddRange(_settings.Associations.Where(a => WildcardMatcher.Parse(a.Mask).MatchesFile(entry.Name))
+                .Select(a => new QuickListItem(a.Label ?? Path.GetFileNameWithoutExtension(a.Command), a.Command + " " + a.Parameters, a)));
+        }
+        var apps = await ActivePanel.AppsToOpenAsync();
+        items.AddRange(apps.Select(app => new QuickListItem(app.Name, OpenWithDetail(app), app)));
+        if (apps.Count == 0 && !entry.IsDirectory)
+        {
+            items.Add(new QuickListItem("System application", null, new FileAssociation { Command = "system" }));
+        }
+        if (!entry.IsDirectory)
+        {
+            items.Add(new QuickListItem("Lister (F3)", null, new FileAssociation { Command = "lister" }));
+            items.Add(new QuickListItem("Editor (F4)", null, new FileAssociation { Command = "editor" }));
+        }
+        items.Add(new QuickListItem("Other...", null, "nc_OpenWithOther"));
+        switch ((await _dialogs.ShowQuickListAsync($"Open with: {entry.Name}", items))?.Item.Value)
+        {
+            case FileAssociation chosen:
+                await RunAssociationAsync(chosen, entry);
+                break;
+            case NextCommander.Platform.OpenWith.OpenWithApp app:
+                await ActivePanel.OpenSelectionWithAsync(app);
+                break;
+            case "nc_OpenWithOther":
+                await OpenWithOtherAsync();
+                break;
+        }
+    }
+
+    /// <summary>The detail of an app in the lists: "default", or its folder when another app has its name.</summary>
+    internal static string? OpenWithDetail(NextCommander.Platform.OpenWith.OpenWithApp app) =>
+        app.IsDefault ? Localizer.T("default") : app.Detail;
+
+    /// <summary>nc_OpenWithApp: the selection with the app of the parameter (one of the list, or any app / program path).</summary>
+    private async Task OpenWithAppAsync(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            await OpenWithAsync();
+            return;
+        }
+        id = id.Trim().Trim('"');
+        var app = (await ActivePanel.AppsToOpenAsync()).FirstOrDefault(a => a.Id == id)
+            ?? new NextCommander.Platform.OpenWith.OpenWithApp(Path.GetFileNameWithoutExtension(id.TrimEnd('/', '\\')), id, false);
+        await ActivePanel.OpenSelectionWithAsync(app);
+    }
+
+    /// <summary>
+    /// nc_OpenWithOther: Windows' own "How do you want to open this file?" for the file under the cursor; elsewhere a
+    /// program chosen in the app picker (macOS) or the file dialog opens the selection.
+    /// </summary>
+    private async Task OpenWithOtherAsync()
+    {
+        if (ActivePanel.GetSelectedEntries().Count == 0)
+        {
+            return;
+        }
+        if (OperatingSystem.IsWindows() && ActivePanel.GetSelectedEntries() is [{ IsDirectory: false }])
+        {
+            var paths = await ActivePanel.LocalPathsOfSelectionAsync();
+            if (paths.Count == 1 && _platform.ShowOpenWithDialog(paths[0]))
+            {
+                return;
+            }
+        }
+        if (await _dialogs.PickProgramAsync("Open with") is { } program)
+        {
+            await ActivePanel.OpenSelectionWithAsync(new NextCommander.Platform.OpenWith.OpenWithApp(Path.GetFileNameWithoutExtension(program), program, false));
         }
     }
 
@@ -3299,7 +3445,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             host = authority.StartsWith('[') ? authority[1..authority.IndexOf(']')] : authority.Split(':')[0];
         }
         _dialogs.ShowNetworkTools(new Views.Tools.NetworkToolsRequest(host, _settings, SaveSettings,
-            OpenAddressAsync, url => _platform.OpenWithDefaultApp(url)));
+            OpenAddressAsync, url => _platform.OpenWebAddress(url)));
     }
 
     /// <summary>PC link sharing on this computer (null in tests without it).</summary>
@@ -3419,7 +3565,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             RevealConnection = reveal,
             PickSaveFile = _dialogs.PickSaveFileAsync,
             HasSecret = id => Remote?.Secrets.Contains(id) == true,
-            OpenUrl = _platform.OpenWithDefaultApp,
+            OpenUrl = url => _platform.OpenWebAddress(url),
             LoadClientSecret = async c => Remote?.Secrets is { } store && store.Contains(c.ClientSecretId) ? await store.GetAsync(c.ClientSecretId) : null,
             StoreSecret = async (id, value) =>
             {
@@ -3677,19 +3823,53 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool HasPluginMenu => _settings.ShowPluginsButton && Plugins.Exists(p => p.Error is null);
 
     /// <summary>Closes the connection of the active panel's server and goes back to the last local folder.</summary>
-    private async Task DisconnectAsync()
+    private Task DisconnectAsync() => DisconnectPanelAsync(ActivePanel);
+
+    /// <summary>The path is on a server of a remote provider (FTP, SFTP, a cloud drive ...): it can be disconnected.</summary>
+    public bool IsRemotePath(VfsPath? path) =>
+        path is { LocalAnchor: null } && _registry.Providers.OfType<NextCommander.Vfs.Remote.IRemoteProvider>().Any(p => p.CanHandle(path));
+
+    /// <summary>Closes the connection of a panel's server and takes the panel back to its last local folder.</summary>
+    private async Task DisconnectPanelAsync(PanelViewModel panel)
     {
-        var panel = ActivePanel;
-        if (panel.CurrentPath is not { } path || path.LocalAnchor is not null)
+        if (panel.CurrentPath is not { } path || !IsRemotePath(path))
         {
             return;
         }
+        await DisconnectServerAsync(path);
+    }
+
+    /// <summary>The panels (of every tab) on a saved connection's server (none: it is not open).</summary>
+    private IEnumerable<PanelViewModel> PanelsOn(string scheme, string? authority) =>
+        LeftSide.Tabs.Concat(RightSide.Tabs).Where(p => p.CurrentPath is { } here
+            && string.Equals(here.Scheme, scheme, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(here.Authority, authority, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A panel shows the saved connection's server (the sidebar's Remotes offer to disconnect it).</summary>
+    public bool IsConnectionOpen(RemoteConnection connection) =>
+        !connection.IsSession && PathOf(connection) is { } path && PanelsOn(path.Scheme, path.Authority).Any();
+
+    /// <summary>The active panel is on the saved connection's server.</summary>
+    public bool IsOnConnection(RemoteConnection connection) =>
+        !connection.IsSession && PathOf(connection) is { } path && ActivePanel.CurrentPath is { } here
+        && string.Equals(here.Scheme, path.Scheme, StringComparison.OrdinalIgnoreCase) && string.Equals(here.Authority, path.Authority, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The sidebar's disconnect of a saved connection (user's request, 13 December 2026).</summary>
+    public Task DisconnectConnectionAsync(RemoteConnection connection) =>
+        PathOf(connection) is { } path ? DisconnectServerAsync(path) : Task.CompletedTask;
+
+    /// <summary>The server's connection closed; every panel (of every tab) on it goes back to its last local folder.</summary>
+    private async Task DisconnectServerAsync(VfsPath path)
+    {
         foreach (var provider in _registry.Providers.OfType<NextCommander.Vfs.Remote.IRemoteProvider>().Where(p => p.CanHandle(path)))
         {
             await provider.DisconnectAsync(path);
         }
-        var local = panel.History.FirstOrDefault(p => p.LocalAnchor is not null) ?? VfsPath.Local(_platform.HomeDirectory);
-        await panel.NavigateAsync(local);
+        foreach (var panel in PanelsOn(path.Scheme, path.Authority).ToList())
+        {
+            var local = panel.History.FirstOrDefault(p => p.LocalAnchor is not null) ?? VfsPath.Local(_platform.HomeDirectory);
+            await panel.NavigateAsync(local);
+        }
     }
 
     /// <summary>
@@ -4275,7 +4455,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             await RunJobAsync(job, result.Queue, panel, sources);
             return;
         }
-        if (existing is not null && !await _dialogs.ConfirmAsync("Pack", $"{existingTarget.Name} already exists. Overwrite it?", "Overwrite"))
+        if (existing is not null && !await _dialogs.ConfirmAsync("Pack", $"{existingTarget.Name} already exists. Overwrite it?", "Overwrite", new NextCommander.App.Views.Dialogs.ConfirmOptions(NextCommander.App.Views.Dialogs.DialogTone.Warn)))
         {
             return;
         }
@@ -4345,7 +4525,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             IReadOnlyList<VfsEntry> top;
             try
             {
-                top = await _registry.Resolve(root).ListAsync(root, CancellationToken.None);
+                top = await _registry.Resolve(root).ListListableAsync(root, CancellationToken.None);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
             {
@@ -4548,7 +4728,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         else
         {
-            _platform.StartProgram(program, "\"" + entry.Path.Path + "\"", Path.GetDirectoryName(entry.Path.Path)!);
+            _platform.StartProgram(program, ParameterExpander.QuoteArgument(entry.Path.Path), Path.GetDirectoryName(entry.Path.Path)!);
         }
     }
 
@@ -5126,7 +5306,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             IReadOnlyList<VfsEntry> children;
             try
             {
-                children = await _registry.Resolve(entry.Path).ListAsync(entry.Path, ct);
+                children = await _registry.Resolve(entry.Path).ListListableAsync(entry.Path, ct);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
             {
@@ -5275,9 +5455,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             return; // the name is typed in the list
         }
-        var newName = await _dialogs.PromptAsync("Rename", "New name:", entry.Name, selectBaseName);
+        var newName = await _dialogs.PromptAsync("Rename", "New name:", entry.Name, selectBaseName, RenamePrompt(entry.Path));
         await RenameEntryAsync(panel, entry, newName);
     }
+
+    private static NextCommander.App.Views.Dialogs.PromptOptions RenamePrompt(VfsPath path) => new(
+        NextCommander.App.Services.Design.Nc.Icons.Pencil, Meta: path.Parent?.ToDisplayString(), ConfirmText: "Rename",
+        Validate: name => name.IndexOfAny(['/', '\\']) >= 0 ? "The name cannot contain a folder separator. Use F6 to move." : null);
 
     /// <summary>Renames a file or folder of a panel (false: nothing renamed; the reason was shown).</summary>
     public async Task<bool> RenameEntryAsync(PanelViewModel panel, VfsEntry entry, string? newName)
@@ -5358,7 +5542,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             ? (c.IsDirectory ? c.FullName : c.Name)
             : string.Empty;
         var where = ReferenceEquals(panel, ActivePanel) ? string.Empty : $" (in {dir.ToDisplayString()})";
-        var text = await _dialogs.PromptAsync("New folder", $"Folder name{where} — nested: a/b/c, multiple: a|b, range: dir<1-10>:", suggestion);
+        var text = await _dialogs.PromptAsync("New folder", $"Folder name{where} — nested: a/b/c, multiple: a|b, range: dir<1-10>:", suggestion,
+            options: new NextCommander.App.Views.Dialogs.PromptOptions(NextCommander.App.Services.Design.Nc.Icons.FolderPlus, NextCommander.App.Services.Design.Nc.Icons.Folder, dir.ToDisplayString(), "Create"));
         if (text is not null)
         {
             RecordMacroAnswer(ReferenceEquals(panel, ActivePanel) ? "nc_MkDir" : "nc_MkDirInTarget", text);
@@ -5513,7 +5698,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var what = sources.Count == 1 ? $"\"{sources[0].Name}\"" : $"{sources.Count} items";
         var passes = Math.Clamp(_settings.SecureDeletePasses, 1, 7);
         var message = $"Overwrite {what} with random data ({passes}×) and delete for good? They cannot be brought back, not even from the Recycle Bin.\n\nOn an SSD or a flash drive (USB stick, memory card) the drive may keep copies of the data elsewhere: there the data is not reliably gone. Encrypting the whole drive (BitLocker, FileVault, LUKS) protects it there.";
-        if (!await _dialogs.ConfirmAsync("Delete securely", message, "Delete securely"))
+        if (!await _dialogs.ConfirmAsync("Delete securely", message, "Delete securely", new NextCommander.App.Views.Dialogs.ConfirmOptions(NextCommander.App.Views.Dialogs.DialogTone.Bad, NextCommander.App.Services.Design.Nc.Icons.Trash)))
         {
             return;
         }
@@ -5544,7 +5729,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             var message = useTrash
                 ? $"Move {what} to the Recycle Bin?"
                 : $"Delete {what} PERMANENTLY? This cannot be undone.";
-            if (!await _dialogs.ConfirmAsync(useTrash ? "Delete" : "Delete permanently", message, "Delete"))
+            if (!await _dialogs.ConfirmAsync(useTrash ? "Delete" : "Delete permanently", message, "Delete", DeleteQuestion(sources)))
             {
                 return;
             }
@@ -5629,6 +5814,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         return false;
     }
 
+    private const int DeleteNamesShown = 5;
+
+    /// <summary>The deletion question's look: red, with the names of several items (the first few, then how many more).</summary>
+    private static NextCommander.App.Views.Dialogs.ConfirmOptions DeleteQuestion(IReadOnlyList<VfsEntry> entries) => new(
+        NextCommander.App.Views.Dialogs.DialogTone.Bad, NextCommander.App.Services.Design.Nc.Icons.Trash,
+        entries.Count > 1 ? [.. entries.Take(DeleteNamesShown).Select(e => e.Name)] : null,
+        Math.Max(0, entries.Count - DeleteNamesShown));
+
     /// <summary>Files dropped on the F8 button: deleted like with F8 (Configuration > Misc.).</summary>
     public async Task DeleteDroppedAsync(IReadOnlyList<VfsEntry> entries, PanelViewModel? source)
     {
@@ -5639,7 +5832,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var what = entries.Count == 1 ? $"\"{entries[0].Name}\"" : $"{entries.Count} items";
         var useTrash = _settings.DeleteToTrash && _platform.IsAvailable && entries.All(s => s.Path.IsLocal);
         if (_settings.ConfirmDropOnDeleteButton
-            && !await _dialogs.ConfirmAsync("Delete", useTrash ? $"Move {what} to the Recycle Bin?" : $"Delete {what} PERMANENTLY? This cannot be undone.", "Delete"))
+            && !await _dialogs.ConfirmAsync("Delete", useTrash ? $"Move {what} to the Recycle Bin?" : $"Delete {what} PERMANENTLY? This cannot be undone.", "Delete", DeleteQuestion(entries)))
         {
             return;
         }

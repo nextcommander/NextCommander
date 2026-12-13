@@ -38,6 +38,15 @@ public sealed class RemoteSession
                 }
                 return trusted;
             }),
+            ConfirmPairing = (c, fingerprint, description, changed, closed) => OnUiAsync(async () =>
+            {
+                var trusted = await dialogs.ConfirmFingerprintAsync($"{c.Host}:{c.EffectivePort}", fingerprint, description, changed, closed);
+                if (trusted)
+                {
+                    settings.KnownHosts[HostKey(c)] = fingerprint;
+                }
+                return trusted;
+            }),
             // cloud drives: the refresh token is the saved "password" of the connection
             LoadToken = async c => c.SavePassword && Secrets.Contains(c.SecretId) ? await Secrets.GetAsync(c.SecretId) : null,
             SaveToken = async (c, token) =>
@@ -59,8 +68,7 @@ public sealed class RemoteSession
                     throw new IOException("Cannot open the browser to sign in.");
                 }
                 Serilog.Log.Information("Opening cloud sign-in in the browser: {Host}", uri.Host);
-                platform.OpenWithDefaultApp(uri.AbsoluteUri);
-                return Task.CompletedTask;
+                return platform.OpenWebAddress(uri.AbsoluteUri) ? Task.CompletedTask : throw new IOException("Cannot open the browser to sign in.");
             },
         };
         // the connections' own proxies: their passwords from the password store; an SSH proxy checks its key with these hooks

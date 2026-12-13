@@ -130,6 +130,12 @@ public sealed class RemoteHooks
     /// </summary>
     public Func<Core.Config.RemoteConnection, string, string, bool, Task<bool>>? ConfirmFingerprint { get; set; }
 
+    /// <summary>
+    /// PC link: like <see cref="ConfirmFingerprint"/>, with a token raised when the question is over without this user
+    /// (the other computer refused or hung up): its dialog is closed. Without it <see cref="ConfirmFingerprint"/> asks.
+    /// </summary>
+    public Func<Core.Config.RemoteConnection, string, string, bool, CancellationToken, Task<bool>>? ConfirmPairing { get; set; }
+
     /// <summary>Cloud drives: the saved refresh token of the account, or null (then the browser sign-in starts).</summary>
     public Func<Core.Config.RemoteConnection, Task<string?>>? LoadToken { get; set; }
 

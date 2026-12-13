@@ -150,7 +150,7 @@ public sealed partial class AzureBlobFileSystemProvider(RemoteHooks hooks) : Rem
             var text = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             if (text.Length > 0 && text.TrimStart().StartsWith('<'))
             {
-                var root = XDocument.Parse(text).Root;
+                var root = NextCommander.Core.Text.SafeXml.Parse(text).Root;
                 code ??= root?.Elements().FirstOrDefault(e => e.Name.LocalName == "Code")?.Value;
                 message = root?.Elements().FirstOrDefault(e => e.Name.LocalName == "Message")?.Value?.Split('\n')[0];
             }
@@ -196,7 +196,7 @@ public sealed partial class AzureBlobFileSystemProvider(RemoteHooks hooks) : Rem
             using (var response = await SendAsync(client, HttpMethod.Get, container, string.Empty, query(marker), ct).ConfigureAwait(false))
             {
                 await EnsureSuccessAsync(response, what).ConfigureAwait(false);
-                root = XDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Root!;
+                root = NextCommander.Core.Text.SafeXml.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)).Root!;
             }
             marker = Child(root, "NextMarker")?.Value is { Length: > 0 } next ? next : null;
             yield return root;

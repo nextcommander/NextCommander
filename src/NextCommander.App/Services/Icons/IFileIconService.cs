@@ -33,5 +33,7 @@ public sealed class BuiltInIconService : IFileIconService
 public static class FileIconServiceFactory
 {
     public static IFileIconService Create() =>
-        OperatingSystem.IsWindows() ? new WindowsShellIconService() : new BuiltInIconService();
+        OperatingSystem.IsWindows() ? new WindowsShellIconService()
+        : OperatingSystem.IsMacOS() ? new MacIconService()
+        : new BuiltInIconService();
 }

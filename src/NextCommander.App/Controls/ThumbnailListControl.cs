@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using NextCommander.App.Services;
+using NextCommander.App.Services.Icons;
 using NextCommander.App.ViewModels;
 
 namespace NextCommander.App.Controls;
@@ -277,7 +278,7 @@ public sealed class ThumbnailListControl : Control
 
                 var brush = highContrast && IsActivePanel && ReferenceEquals(item, CursorItem) && Resource("FmCursorTextBrush", theme) is { } onCursor ? onCursor
                     : item.IsMarked ? marked : item.IsDimmed ? hidden : item.RuleBrush ?? foreground;
-                var text = _rendered.Text(item, item.FullName, s_typeface, 12, brush, CellWidth - 6, TextAlignment.Center);
+                var text = _rendered.Text(item, item.ThumbnailName, s_typeface, 12, brush, CellWidth - 6, TextAlignment.Center);
                 text.Draw(context, new Point(x + 3, y + Padding + tile + 2));
                 if (ShowCaptions && !string.IsNullOrEmpty(item.ThumbnailCaption))
                 {
@@ -316,9 +317,15 @@ public sealed class ThumbnailListControl : Control
         }
 
         context.FillRectangle(tileBackground, box, 6);
-        var iconSize = Math.Min(48, box.Width * 0.5);
+        // the icon grows with the tile (user's request, 13 December 2026: it stayed at 48 px), from a picture of the
+        // pixels it needs on this screen: Finder's large icon where there is one, else the list's icon
+        var iconSize = Math.Round(Math.Min(box.Width, box.Height) * IconShare);
         var iconRect = new Rect(box.Center.X - (iconSize / 2), box.Center.Y - (iconSize / 2), iconSize, iconSize);
-        if (item.SystemIcon is { } image)
+        var pixels = (int)Math.Ceiling(iconSize * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1));
+        var large = item.Entry is { } shown && (item.SystemIcon is not Avalonia.Media.Imaging.Bitmap small || small.PixelSize.Width < pixels)
+            ? LargeIcons.Get(shown, pixels, InvalidateVisual)
+            : null;
+        if (((IImage?)large ?? item.SystemIcon) is { } image)
         {
             context.DrawImage(image, new Rect(image.Size), iconRect);
         }
@@ -331,6 +338,9 @@ public sealed class ThumbnailListControl : Control
             }
         }
     }
+
+    /// <summary>The part of a tile the icon of an item without a preview takes.</summary>
+    internal const double IconShare = 0.6;
 
     private IBrush? Resource(string key, Avalonia.Styling.ThemeVariant theme) =>
         this.TryFindResource(key, theme, out var value) ? value as IBrush : null;

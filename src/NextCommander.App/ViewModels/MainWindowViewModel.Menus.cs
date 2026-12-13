@@ -34,8 +34,31 @@ public sealed partial class MainWindowViewModel
     /// <summary>Configuration > Dark&lt;-&gt;Normal check mark.</summary>
     public bool IsDarkTheme => Services.ColorThemes.IsDark;
 
-    /// <summary>The command line: hidden while the internal terminal is open (it takes the commands then).</summary>
-    public bool ShowCommandLine => _settings.ShowCommandLine && !IsTerminalOpen && IsFilesPage;
+    /// <summary>The command line can be used: hidden while the internal terminal is open (it takes the commands then).</summary>
+    public bool CommandLineAvailable => _settings.ShowCommandLine && !IsTerminalOpen && IsFilesPage;
+
+    /// <summary>
+    /// The command line is shown: in the macOS look only while it is used (text in it, or the focus), like the template's
+    /// "typing a command" state; typed letters still go to it through <see cref="CommandLineAvailable"/>.
+    /// </summary>
+    public bool ShowCommandLine => CommandLineAvailable && (!Services.MacLook.On || CommandLineText.Length > 0 || CommandLineFocused);
+
+    /// <summary>The focus is in the command line (the window sets it).</summary>
+    public bool CommandLineFocused
+    {
+        get => _commandLineFocused;
+        set
+        {
+            if (SetProperty(ref _commandLineFocused, value))
+            {
+                OnPropertyChanged(nameof(ShowCommandLine));
+            }
+        }
+    }
+
+    private bool _commandLineFocused;
+
+    partial void OnCommandLineTextChanged(string value) => OnPropertyChanged(nameof(ShowCommandLine));
 
     /// <summary>The internal terminal is shown (the window sets it).</summary>
     public bool IsTerminalOpen
@@ -83,14 +106,41 @@ public sealed partial class MainWindowViewModel
     /// <summary>PC link: this computer shares its folders (Net > Share with PC link, check mark).</summary>
     public bool LinkSharing => _settings.LinkSharing;
 
-    public bool ShowSharedDriveBar => _settings.ShowDriveButtons && !_settings.TwoDriveBars;
+    public bool ShowSharedDriveBar => _settings.ShowDriveButtons && !_settings.TwoDriveBars && !Services.MacLook.SidebarShown(_settings);
+
+    /// <summary>The macOS look is on (Show > Sidebar is offered then).</summary>
+    public bool IsMacLook => Services.MacLook.On;
+
+    /// <summary>The macOS look's sidebar is shown (Show > Sidebar check mark).</summary>
+    public bool ShowMacSidebar => Services.MacLook.SidebarShown(_settings);
+
+    /// <summary>Raised when the sidebar is switched on or off (the window shows or hides it).</summary>
+    public event EventHandler? MacSidebarToggled;
+
+    /// <summary>nc_ToggleSidebar: the macOS look's sidebar shown or hidden; the drive buttons take its place while it is hidden.</summary>
+    public void ToggleMacSidebar()
+    {
+        _settings.MacSidebar = !_settings.MacSidebar;
+        SaveSettings();
+        OnPropertyChanged(nameof(ShowMacSidebar));
+        OnPropertyChanged(nameof(ShowSharedDriveBar));
+        foreach (var tab in LeftSide.Tabs.Concat(RightSide.Tabs))
+        {
+            tab.NotifyLayoutSettings();
+        }
+        MacSidebarToggled?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Display > Show help texts (tool tips).</summary>
     public bool ShowToolTips => _settings.ShowToolTips;
 
-    public bool ShowFunctionKeys => _settings.ShowFunctionKeys && IsFilesPage;
+    /// <summary>The F-key row (never in the macOS look: the toolbar and the menu bar take its place).</summary>
+    public bool ShowFunctionKeys => _settings.ShowFunctionKeys && IsFilesPage && !Services.MacLook.On;
 
     public bool ShowMenuIcons => _settings.ShowMenuIcons;
+
+    /// <summary>macOS: the main menu in the system's menu bar (else in the window).</summary>
+    public bool UseMacMenuBar => _settings.UseMacMenuBar || Services.MacLook.On; // always in the macOS look (user's request, 12 December 2026)
 
     /// <summary>The window's theme changed (Configuration > Dark&lt;-&gt;Normal check mark).</summary>
     public void NotifyThemeChanged() => OnPropertyChanged(nameof(IsDarkTheme));

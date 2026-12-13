@@ -87,7 +87,7 @@ public static class SystemPictureConverter
     /// <exception cref="InvalidDataException">No AVIF writer is installed, or it failed.</exception>
     public static async Task<byte[]> ToAvifAsync(byte[] png, int quality, CancellationToken cancellationToken)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "NextCommander-picture-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "NextCommander-picture-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {
@@ -126,7 +126,7 @@ public static class SystemPictureConverter
     /// <exception cref="InvalidDataException">No converter is installed, or it could not read the picture.</exception>
     public static async Task<byte[]> ToJpegAsync(byte[] data, string extension, CancellationToken cancellationToken)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "NextCommander-picture-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "NextCommander-picture-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {

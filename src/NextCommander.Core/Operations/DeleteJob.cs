@@ -97,7 +97,7 @@ public sealed class DeleteJob : FileJob
             var provider = _registry.Resolve(entry.Path);
             IReadOnlyList<VfsEntry> children = [];
             await WithErrorHandlingAsync(entry.Path.ToDisplayString(), async () =>
-                children = await provider.ListAsync(entry.Path, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+                children = await provider.ListListableAsync(entry.Path, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
             foreach (var child in children)
             {
                 await CollectAsync(child, plan, ct).ConfigureAwait(false);

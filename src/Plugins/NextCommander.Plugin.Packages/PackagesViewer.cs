@@ -70,7 +70,7 @@ public sealed class PackagesViewer : IViewerPlugin
             return await Task.Run(() => Overview(path, dark), cancellationToken).ConfigureAwait(false);
         }
         // not on this computer: a temporary copy under the package's own name (its kind is told by the extension)
-        var folder = Path.Combine(Path.GetTempPath(), "nc-pkg-view-" + Guid.NewGuid().ToString("N")[..8]);
+        var folder = Path.Combine(NextCommander.Core.Config.PrivateTemp.Root, "nc-pkg-view-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(folder);
         var copy = Path.Combine(folder, string.Concat(Path.GetFileName(fileName).Split(Path.GetInvalidFileNameChars())));
         try

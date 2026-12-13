@@ -475,6 +475,10 @@ public sealed class PackJob : FileJob
                 foreach (var item in items)
                 {
                     await CheckpointAsync(ct).ConfigureAwait(false);
+                    if (!EntryNames.IsSafeRelative(item.Name))
+                    {
+                        throw new UnsafeEntryNameException(item.Name);
+                    }
                     var path = Path.Combine(staging, item.Name.Replace('/', Path.DirectorySeparatorChar));
                     if (item.Entry.IsDirectory)
                     {

@@ -64,26 +64,18 @@ public partial class FilePanelView
         {
             Brief.ScrollIntoView(item);
         }
-        else if (Grid.IsEffectivelyVisible)
+        else if (Detail.IsEffectivelyVisible)
         {
-            Grid.ScrollIntoView(item, null);
+            Detail.ScrollIntoView(item);
         }
     }
 
     /// <summary>The name of an item in the list, in the coordinates of the list area; null when it cannot be edited there.</summary>
     private Rect? NameArea(FileItemViewModel item)
     {
-        if (Grid.IsEffectivelyVisible)
+        if (Detail.IsEffectivelyVisible)
         {
-            // the name cell of the item's row (the name column runs to the next column)
-            var text = Grid.GetVisualDescendants().OfType<TextBlock>()
-                .FirstOrDefault(t => ReferenceEquals(t.DataContext, item) && t.Classes.Contains("cell") && t.Text == item.ShownName);
-            if (text?.FindAncestorOfType<DataGridCell>() is not { } cell
-                || text.TranslatePoint(default, ContentHost) is not { } textAt || cell.TranslatePoint(default, ContentHost) is not { } cellAt)
-            {
-                return null;
-            }
-            return new Rect(textAt.X, cellAt.Y, Math.Max(40, cellAt.X + cell.Bounds.Width - textAt.X - 4), cell.Bounds.Height);
+            return Detail.NameRect(item) is { } drawn && Detail.TranslatePoint(drawn.Position, ContentHost) is { } drawnAt ? new Rect(drawnAt, drawn.Size) : null;
         }
         if (Brief.IsEffectivelyVisible && Brief.NameRect(item) is { } rect && Brief.TranslatePoint(rect.Position, ContentHost) is { } at)
         {

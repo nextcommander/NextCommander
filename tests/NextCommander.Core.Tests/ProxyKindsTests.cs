@@ -119,7 +119,89 @@ public sealed class ProxyKindsTests : IDisposable
         Assert.Null(PacScript.ProxyFor(new ProxyOptions(ProxyMode.Pac, PacUrl: Path.Combine(_folder, "missing.pac")), new Uri("https://example.com/")));
         Assert.NotNull(new ProxyOptions(ProxyMode.Pac).Problem);
         Assert.NotNull(new ProxyOptions(ProxyMode.Pac, PacUrl: "not an address").Problem);
-        Assert.Null(new ProxyOptions(ProxyMode.Pac, PacUrl: "http://wpad.example.com/wpad.dat").Problem);
+        Assert.Null(new ProxyOptions(ProxyMode.Pac, PacUrl: "https://wpad.example.com/wpad.dat").Problem);
+    }
+
+    [Theory]
+    [InlineData("http://wpad.example.com/wpad.dat")]
+    [InlineData("ftp://wpad.example.com/wpad.dat")]
+    [InlineData("wpad.dat")]
+    public void A_script_over_plain_http_is_no_script_address(string address)
+    {
+        Assert.Null(PacScript.Location(address));
+        Assert.NotNull(new ProxyOptions(ProxyMode.Pac, PacUrl: address).Problem);
+        Assert.Null(PacScript.ProxyFor(new ProxyOptions(ProxyMode.Pac, User: "alice", PacUrl: address), new Uri("https://example.com/")));
+    }
+
+    [Fact]
+    public void The_user_name_goes_only_to_a_proxy_the_scripts_place_vouches_for()
+    {
+        const string stranger = "PROXY evil.attacker.test:3128";
+        var web = new ProxyOptions(ProxyMode.Pac, User: "alice", PacUrl: "https://wpad.corp.example/wpad.dat");
+        Assert.Null(PacScript.Parse(stranger, web)!.User);
+        Assert.Null(PacScript.Parse("PROXY 10.1.2.3:3128", web)!.User);
+        Assert.Equal("alice", PacScript.Parse("PROXY proxy.corp.example:3128", web)!.User);
+        Assert.Equal("alice", PacScript.Parse("SOCKS5 wpad.corp.example:1080", web)!.User);
+        Assert.Equal("alice", PacScript.Parse("PROXY wpad.example:3128", web with { PacUrl = "https://wpad.example/x.pac" })!.User);
+        Assert.Null(PacScript.Parse("PROXY corp.example.attacker.test:3128", web)!.User);
+        Assert.Null(PacScript.Parse("PROXY proxy.corp.example:3128", new ProxyOptions(ProxyMode.Pac, User: "alice"))!.User);
+
+        // the user's own file is the user's own word
+        Assert.Equal("alice", PacScript.Parse(stranger, new ProxyOptions(ProxyMode.Pac, User: "alice", PacUrl: Script("function FindProxyForURL() { return 'DIRECT'; }")))!.User);
+    }
+
+    [Theory]
+    [InlineData("PROXY user:secret@evil.test:3128")]
+    [InlineData("PROXY evil.test:3128/path")]
+    [InlineData("PROXY 169.254.169.254:80")]
+    [InlineData("PROXY [fe80::1]:3128")]
+    [InlineData("PROXY 0.0.0.0:3128")]
+    [InlineData("PROXY 224.0.0.1:3128")]
+    [InlineData("PROXY 127.0.0.1:3128")]
+    [InlineData("PROXY [::1]:3128")]
+    [InlineData("PROXY localhost:3128")]
+    [InlineData("PROXY a.localhost:3128")]
+    [InlineData("PROXY evil.test:99999")]
+    [InlineData("PROXY not a host")]
+    [InlineData("PROXY ")]
+    public void Wrong_or_surprising_proxies_of_a_script_on_the_network_are_refused(string answer) =>
+        Assert.Null(PacScript.Parse(answer, new ProxyOptions(ProxyMode.Pac, PacUrl: "https://wpad.example.com/wpad.dat")));
+
+    [Theory]
+    [InlineData("PROXY 127.0.0.1:3128", "127.0.0.1")]
+    [InlineData("PROXY localhost:3128", "localhost")]
+    [InlineData("PROXY 10.20.30.40:8080", "10.20.30.40")]
+    public void A_loopback_or_private_proxy_is_for_the_users_own_file_and_the_lan(string answer, string host)
+    {
+        var own = new ProxyOptions(ProxyMode.Pac, PacUrl: Script("function FindProxyForURL() { return 'DIRECT'; }"));
+        Assert.Equal(host, PacScript.Parse(answer, own)!.Host);
+        if (host.StartsWith("10.", StringComparison.Ordinal))
+        {
+            Assert.Equal(host, PacScript.Parse(answer, new ProxyOptions(ProxyMode.Pac, PacUrl: "https://wpad.example.com/wpad.dat"))!.Host);
+        }
+    }
+
+    [Theory]
+    [InlineData("function FindProxyForURL(url, host) { while (true) { } }")]
+    [InlineData("function FindProxyForURL(url, host) { var s = 'xxxxxxxxxxxxxxxx'; while (true) { s += s; } }")]
+    [InlineData("function FindProxyForURL(url, host) { var a = []; while (true) { a.push(new Array(1000000).join('y')); } }")]
+    [InlineData("function f() { return f(); } function FindProxyForURL(url, host) { return f(); }")]
+    [InlineData("while (true) { }")]
+    public void A_script_that_runs_wild_stops_and_the_connection_goes_directly(string source)
+    {
+        var options = new ProxyOptions(ProxyMode.Pac, PacUrl: Script(source));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(PacScript.ProxyFor(options, new Uri("https://example.com/")));
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(20), $"took {clock.Elapsed}");
+    }
+
+    [Fact]
+    public void A_script_beyond_the_size_limit_is_not_read()
+    {
+        var big = "function FindProxyForURL(url, host) { return 'PROXY big.corp:3128'; }\n//" + new string('x', PacScript.MaxScriptBytes);
+        Assert.Null(PacScript.ProxyFor(new ProxyOptions(ProxyMode.Pac, PacUrl: Script(big)), new Uri("https://example.com/")));
+        var fine = "function FindProxyForURL(url, host) { return 'PROXY ok.corp:3128'; }";
+        Assert.Equal("ok.corp", PacScript.ProxyFor(new ProxyOptions(ProxyMode.Pac, PacUrl: Script(fine)), new Uri("https://example.com/"))!.Host);
     }
 
     [Theory]
