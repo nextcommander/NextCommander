@@ -75,6 +75,11 @@ export default {
         { name: "Compare and merge", where: "Files menu", shot: "compare.png", body: "Two files side by side, edited in place; copy differences across, merge three files, make and apply patches." },
         { name: "Synchronize directories", where: "Tools menu", shot: "synchronize.png", body: "Compare two folders by date, size or content and make them equal in one direction or both." },
         { name: "Folder sizes", where: "Tools menu", shot: "disk-usage.png", body: "Where the space went: a sortable tree, a treemap and the file types, with delete right there." },
+        { name: "Disk cleanup", where: "Tools menu", shot: "disk-cleanup.png", body: "Caches, temporary files, logs, tool caches and old build output found and freed on Windows, Linux and macOS — by hand or on a schedule." },
+        { name: "Picture tool", where: "Tools menu", shot: "picture-tool.png", body: "Resize, convert, turn and straighten many pictures at once, with a before / after preview and the photo data kept or cleaned." },
+        { name: "Terminal", key: "Ctrl+`", shot: "terminal.png", body: "Your shell in tabs inside the window, with SSH, Telnet and serial sessions next to it; it follows the panel's folder." },
+        { name: "AI assistant", key: "Ctrl+Shift+I", shot: "assistant.png", body: "Say what you want in your own words; every change is shown in a card first, runs when you agree and can be undone." },
+        { name: "macOS look", where: "macOS", shot: "main-macos.png", body: "Finder's sidebar, a toolbar with the function keys in the title bar, Finder's rows and icons, the menu in the menu bar." },
         { name: "Connection manager", key: "Ctrl+F", shot: "connections.png", body: "Saved servers, clouds and sessions in folders, with the options of each type and a log per connection." },
       ],
     },
@@ -88,7 +93,7 @@ export default {
       eyebrow: "Looks",
       title: "Fits the system it runs on",
       lead: "Follows the system's light or dark mode, or takes a macOS or Ubuntu look. Three icon packs, six languages built in, your own themes, and every shortcut and button can be changed.",
-      options: [["Light", "main-light.png"], ["Dark", "main-dark.png"], ["Ubuntu", "main-ubuntu.png"], ["macOS dark", "main-macos-dark.png"]],
+      options: [["Light", "main-light.png"], ["Dark", "main-dark.png"], ["Ubuntu", "main-ubuntu.png"], ["macOS", "main-macos.png"], ["macOS dark", "main-macos-dark.png"]],
     },
     cta: {
       title: "Try it on your own files",
@@ -111,6 +116,8 @@ export default {
           "Quick search and quick filter while you type; Branch View shows the files of all subfolders in one list.",
           "Split a side into two panels, side by side or one above the other — up to four panels.",
           "Saved workspaces: the tabs of both panels and the terminal under a name, opened again with one key.",
+          "Each folder remembers its sorting, view, grouping and columns; group the list by kind, date, size, tags or any column.",
+          "Recent files: the files you opened last, again with a click.",
         ],
       },
       {
@@ -123,6 +130,8 @@ export default {
           "Tags with color labels on files and folders, a Tags column and a filter by tag.",
           "Rules carried out while the program runs: arriving files moved or copied, folders synchronized every night.",
           "Permissions: Unix mode, owner and group (also over SFTP) and Windows access lists in one dialog. Secure delete overwrites files first.",
+          "Selection pools gather files from any places — folders, servers, archives — into one list to work on together.",
+          "Open with the system's apps; install a macOS <code>.dmg</code> or a Linux <code>.deb</code> / <code>.rpm</code> from its own window.",
         ],
       },
       {
@@ -133,7 +142,7 @@ export default {
           "Markdown, HTML and RTF previews; PDF pages; Word, Excel, PowerPoint and OpenDocument files without Office.",
           "CSV as a sortable table; JSON, XML and YAML as a tree; e-mails (.eml, .msg), e-books, Jupyter notebooks, certificates, programs, fonts, contacts and calendars.",
           "Picture metadata: camera, lens, exposure, GPS with a map link, IPTC, XMP and every tag.",
-          "A built-in text editor (F4) that keeps the file's encoding and line endings.",
+          "A built-in text editor (F4) that keeps the file's encoding and line endings, and a hex editor in the Lister (<kbd>Ctrl+E</kbd>).",
         ],
       },
       {
@@ -181,6 +190,46 @@ export default {
         ],
       },
       {
+        id: "mac", icon: "mac", title: "The macOS look", shot: "main-macos.png", guide: "getting-started#the-macos-look",
+        lead: "On a Mac it looks and works like Finder, with two panels.",
+        points: [
+          "A sidebar with Recent and Shared, Favorites, the disks with eject buttons, Network, Trash, your saved connections and tags.",
+          "The toolbar in the title bar: back and forward, the folder, view modes, the function keys with their key caps (hold Shift for the Shift commands), Terminal, hidden files, a filter box.",
+          "Finder's rows, kinds, dates and icons; the menu in the menu bar; see-through menus.",
+          "A <code>.dmg</code> opens an install window: drag the app to Applications, replace an older one, eject the image when you are done.",
+        ],
+      },
+      {
+        id: "terminal", icon: "terminal", title: "Built-in terminal", shot: "terminal.png", guide: "tools#built-in-terminal",
+        lead: "A real terminal in the window, a key away from the panels.",
+        points: [
+          "<kbd>Ctrl+`</kbd> opens it as a page of its own; the button of the command line opens it below the panels.",
+          "Tabs for your shells and for SSH, Telnet, rsh and serial port sessions from the connection manager.",
+          "It follows the active panel's folder; the file list's right click opens a tab right there.",
+          "With the AI features on: a command from a description, and an error in the output explained.",
+        ],
+      },
+      {
+        id: "assistant", icon: "spark", title: "AI assistant", shot: "assistant.png", guide: "getting-started#the-assistant-ai",
+        lead: "Optional and off by default: say what you want, see what it would do, then decide.",
+        points: [
+          "\"Put my downloads in order\", \"select installers older than a year\", \"zip these as backup.zip\" — in any language, typed or spoken.",
+          "Each change is shown in a card and marked in the panel first; Enter runs it, the card's Undo takes it back.",
+          "Claude, OpenAI, Gemini, DeepSeek, Mistral, Groq, xAI, OpenRouter, or a model on your computer through Ollama, LM Studio or MLX.",
+          "Only names, sizes and dates are sent, never contents — and what is sent is shown before every request.",
+        ],
+      },
+      {
+        id: "cleanup", icon: "broom", title: "Disk cleanup and pictures", shot: "disk-cleanup.png", guide: "tools#disk-cleanup",
+        lead: "Free the space that caches and leftovers take, and get pictures ready to send.",
+        points: [
+          "Disk cleanup finds caches, temporary files, logs, developer tool caches, old project build output, old downloads and large old files, grouped and measured.",
+          "Caches go for good, your own files to the trash; it can run by itself while the disk fills up or while the program is closed.",
+          "The picture tool resizes, converts (JPEG, PNG, WebP, AVIF), turns and straightens pictures, HEIC and camera RAW included, keeping or removing the photo data.",
+          "A map of photos shows where the selected pictures were taken.",
+        ],
+      },
+      {
         id: "looks", icon: "palette", title: "Looks and languages", shot: "configuration-color.png", guide: "themes",
         lead: "Make it yours, without editing a settings file.",
         points: [
@@ -188,6 +237,7 @@ export default {
           "Three icon packs (Colored, Monochrome, Fluent) or your own.",
           "English, Turkish, German, Spanish, French and Chinese built in; add a language with a single file.",
           "Settings backups at every start, restored part by part: settings, connections, Hotlist, shortcuts, button bars, theme.",
+          "Settings synced between your computers through a cloud or synced folder; high-contrast themes and screen reader support; a welcome tour at the first start.",
         ],
       },
     ],

@@ -95,6 +95,10 @@ görünümler arasında geçiş yapar:
 
 ![Koyu temada Lister](../screenshots/lister-dark.png)
 
+Yazılan baytları işaretli hex düzenleyici:
+
+![Hex düzenleyici](../screenshots/hex-editor.png)
+
 ## Hızlı görünüm (Ctrl+Q)
 
 Hızlı görünüm, imlecin altındaki dosyayı diğer panelin yerinde gösterir ve imleci izler.
@@ -254,6 +258,8 @@ kalır). HEIC ve RAW resimler sistemin bir programıyla okunur: macOS'un kendi `
 RAW dosyası programın varsayılan ayarlarıyla (çekimdeki beyaz dengesiyle) işlenir, bir RAW düzenleyicisi gibi değil. Ayarlar bir sonraki kullanım için saklanır. Klasör boyutları gibi diğer panelin yerinde
 açılır; sağ üstteki düğme (*Büyüt*) onu resimleri ve süren işiyle birlikte sekmesi olan kendi sayfasına taşır, *Panele
 geri koy* onu yeniden diğer panelin yerine getirir. Dar ve uzun bir panelde ayarlar resmin altına geçer. ✕ ya da Esc kapatır.
+
+![Resim aracı](../screenshots/picture-tool.png)
 
 - **Soldaki resim** sonucu gösterir (*Önce* / *Sonra* ya da Boşluk) ve notlar düşer: yan çekilmiş, zaten küçük,
   konum bilgisi var; altında önceki ve sonraki boyutu ile tahmini dosya boyutu yazar. ← / → ve şerit resimler arasında
@@ -498,6 +504,8 @@ boşaltılabileceğini ve diskte ne kadar boş yer olduğunu söyler; altındaki
 ne kadar yer açtığını, nasıl başladığını (elle, kendiliğinden, program kapalıyken) ve son 30 günde ne kadar yer
 açıldığını söyler. *Geçmiş* son 30 temizliği listeler.
 
+![Disk temizliği](../screenshots/disk-cleanup.png)
+
 - **Neleri bulur**, gruplar hâlinde: **çöp kutusu**; **NextCommander**'ın kendi artıkları (bir günden eski geçici
   kopyaları, küçük resimler, harita parçaları, 30 gündür yazılmamış günlükler, eski adı FileManager'ın ayar klasörü);
   **tarayıcıların** önbellekleri (Chrome, Edge, Brave, Firefox, Chromium, Safari: yalnızca önbellek; parolalar, geçmiş
@@ -637,6 +645,8 @@ açıldığını söyler. *Geçmiş* son 30 temizliği listeler.
 Seçim havuzu, her yerden (yerel klasörler, sunucular, arşivler, telefonlar) dosya ve klasörleri birlikte çalışmak
 için tek bir listede toplar. Havuz yalnızca yollarını tutar: hiçbir şey kopyalanmaz.
 
+![Dosyaları bir havuza ekleme](../screenshots/add-to-pool.png)
+
 - **Havuza ekle...** (Alt+Insert, *İşaretle* menüsü ve dosya listesinin sağ tık menüsü) seçili öğeleri ekler. Hangi
   havuza ekleneceğini sorar: en son kullanılan en üsttedir, yani Alt+Insert, Enter yine oraya ekler; listenin sonundaki
   **Yeni havuz...** bir havuz daha oluşturur. *Dosya bul* ve *Yinelenen
@@ -660,6 +670,8 @@ için tek bir listede toplar. Havuz yalnızca yollarını tutar: hiçbir şey ko
 ## Dahili terminal
 
 Terminali kendi başına bir sayfa olarak açmak için Ctrl+` tuşuna (veya *Komutlar > Dahili terminal* komutuna ya da düğme çubuğunun dahili terminal düğmesine) basın: dosyalar sekmesinin yanında bir **Terminal** sekmesi belirir. O sayfada Ctrl+` dosyalara geri döner (kabuklar çalışmaya devam eder) ve yeniden basınca terminale gider. Telnet, SSH, rsh ve seri oturumlar da orada açılır.
+
+![İki sekmeli dahili terminal](../screenshots/terminal.png)
 
 **Komut satırının** sonundaki terminal düğmesi onu bunun yerine panellerin altında, **pencerenin altında** açar;
 orada odaktayken Ctrl+` onu gizler (kabuk çalışmaya devam eder).

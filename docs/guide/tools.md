@@ -94,6 +94,10 @@ its views:
 
 ![Lister in the Dark theme](../screenshots/lister-dark.png)
 
+The hex editor, with the typed bytes marked:
+
+![Hex editor](../screenshots/hex-editor.png)
+
 ## Quick View (Ctrl+Q)
 
 Quick View shows the file under the cursor in place of the other panel, and follows the cursor as you move.
@@ -254,6 +258,8 @@ program's default settings (white balance as shot), not as a RAW editor would. T
 the button at the top right (*Maximize*) moves it to a page of its own with a tab, with the pictures and a run going
 on, and *Back into the panel* puts it there again. In a narrow, tall panel the settings go under the picture. ✕ or
 Esc closes it.
+
+![Picture tool](../screenshots/picture-tool.png)
 
 - **The picture** on the left shows the result (*Before* / *After*, or Space) with notes: taken sideways, already
   small, holds a location; below it its size before and after and the estimated file size. ← / → and the strip go
@@ -500,6 +506,8 @@ much space the disk has free; below it, when the last cleaning was, how much it 
 by itself, while the program was closed) and how much was freed in the last 30 days. *History* lists the last 30
 cleanings.
 
+![Disk cleanup](../screenshots/disk-cleanup.png)
+
 - **What it finds**, grouped: the **trash**; **NextCommander**'s own leftovers (its temp copies older than a day,
   thumbnails, map tiles, logs not written for 30 days, the settings folder of the earlier name FileManager); the
   **browsers'** caches (Chrome, Edge, Brave, Firefox, Chromium, Safari: only the cache, passwords, history and cookies
@@ -637,6 +645,8 @@ cleanings.
 A selection pool gathers files and folders from any places (local folders, servers, archives, phones) into one
 list, to work on them together. A pool holds only their paths: nothing is copied.
 
+![Adding files to a pool](../screenshots/add-to-pool.png)
+
 - **Add to pool...** (Alt+Insert, *Mark* menu and the file list's right click menu) adds the selected items. It
   asks which pool: the one used last is first, so Alt+Insert, Enter adds there again; **New pool...** at the end of
   the list makes another one. *Find files* and *Duplicate files* have an **Add to pool**
@@ -661,6 +671,8 @@ list, to work on them together. A pool holds only their paths: nothing is copied
 Press Ctrl+` (or *Commands > Internal terminal*, or the internal terminal button of the button bar) to open the
 terminal as a page of its own: a **Terminal** tab appears next to the files tab. Ctrl+` on that page goes back to the
 files (the shells keep running) and again to the terminal. Telnet, SSH, rsh and serial sessions open there too.
+
+![The built-in terminal with two tabs](../screenshots/terminal.png)
 
 The terminal button at the end of the **command line** opens it at the **bottom of the window**, below the panels
 instead; while it has the focus there, Ctrl+` hides it (the shell keeps running).

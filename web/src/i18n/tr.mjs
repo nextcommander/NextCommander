@@ -75,6 +75,11 @@ export default {
         { name: "Karşılaştır ve birleştir", where: "Dosya menüsü", shot: "compare.png", body: "İki dosya yan yana, yerinde düzenlenir; farkları karşıya kopyalayın, üç dosyayı birleştirin, yama oluşturup uygulayın." },
         { name: "Klasörleri eşitle", where: "Araçlar menüsü", shot: "synchronize.png", body: "İki klasörü tarihe, boyuta ya da içeriğe göre karşılaştırın; tek yönde ya da iki yönde eşitleyin." },
         { name: "Klasör boyutları", where: "Araçlar menüsü", shot: "disk-usage.png", body: "Yer nereye gitti: sıralanabilen ağaç, ağaç haritası ve dosya türleri; silme hemen orada." },
+        { name: "Disk temizliği", where: "Araçlar menüsü", shot: "disk-cleanup.png", body: "Önbellekler, geçici dosyalar, günlükler, araç önbellekleri ve eski derleme çıktıları Windows, Linux ve macOS'ta bulunur ve silinir — elle ya da bir zamanlamayla." },
+        { name: "Resim aracı", where: "Araçlar menüsü", shot: "picture-tool.png", body: "Birçok resmi birden boyutlandırın, dönüştürün, döndürün ve düzeltin; önce / sonra önizlemesiyle, fotoğraf bilgileri korunarak ya da temizlenerek." },
+        { name: "Terminal", key: "Ctrl+`", shot: "terminal.png", body: "Kabuğunuz pencerenin içinde sekmelerde; yanında SSH, Telnet ve seri oturumlar. Panelin klasörünü izler." },
+        { name: "Yapay zekâ asistanı", key: "Ctrl+Shift+I", shot: "assistant.png", body: "İstediğinizi kendi sözlerinizle söyleyin; her değişiklik önce bir kartta gösterilir, onaylayınca çalışır ve geri alınabilir." },
+        { name: "macOS görünümü", where: "macOS", shot: "main-macos.png", body: "Finder'ın kenar çubuğu, başlık çubuğunda işlev tuşlarıyla bir araç çubuğu, Finder'ın satırları ve simgeleri, menü çubuğunda menü." },
         { name: "Bağlantı yöneticisi", key: "Ctrl+F", shot: "connections.png", body: "Kayıtlı sunucular, bulutlar ve oturumlar klasörlerde; her türün kendi seçenekleri ve her bağlantının kendi günlüğü." },
       ],
     },
@@ -88,7 +93,7 @@ export default {
       eyebrow: "Görünüm",
       title: "Çalıştığı sisteme uyar",
       lead: "Sistemin açık ya da koyu modunu izler veya macOS ya da Ubuntu görünümüne bürünür. Üç simge paketi, altı yerleşik dil, kendi temalarınız; her kısayol ve düğme değiştirilebilir.",
-      options: [["Açık", "main-light.png"], ["Koyu", "main-dark.png"], ["Ubuntu", "main-ubuntu.png"], ["macOS koyu", "main-macos-dark.png"]],
+      options: [["Açık", "main-light.png"], ["Koyu", "main-dark.png"], ["Ubuntu", "main-ubuntu.png"], ["macOS", "main-macos.png"], ["macOS koyu", "main-macos-dark.png"]],
     },
     cta: {
       title: "Kendi dosyalarınızda deneyin",
@@ -111,6 +116,8 @@ export default {
           "Yazarken hızlı arama ve hızlı süzgeç; Dal Görünümü tüm alt klasörlerin dosyalarını tek listede gösterir.",
           "Bir tarafı yan yana ya da alt alta iki panele bölün — dört panele kadar.",
           "Kayıtlı çalışma alanları: iki panelin sekmeleri ve terminal bir ad altında, tek tuşla yeniden açılır.",
+          "Her klasör sıralamasını, görünümünü, gruplamasını ve sütunlarını hatırlar; listeyi türe, tarihe, boyuta, etiketlere ya da herhangi bir sütuna göre gruplayın.",
+          "Son açılan dosyalar: en son açtığınız dosyalar, bir tıkla yeniden.",
         ],
       },
       {
@@ -123,6 +130,8 @@ export default {
           "Dosya ve klasörlere renkli etiketler, Etiketler sütunu ve etikete göre süzgeç.",
           "Program açıkken işleyen kurallar: gelen dosyalar taşınır ya da kopyalanır, klasörler her gece eşitlenir.",
           "İzinler: Unix modu, sahip ve grup (SFTP üzerinden de) ve Windows erişim listeleri tek pencerede. Güvenli silme dosyaların üzerine önce rastgele veri yazar.",
+          "Seçim havuzları her yerden — klasörler, sunucular, arşivler — dosyaları birlikte çalışmak için tek listede toplar.",
+          "Sistemin uygulamalarıyla açın; bir macOS <code>.dmg</code> ya da Linux <code>.deb</code> / <code>.rpm</code> dosyasını kendi penceresinden kurun.",
         ],
       },
       {
@@ -133,7 +142,7 @@ export default {
           "Markdown, HTML ve RTF önizlemeleri; PDF sayfaları; Office olmadan Word, Excel, PowerPoint ve OpenDocument dosyaları.",
           "Sıralanabilen tablo olarak CSV; ağaç olarak JSON, XML ve YAML; e-postalar (.eml, .msg), e-kitaplar, Jupyter defterleri, sertifikalar, programlar, yazı tipleri, kişiler ve takvimler.",
           "Resim bilgileri: kamera, objektif, pozlama, harita bağlantılı GPS, IPTC, XMP ve tüm etiketler.",
-          "Dosyanın kodlamasını ve satır sonlarını koruyan yerleşik metin düzenleyici (F4).",
+          "Dosyanın kodlamasını ve satır sonlarını koruyan yerleşik metin düzenleyici (F4) ve Lister'da hex düzenleyici (<kbd>Ctrl+E</kbd>).",
         ],
       },
       {
@@ -181,6 +190,46 @@ export default {
         ],
       },
       {
+        id: "mac", icon: "mac", title: "macOS görünümü", shot: "main-macos.png", guide: "getting-started#the-macos-look",
+        lead: "Mac'te iki panelle Finder gibi görünür ve çalışır.",
+        points: [
+          "Son kullanılanlar ve Paylaşılan, Favoriler, çıkarma düğmeli diskler, Ağ, Çöp kutusu, kayıtlı bağlantılarınız ve etiketlerle bir kenar çubuğu.",
+          "Başlık çubuğundaki araç çubuğu: geri ve ileri, klasör, görünüm kipleri, tuş başlıklarıyla işlev tuşları (Shift komutları için Shift'i basılı tutun), Terminal, gizli dosyalar, bir süzme kutusu.",
+          "Finder'ın satırları, türleri, tarihleri ve simgeleri; menü çubuğunda menü; saydam menüler.",
+          "Bir <code>.dmg</code> kurulum penceresi açar: uygulamayı Uygulamalar'a sürükleyin, eskisini değiştirin, bitince görüntüyü çıkarın.",
+        ],
+      },
+      {
+        id: "terminal", icon: "terminal", title: "Dahili terminal", shot: "terminal.png", guide: "tools#built-in-terminal",
+        lead: "Pencerenin içinde gerçek bir terminal, panellerden bir tuş uzakta.",
+        points: [
+          "<kbd>Ctrl+`</kbd> onu kendi sayfasında açar; komut satırının düğmesi panellerin altında açar.",
+          "Kabuklarınız ve bağlantı yöneticisinden SSH, Telnet, rsh ve seri port oturumları için sekmeler.",
+          "Etkin panelin klasörünü izler; dosya listesinin sağ tık menüsü tam orada bir sekme açar.",
+          "Yapay zekâ özellikleri açıkken: açıklamadan bir komut ve çıktıdaki bir hatanın açıklaması.",
+        ],
+      },
+      {
+        id: "assistant", icon: "spark", title: "Yapay zekâ asistanı", shot: "assistant.png", guide: "getting-started#the-assistant-ai",
+        lead: "İsteğe bağlı ve varsayılan olarak kapalı: ne istediğinizi söyleyin, ne yapacağını görün, sonra karar verin.",
+        points: [
+          "\"İndirilenleri düzenle\", \"bir yıldan eski kurulum dosyalarını seç\", \"bunları yedek.zip olarak sıkıştır\" — herhangi bir dilde, yazarak ya da söyleyerek.",
+          "Her değişiklik önce bir kartta gösterilir ve panelde işaretlenir; Enter çalıştırır, kartın Geri al düğmesi geri alır.",
+          "Claude, OpenAI, Gemini, DeepSeek, Mistral, Groq, xAI, OpenRouter ya da Ollama, LM Studio veya MLX ile bilgisayarınızdaki bir model.",
+          "Yalnızca adlar, boyutlar ve tarihler gönderilir, içerik asla — ve gönderilecek olan her istekten önce gösterilir.",
+        ],
+      },
+      {
+        id: "cleanup", icon: "broom", title: "Disk temizliği ve resimler", shot: "disk-cleanup.png", guide: "tools#disk-cleanup",
+        lead: "Önbelleklerin ve artıkların kapladığı yeri boşaltın, resimleri göndermeye hazırlayın.",
+        points: [
+          "Disk temizliği önbellekleri, geçici dosyaları, günlükleri, geliştirici araçlarının önbelleklerini, eski proje derleme çıktılarını, eski indirmeleri ve büyük eski dosyaları gruplanmış ve ölçülmüş olarak bulur.",
+          "Önbellekler kalıcı olarak, kendi dosyalarınız çöp kutusuna silinir; disk dolarken ya da program kapalıyken kendiliğinden çalışabilir.",
+          "Resim aracı resimleri boyutlandırır, dönüştürür (JPEG, PNG, WebP, AVIF), döndürür ve düzeltir; HEIC ve fotoğraf makinesi RAW dahil, fotoğraf bilgilerini koruyarak ya da kaldırarak.",
+          "Fotoğraf haritası seçili resimlerin nerede çekildiğini gösterir.",
+        ],
+      },
+      {
         id: "looks", icon: "palette", title: "Görünüm ve diller", shot: "configuration-color.png", guide: "themes",
         lead: "Bir ayar dosyası düzenlemeden kendinize göre yapın.",
         points: [
@@ -188,6 +237,7 @@ export default {
           "Üç simge paketi (Renkli, Tek renk, Fluent) ya da kendi paketiniz.",
           "İngilizce, Türkçe, Almanca, İspanyolca, Fransızca ve Çince yerleşik; tek bir dosyayla dil ekleyin.",
           "Her açılışta ayar yedeği; parça parça geri yüklenir: ayarlar, bağlantılar, Hotlist, kısayollar, düğme çubukları, tema.",
+          "Ayarlar bir bulut ya da eşitlenen klasör üzerinden bilgisayarlarınız arasında eşitlenir; yüksek kontrastlı temalar ve ekran okuyucu desteği; ilk açılışta tanıtım turu.",
         ],
       },
     ],

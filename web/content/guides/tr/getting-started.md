@@ -80,6 +80,32 @@ gösterileceğini barındırır:
 
 ![Göster menüsü](../screenshots/menu-show.png)
 
+## macOS görünümü
+
+macOS'ta pencere Finder gibi görünür ve çalışır (Yapılandırma > Seçenekler > Düzen > *macOS görünümünü kullan*,
+varsayılan olarak açık):
+
+- Soldaki **kenar çubuğu** (*Göster > Kenar çubuğu*; genişletmek için kenarını sürükleyin): üstte *Son kullanılanlar*
+  (son açtığınız dosyalar) ve *Paylaşılan* (iCloud ile sizinle paylaşılan dosyalar), sonra **Favoriler**
+  (Uygulamalar, Masaüstü, Belgeler, İndirilenler, ev klasörünüz ve yol satırının ☆ işaretiyle yıldızladığınız
+  klasörler), **Konumlar** (kullanılan alan çubuğuyla diskler, çıkarılabilen diskler ve disk görüntüleri için bir
+  çıkarma düğmesi, Ağ, Çöp kutusu), **Uzak bağlantılar** (kayıtlı bağlantılarınız; açık olanın bağlantıyı kesen bir
+  çıkarma düğmesi vardır) ve **Etiketler** (bir tık yalnızca o etiketli dosyaları gösterir). Bir bölümü katlamak için
+  başlığına tıklayın.
+- Başlık çubuğundaki **araç çubuğu**: geri / ileri, etkin panelin klasörü (simgesini görmek için adının üzerine gelin,
+  üstündeki klasörler için sağ tıklayın), görünüm kipleri ve Hızlı görünüm, tuş başlıklarıyla F3 … F8 işlev tuşları
+  (Shift komutlarını görmek ve çalıştırmak için Shift'i basılı tutun), Terminal ve Gizli dosyalar, etkin panel için bir
+  süzme kutusu, asistan ve komut paleti için ⋯.
+- Finder'ın satırları (Ad, Değiştirilme Tarihi, Boyut, Tür; yakın tarihler için bugün / dün), klasör ve uygulama
+  simgeleri, listenin altındaki yol çubuğu ve durum satırı ("14 öğe", "14 öğeden 3'ü seçili").
+- Menü ekranın üstündeki menü çubuğundadır; sağ tık menüleri sistemin menüleri gibi saydamdır.
+- *Yapılandırma > Seçenekler > Düzen* görünümü ya da yalnızca araç çubuğundaki işlev tuşlarını kapatır. *macOS* ve
+  *macOS Dark* onun için yapılmış renk temalarıdır (Yapılandırma > Renk teması).
+
+![macOS görünümü](../screenshots/main-macos.png)
+
+![Koyu temada macOS görünümü](../screenshots/main-macos-dark.png)
+
 ## Gezinme
 
 - **Yukarı / Aşağı, Page Up / Page Down, Home / End** imleci hareket ettirir.
@@ -179,6 +205,17 @@ gösterileceğini barındırır:
 Sol panelde satır sayısı ve kodlama sütunları olan özel bir sütun seti:
 
 ![Özel sütunlar](../screenshots/custom-columns.png)
+
+Türe göre gruplanmış belgeler:
+
+![Türe göre gruplama](../screenshots/group-by.png)
+
+### Son açılan dosyalar
+
+*Dosyalar > Son açılan dosyalar* son açtığınız dosyaları (Enter, çift tık ya da *Birlikte aç* ile) listeler; bir tık
+birini yeniden açar. *Panelde göster* onları panelde bir dosya listesi olarak gösterir; orada diğer dosyalar gibi
+kopyalanabilir, paketlenebilir ya da silinebilirler; *Temizle* listeyi boşaltır. Yapılandırma > Seçenekler > Geçmiş
+kaç tanesinin saklanacağını belirler (0: hiç).
 
 ## Dosyaları seçme
 
@@ -339,6 +376,8 @@ Her istekten önce bilgisayardan çıkacak metin (konuşmada kaydın süresi) g�
 edebilirsiniz. *Her istekten önce gönderilecek bilgiyi göster* (Yapılandırma > İşlem > Yapay zekâ) bu pencereyi kapatır:
 istekler o zaman hemen gönderilir.
 
+![Bir klasörü düzenleyen asistan](../screenshots/assistant.png)
+
 - Sağdaki paneli **araç çubuğundaki asistan düğmesi**, **Ctrl+Shift+I** (*Komutlar > Asistan (yapay zekâ)*) ya da
   **Ctrl+K** (imleci kutusuna koyar) açar. İstekler panelin altındaki kutuya yazılır (komut satırı komut satırı olarak
   kalır): Enter gönderir, Shift+Enter yeni satır açar, boş kutuda ↑ son isteği geri getirir. Kutuyu yükseltmek veya
@@ -370,6 +409,21 @@ NextCommander'ı bir klasör ya da dosyayla başlatabilirsiniz: `NextCommander C
 ise klasöründe imleç üzerindeyken açılır. `NextCommander --lister file` yalnızca görüntüleyiciyi,
 `NextCommander --edit file` yalnızca düzenleyiciyi açar.
 
+## Uygulama ve paket kurma
+
+- **macOS:** Bir `.dmg` üzerinde Enter (ya da çift tık) onu Finder gibi bağlar ve içinde bir uygulama ya da kurulum
+  paketi varsa **kurulum penceresini** açar: uygulamanın kendi simgesi, bir ok ve Uygulamalar klasörü. *Yükle*'ye
+  tıklayın ya da uygulamayı klasörün üzerine sürükleyin; orada zaten olan bir uygulama değiştirilebilir. Sonra *Aç*
+  onu başlatır, *Klasörde göster* gösterir; anahtarlar pencere kapanınca görüntüyü çıkarır ve `.dmg`'yi çöp kutusuna
+  taşır. Bir `.pkg` sistemin Yükleyici'sine gider. *Yükle...* (bir `.dmg` / `.pkg` dosyasının sağ tık menüsünde
+  kalın ve ilk sırada) aynısını yapar.
+- **Linux:** Bir `.deb` ya da `.rpm` üzerinde Enter paketin adını, sürümünü, açıklamasını ve şu an kurulu sürümü
+  gösteren bir pencere açar. *Yükle* (ya da *Güncelle* / *Yeniden yükle*) onu sistemin parola isteminden sonra apt,
+  dnf, zypper ya da yum ile (yoksa dpkg / rpm) kurar; çıktı geldikçe gösterilir. Bir anahtar paketi sonra çöp kutusuna
+  taşır. Ctrl+PgDn paketin dosyalarına bakmak için onu yine açar.
+
+![Disk görüntüsünden uygulama kurma](../screenshots/install-app.png)
+
 ## Yönetici hakları
 
 Bazı dosyalar ve klasörler yalnızca yönetici (root) haklarıyla değiştirilebilir; örneğin program klasörleri ya da başka
@@ -398,6 +452,11 @@ Bir düğme çubuğu düğmesinde, bir program adının önündeki `*` o program
   bulunabilir ve Yapılandırma > Komutlar ve kısayollar'dan kendi tuşunuz verilebilir.
 
 ## Sonraki adımlar
+
+- *Yardım > Tanıtım turu* ana tuşları ve özellikleri sayfa sayfa yeniden gösterir (ilk açılışta
+  kendiliğinden açılır).
+
+![Tanıtım turu](../screenshots/welcome-tour.png)
 
 - [Klavye kısayolları](keyboard-shortcuts.md)
 - [Araçlar](tools.md)
