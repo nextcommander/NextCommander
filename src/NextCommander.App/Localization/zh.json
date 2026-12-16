@@ -1668,7 +1668,7 @@
   "Settings.Misc.SoundWhenAnOperationEnds.Description": "复制、删除、压缩 ... 完成时播放的声音文件（.wav；Linux 和 macOS 上也可以是 .mp3）。",
   "Settings.Misc.StartMenu.Description": "“开始”菜单的项目：程序（含参数和起始文件夹）或 nc_ 命令；用分隔符分组。",
   "Settings.Operation.AlwaysGoToTheRoot": "切换驱动器时始终转到根目录",
-  "Settings.Operation.AlwaysGoToTheRoot.Description": "关闭时，返回该驱动器上次使用的文件夹。",
+  "Settings.Operation.AlwaysGoToTheRoot.Description": "关闭时，返回该驱动器上次使用的文件夹；尚未使用过的驱动器，如果另一面板正显示该驱动器，则打开其所在文件夹。",
   "Settings.Operation.AppendSuggestedName": "附加建议的名称",
   "Settings.Operation.AppendSuggestedName.Description": "第一个建议会以选中状态添加到已输入内容之后；继续输入将替换它。",
   "Settings.Operation.AutoCompletePaths": "自动补全路径",

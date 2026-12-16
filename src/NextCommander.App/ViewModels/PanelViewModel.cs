@@ -48,6 +48,10 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private readonly Dictionary<string, long> _directorySizes = new(StringComparer.Ordinal);
     private List<VfsEntry> _entries = [];
     private Dictionary<VfsEntry, string>? _virtualNames;
+
+    /// <summary>The virtual list shows its files by their own names (the branch view; user's request, 16 December 2026):
+    /// <see cref="_virtualNames"/> stay the rows' identity, the name column, sorting and the filter use the file name.</summary>
+    private bool _virtualPlainNames;
     private Func<CancellationToken, Task<IReadOnlyList<VfsEntry>>>? _virtualSource;
     private VfsPath? _virtualBase;
     private string? _readError;
@@ -949,6 +953,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// <summary>Last folder used on each drive (drive root → folder), for changing back to a drive.</summary>
     private readonly Dictionary<string, string> _lastFolderOnDrive = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The panel on the other side (set by the main window): a drive not used here yet opens at its folder there.</summary>
+    public Func<PanelViewModel?>? OppositePanel { get; set; }
+
     /// <summary>
     /// The user chose a drive (drive box, drive buttons, Alt+F1): goes to its root or the folder last used there.
     /// <see cref="SelectedDrive"/> itself only shows the drive of the current folder; setting it never navigates (a drive
@@ -998,9 +1005,32 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             return NavigateAsync(VfsPath.Parse(drive.RootPath)); // a phone or camera over MTP
         }
         // Configuration > Operation: the drive's root, or the folder last used there
-        var target = !_settings.DriveChangeGoesToRoot && _lastFolderOnDrive.TryGetValue(drive.RootPath, out var last) && Directory.Exists(last)
-            ? last : drive.RootPath;
+        var target = drive.RootPath;
+        if (!_settings.DriveChangeGoesToRoot)
+        {
+            if (_lastFolderOnDrive.TryGetValue(drive.RootPath, out var last))
+            {
+                target = Directory.Exists(last) ? last : drive.RootPath;
+            }
+            else if (OtherPanelFolderOn(drive) is { } there)
+            {
+                target = there; // not used here yet: the other panel's folder on it (user's request, 16 December 2026)
+            }
+        }
         return NavigateAsync(VfsPath.Local(target));
+    }
+
+    /// <summary>The local folder the other panel shows when it is on <paramref name="drive"/>, else null.</summary>
+    private string? OtherPanelFolderOn(DriveItem drive)
+    {
+        if (OppositePanel?.Invoke() is not { } other || ReferenceEquals(other, this)
+            || other.CurrentPath?.LocalAnchor is not { } there
+            || other.SelectedDrive is not { IsSpecial: false } otherDrive
+            || !string.Equals(otherDrive.RootPath, drive.RootPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+        return Directory.Exists(there.Path) ? there.Path : null;
     }
 
     /// <summary>Marks that the user did something here (keeps the folder in the thinned history).</summary>
@@ -1804,7 +1834,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
         var registry = _registry;
         await ShowVirtualListAsync(selectedOnly ? "Branch View (selected)" : "Branch View", dir,
-            ct => BranchLister.ListAsync(registry, roots, cancellationToken: ct));
+            ct => BranchLister.ListAsync(registry, roots, cancellationToken: ct), plainNames: true);
     }
 
     /// <summary>LOADLIST: shows the files/folders listed in a text file (one path per line).</summary>
@@ -1832,7 +1862,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Shows arbitrary entries (search results, list files) as a panel; ".." / Backspace returns.</summary>
-    public async Task ShowVirtualListAsync(string title, VfsPath baseDirectory, Func<CancellationToken, Task<IReadOnlyList<VfsEntry>>> source)
+    /// <param name="plainNames">The rows show the files' own names, not their paths below <paramref name="baseDirectory"/>.</param>
+    public async Task ShowVirtualListAsync(string title, VfsPath baseDirectory, Func<CancellationToken, Task<IReadOnlyList<VfsEntry>>> source,
+        bool plainNames = false)
     {
         if (_loadCts is not null)
         {
@@ -1863,6 +1895,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         _watcher = null;
         _virtualSource = source;
         _virtualBase = baseDirectory;
+        _virtualPlainNames = plainNames;
         CurrentPath = baseDirectory;
         VirtualTitle = title;
         PathText = baseDirectory.ToDisplayString() + "  [" + title + "]";
@@ -1887,6 +1920,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     {
         VirtualTitle = null;
         _virtualNames = null;
+        _virtualPlainNames = false;
         _virtualSource = null;
         _virtualBase = null;
     }
@@ -2301,6 +2335,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     private string DisplayNameOf(VfsEntry e) => _virtualNames is not null && _virtualNames.TryGetValue(e, out var n) ? n : e.Name;
 
+    /// <summary>The name a row shows: <see cref="DisplayNameOf"/>, or the file's own name in the branch view.</summary>
+    private string ShownNameOf(VfsEntry e) => _virtualPlainNames ? e.Name : DisplayNameOf(e);
+
     /// <param name="reuseRows">The rows of entries still in <see cref="_entries"/> (the same objects) are kept as they are:
     /// a watched change with the same settings (their texts, colors, columns and icons stay right).</param>
     private void RebuildItems(string? focusName, HashSet<string>? marked, int fallbackIndex = 0, bool reuseRows = false)
@@ -2329,7 +2366,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         // sorted first (kept while the entries and the order stay), then filtered: a filter, a tag or a mark does not
         // sort the folder again
         var visible = SortedEntries().Where(e => (showHidden || !e.IsHidden) && (showSystem || !e.IsSystem) && (ignored is null || !ignored(e))
-            && (filter is null || filter.IsMatch(DisplayNameOf(e))) && (hiddenNames is null || !hiddenNames.Contains(e.Name))
+            && (filter is null || filter.IsMatch(ShownNameOf(e))) && (hiddenNames is null || !hiddenNames.Contains(e.Name))
             && (typeFilter is null || e.IsDirectory || typeFilter.MatchesFile(e.Name))
             && (onlySelected is null || onlySelected.Contains(KeyOf(e)))
             && (tagFilter is null || (tags is not null && tags.TagsOf(e.Path).Contains(tagFilter, StringComparer.OrdinalIgnoreCase))));
@@ -2369,7 +2406,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                 items.Add(row);
                 continue;
             }
-            var vm = new FileItemViewModel(entry, options, colorize(entry), isVirtual ? DisplayNameOf(entry) : null)
+            var vm = new FileItemViewModel(entry, options, colorize(entry), isVirtual ? DisplayNameOf(entry) : null, _virtualPlainNames)
             {
                 Brackets = brackets,
                 DirectorySuffix = directorySuffix,
@@ -2569,7 +2606,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             return [.. Sort(_entries)];
         }
         var key = (_entries, _panelSettings.SortColumn, _panelSettings.SortDescending, _settings.SortMethod,
-            _settings.SortDirectoriesByNameOnly, _virtualNames, CurrentPath);
+            _settings.SortDirectoriesByNameOnly, _virtualNames: _virtualPlainNames ? null : _virtualNames, CurrentPath);
         if (_sortedFor is { } kept && ReferenceEquals(kept.Entries, key._entries) && kept.Column == key.SortColumn
             && kept.Descending == key.SortDescending && kept.Method == key.SortMethod && kept.DirectoriesByName == key.SortDirectoriesByNameOnly
             && ReferenceEquals(kept.Names, key._virtualNames) && kept.Path == key.CurrentPath)
@@ -2586,7 +2623,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var desc = _panelSettings.SortDescending;
         var col = _panelSettings.SortColumn;
         IComparer<string> natural = NameComparer(_settings.SortMethod);
-        var names = _virtualNames;
+        var names = _virtualPlainNames ? null : _virtualNames;
 
         int ByName(VfsEntry a, VfsEntry b) => names is null
             ? natural.Compare(a.Name, b.Name)

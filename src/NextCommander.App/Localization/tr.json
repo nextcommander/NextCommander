@@ -1668,7 +1668,7 @@
   "Settings.Misc.SoundWhenAnOperationEnds.Description": "Kopyalama, silme, paketleme ... bitince çalınan ses dosyası (.wav; Linux ve macOS'ta .mp3 de).",
   "Settings.Misc.StartMenu.Description": "Başlat menüsünün öğeleri: bir program (parametreleri ve başlangıç klasörüyle) ya da bir nc_ komutu; ayırıcılar onları gruplar.",
   "Settings.Operation.AlwaysGoToTheRoot": "Sürücü değiştirince her zaman köke git",
-  "Settings.Operation.AlwaysGoToTheRoot.Description": "Kapalıyken o sürücüde en son kullanılan klasöre döner.",
+  "Settings.Operation.AlwaysGoToTheRoot.Description": "Kapalıyken o sürücüde en son kullanılan klasöre döner; henüz kullanılmamış bir sürücüde, diğer panel o sürücüdeyse onun klasörüne gider.",
   "Settings.Operation.AppendSuggestedName": "Önerilen adı otomatik ekle",
   "Settings.Operation.AppendSuggestedName.Description": "İlk öneri yazılanın sonuna seçili olarak eklenir; yazmaya devam etmek onu değiştirir.",
   "Settings.Operation.AutoCompletePaths": "Yolları otomatik tamamla",

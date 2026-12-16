@@ -1668,7 +1668,7 @@
   "Settings.Misc.SoundWhenAnOperationEnds.Description": "A sound file (.wav; .mp3 too on Linux and macOS) played when copying, deleting, packing ... is over.",
   "Settings.Misc.StartMenu.Description": "The items of the Start menu: a program (with parameters and start folder) or a nc_ command; separators group them.",
   "Settings.Operation.AlwaysGoToTheRoot": "Always go to the root when changing drives",
-  "Settings.Operation.AlwaysGoToTheRoot.Description": "When off, goes back to the folder last used on that drive.",
+  "Settings.Operation.AlwaysGoToTheRoot.Description": "When off, goes back to the folder last used on that drive; a drive not used yet opens at the other panel's folder when it shows that drive.",
   "Settings.Operation.AppendSuggestedName": "Append the suggested name",
   "Settings.Operation.AppendSuggestedName.Description": "The first suggestion is added, selected, after what was typed; typing on replaces it.",
   "Settings.Operation.AutoCompletePaths": "Complete paths automatically",

@@ -1668,7 +1668,7 @@
   "Settings.Misc.SoundWhenAnOperationEnds.Description": "Eine Klangdatei (.wav; unter Linux und macOS auch .mp3), die nach Kopieren, Löschen, Packen ... abgespielt wird.",
   "Settings.Misc.StartMenu.Description": "Die Einträge des Startmenüs: ein Programm (mit Parametern und Startordner) oder ein nc_-Befehl; Trennlinien gruppieren sie.",
   "Settings.Operation.AlwaysGoToTheRoot": "Beim Laufwerkswechsel immer zur Wurzel gehen",
-  "Settings.Operation.AlwaysGoToTheRoot.Description": "Wenn aus, geht es zum zuletzt auf diesem Laufwerk verwendeten Ordner zurück.",
+  "Settings.Operation.AlwaysGoToTheRoot.Description": "Wenn aus, geht es zum zuletzt auf diesem Laufwerk verwendeten Ordner zurück; ein noch nicht verwendetes Laufwerk öffnet sich im Ordner des anderen Bereichs, wenn dieser das Laufwerk zeigt.",
   "Settings.Operation.AppendSuggestedName": "Vorgeschlagenen Namen anhängen",
   "Settings.Operation.AppendSuggestedName.Description": "Der erste Vorschlag wird markiert nach dem Getippten eingefügt; Weitertippen ersetzt ihn.",
   "Settings.Operation.AutoCompletePaths": "Pfade automatisch vervollständigen",

@@ -2515,7 +2515,7 @@ public sealed partial class SettingsView : UserControl
             Bool(operation, "Main program", "Move to the system tray when minimized", "The window leaves the taskbar; clicking the tray icon brings it back.",
                 s => s.MinimizeToTray, (s, v) => s.MinimizeToTray = v),
             Bool(operation, "Main program", "Show progress in the title", "Percentage in the window title during long operations.", s => s.ProgressInTitle, (s, v) => s.ProgressInTitle = v),
-            Bool(operation, "Navigation", "Always go to the root when changing drives", "When off, goes back to the folder last used on that drive.",
+            Bool(operation, "Navigation", "Always go to the root when changing drives", "When off, goes back to the folder last used on that drive; a drive not used yet opens at the other panel's folder when it shows that drive.",
                 s => s.DriveChangeGoesToRoot, (s, v) => s.DriveChangeGoesToRoot = v),
             Bool(operation, "Navigation", "Remember the view of each folder", "Each folder keeps its sorting, view mode, grouping and column widths; a folder you have not changed shows the defaults. When off, they belong to the tab.",
                 s => s.RememberFolderViews, (s, v) => s.RememberFolderViews = v),

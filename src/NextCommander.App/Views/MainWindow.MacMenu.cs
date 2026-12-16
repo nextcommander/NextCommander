@@ -31,7 +31,7 @@ public partial class MainWindow
             if (_macMenu is null)
             {
                 EnsureMenus();
-                _macMenu = new Services.NativeMainMenu(MainMenu, () => _vm?.ShowMenuIcons != false);
+                _macMenu = new Services.NativeMainMenu(MainMenu, () => _vm?.ShowMenuIcons != false, Services.MacMenuKeys.ChosenByKey);
                 NativeMenu.SetMenu(this, _macMenu.Root); // once: Avalonia's exporter refuses another menu later
             }
             _macMenu.Shown = true;
