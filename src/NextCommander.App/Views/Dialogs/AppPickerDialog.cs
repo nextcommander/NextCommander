@@ -26,14 +26,15 @@ public sealed class AppPickerDialog : DialogWindow
 
     private static readonly Dictionary<string, Bitmap?> s_icons = new(StringComparer.Ordinal);
 
-    private enum Place { All, Applications, System, Utilities }
+    private enum Place { All, Applications, Utilities }
 
     private sealed record App(string Name, string Folder, string Path)
     {
+        // Applications as Finder shows it: the installed ones and Apple's own (/System/Applications) together; there was a
+        // System filter of its own, and FaceTime or Stocks were missing under Applications (user's request, 16 December 2026)
         public bool In(Place place) => place switch
         {
-            Place.Applications => !Folder.StartsWith("/System/", StringComparison.Ordinal) && !IsUtilities,
-            Place.System => Folder.StartsWith("/System/", StringComparison.Ordinal) && !IsUtilities,
+            Place.Applications => !IsUtilities,
             Place.Utilities => IsUtilities,
             _ => true,
         };
@@ -179,7 +180,7 @@ public sealed class AppPickerDialog : DialogWindow
     private void RenderChips()
     {
         _chips.Children.Clear();
-        foreach (var (place, label) in new[] { (Place.All, "All"), (Place.Applications, "Applications"), (Place.System, "System"), (Place.Utilities, "Utilities") })
+        foreach (var (place, label) in new[] { (Place.All, "All"), (Place.Applications, "Applications"), (Place.Utilities, "Utilities") })
         {
             var pressed = place == _place;
             var text = new TextBlock { FontSize = 12, FontWeight = FontWeight.Medium };
