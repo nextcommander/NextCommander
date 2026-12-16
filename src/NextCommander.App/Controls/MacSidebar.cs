@@ -171,8 +171,11 @@ public sealed class MacSidebar : Border
             {
                 if (Directory.Exists(path) && shown.Add(path))
                 {
-                    // Finder's sidebar symbols in the accent color, not the folders' icons (user's request, 13 December 2026)
-                    Row(name, null, path == here, () => panel.NavigateAsync(VfsPath.Local(path)), custom: StrokedGlyph(symbol));
+                    // Finder's sidebar symbols in the accent color, not the folders' icons (user's request, 13 December 2026);
+                    // Applications as Finder shows it: every app, Apple's own in /System/Applications too (16 December 2026)
+                    var isApplications = path == "/Applications";
+                    Row(name, null, isApplications ? panel.VirtualTitle == MainWindowViewModel.ApplicationsTitle || path == here : path == here,
+                        isApplications ? _vm.ShowApplicationsAsync : () => panel.NavigateAsync(VfsPath.Local(path)), custom: StrokedGlyph(symbol));
                 }
             }
             foreach (var favorite in _vm.Locations(panel, LocationsTab.Favorites))
