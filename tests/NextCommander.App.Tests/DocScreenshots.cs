@@ -92,6 +92,7 @@ public sealed partial class DocScreenshots
             Assert.False(Directory.Exists(_temp), _temp + " is there already");
             Directory.CreateDirectory(_temp);
             Environment.SetEnvironmentVariable("HOME", _temp);
+            Services.MacUser.FullNameOverride = () => null; // the sidebar's home row: never the machine's account name
             PanelViewModel.DriveSpaceOverride = _ => ("Macintosh HD", 382L * 1024 * 1024 * 1024 + 345_678_912, 994L * 1024 * 1024 * 1024 + 662_353_920);
         }
         else
@@ -142,6 +143,7 @@ public sealed partial class DocScreenshots
             Localizer.Current = localizer;
             Unsubst(_drive);
             Environment.SetEnvironmentVariable("HOME", home);
+            Services.MacUser.FullNameOverride = null;
             foreach (var folder in new[] { _temp, _settingsDir })
             {
                 try

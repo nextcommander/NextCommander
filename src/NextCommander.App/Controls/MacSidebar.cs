@@ -274,7 +274,7 @@ public sealed class MacSidebar : Border
         yield return ("Desktop", KnownFolders.Desktop, DesktopGlyph);
         yield return ("Documents", KnownFolders.Documents, DocumentsGlyph);
         yield return ("Downloads", KnownFolders.Downloads, DownloadsGlyph);
-        yield return (Path.GetFileName(home.TrimEnd('/')), home, HomeGlyph);
+        yield return (Services.MacUser.NameOf(home), home, HomeGlyph); // the account's full name, as Finder
     }
 
     // Finder's sidebar symbols (16 × 16, stroked): the App Store's A of Applications, SF Symbols' menubar.dock.rectangle,
