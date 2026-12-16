@@ -121,6 +121,90 @@ public sealed class NativeMainMenuTests : IDisposable
         }
     }
 
+    [AvaloniaFact]
+    public async Task The_menu_bar_shows_the_keys_and_hands_a_taken_key_to_the_window()
+    {
+        // user's request, 16 December 2026: Finder's menus show their keys; a key macOS gives the menu goes to the
+        // window, so a text box's or the program's own handling stays as it was
+        var (window, vm) = await _fx.OpenAsync();
+        window.EnsureMenus();
+        var source = window.GetLogicalDescendants().OfType<Menu>().First(m => m.Name == "MainMenu");
+        var byKey = false;
+        var passed = new List<Avalonia.Input.KeyGesture>();
+        var mirror = new NativeMainMenu(source, () => false, () => byKey, g =>
+        {
+            passed.Add(g);
+            return true;
+        });
+        var edit = Item(mirror.Root, "Edit").Menu!;
+        mirror.Update(edit);
+        Assert.Equal(Avalonia.Input.KeyGesture.Parse("F5"), Item(edit, "Copy").Gesture);
+        Assert.Equal(Avalonia.Input.KeyGesture.Parse("Cmd+C"), Item(edit, "Copy to clipboard").Gesture); // Ctrl shown as Cmd
+
+        // the cursor on "..": Copy greyed while the menu is open, enabled once it closed (macOS takes a disabled
+        // item's key and does nothing: F5 or a text box's Cmd+C would be lost)
+        Assert.True(vm.ActivePanel.CursorItem?.IsParent);
+        Assert.False(Item(edit, "Copy").IsEnabled);
+        NativeMainMenu.Closed(edit);
+        Assert.True(Item(edit, "Copy").IsEnabled);
+        Assert.True(Item(edit, "Copy to clipboard").IsEnabled);
+
+        var before = vm.VerticalPanels;
+        var show = Item(mirror.Root, "Show").Menu!;
+        mirror.Update(show);
+        var panels = Item(show, "Panels").Menu!;
+        mirror.Update(panels);
+        var vertical = Item(panels, "Vertical arrangement");
+        vertical.Gesture = Avalonia.Input.KeyGesture.Parse("Cmd+F12"); // a key of its own for the test
+
+        byKey = true; // macOS gave the menu the key: handed on, the command not run here
+        mirror.Activate(vertical);
+        await UiFixture.SettleAsync(4);
+        Assert.Equal([Avalonia.Input.KeyGesture.Parse("Cmd+F12")], passed);
+        Assert.Equal(before, vm.VerticalPanels);
+
+        byKey = false; // chosen with the mouse: run
+        mirror.Activate(vertical);
+        await UiFixture.SettleAsync(4);
+        Assert.NotEqual(before, vm.VerticalPanels);
+        mirror.Activate(vertical); // back
+        await UiFixture.SettleAsync(4);
+        Assert.Single(passed);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("F5", "F5")]
+    [InlineData("Alt+F1", "Alt+F1")]
+    [InlineData("Delete", "Delete")]
+    [InlineData("Ctrl+L", "Cmd+L")]
+    [InlineData("Ctrl+Shift+Enter", "Cmd+Shift+Enter")]
+    [InlineData("Cmd+Ctrl+F", "Cmd+Ctrl+F")]
+    [InlineData("Alt+Q", null)] // "@" on a Turkish keyboard
+    [InlineData("Space", null)]
+    [InlineData("Shift+A", null)]
+    [InlineData("Alt+Enter", null)]
+    [InlineData("Tab", null)]
+    public void Only_keys_that_type_no_text_go_into_the_menu_bar(string gesture, string? expected) =>
+        Assert.Equal(expected is null ? null : Avalonia.Input.KeyGesture.Parse(expected),
+            MacMenuKeys.Shown(Avalonia.Input.KeyGesture.Parse(gesture)));
+
+    [AvaloniaFact]
+    public async Task A_key_handed_on_reaches_the_focused_control()
+    {
+        var (window, _) = await _fx.OpenAsync();
+        var box = new TextBox();
+        window.RootDock.Children.Add(box);
+        box.Focus();
+        await UiFixture.SettleAsync(2);
+        var seen = new List<Avalonia.Input.KeyEventArgs>();
+        box.AddHandler(Avalonia.Input.InputElement.KeyDownEvent, (_, e) => seen.Add(e),
+            Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        window.Activate();
+        Assert.True(MacMenuKeys.PassOn(Avalonia.Input.KeyGesture.Parse("Cmd+F12"), window));
+        Assert.Contains(seen, e => e.Key == Avalonia.Input.Key.F12 && e.KeyModifiers == Avalonia.Input.KeyModifiers.Meta);
+        window.RootDock.Children.Remove(box);
+    }
+
     [AvaloniaTheory]
     [InlineData("_Files", "Files")]
     [InlineData("Co_nnection", "Connection")]

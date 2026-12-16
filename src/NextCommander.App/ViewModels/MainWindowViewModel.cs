@@ -370,6 +370,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         panel.ColumnValues = ColumnValues;
         panel.OpenHandler = OpenWithAssociationAsync;
         panel.ResolveNetworkTarget = ResolveNetworkTargetAsync;
+        panel.OppositePanel = () => LeftSide.Tabs.Contains(panel) ? Right : RightSide.Tabs.Contains(panel) ? Left : null;
         panel.PropertyChanged += OnPanelPropertyChanged;
         panel.ErrorOccurred += OnPanelError;
         panel.FileOpened += (_, path) => RecordRecentFile(path);

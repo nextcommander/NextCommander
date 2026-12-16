@@ -1668,7 +1668,7 @@
   "Settings.Misc.SoundWhenAnOperationEnds.Description": "Un archivo de sonido (.wav; también .mp3 en Linux y macOS) que se reproduce al terminar de copiar, eliminar, comprimir ...",
   "Settings.Misc.StartMenu.Description": "Los elementos del menú Inicio: un programa (con parámetros y carpeta de inicio) o un comando nc_; los separadores los agrupan.",
   "Settings.Operation.AlwaysGoToTheRoot": "Ir siempre a la raíz al cambiar de unidad",
-  "Settings.Operation.AlwaysGoToTheRoot.Description": "Si está desactivado, vuelve a la última carpeta usada en esa unidad.",
+  "Settings.Operation.AlwaysGoToTheRoot.Description": "Si está desactivado, vuelve a la última carpeta usada en esa unidad; una unidad aún no usada se abre en la carpeta del otro panel si este muestra esa unidad.",
   "Settings.Operation.AppendSuggestedName": "Agregar el nombre sugerido",
   "Settings.Operation.AppendSuggestedName.Description": "La primera sugerencia se agrega, seleccionada, después de lo escrito; al seguir escribiendo se reemplaza.",
   "Settings.Operation.AutoCompletePaths": "Completar rutas automáticamente",

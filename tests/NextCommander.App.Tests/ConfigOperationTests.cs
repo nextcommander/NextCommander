@@ -44,6 +44,48 @@ public sealed class ConfigOperationTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_drive_not_used_yet_opens_at_the_other_panels_folder_there()
+    {
+        // user's request, 16 December 2026: a drive the panel has not been on goes to the other panel's folder when
+        // that panel shows the drive, else to its root; a drive used before still goes back to its last folder
+        var (_, vm) = await _fx.OpenAsync();
+        var sep = Path.DirectorySeparatorChar.ToString();
+        Directory.CreateDirectory(_fx.R("deep", "er"));
+        var a = new DriveItem("A", _fx.L() + sep, null, 0, 0, DriveKind.Fixed, true);
+        var b = new DriveItem("B", _fx.R() + sep, null, 0, 0, DriveKind.Fixed, true);
+        var left = vm.Left;
+        var right = vm.Right;
+        left.Drives = [a, b];
+        right.Drives = [a, b];
+        await left.NavigateAsync(VfsPath.Local(_fx.L("sub")));
+        await right.NavigateAsync(VfsPath.Local(_fx.L("sub")));
+        Assert.Same(a, right.SelectedDrive);
+
+        // the other panel not on drive B: its root
+        await left.ChangeDriveAsync(b);
+        await WaitUntilAsync(() => left.CurrentPath == VfsPath.Local(_fx.R()));
+
+        // the drives used before: their last folders, not the other panel's
+        await right.NavigateAsync(VfsPath.Local(_fx.R("deep", "er")));
+        Assert.Same(b, right.SelectedDrive);
+        await left.ChangeDriveAsync(a);
+        await WaitUntilAsync(() => left.CurrentPath == VfsPath.Local(_fx.L("sub")));
+        await left.ChangeDriveAsync(b);
+        await WaitUntilAsync(() => left.CurrentPath == VfsPath.Local(_fx.R()));
+        await left.ChangeDriveAsync(a);
+        await WaitUntilAsync(() => left.CurrentPath == VfsPath.Local(_fx.L("sub")));
+
+        // the right panel has not been on drive A through a drive change, the left panel is there: its folder
+        await right.ChangeDriveAsync(a);
+        await WaitUntilAsync(() => right.CurrentPath == VfsPath.Local(_fx.L("sub")));
+
+        // always the root when the setting says so (drive B's last folder would be deep/er)
+        vm.Settings.DriveChangeGoesToRoot = true;
+        await right.ChangeDriveAsync(b);
+        await WaitUntilAsync(() => right.CurrentPath == VfsPath.Local(_fx.R()));
+    }
+
+    [AvaloniaFact]
     public async Task Minimize_to_tray_and_back()
     {
         var (w, vm) = await _fx.OpenAsync();

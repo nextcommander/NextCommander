@@ -1668,7 +1668,7 @@
   "Settings.Misc.SoundWhenAnOperationEnds.Description": "Un fichier son (.wav ; aussi .mp3 sous Linux et macOS) joué à la fin d'une copie, d'une suppression, d'une compression ...",
   "Settings.Misc.StartMenu.Description": "Les éléments du menu Démarrer : un programme (avec paramètres et dossier de démarrage) ou une commande nc_ ; des séparateurs les regroupent.",
   "Settings.Operation.AlwaysGoToTheRoot": "Toujours aller à la racine lors d'un changement de lecteur",
-  "Settings.Operation.AlwaysGoToTheRoot.Description": "Si désactivé, revient au dernier dossier utilisé sur ce lecteur.",
+  "Settings.Operation.AlwaysGoToTheRoot.Description": "Si désactivé, revient au dernier dossier utilisé sur ce lecteur ; un lecteur pas encore utilisé s'ouvre dans le dossier de l'autre panneau s'il affiche ce lecteur.",
   "Settings.Operation.AppendSuggestedName": "Compléter avec le nom suggéré",
   "Settings.Operation.AppendSuggestedName.Description": "La première suggestion est ajoutée, sélectionnée, après le texte saisi ; continuer à taper la remplace.",
   "Settings.Operation.AutoCompletePaths": "Compléter automatiquement les chemins",
