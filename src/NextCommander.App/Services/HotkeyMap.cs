@@ -200,8 +200,9 @@ public sealed class HotkeyMap
             return null;
         }
         var found = Find(e.Key, e.KeyModifiers);
-        // macOS: Cmd acts like Ctrl unless a Cmd binding exists.
-        if (found is null && OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Meta))
+        // macOS: Cmd acts like Ctrl unless a Cmd binding exists, but not for the application menu's keys (Cmd+Q quits)
+        if (found is null && OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Meta)
+            && !MacMenuKeys.IsSystemKey(new KeyGesture(e.Key, e.KeyModifiers)))
         {
             found = Find(e.Key, (e.KeyModifiers & ~KeyModifiers.Meta) | KeyModifiers.Control);
         }
