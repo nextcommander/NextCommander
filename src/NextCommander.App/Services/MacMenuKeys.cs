@@ -31,6 +31,10 @@ public static partial class MacMenuKeys
         {
             gesture = new KeyGesture(gesture.Key, (modifiers & ~KeyModifiers.Control) | KeyModifiers.Meta);
         }
+        if (IsSystemKey(gesture))
+        {
+            return null; // the application menu's own (Quit, Hide ...): Ctrl+Q's Quick View took Cmd+Q from Quit
+        }
         if (gesture.Key is >= Key.F1 and <= Key.F24
             or Key.Delete or Key.Insert or Key.Back or Key.Home or Key.End or Key.PageUp or Key.PageDown)
         {
@@ -38,6 +42,15 @@ public static partial class MacMenuKeys
         }
         return (gesture.KeyModifiers & KeyModifiers.Meta) != 0 ? gesture : null;
     }
+
+    /// <summary>
+    /// A key of the macOS application menu (user's report, 18 December 2026: Cmd+Q opened the Quick View, as Ctrl+Q
+    /// shown as Cmd+Q in the Show menu took it from Quit): Cmd+Q Quit, Cmd+H Hide, Cmd+Option+H Hide Others, Cmd+,
+    /// Settings. The program's Ctrl keys are neither shown with them nor taken for them (<see cref="HotkeyMap.Find(KeyEventArgs)"/>).
+    /// </summary>
+    public static bool IsSystemKey(KeyGesture gesture) =>
+        (gesture.Key, gesture.KeyModifiers) is (Key.Q, KeyModifiers.Meta) or (Key.H, KeyModifiers.Meta)
+            or (Key.H, KeyModifiers.Meta | KeyModifiers.Alt) or (Key.OemComma, KeyModifiers.Meta);
 
     /// <summary>
     /// The menu was chosen through a key (its key equivalent), not with the mouse or with Return / Space in the open

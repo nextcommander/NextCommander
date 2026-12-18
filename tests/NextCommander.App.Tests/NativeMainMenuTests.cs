@@ -184,6 +184,11 @@ public sealed class NativeMainMenuTests : IDisposable
     [InlineData("Shift+A", null)]
     [InlineData("Alt+Enter", null)]
     [InlineData("Tab", null)]
+    [InlineData("Ctrl+Q", null)] // the application menu's Quit keeps Cmd+Q
+    [InlineData("Ctrl+H", null)] // Hide NextCommander
+    [InlineData("Ctrl+Alt+H", null)] // Hide Others
+    [InlineData("Ctrl+OemComma", null)] // Settings...
+    [InlineData("Ctrl+Shift+Q", "Cmd+Shift+Q")]
     public void Only_keys_that_type_no_text_go_into_the_menu_bar(string gesture, string? expected) =>
         Assert.Equal(expected is null ? null : Avalonia.Input.KeyGesture.Parse(expected),
             MacMenuKeys.Shown(Avalonia.Input.KeyGesture.Parse(gesture)));
