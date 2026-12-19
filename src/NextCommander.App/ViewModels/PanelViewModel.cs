@@ -1020,17 +1020,51 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         return NavigateAsync(VfsPath.Local(target));
     }
 
-    /// <summary>The local folder the other panel shows when it is on <paramref name="drive"/>, else null.</summary>
+    /// <summary>
+    /// The local folder the other panel shows when it is on <paramref name="drive"/>, else null. Decided by the path, not
+    /// by the other panel's drive entry: on macOS and Linux the home folder is an entry of its own ("~"), so a panel in
+    /// the home folder showed "~" and choosing the system disk went to its root (user's report, 19 December 2026).
+    /// </summary>
     private string? OtherPanelFolderOn(DriveItem drive)
     {
         if (OppositePanel?.Invoke() is not { } other || ReferenceEquals(other, this)
             || other.CurrentPath?.LocalAnchor is not { } there
-            || other.SelectedDrive is not { IsSpecial: false } otherDrive
-            || !string.Equals(otherDrive.RootPath, drive.RootPath, StringComparison.OrdinalIgnoreCase))
+            || !IsOnDrive(there.Path, drive))
         {
             return null;
         }
         return Directory.Exists(there.Path) ? there.Path : null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="folder"/> lies on <paramref name="drive"/>: under its root, with no other volume of the
+    /// drive list between them (an entry that is only a folder of the same disk, like the home folder, a cloud folder
+    /// or a WSL distribution, does not count as another volume).
+    /// </summary>
+    private bool IsOnDrive(string folder, DriveItem drive)
+    {
+        if (drive.RootPath.Length == 0 || drive.IsSpecial || !IsUnder(folder, drive.RootPath))
+        {
+            return false;
+        }
+        return !Drives.Any(d => !ReferenceEquals(d, drive) && !d.IsSpecial && d.RootPath.Length > 0
+            && d.Kind is not (DriveKind.Home or DriveKind.CloudFolder or DriveKind.Wsl)
+            && d.RootPath.TrimEnd('/', '\\').Length > drive.RootPath.TrimEnd('/', '\\').Length
+            && IsUnder(d.RootPath, drive.RootPath) && IsUnder(folder, d.RootPath));
+    }
+
+    /// <summary>Whether <paramref name="path"/> is <paramref name="root"/> or lies inside it (a whole name after the root).</summary>
+    private static bool IsUnder(string path, string root)
+    {
+        var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var trimmed = root.TrimEnd('/', '\\');
+        if (trimmed.Length == 0)
+        {
+            return path.StartsWith('/'); // "/": every absolute path
+        }
+        path = path.TrimEnd('/', '\\');
+        return path.Equals(trimmed, comparison)
+            || (path.Length > trimmed.Length && path.StartsWith(trimmed, comparison) && path[trimmed.Length] is '/' or '\\');
     }
 
     /// <summary>Marks that the user did something here (keeps the folder in the thinned history).</summary>
@@ -3401,9 +3435,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             return;
         }
-        var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        // a whole name after the root, with or without its closing separator (a drive's own root folder too)
         var best = Drives
-            .Where(d => d.RootPath.Length > 0 && path.Path.StartsWith(d.RootPath, comparison)) // an unmounted partition has no folder yet
+            .Where(d => d.RootPath.Length > 0 && !d.RootPath.Contains("://", StringComparison.Ordinal) && IsUnder(path.Path, d.RootPath)) // an unmounted partition has no folder yet
             .OrderByDescending(d => d.RootPath.Length)
             .FirstOrDefault();
         SelectedDrive = best;

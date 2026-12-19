@@ -33,14 +33,18 @@ public sealed class ConfigOperationTests : IDisposable
 
         await panel.ChangeDriveAsync(b);
         await WaitUntilAsync(() => panel.CurrentPath == VfsPath.Local(_fx.R()));
+        Assert.Equal(VfsPath.Local(_fx.R()), panel.CurrentPath);
         await panel.ChangeDriveAsync(a);
         await WaitUntilAsync(() => panel.CurrentPath == VfsPath.Local(_fx.L("sub")));
+        Assert.Equal(VfsPath.Local(_fx.L("sub")), panel.CurrentPath);
 
         vm.Settings.DriveChangeGoesToRoot = true;
         await panel.ChangeDriveAsync(b);
         await WaitUntilAsync(() => panel.CurrentPath == VfsPath.Local(_fx.R()));
+        Assert.Equal(VfsPath.Local(_fx.R()), panel.CurrentPath);
         await panel.ChangeDriveAsync(a);
         await WaitUntilAsync(() => panel.CurrentPath == VfsPath.Local(_fx.L()));
+        Assert.Equal(VfsPath.Local(_fx.L()), panel.CurrentPath);
     }
 
     [AvaloniaFact]
@@ -64,25 +68,76 @@ public sealed class ConfigOperationTests : IDisposable
         // the other panel not on drive B: its root
         await left.ChangeDriveAsync(b);
         await WaitUntilAsync(() => left.CurrentPath == VfsPath.Local(_fx.R()));
+        Assert.Equal(VfsPath.Local(_fx.R()), left.CurrentPath);
 
         // the drives used before: their last folders, not the other panel's
         await right.NavigateAsync(VfsPath.Local(_fx.R("deep", "er")));
         Assert.Same(b, right.SelectedDrive);
         await left.ChangeDriveAsync(a);
         await WaitUntilAsync(() => left.CurrentPath == VfsPath.Local(_fx.L("sub")));
+        Assert.Equal(VfsPath.Local(_fx.L("sub")), left.CurrentPath);
         await left.ChangeDriveAsync(b);
         await WaitUntilAsync(() => left.CurrentPath == VfsPath.Local(_fx.R()));
+        Assert.Equal(VfsPath.Local(_fx.R()), left.CurrentPath);
         await left.ChangeDriveAsync(a);
         await WaitUntilAsync(() => left.CurrentPath == VfsPath.Local(_fx.L("sub")));
+        Assert.Equal(VfsPath.Local(_fx.L("sub")), left.CurrentPath);
 
         // the right panel has not been on drive A through a drive change, the left panel is there: its folder
         await right.ChangeDriveAsync(a);
         await WaitUntilAsync(() => right.CurrentPath == VfsPath.Local(_fx.L("sub")));
+        Assert.Equal(VfsPath.Local(_fx.L("sub")), right.CurrentPath);
 
         // always the root when the setting says so (drive B's last folder would be deep/er)
         vm.Settings.DriveChangeGoesToRoot = true;
         await right.ChangeDriveAsync(b);
         await WaitUntilAsync(() => right.CurrentPath == VfsPath.Local(_fx.R()));
+        Assert.Equal(VfsPath.Local(_fx.R()), right.CurrentPath);
+    }
+
+    [AvaloniaFact]
+    public async Task The_other_panels_folder_counts_by_its_path_not_by_a_nested_home_entry()
+    {
+        // user's report, 19 December 2026: on macOS / Linux the home folder is a drive entry of its own ("~"), so the
+        // other panel in ~/Documents showed "~" and choosing the system disk went to its root
+        var (_, vm) = await _fx.OpenAsync();
+        var sep = Path.DirectorySeparatorChar.ToString();
+        var system = _fx.L();
+        Directory.CreateDirectory(_fx.L("home", "docs"));
+        Directory.CreateDirectory(_fx.L("vol", "x"));
+        Directory.CreateDirectory(_fx.R("start"));
+        var disk = new DriveItem("HD", system + sep, null, 0, 0, DriveKind.Fixed, true);
+        var home = new DriveItem("~", _fx.L("home"), null, 0, 0, DriveKind.Home, true);
+        var volume = new DriveItem("USB", _fx.L("vol") + sep, null, 0, 0, DriveKind.Removable, true);
+        var other = new DriveItem("B", _fx.R() + sep, null, 0, 0, DriveKind.Fixed, true);
+        var left = vm.Left;
+        var right = vm.Right;
+        left.Drives = [disk, home, volume, other];
+        right.Drives = [disk, home, volume, other];
+        await left.NavigateAsync(VfsPath.Local(_fx.R("start")));
+        await right.NavigateAsync(VfsPath.Local(_fx.L("home", "docs")));
+        Assert.Same(home, right.SelectedDrive);
+
+        // the system disk chosen while the other panel is in the home folder: its folder
+        await left.ChangeDriveAsync(disk);
+        await WaitUntilAsync(() => left.CurrentPath == VfsPath.Local(_fx.L("home", "docs")));
+        Assert.Equal(VfsPath.Local(_fx.L("home", "docs")), left.CurrentPath);
+
+        // the other panel on another volume inside the disk's tree: the disk's root (the right panel has no memory of it)
+        await left.NavigateAsync(VfsPath.Local(_fx.L("vol", "x")));
+        await right.ChangeDriveAsync(other);
+        await WaitUntilAsync(() => right.CurrentPath == VfsPath.Local(_fx.R()));
+        Assert.Equal(VfsPath.Local(_fx.R()), right.CurrentPath);
+        await right.ChangeDriveAsync(disk);
+        await WaitUntilAsync(() => right.CurrentPath == VfsPath.Local(system));
+        Assert.Equal(VfsPath.Local(system), right.CurrentPath);
+
+        // the volume chosen by the left panel's own tab while the right panel is in it: there
+        await right.NavigateAsync(VfsPath.Local(_fx.L("vol", "x")));
+        await left.NavigateAsync(VfsPath.Local(_fx.R("start")));
+        await left.ChangeDriveAsync(volume);
+        await WaitUntilAsync(() => left.CurrentPath == VfsPath.Local(_fx.L("vol", "x")));
+        Assert.Equal(VfsPath.Local(_fx.L("vol", "x")), left.CurrentPath);
     }
 
     [AvaloniaFact]
