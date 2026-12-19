@@ -50,6 +50,8 @@
       </MenuItem>
       <MenuItem Header="Download now" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloudDownload" IsVisible="{OnPlatform False, macOS=True}" />
       <MenuItem Header="Remove download" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloudRemoveDownload" IsVisible="{OnPlatform False, macOS=True}" />
+      <MenuItem Header="Text in the picture" Command="{Binding RunCommandCommand}" CommandParameter="nc_PictureText" />
+      <MenuItem Header="Previous versions..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PreviousVersions" IsVisible="{OnPlatform False, macOS=True, Windows=True}" />
       <Separator />
       <MenuItem x:Name="RecentFilesMenu" Header="Recent files" Tag="nc_OpenRecentFile">
         <MenuItem Header="Clear" />

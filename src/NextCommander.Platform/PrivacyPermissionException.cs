@@ -31,4 +31,7 @@ public sealed class PrivacyPermissionException : UnauthorizedAccessException
 
     /// <summary>macOS: System Settings > Privacy &amp; Security > Full Disk Access.</summary>
     public const string MacFullDiskAccess = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
+
+    /// <summary>macOS: System Settings > Privacy &amp; Security > Automation (one application controlling another).</summary>
+    public const string MacAutomation = "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation";
 }

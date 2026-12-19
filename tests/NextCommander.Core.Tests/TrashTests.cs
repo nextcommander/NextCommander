@@ -235,6 +235,35 @@ public sealed class TrashTests : IDisposable
     }
 
     [Fact]
+    public void A_trash_that_cannot_be_read_is_listed_by_finder()
+    {
+        // without Full Disk Access ~/.Trash cannot be listed, but Finder lists it and the items can be used by their paths
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        Directory.CreateDirectory(R("closed"));
+        Directory.CreateDirectory(R("other", "dir"));
+        File.WriteAllText(R("other", "dir", "inner.txt"), "abc");
+        File.WriteAllText(R("other", "a.txt"), "a");
+        File.SetUnixFileMode(R("closed"), UnixFileMode.None);
+        try
+        {
+            var store = new MacTrash(R("closed")) { FinderListOverride = () => [R("other", "a.txt"), R("other", "dir") + "/", ""] };
+            var items = store.List().OrderBy(i => i.Name, StringComparer.Ordinal).ToList();
+            Assert.Equal(["a.txt", "dir"], items.Select(i => i.Name));
+            Assert.True(items[1].IsDirectory);
+            Assert.Equal(["inner.txt"], Directory.GetFileSystemEntries(items[1].ContentPath).Select(Path.GetFileName));
+            store.Delete(items[0]);
+            Assert.False(File.Exists(R("other", "a.txt")));
+        }
+        finally
+        {
+            File.SetUnixFileMode(R("closed"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
     public void The_recycle_bin_is_emptied_by_windows_powershell()
     {
         // not by this program itself: an antivirus took its mass delete for ransomware (user's report, 3 December 2026)

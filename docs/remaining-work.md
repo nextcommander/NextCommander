@@ -453,6 +453,13 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Trash: the original location of deleted items as a column ("Original location", `TrashColumns`): the trash gets its own view mode by itself unless a view mode of the user matches it.
 - [x] MTP: free space of the phone's storages in the footer (WPD storage capacity, `IVolumeSpaceProvider`); a phone folder shown in a panel is read again every 3 s (ids only) and the panel refreshes when files come or go (Configuration > Refresh: removable drives). To be tried with a real phone.
 
+## Previous versions and OCR (user's request, 19 December 2026): what is left
+- APFS local snapshots (`tmutil listlocalsnapshots /`): mounting one needs root (`mount_apfs -s`); not offered yet.
+- Previous versions of SMB shares (SMB2 TIMEWARP token / FSCTL_SRV_ENUMERATE_SNAPSHOTS) are not read yet.
+- Time Machine and the Windows shadow copies were not tried on a real backup (this Mac has no Time Machine disk).
+- Windows' own OCR (Windows.Media.Ocr, WinRT) is not used; Windows reads text only through an installed tesseract.
+- The Trash: Put Back is still impossible on macOS (Finder keeps the original places privately).
+
 ## User's report (19 December 2026): the drive change did not open the other panel's folder
 - [x] The first change to a drive opens the other panel's folder when it is on that drive (since 16 December 2026), but
   it compared the other panel's drive entry: on macOS / Linux the home folder is an entry of its own ("~"), so a panel

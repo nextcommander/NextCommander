@@ -1,4 +1,4 @@
 /* Turkish texts of build/macos/Info.plist's privacy descriptions (macOS shows them when it asks) */
 "NSMicrophoneUsageDescription" = "NextCommander sesinizi yalnızca asistana bir isteği sesle söylerken kaydeder.";
 "NSLocalNetworkUsageDescription" = "NextCommander yerel ağınızdaki bilgisayarları, dosya sunucularını ve diğer NextCommander'ları bulur ve onlara bağlanır.";
-"NSAppleEventsUsageDescription" = "NextCommander, Terminal'i bulunduğunuz klasörde açar.";
+"NSAppleEventsUsageDescription" = "NextCommander, Terminal'i bulunduğunuz klasörde açar ve Çöp Sepeti'ndeki öğeleri Finder'dan ister.";

@@ -31,6 +31,6 @@
     <string>_webdavs._tcp</string>
   </array>
   <!-- the system terminal opened in a folder (Terminal through osascript) -->
-  <key>NSAppleEventsUsageDescription</key><string>NextCommander opens Terminal in the folder you are in.</string>
+  <key>NSAppleEventsUsageDescription</key><string>NextCommander opens Terminal in the folder you are in and asks Finder for the items in the Trash.</string>
 </dict>
 </plist>
