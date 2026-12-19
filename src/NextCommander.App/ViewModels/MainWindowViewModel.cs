@@ -1526,6 +1526,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterPdfCommands(c);
         RegisterEncryptionCommands(c);
         RegisterSessionCommands(c);
+        RegisterMacToolbarCommands(c);
         RegisterPictureCommands(c);
         RegisterDiskCleanupCommands(c);
         RegisterSettingsSyncCommands(c);

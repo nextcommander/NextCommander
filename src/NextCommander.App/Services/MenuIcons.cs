@@ -338,6 +338,7 @@ public static class MenuIcons
         ["nc_GroupByNone"] = new("MiMinusCircle", Gray),
         ["nc_ForgetFolderView"] = new("MiHistory", Gray),
         ["nc_ToggleSidebar"] = new("MiColumns", Blue),
+        ["nc_CustomizeToolbar"] = new("FmBarCommands", Blue, "OvPencil", Orange),
         ["nc_GroupByType"] = new("MiTag", Blue),
         ["nc_GroupByDate"] = new("MiHistory", Orange),
         ["nc_GroupByName"] = new("T:A|B", Red),

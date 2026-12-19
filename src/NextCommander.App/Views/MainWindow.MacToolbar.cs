@@ -42,6 +42,13 @@ public partial class MainWindow
         MacLook.Changed += OnMacLookChanged;
         Closed += (_, _) => MacLook.Changed -= OnMacLookChanged;
         _vm!.MacSidebarToggled += (_, _) => ApplyMacChrome();
+        _vm.MacToolbarChanged += (_, _) => ApplyMacChrome();
+        _vm.CustomizeToolbarRequested += async (_, _) => await ShowCustomizeToolbarAsync(this);
+        Dialogs.SettingsView.CustomizeMacToolbar = async owner =>
+        {
+            await ShowCustomizeToolbarAsync(owner);
+            return (NextCommander.Core.Config.MacToolbarLayout.Of(_vm.Settings), _vm.Settings.MacToolbarKeys);
+        };
         ApplyMacChrome();
     }
 
@@ -51,6 +58,22 @@ public partial class MainWindow
         UpdateButtonBars();
     });
 
+    /// <summary>The customize window over <paramref name="owner"/> (the main window, or the settings window's Customize...); changes are applied at once.</summary>
+    internal async Task ShowCustomizeToolbarAsync(Window owner)
+    {
+        if (_vm is null)
+        {
+            return;
+        }
+        var window = new Dialogs.MacToolbarCustomizeWindow(NextCommander.Core.Config.MacToolbarLayout.Of(_vm.Settings), _vm.Settings.MacToolbarKeys,
+            (items, keys) => _vm.SetMacToolbar(items, keys));
+        CustomizeToolbarOpened?.Invoke(window);
+        await window.ShowDialog(owner);
+    }
+
+    /// <summary>The customize window was opened (tests).</summary>
+    internal static Action<Dialogs.MacToolbarCustomizeWindow>? CustomizeToolbarOpened { get; set; }
+
     private void ApplyMacChrome()
     {
         if (_vm is null)
@@ -59,9 +82,10 @@ public partial class MainWindow
         }
         var on = MacLook.On;
         MacMenus.Update(on); // the menus see-through like macOS's
-        if (_macToolbar is not null && _macToolbar.ShowsKeys != _vm.Settings.MacToolbarKeys)
+        if (_macToolbar is not null && (_macToolbar.ShowsKeys != _vm.Settings.MacToolbarKeys
+            || !_macToolbar.Items.SequenceEqual(NextCommander.Core.Config.MacToolbarLayout.Of(_vm.Settings))))
         {
-            // the keys switched on or off: the bar is made again
+            // the keys switched on or off, or other items (Customize toolbar): the bar is made again
             _macToolbar.Release();
             RootDock.Children.Remove(_macToolbar);
             _macToolbar = null;
