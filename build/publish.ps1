@@ -398,6 +398,8 @@ switch -Wildcard ($Rid) {
         New-Item -ItemType Directory -Force "$app/Contents/MacOS", "$app/Contents/Resources" | Out-Null
         Copy-Item "$out/*" "$app/Contents/MacOS" -Recurse
         Copy-Item "$root/src/NextCommander.App/Assets/NextCommander.icns" "$app/Contents/Resources/NextCommander.icns"
+        # the privacy descriptions of Info.plist in other languages (tr.lproj/InfoPlist.strings ...)
+        Get-ChildItem "$PSScriptRoot/macos" -Directory -Filter '*.lproj' | ForEach-Object { Copy-Item $_.FullName "$app/Contents/Resources" -Recurse }
         # libmtp (LGPL, loaded dynamically) for phones and cameras over MTP: macOS has no MTP of its own. From Homebrew's
         # bottles of libmtp and what it needs (libusb ...), on any system: bundle_libmtp.py puts them into Contents/MacOS,
         # pointing at each other with @loader_path, with their code signature hashes made right again (Apple silicon
