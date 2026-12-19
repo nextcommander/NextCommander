@@ -341,4 +341,27 @@ public sealed class CopyMoveJobTests : IDisposable
         public Task<ErrorAction> HandleErrorAsync(JobError error, CancellationToken cancellationToken) =>
             Task.FromResult(ErrorAction.Cancel);
     }
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_copy_cut_off_goes_on_where_it_stopped(bool verify)
+    {
+        // a file of 3 MB cut off after 1.5 MB (the program ended while copying), and a smaller file that is something else
+        var data = new byte[3 * 1024 * 1024 + 123];
+        new Random(7).NextBytes(data);
+        Directory.CreateDirectory(Path.Combine(_tmp.Root, "src"));
+        Directory.CreateDirectory(Path.Combine(_tmp.Root, "dst"));
+        File.WriteAllBytes(Path.Combine(_tmp.Root, "src", "big.bin"), data);
+        File.WriteAllBytes(Path.Combine(_tmp.Root, "dst", "big.bin"), data[..(1536 * 1024)]);
+        File.WriteAllBytes(Path.Combine(_tmp.Root, "src", "other.bin"), data);
+        File.WriteAllBytes(Path.Combine(_tmp.Root, "dst", "other.bin"), new byte[1000]);
+
+        var job = await Run([await Entry("src", "big.bin"), await Entry("src", "other.bin")], _tmp.VPath("dst"), false,
+            new CopyOptions { ResumePartial = true, Verify = verify, ConflictPolicy = ConflictPolicy.Skip, BufferSize = 64 * 1024 });
+
+        Assert.Empty(job.Errors);
+        Assert.Equal(data, File.ReadAllBytes(Path.Combine(_tmp.Root, "dst", "big.bin")));
+        // not the start of the source: the conflict is handled as asked (skipped here), never appended to
+        Assert.Equal(1000, new FileInfo(Path.Combine(_tmp.Root, "dst", "other.bin")).Length);
+    }
 }

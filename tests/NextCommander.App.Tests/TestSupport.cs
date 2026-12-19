@@ -225,7 +225,20 @@ internal sealed class FakeDialogs : IDialogService
         Confirmations++;
         ConfirmMessages.Add(message);
         LastConfirmOptions = options;
+        CheckIcon(options?.Icon);
         return Task.FromResult(ConfirmAnswer);
+    }
+
+    /// <summary>
+    /// An icon of the dialogs' look is path data: the real dialog parses it (a command's name instead of a path made
+    /// nc_PdfDeletePages fail in the program while the tests passed; user's report, 20 December 2026).
+    /// </summary>
+    private static void CheckIcon(string? icon)
+    {
+        if (icon is not null)
+        {
+            Avalonia.Media.StreamGeometry.Parse(icon);
+        }
     }
 
     /// <summary>The look asked for by the last confirmation.</summary>
@@ -240,6 +253,8 @@ internal sealed class FakeDialogs : IDialogService
     {
         LastSelectBaseName = selectBaseName;
         LastPromptOptions = options;
+        CheckIcon(options?.Icon);
+        CheckIcon(options?.FieldIcon);
         var result = NextPrompt;
         NextPrompt = null;
         return Task.FromResult(result);

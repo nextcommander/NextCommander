@@ -455,13 +455,13 @@ public partial class MainWindow : Window
             menu.Items.Add(restore);
             menu.Items.Add(exit);
             _trayIcon.Menu = menu;
-            TrayIcon.SetIcons(app, [_trayIcon]);
+            SetTrayIcons(app);
             Closed += (_, _) =>
             {
                 // the program ends: the icon goes for good
-                TrayIcon.SetIcons(app, []);
                 _trayIcon?.Dispose();
                 _trayIcon = null;
+                TrayIcon.SetIcons(app, []);
             };
         }
         _trayIcon.IsVisible = true;

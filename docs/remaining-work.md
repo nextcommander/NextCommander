@@ -489,6 +489,10 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
 - The session restore queues again only copies and moves (not packing, deleting or other jobs); a copy queued again
   starts from the beginning and asks about the files it had copied already.
 
+## Improvements of 20 December 2026: what is left
+- The Services item "Open in NextCommander" and the Dock menu are not tried in a real session yet (macOS may need `/System/Library/CoreServices/pbs -update` once, and the item can be off in System Settings > Keyboard > Services).
+- A resumed copy is only for local targets; remote targets are asked about as before.
+
 ## User's report (19 December 2026): the drive change did not open the other panel's folder
 - [x] The first change to a drive opens the other panel's folder when it is on that drive (since 16 December 2026), but
   it compared the other panel's drive entry: on macOS / Linux the home folder is an entry of its own ("~"), so a panel

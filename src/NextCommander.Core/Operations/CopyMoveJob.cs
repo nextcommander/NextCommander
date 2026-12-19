@@ -10,6 +10,13 @@ public sealed record CopyOptions
     /// <summary>Re-read source and target after copying and compare hashes.</summary>
     public bool Verify { get; init; }
 
+    /// <summary>
+    /// A smaller target file whose end matches the source at the same place is a copy cut off (the program ended while
+    /// copying): the rest is added to it instead of asking (local targets; the crash session restore; user's request, 20
+    /// December 2026). A failed resumed copy keeps what it has.
+    /// </summary>
+    public bool ResumePartial { get; init; }
+
     public bool PreserveTimestamps { get; init; } = true;
 
     /// <summary>Copy read-only/hidden/system attributes (Windows) and permission bits (Unix).</summary>
@@ -527,6 +534,7 @@ public sealed class CopyMoveJob : FileJob
         var destination = item.Destination;
         var sourceProvider = _registry.Resolve(source.Path);
         var overwrite = false;
+        long resumeFrom = 0;
 
         // Resolve name conflicts (loop because "rename to" may hit another existing file).
         for (var guard = 0; guard < 100; guard++)
@@ -554,6 +562,11 @@ public sealed class CopyMoveJob : FileJob
                 return;
             }
 
+            if (_options.ResumePartial && await ResumableLengthAsync(sourceProvider, source, existing, ct).ConfigureAwait(false) is var partial && partial > 0)
+            {
+                resumeFrom = partial;
+                break;
+            }
             var (resolution, newName) = await ResolveConflictAsync(source, existing, ct).ConfigureAwait(false);
             var parent = destination.Parent ?? _targetDirectory;
             switch (resolution)
@@ -679,7 +692,8 @@ public sealed class CopyMoveJob : FileJob
                 }
                 var compatible = IsCompatibilityPath(source.Path) || IsCompatibilityPath(destination);
                 var big = !compatible && _options.BigFileThreshold > 0 && source.Size >= _options.BigFileThreshold && destination.IsLocal;
-                await using var output = big
+                await using var output = resumeFrom > 0 ? OpenForResume(destination.Path, resumeFrom)
+                    : big
                     ? new FileStream(destination.Path, overwrite ? FileMode.Create : FileMode.CreateNew, FileAccess.Write, FileShare.None, 1,
                         FileOptions.WriteThrough | FileOptions.SequentialScan)
                     : await target.OpenWriteAsync(destination, overwrite, ct).ConfigureAwait(false);
@@ -687,22 +701,43 @@ public sealed class CopyMoveJob : FileJob
                 var buffer = new byte[compatible ? CompatibilityBufferSize : big ? Math.Max(64 * 1024, _options.BigFileBufferSize) : Math.Max(4096, _options.BufferSize)];
                 // Verification hashes the source while copying (BLAKE3), so only the target is read again.
                 using var hasher = _options.Verify ? new Tools.Checksums.Blake3Hasher() : null;
+                // a resumed copy: the part there is read past (hashed when verifying), the rest written after it
+                var skip = resumeFrom;
+                if (skip > 0 && hasher is null && input.CanSeek)
+                {
+                    input.Seek(skip, SeekOrigin.Begin);
+                    skip = 0;
+                }
+                attemptBytes += resumeFrom;
+                Progress.AddBytes(resumeFrom);
                 int read;
                 while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
                 {
                     await CheckpointAsync(ct).ConfigureAwait(false);
-                    await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-                    hasher?.Append(buffer.AsSpan(0, read));
-                    attemptBytes += read;
-                    Progress.AddBytes(read);
-                    await ThrottleAsync(read, ct).ConfigureAwait(false);
+                    var start = 0;
+                    if (skip > 0)
+                    {
+                        start = (int)Math.Min(skip, read);
+                        hasher?.Append(buffer.AsSpan(0, start));
+                        skip -= start;
+                        if (start == read)
+                        {
+                            continue;
+                        }
+                    }
+                    var written = read - start;
+                    await output.WriteAsync(buffer.AsMemory(start, written), ct).ConfigureAwait(false);
+                    hasher?.Append(buffer.AsSpan(start, written));
+                    attemptBytes += written;
+                    Progress.AddBytes(written);
+                    await ThrottleAsync(written, ct).ConfigureAwait(false);
                 }
                 sourceDigest = hasher?.Digest();
             }
             catch (Exception ex) when (outputCreated)
             {
                 // Only remove a partial file we created/truncated ourselves (a damaged one stays when wanted).
-                if (!(_options.KeepDamagedFiles && ex is InvalidDataException))
+                if (resumeFrom == 0 && !(_options.KeepDamagedFiles && ex is InvalidDataException))
                 {
                     await TryDeleteAsync(target, destination).ConfigureAwait(false);
                 }
@@ -815,6 +850,60 @@ public sealed class CopyMoveJob : FileJob
         {
             // ignore: partial file cleanup is best effort
         }
+    }
+
+    /// <summary>How much of a local target is there already, matching the source (its last megabyte compared at the same place); 0: not a copy cut off.</summary>
+    internal static async Task<long> ResumableLengthAsync(IFileSystemProvider sourceProvider, VfsEntry source, VfsEntry existing, CancellationToken ct)
+    {
+        if (!existing.Path.IsLocal || existing.IsDirectory || existing.IsLink || existing.Size <= 0 || existing.Size >= source.Size)
+        {
+            return 0;
+        }
+        var length = existing.Size;
+        var tail = (int)Math.Min(length, 1024 * 1024);
+        var have = new byte[tail];
+        var want = new byte[tail];
+        try
+        {
+            await using (var target = new FileStream(existing.Path.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                target.Seek(length - tail, SeekOrigin.Begin);
+                await target.ReadExactlyAsync(have, ct).ConfigureAwait(false);
+            }
+            await using var input = await sourceProvider.OpenReadAsync(source.Path, ct).ConfigureAwait(false);
+            var position = length - tail;
+            if (input.CanSeek)
+            {
+                input.Seek(position, SeekOrigin.Begin);
+            }
+            else
+            {
+                var skip = new byte[64 * 1024];
+                while (position > 0)
+                {
+                    var n = await input.ReadAsync(skip.AsMemory(0, (int)Math.Min(skip.Length, position)), ct).ConfigureAwait(false);
+                    if (n == 0)
+                    {
+                        return 0;
+                    }
+                    position -= n;
+                }
+            }
+            await input.ReadExactlyAsync(want, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or EndOfStreamException)
+        {
+            return 0;
+        }
+        return have.AsSpan().SequenceEqual(want) ? length : 0;
+    }
+
+    private static FileStream OpenForResume(string path, long length)
+    {
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None);
+        stream.SetLength(length);
+        stream.Seek(length, SeekOrigin.Begin);
+        return stream;
     }
 
     /// <summary>Block size of the compatibility mode.</summary>

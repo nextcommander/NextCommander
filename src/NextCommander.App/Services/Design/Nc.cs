@@ -40,6 +40,7 @@ public static class Nc
         public const string Trash = "M2.5,4.25 L13.5,4.25 M6,4.25 L6,2.5 L10,2.5 L10,4.25 M4,4.25 L4.75,13.5 L11.25,13.5 L12,4.25 M6.75,7 L6.75,11 M9.25,7 L9.25,11";
         public const string Pencil = "M2.5,13.5 L3.2,10.3 L11,2.5 L13.5,5 L5.7,12.8 Z M9.5,4 L12,6.5";
         public const string Comment = "M2.5,3 L13.5,3 L13.5,10.5 L7,10.5 L4,13.5 L4,10.5 L2.5,10.5 Z";
+        public const string Lock = "M3.75,7.25 L12.25,7.25 L12.25,14.25 L3.75,14.25 Z M5.5,7.25 L5.5,5 A2.5,2.5 0 0 1 10.5,5 L10.5,7.25 M8,9.75 L8,11.75";
         public const string FolderPlus = "M1.75,4.25 C1.75,3.45 2.4,2.75 3.25,2.75 L6.05,2.75 L7.45,4.25 L12.75,4.25 C13.55,4.25 14.25,4.95 14.25,5.75 L14.25,12.25 C14.25,13.05 13.55,13.75 12.75,13.75 L3.25,13.75 C2.4,13.75 1.75,13.05 1.75,12.25 Z M8,7.5 L8,11.5 M6,9.5 L10,9.5";
 
         /// <summary>A filled folder (24 × 24) for the big badge.</summary>

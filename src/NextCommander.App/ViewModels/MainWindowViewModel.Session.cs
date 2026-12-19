@@ -147,7 +147,8 @@ public partial class MainWindowViewModel
             {
                 continue;
             }
-            var options = new CopyOptions { CopyFileLinksAsLinks = _settings.CopyFileLinksAsLinks };
+            // a copy cut off by the crash goes on where it stopped
+            var options = new CopyOptions { CopyFileLinksAsLinks = _settings.CopyFileLinksAsLinks, Verify = _settings.VerifyCopy, ResumePartial = true };
             var job = new CopyMoveJob(_registry, sources, target, saved.Move, Configured(options)) { Interaction = new Services.UiJobInteraction(_dialogs) };
             await RunJobAsync(job, queue: true, source: null, sources);
             queued++;
