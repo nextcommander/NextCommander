@@ -453,6 +453,15 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Trash: the original location of deleted items as a column ("Original location", `TrashColumns`): the trash gets its own view mode by itself unless a view mode of the user matches it.
 - [x] MTP: free space of the phone's storages in the footer (WPD storage capacity, `IVolumeSpaceProvider`); a phone folder shown in a panel is read again every 3 s (ids only) and the panel refreshes when files come or go (Configuration > Refresh: removable drives). To be tried with a real phone.
 
+## User's report (19 December 2026): the drive change did not open the other panel's folder
+- [x] The first change to a drive opens the other panel's folder when it is on that drive (since 16 December 2026), but
+  it compared the other panel's drive entry: on macOS / Linux the home folder is an entry of its own ("~"), so a panel
+  in ~/Documents did not count for the system disk and the root opened. Now by the path (`PanelViewModel.IsOnDrive`);
+  a drive's root folder without its closing separator also has its drive (`SyncDriveSelection`, `IsUnder`), so the
+  last folder used there is remembered. The drive change tests waited without asserting (`WaitUntilAsync` does not
+  fail); they assert now.
+- [ ] To be tried by the user on macOS: one panel in ~/Documents, the other choosing Macintosh HD.
+
 ## User's request (8 December 2026): each folder remembers its view
 - [x] Sorting, view mode, grouping and the column widths dragged in the full view are kept per folder
   (`Core/Config/FolderViews.cs`: `FolderViewStore` in folderviews.json, case-insensitive local keys on Windows / macOS,
