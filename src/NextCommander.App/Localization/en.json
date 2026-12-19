@@ -2824,7 +2824,7 @@
   "CompareWindow.WasChangedByAnotherProgram": "{0} was changed by another program. Load it again? The changes made here are lost.",
   "MainWindow.PermissionNeeded": "Permission needed",
   "MainWindow.OpenPrivacySettings": "Open privacy settings",
-  "MainWindow.TurnNextCommanderOnThere": "{0}\n\nTurn NextCommander on there, then start NextCommander again.",
+  "MainWindow.TurnNextCommanderOnThere": "{0}\n\nTurn NextCommander on there, then start NextCommander again. If it is on already, remove it with − and add it again with +.",
   "CopyDialog.Destination": "Destination",
   "CopyDialog.RecentFoldersInTheList": "Recent folders in the list",
   "CopyDialog.OnlyFilesOfThisTypeTitle": "Only files of this type",

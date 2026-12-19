@@ -2824,7 +2824,7 @@
   "CompareWindow.WasChangedByAnotherProgram": "{0} başka bir program tarafından değiştirildi. Yeniden yüklensin mi? Burada yapılan değişiklikler kaybolur.",
   "MainWindow.PermissionNeeded": "İzin gerekiyor",
   "MainWindow.OpenPrivacySettings": "Gizlilik ayarlarını aç",
-  "MainWindow.TurnNextCommanderOnThere": "{0}\n\nOrada NextCommander'ı açın, sonra NextCommander'ı yeniden başlatın.",
+  "MainWindow.TurnNextCommanderOnThere": "{0}\n\nOrada NextCommander'ı açın, sonra NextCommander'ı yeniden başlatın. Zaten açıksa − ile kaldırıp + ile yeniden ekleyin.",
   "CopyDialog.Destination": "Hedef",
   "CopyDialog.RecentFoldersInTheList": "Son klasörler listede",
   "CopyDialog.OnlyFilesOfThisTypeTitle": "Yalnızca bu türdeki dosyalar",

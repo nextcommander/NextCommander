@@ -2824,7 +2824,7 @@
   "CompareWindow.WasChangedByAnotherProgram": "{0} fue cambiado por otro programa. ¿Cargarlo de nuevo? Los cambios hechos aquí se pierden.",
   "MainWindow.PermissionNeeded": "Se necesita permiso",
   "MainWindow.OpenPrivacySettings": "Abrir la configuración de privacidad",
-  "MainWindow.TurnNextCommanderOnThere": "{0}\n\nActive allí NextCommander y luego vuelva a iniciar NextCommander.",
+  "MainWindow.TurnNextCommanderOnThere": "{0}\n\nActive allí NextCommander y luego vuelva a iniciar NextCommander. Si ya está activado, quítelo con − y vuelva a añadirlo con +.",
   "CopyDialog.Destination": "Destino",
   "CopyDialog.RecentFoldersInTheList": "Carpetas recientes en la lista",
   "CopyDialog.OnlyFilesOfThisTypeTitle": "Solo archivos de este tipo",

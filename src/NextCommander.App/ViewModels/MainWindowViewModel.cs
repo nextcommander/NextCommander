@@ -887,7 +887,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async void OnPermissionNeeded(object? sender, NextCommander.Platform.PrivacyPermissionException permission)
     {
         var open = await _dialogs.ConfirmAsync("Permission needed",
-            $"{permission.Message}\n\nTurn NextCommander on there, then start NextCommander again.", "Open privacy settings");
+            $"{permission.Message}\n\nTurn NextCommander on there, then start NextCommander again. If it is on already, remove it with − and add it again with +.", "Open privacy settings");
         if (open && permission.SettingsAddress.Length > 0)
         {
             _platform.OpenWithDefaultApp(permission.SettingsAddress);

@@ -40,6 +40,7 @@ dotnet run --project src/NextCommander.App
 | `./build/publish.ps1 -Rid osx-arm64` | `NextCommander.app` (in `dist/<name>/`) and a zip of it; on macOS also a `.dmg`. libmtp (phones over MTP) goes into the app from Homebrew's bottles, on any system (needs Python 3: `python3`, `python` or `py -3`, the Microsoft Store's placeholders skipped; downloaded once under `artifacts/tools`) |
 | `./build/release.ps1` | a GitHub release in one command: `origin/main` into a worktree next to the repository, its version as the tag `v<version>` (made and pushed), every package (`publish.ps1 -Rid all`) with `SHA256SUMS.txt`, the notes (`docs/release-notes/<version>.md` of that commit, else the `feat` / `fix` commits since the previous tag), a draft release with every file uploaded and checked (state and size; broken uploads sent again). `-Publish` publishes it, `-Ref <commit or tag>` releases another commit, `-Rid` builds only some platforms, `-DryRun` tags and uploads nothing, `-AllowFailedPlatforms` uploads what was built. Needs `gh` logged in |
 | `./build/windows/new-signing-certificate.ps1 -Trust` | code signing certificate for the setup program (`CN=NextCommander`, user store) and trusting it on this machine (UAC) |
+| `pwsh ./build/macos/new-signing-certificate.ps1` | this Mac's code signing certificate for the app ("NextCommander Local Signing", login keychain): macOS' permissions stay from one build to the next |
 | `./tests/servers/run-integration-tests.ps1` | remote tests against local FTP / SFTP / WebDAV / S3 / SMB servers (+ Azurite if Node.js is installed); needs Python |
 | `python build/make_icons.py` | application icons (Assets) from the design files in `build/icons` |
 | `python build/make_menu_icons.py src/NextCommander.App/Styles/MenuIcons.axaml` | menu glyphs |
@@ -57,6 +58,7 @@ Environment variables used by tests and tools:
 | `SIGN_CERT`, `SIGN_CERT_PASSWORD`, `SIGN_PUBLISHER` | A `.pfx` (and its password) for signing the setup program, or the subject of the certificate to take from the user store (default `CN=NextCommander`). The former `MSIX_*` names work too. |
 | `PACKAGE_MAINTAINER` | The maintainer written into the `.deb` / `.rpm` (`Name <mail>`; default `NextCommander`). |
 | `MACOS_SIGN_IDENTITY`, `MACOS_NOTARY_PROFILE` | macOS signing and notarization. |
+| `MACOS_LOCAL_IDENTITY` | the name of this Mac's own signing certificate (default "NextCommander Local Signing"). |
 | `MACOS_LIBMTP_DIR` | A folder of ready macOS libraries (libmtp.9.dylib and what it loads, with `@loader_path` names) to put into the app instead of Homebrew's bottles. |
 | `FM_LIBMTP` | Path of the libmtp library the program loads (Linux, macOS). |
 
@@ -243,7 +245,13 @@ xattr -cr /Applications/NextCommander.app
 codesign --force --deep -s - /Applications/NextCommander.app
 ```
 
-A package built on a Mac is signed as a whole (`codesign -s -`). A copy not signed with an Apple Developer
+A package built on a Mac is signed as a whole: with the Mac's own certificate when
+`build/macos/new-signing-certificate.ps1` has made one ("NextCommander Local Signing" in the login keychain; another
+name in `MACOS_LOCAL_IDENTITY`), else ad-hoc (`codesign -s -`). Use the certificate on a Mac that installs its own
+builds: an ad-hoc signature ties macOS' privacy permissions (Full Disk Access for the Trash ...) to the build's hash,
+so every new version lost them while the switch in System Settings stayed on; signed with one certificate, the
+requirement is the bundle id and that certificate, and later versions keep them (after the first such build, remove
+NextCommander from the list and add it again once). A copy not signed with an Apple Developer
 identity and notarized still needs *Privacy & Security > Open Anyway*. With `MACOS_SIGN_IDENTITY` and
 `MACOS_NOTARY_PROFILE` the app and the `.dmg` are signed and notarized.
 

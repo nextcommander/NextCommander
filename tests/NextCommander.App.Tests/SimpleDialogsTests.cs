@@ -1,8 +1,10 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using NextCommander.App.Services;
 using NextCommander.App.Views.Dialogs;
 using NextCommander.Core.Localization;
@@ -65,6 +67,28 @@ public sealed class SimpleDialogsTests : IDisposable
 
         create.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("Docs", dialog.Result);
+    }
+
+    [AvaloniaFact]
+    public async Task Key_hints_that_do_not_fit_beside_the_buttons_are_left_out()
+    {
+        // user's report, 19 December 2026: "Esc Cancel" ran under "Open privacy settings"
+        var dialog = await ShowAsync(new ChoiceDialog<bool>("Permission needed", "macOS lets applications read the Trash only with Full Disk Access.\n\nTurn NextCommander on there.",
+            [("Open privacy settings", true), ("Cancel", false)], false));
+        foreach (var (width, expected) in new[] { (440.0, -1), (760.0, 2) })
+        {
+            dialog.Width = width;
+            await SettleAsync(4);
+            var buttons = Buttons(dialog).Select(b => new Avalonia.Rect(b.TranslatePoint(default, dialog)!.Value, b.Bounds.Size)).ToList();
+            var shown = dialog.GetVisualDescendants().OfType<HintRow>().Single().Children
+                .Where(h => h.Opacity > 0 && h.Bounds.Width > 0)
+                .Select(h => new Avalonia.Rect(h.TranslatePoint(default, dialog)!.Value, h.Bounds.Size)).ToList();
+            Assert.All(shown, hint => Assert.DoesNotContain(buttons, b => b.Intersects(hint)));
+            if (expected >= 0)
+            {
+                Assert.Equal(expected, shown.Count); // wide enough: Enter and Esc
+            }
+        }
     }
 
     [AvaloniaFact]
