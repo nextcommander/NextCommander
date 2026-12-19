@@ -2553,6 +2553,12 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                 {
                     return brush;
                 }
+                // a Finder tag the program has no tag of: Finder's color
+                if (NextCommander.Vfs.Local.FinderTags.SeenColors.TryGetValue(tag, out var finder) && finder is > 0 and < 8
+                    && Color.TryParse(Core.Tags.FinderTagList.Colors[finder], out var finderColor))
+                {
+                    return new ImmutableSolidColorBrush(finderColor);
+                }
             }
             return byType(entry);
         };
