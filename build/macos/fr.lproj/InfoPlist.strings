@@ -1,0 +1,4 @@
+/* French texts of build/macos/Info.plist's privacy descriptions (macOS shows them when it asks) */
+"NSMicrophoneUsageDescription" = "NextCommander enregistre votre voix uniquement pendant que vous dictez une demande à l'assistant.";
+"NSLocalNetworkUsageDescription" = "NextCommander trouve les ordinateurs, les serveurs de fichiers et les autres NextCommander de votre réseau local et s'y connecte.";
+"NSAppleEventsUsageDescription" = "NextCommander ouvre Terminal dans le dossier où vous vous trouvez.";
