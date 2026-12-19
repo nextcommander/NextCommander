@@ -33,6 +33,7 @@ public partial class MainWindow
 
     private void WireMacLook()
     {
+        StartMacIntegration(); // the Dock's menu, Finder's service, the menu bar icon (macOS, the real program)
         // Shift held: the toolbar's keys show their Shift commands (seen before the lists handle the key)
         AddHandler(KeyDownEvent, (_, e) => _macToolbar?.SetShift(e.KeyModifiers.HasFlag(KeyModifiers.Shift) || e.Key is Key.LeftShift or Key.RightShift),
             Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);

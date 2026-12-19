@@ -24,7 +24,7 @@ public static class MacToolbarLayout
         "nc_ToggleTerminal", "nc_SwitchHidSys",
         Search,
         "nc_ToggleAssistant", "nc_CommandPalette",
-        "nc_Share", "nc_QuickOpen", "nc_ClipboardHistory", "nc_SearchFor", "nc_OpenNewTab", "nc_SyncDirs", "nc_DiskCleanup",
+        "nc_Share", "nc_QuickOpen", "nc_ClipboardHistory", "nc_SearchFor", "nc_OpenNewTab", "nc_SyncDirs", "nc_DiskCleanup", "nc_SyncChangeDir",
         Space,
     ];
 

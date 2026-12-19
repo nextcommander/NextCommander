@@ -2321,7 +2321,9 @@ public sealed partial class SettingsView : UserControl
         [
             // Layout
             .. (OperatingSystem.IsMacOS()
-                ? (SettingItem[])[.. MacLookAndMenuBar(layout, screen), MacToolbarItem(layout, screen)]
+                ? (SettingItem[])[.. MacLookAndMenuBar(layout, screen), MacToolbarItem(layout, screen),
+                    Bool(layout, screen, "Icon in the menu bar", "The favorites, the recent files and Quick open from the menu bar, also while the window is hidden.",
+                        s => s.MacMenuBarIcon, (s, v) => s.MacMenuBarIcon = v)]
                 : []),
             Bool(layout, screen, "Show button bar", null, s => s.ShowButtonBar, (s, v) => s.ShowButtonBar = v),
             Bool(layout, screen, "Show button bar 2 (vertical)", null, s => s.ShowVerticalButtonBar, (s, v) => s.ShowVerticalButtonBar = v),

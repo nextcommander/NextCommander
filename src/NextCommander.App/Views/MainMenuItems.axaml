@@ -259,7 +259,7 @@
         <MenuItem Header="Clear quick filter" InputGesture="Ctrl+Y" Command="{Binding RunCommandCommand}" CommandParameter="nc_ClearQuickFilter" />
         <Separator />
         <MenuItem Header="Branch View of selected folders" InputGesture="Ctrl+Shift+B" Command="{Binding RunCommandCommand}" CommandParameter="nc_DirBranchSel" />
-        <MenuItem Header="Synchronous directory changing" Command="{Binding RunCommandCommand}" CommandParameter="nc_SyncChangeDir" />
+        <MenuItem Header="Synchronous directory changing" ToggleType="CheckBox" IsChecked="{Binding IsSyncChangeDir, Mode=OneWay}" Command="{Binding RunCommandCommand}" CommandParameter="nc_SyncChangeDir" />
         <Separator />
         <MenuItem Header="Forward" InputGesture="Alt+Right" Command="{Binding RunCommandCommand}" CommandParameter="nc_GoForward" />
         <MenuItem Header="Parent folder" InputGesture="Ctrl+PageUp" Command="{Binding RunCommandCommand}" CommandParameter="nc_GoToParent" />

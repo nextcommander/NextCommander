@@ -7,6 +7,8 @@ using NextCommander.Core.Operations;
 using NextCommander.Core.Vfs;
 using NextCommander.Platform.Encryption;
 
+using Nc = NextCommander.App.Services.Design.Nc;
+
 namespace NextCommander.App.ViewModels;
 
 /// <summary>
@@ -137,7 +139,7 @@ public partial class MainWindowViewModel
             if (method == EncryptionMethod.AgeRecipients)
             {
                 var typed = await _dialogs.PromptAsync(title, "Their public keys (age1… or ssh-ed25519 …), separated by commas:", string.Join(", ", _settings.EncryptionRecipients), false,
-                    new PromptOptions(Icon: "nc_Encrypt", ConfirmText: "Encrypt", Validate: RecipientsProblem));
+                    new PromptOptions(Icon: Nc.Icons.Lock, ConfirmText: "Encrypt", Validate: RecipientsProblem));
                 if (string.IsNullOrWhiteSpace(typed))
                 {
                     return;

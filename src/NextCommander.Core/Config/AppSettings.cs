@@ -491,6 +491,9 @@ public sealed class AppSettings
     /// <summary>The macOS look's toolbar items in order (<see cref="MacToolbarLayout"/>; empty: the default set; user's request, 20 December 2026).</summary>
     public List<string> MacToolbarItems { get; set; } = [];
 
+    /// <summary>macOS: an icon in the menu bar with the favorites, the recent files, Quick open, Show and Quit (user's request, 20 December 2026).</summary>
+    public bool MacMenuBarIcon { get; set; }
+
     // ---- Operation (Configuration > Operation) ----
     /// <summary>Minimizing hides the window; an icon in the notification area brings it back.</summary>
     public bool MinimizeToTray { get; set; }

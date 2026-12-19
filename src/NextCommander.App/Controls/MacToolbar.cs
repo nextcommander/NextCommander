@@ -118,6 +118,7 @@ public sealed class MacToolbar : Border
         new("nc_OpenNewTab", "New tab", Icons.NewTab),
         new("nc_SyncDirs", "Synchronize", Icons.Sync),
         new("nc_DiskCleanup", "Clean up", Icons.Cleanup),
+        new("nc_SyncChangeDir", "Browse together", Icons.SyncBrowse, IsOn: vm => vm.IsSyncChangeDir),
     }.ToDictionary(k => k.Command);
 
     /// <summary>The name an item has in the customize window.</summary>
@@ -592,7 +593,7 @@ public sealed class MacToolbar : Border
             _quick.Classes.Set("on", _vm.IsQuickViewActive);
             PaintCapsules();
         }
-        else if (e.PropertyName == nameof(MainWindowViewModel.IsTerminalOpen))
+        else if (e.PropertyName is nameof(MainWindowViewModel.IsTerminalOpen) or nameof(MainWindowViewModel.IsSyncChangeDir))
         {
             PaintCapsules();
         }
@@ -932,6 +933,7 @@ public sealed class MacToolbar : Border
         public const string NewTab = "M1.5,13.5 V5 A1.5,1.5 0 0 1 3,3.5 H7.5 A1.5,1.5 0 0 1 9,5 V6.5 H13 A1.5,1.5 0 0 1 14.5,8 V13.5 Z M11.5,8.5 V12.5 M9.5,10.5 H13.5";
         public const string Sync = "M2.5,6 A5.5,5.5 0 0 1 12.5,4 M12.5,1.5 V4 H10 M13.5,10 A5.5,5.5 0 0 1 3.5,12 M3.5,14.5 V12 H6";
         public const string Cleanup = "M10.5,1.5 L7,8 M4,8 H10 L11,14.5 H3 Z M5.5,11 V14.5 M8.5,11 V14.5";
+        public const string SyncBrowse = "M1.5,3.5 H6.5 V12.5 H1.5 Z M9.5,3.5 H14.5 V12.5 H9.5 Z M3,8 H5 M11,8 H13 M6.5,8 H9.5 M8.5,7 L9.5,8 L8.5,9";
         public const string Space = "M1.5,6 V10 M14.5,6 V10 M4,8 H5 M7.5,8 H8.5 M11,8 H12";
         public const string More = "M3.5,7.4 A0.6,0.6 0 1 1 3.5,8.6 A0.6,0.6 0 1 1 3.5,7.4 Z M8,7.4 A0.6,0.6 0 1 1 8,8.6 A0.6,0.6 0 1 1 8,7.4 Z M12.5,7.4 A0.6,0.6 0 1 1 12.5,8.6 A0.6,0.6 0 1 1 12.5,7.4 Z";
     }

@@ -1223,8 +1223,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _syncActiveBase = ActivePanel.CurrentPath;
         _syncOtherBase = OtherPanel.CurrentPath;
         ModeText = _syncChangeDir ? "Synchronous navigation" : string.Empty;
+        OnPropertyChanged(nameof(IsSyncChangeDir));
     }
 
+    /// <summary>Synchronous directory changing is on (the menu's check, the toolbar's pressed button).</summary>
     public bool IsSyncChangeDir => _syncChangeDir;
 
     // ---------------------------------------------------------------- command line
@@ -2992,8 +2994,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Re-applies everything that depends on settings (after the settings window).</summary>
+    /// <summary>The settings were applied (the window's own parts follow them: the menu bar icon ...).</summary>
+    public event EventHandler? SettingsApplied;
+
     public void ApplySettings()
     {
+        SettingsApplied?.Invoke(this, EventArgs.Empty);
         Services.UiLocalization.Switch(_settings.Language); // a new language: the open windows at once
         if (_quickViewSide is not null && _shownPlacement != _settings.QuickViewPlacement)
         {

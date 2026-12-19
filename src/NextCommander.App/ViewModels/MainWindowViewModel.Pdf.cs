@@ -4,6 +4,8 @@ using NextCommander.Core.Commands;
 using NextCommander.Core.Documents;
 using NextCommander.Core.Vfs;
 
+using Nc = NextCommander.App.Services.Design.Nc;
+
 namespace NextCommander.App.ViewModels;
 
 /// <summary>
@@ -53,7 +55,7 @@ public partial class MainWindowViewModel
         }
         var suggested = Path.GetFileNameWithoutExtension(pdfs[0].Name) + " (merged).pdf";
         var name = await _dialogs.PromptAsync("Merge PDF files", $"{pdfs.Count} files, in the panel's order, into:", suggested, selectBaseName: true,
-            new PromptOptions(Icon: "nc_PdfMerge", ConfirmText: "Merge", Validate: NameProblem));
+            new PromptOptions(Icon: Nc.Icons.File, ConfirmText: "Merge", Validate: NameProblem));
         if (string.IsNullOrWhiteSpace(name))
         {
             return;
@@ -74,7 +76,7 @@ public partial class MainWindowViewModel
             return;
         }
         var pages = await _dialogs.PromptAsync("Split PDF files", "A file for each part (e.g. 1-3, 5, 8-). Empty: a file for each page.", string.Empty, false,
-            new PromptOptions(Icon: "nc_PdfSplit", ConfirmText: "Split", Validate: PagesProblem));
+            new PromptOptions(Icon: Nc.Icons.File, ConfirmText: "Split", Validate: PagesProblem));
         if (pages is null)
         {
             return;
@@ -99,7 +101,7 @@ public partial class MainWindowViewModel
             return;
         }
         var pages = await _dialogs.PromptAsync("Rotate PDF pages", "Pages to rotate (e.g. 1-3, 5, 8-). Empty: every page.", string.Empty, false,
-            new PromptOptions(Icon: "nc_PdfRotate", ConfirmText: "Rotate", Validate: PagesProblem));
+            new PromptOptions(Icon: Nc.Icons.Reset, ConfirmText: "Rotate", Validate: PagesProblem));
         if (pages is null)
         {
             return;
@@ -114,7 +116,7 @@ public partial class MainWindowViewModel
             return;
         }
         var pages = await _dialogs.PromptAsync("Delete PDF pages", "Pages to delete (e.g. 1-3, 5, 8-). The original goes to the Recycle Bin.", string.Empty, false,
-            new PromptOptions(Icon: "nc_PdfDeletePages", ConfirmText: "Delete", Validate: text => text.Trim().Length == 0 ? "Name the pages to delete." : PagesProblem(text)));
+            new PromptOptions(Icon: Nc.Icons.Trash, ConfirmText: "Delete", Validate: text => text.Trim().Length == 0 ? "Name the pages to delete." : PagesProblem(text)));
         if (string.IsNullOrWhiteSpace(pages))
         {
             return;
