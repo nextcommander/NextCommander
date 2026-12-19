@@ -41,6 +41,8 @@ public partial class FilePanelView : UserControl
         ("Copy full path", "Ctrl+Shift+C", "nc_CopyFullNamesToClip"),
         // shown only where links can be made (S3, Azure, cloud drives)
         ("Copy share link...", null, "nc_CopyShareLink"),
+        // macOS: the system's share menu (AirDrop, Messages, Mail ...) for local files
+        ("Share...", null, "nc_Share"),
         ("Add to Hotlist", null, "nc_AddToHotlist"),
         ("Add to pool...", "Alt+Insert", "nc_AddToPool"),
         ("Show in system file manager", "Ctrl+Shift+E", "nc_RevealInExplorer"),
@@ -421,6 +423,10 @@ public partial class FilePanelView : UserControl
             {
                 control.IsVisible = shares;
             }
+            else if (control.Tag is "nc_Share")
+            {
+                control.IsVisible = selected && ViewModels.MainWindowViewModel.ShareAvailable && SelectionIsLocal();
+            }
             else if (control.Tag is "nc_InstallApp")
             {
                 control.IsVisible = installable;
@@ -521,6 +527,9 @@ public partial class FilePanelView : UserControl
     }
 
     /// <summary>The panel's place can make share links (Copy share link... is shown).</summary>
+    /// <summary>Something of this computer is selected (the system's share menu takes local files only).</summary>
+    private bool SelectionIsLocal() => _vm?.GetSelectedEntries().Any(e => e.Path.IsLocal) == true;
+
     private bool CanShareHere()
     {
         try

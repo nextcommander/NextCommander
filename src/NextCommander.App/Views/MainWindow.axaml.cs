@@ -355,6 +355,7 @@ public partial class MainWindow : Window
             UseMacMenuBar(); // else when the window has opened
         }
         WireWorkspaces();
+        WireShare();
         WireAssistant();
         WireNotice();
         _vm.PaneFocusRequested += (_, _) => ActiveView.FocusList();
