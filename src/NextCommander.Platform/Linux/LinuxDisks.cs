@@ -23,7 +23,11 @@ public static class LinuxDisks
     private static readonly string[] s_systemMounts = ["/boot", "/efi", "/snap/", "/var/snap/", "[SWAP]"];
 
     /// <summary>One partition: the device, its name for the drive bar, where it is mounted (null: not mounted).</summary>
-    public sealed record Disk(string Device, string Name, string? MountPoint, long Size, bool Removable);
+    public sealed record Disk(string Device, string Name, string? MountPoint, long Size, bool Removable)
+    {
+        /// <summary>A LUKS partition not opened yet (crypto_LUKS without an opened child): unlocked when it is chosen.</summary>
+        public bool Locked { get; init; }
+    }
 
     /// <summary>The partitions of <c>lsblk -J -b</c> output (MOUNTPOINTS of util-linux 2.37+, or the older MOUNTPOINT).</summary>
     public static IReadOnlyList<Disk> Parse(string json)
@@ -55,6 +59,14 @@ public static class LinuxDisks
         var fileSystem = Text(node, "fstype");
         var partitionType = Text(node, "parttypename") ?? string.Empty;
         var device = Text(node, "path") ?? (Text(node, "name") is { } n ? "/dev/" + n : null);
+        if (device is not null && string.Equals(fileSystem, "crypto_LUKS", StringComparison.OrdinalIgnoreCase))
+        {
+            // opened ones have a child (listed instead); a locked one is shown so it can be unlocked
+            var size0 = Number(node, "size");
+            var luksLabel = Text(node, "label") is { Length: > 0 } l ? l : Text(node, "partlabel") is { } pl && !IsDefaultPartitionName(pl) ? pl : null;
+            result.Add(new Disk(device, luksLabel ?? $"{SizeText(size0)} encrypted volume", null, size0, removable) { Locked = true });
+            return;
+        }
         if (device is null || string.IsNullOrEmpty(fileSystem) || s_hiddenFileSystems.Contains(fileSystem) || type is "loop" or "zram"
             || s_hiddenPartitionTypes.Any(t => partitionType.Contains(t, StringComparison.OrdinalIgnoreCase)))
         {

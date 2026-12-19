@@ -6,7 +6,8 @@ namespace NextCommander.App.ViewModels;
 /// Share (macOS, user's request, 19 December 2026): the selected local files to the system's share services, as
 /// Finder's Share submenu: AirDrop, Messages, Mail, Notes and the sharing extensions installed (<see cref="ShareTargetsOf"/>,
 /// <see cref="Services.ShareMenu"/>); its More... and nc_Share show the system's share menu at the panel
-/// (<see cref="ShowSharePicker"/>). Files of other places are left out (copy them here first).
+/// (<see cref="ShowSharePicker"/>). Windows (19 December 2026): Share opens Windows' own share window (the shell's
+/// "Windows.ModernShare" verb: nearby sharing, Mail, apps). Files of other places are left out (copy them here first).
 /// </summary>
 public partial class MainWindowViewModel
 {
@@ -16,8 +17,11 @@ public partial class MainWindowViewModel
     /// <summary>The system's services that can share the paths (set by the main window).</summary>
     public Func<IReadOnlyList<string>, IReadOnlyList<ShareTarget>>? ShareTargetsOf { get; set; }
 
-    /// <summary>The share menu exists on this system (macOS).</summary>
-    public static bool ShareAvailable => OperatingSystem.IsMacOS();
+    /// <summary>The share menu exists on this system: macOS' services, Windows' share window (Windows.ModernShare).</summary>
+    public static bool ShareAvailable => OperatingSystem.IsMacOS() || OperatingSystem.IsWindows();
+
+    /// <summary>Share is a submenu of the system's services (macOS); on Windows it opens the share window at once.</summary>
+    public static bool ShareHasServices => OperatingSystem.IsMacOS();
 
     /// <summary>The selected files of the panel that are on this computer.</summary>
     public static IReadOnlyList<string> LocalSelection(PanelViewModel panel) =>

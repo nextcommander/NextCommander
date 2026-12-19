@@ -953,6 +953,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// <summary>Last folder used on each drive (drive root → folder), for changing back to a drive.</summary>
     private readonly Dictionary<string, string> _lastFolderOnDrive = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Asks the passphrase of a locked encrypted drive (set by the main window; true: the last one was wrong).</summary>
+    public Func<DriveItem, bool, Task<string?>>? AskDrivePassword { get; set; }
+
     /// <summary>The panel on the other side (set by the main window): a drive not used here yet opens at its folder there.</summary>
     public Func<PanelViewModel?>? OppositePanel { get; set; }
 
@@ -963,6 +966,28 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// </summary>
     public async Task ChangeDriveAsync(DriveItem drive)
     {
+        if (drive.IsLocked)
+        {
+            // BitLocker / LUKS (user's request, 19 December 2026): unlocked first, then opened
+            string? unlocked;
+            try
+            {
+                unlocked = await EncryptedDrives.UnlockAsync(drive, retry => AskDrivePassword?.Invoke(drive, retry) ?? Task.FromResult<string?>(null),
+                    CancellationToken.None);
+            }
+            catch (IOException ex)
+            {
+                ErrorOccurred?.Invoke(this, ex.Message);
+                return;
+            }
+            if (unlocked is null)
+            {
+                return;
+            }
+            RefreshDrives();
+            await NavigateAsync(VfsPath.Local(unlocked));
+            return;
+        }
         if (drive.NeedsMount)
         {
             // Linux: a partition not mounted yet (a second disk): mounted like in the desktop's file manager

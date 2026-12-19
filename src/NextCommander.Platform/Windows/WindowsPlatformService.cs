@@ -76,7 +76,9 @@ internal sealed partial class WindowsPlatformService : PlatformServiceBase, IPla
     /// <summary>The drive letters, then the phones / cameras connected over MTP (<c>mtp://name/</c>).</summary>
     protected override IReadOnlyList<DriveItem> GetSystemDrives()
     {
-        var drives = DriveInfo.GetDrives().Select(d => ToDriveItem(d, d.Name.TrimEnd('\\'))).ToList();
+        var drives = DriveInfo.GetDrives().Select(d => ToDriveItem(d, d.Name.TrimEnd('\\')))
+            .Select(d => !d.IsReady && d.Kind is DriveKind.Fixed or DriveKind.Removable && EncryptedDrives.IsBitLockerLocked(d.RootPath) ? d with { IsLocked = true } : d)
+            .ToList();
         foreach (var device in _portableDevices.GetDevices())
         {
             // the device id: the shell knows the phone by it (its icon and context menu below This PC)

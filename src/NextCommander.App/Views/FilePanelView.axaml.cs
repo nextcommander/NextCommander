@@ -44,10 +44,13 @@ public partial class FilePanelView : UserControl
         // macOS: the system's share services (AirDrop, Messages, Mail ...) for local files, as a submenu
         ("Share", null, "nc_Share"),
         // macOS: iCloud Drive and the other cloud clients (shown by what the selection is)
-        ("Download now", null, "nc_CloudDownload"),
-        ("Remove download", null, "nc_CloudRemoveDownload"),
+        (OperatingSystem.IsWindows() ? "Always keep on this device" : "Download now", null, "nc_CloudDownload"),
+        (OperatingSystem.IsWindows() ? "Free up space" : "Remove download", null, "nc_CloudRemoveDownload"),
         // Time Machine / shadow copies of the local item under the cursor
         ("Previous versions...", null, "nc_PreviousVersions"),
+        ("Create link...", null, "nc_CreateLink"),
+        // the programs keeping the local item open
+        ("Who is using it?", null, "nc_WhoUsesFile"),
         // offline OCR of the selected pictures / PDFs
         ("Text in the picture", null, "nc_PictureText"),
         ("Add to Hotlist", null, "nc_AddToHotlist"),
@@ -375,7 +378,7 @@ public partial class FilePanelView : UserControl
                 menu.Items.Add(OpenWithMenu());
                 continue;
             }
-            if (command == "nc_Share")
+            if (command == "nc_Share" && ViewModels.MainWindowViewModel.ShareHasServices)
             {
                 menu.Items.Add(ShareMenu());
                 continue;
@@ -447,6 +450,14 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_CloudRemoveDownload")
             {
                 control.IsVisible = cloud.Remove;
+            }
+            else if (control.Tag is "nc_CreateLink")
+            {
+                control.IsVisible = selected && _vm is { } linkFrom && ViewModels.MainWindowViewModel.LinksAvailable(linkFrom);
+            }
+            else if (control.Tag is "nc_WhoUsesFile")
+            {
+                control.IsVisible = selected && _vm is { } usedFrom && ViewModels.MainWindowViewModel.FileUsersAvailable(usedFrom);
             }
             else if (control.Tag is "nc_PictureText")
             {

@@ -64,6 +64,9 @@ public sealed record DriveItem(string Name, string RootPath, string? Label, long
     /// <summary>A partition that is mounted when it is chosen.</summary>
     public bool NeedsMount => Device is not null && string.IsNullOrEmpty(RootPath);
 
+    /// <summary>A locked encrypted volume (BitLocker, LUKS): unlocked through <see cref="EncryptedDrives"/> when it is chosen.</summary>
+    public bool IsLocked { get; init; }
+
     /// <summary>"[label]", or empty for a drive without label (drive list).</summary>
     public string LabelText => string.IsNullOrEmpty(Label) || IsSpecial ? string.Empty : $"[{Label}]";
 

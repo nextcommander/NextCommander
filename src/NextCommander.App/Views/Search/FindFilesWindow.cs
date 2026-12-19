@@ -93,6 +93,8 @@ public sealed partial class FindFilesWindow : Window
     private readonly ToggleButton _skipBinary = Nc.Chip("Skip binary files", withCheck: true);
     // offline OCR (Vision on macOS, else tesseract when installed): shown only where a recognizer is there
     private readonly ToggleButton _pictures = Nc.Chip("Text in pictures (OCR)", withCheck: true);
+    private readonly ToggleButton _contentIndex = Nc.Chip(
+        Core.Search.ContentIndexes.Default is { } contents ? $"Use the system's content index ({contents.Name})" : "Use the system's content index", withCheck: true);
     private readonly TextBox _minSize = new() { PlaceholderText = "e.g. 10k", Classes = { "nc-mono" } };
     private readonly TextBox _maxSize = new() { PlaceholderText = "e.g. 2M", Classes = { "nc-mono" } };
     private readonly TextBox _after = new() { PlaceholderText = "2024-05-01 / 7g", Classes = { "nc-mono" } };
@@ -279,7 +281,9 @@ public sealed partial class FindFilesWindow : Window
         Avalonia.Automation.AutomationProperties.SetName(_text, "Content");
         var contentChips = new WrapPanel();
         _pictures.IsVisible = Core.Search.PictureText.Available;
-        foreach (var chip in new[] { _notContaining, _utf16, _office, _pictures, _skipBinary })
+        _contentIndex.IsVisible = Core.Search.ContentIndexes.Default is not null;
+        ToolTip.SetTip(_contentIndex, "Faster: the files are taken from the index the system keeps of their contents. It finds whole words only, and only in the folders and kinds of files the system indexes.");
+        foreach (var chip in new[] { _notContaining, _utf16, _office, _pictures, _contentIndex, _skipBinary })
         {
             chip.Margin = new Thickness(0, 0, 6, 6);
             contentChips.Children.Add(chip);
@@ -556,6 +560,7 @@ public sealed partial class FindFilesWindow : Window
         Utf16 = _utf16.IsChecked == true,
         OfficeDocuments = _office.IsChecked == true,
         TextInPictures = _pictures.IsChecked == true && Core.Search.PictureText.Available,
+        UseContentIndex = _contentIndex.IsChecked == true && _contentIndex.IsVisible,
         SkipBinary = _skipBinary.IsChecked == true,
         MinSize = SearchInputParser.ParseSize(_minSize.Text),
         MaxSize = SearchInputParser.ParseSize(_maxSize.Text),
@@ -589,6 +594,7 @@ public sealed partial class FindFilesWindow : Window
         _utf16.IsChecked = o.Utf16;
         _office.IsChecked = o.OfficeDocuments;
         _pictures.IsChecked = o.TextInPictures;
+        _contentIndex.IsChecked = o.UseContentIndex;
         _skipBinary.IsChecked = o.SkipBinary;
         _minSize.Text = o.MinSize?.ToString(CultureInfo.InvariantCulture);
         _maxSize.Text = o.MaxSize?.ToString(CultureInfo.InvariantCulture);
