@@ -32,6 +32,7 @@ public partial class MainWindowViewModel
         c.Register("nc_EditTags", "Edit the tags and their colors", _ => ShowSettingsAsync("Tags"));
         Tags.Changed += (_, _) => RefreshTagsLater();
         UseFinderTags();
+        Services.PictureTextReader.Start();
     }
 
     /// <summary>Tests: whether the local files' tags live in Finder's attribute on macOS (null: on macOS, yes).</summary>

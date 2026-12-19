@@ -451,6 +451,15 @@ public sealed class FileSearcher
     {
         try
         {
+            if (_options.TextInPictures && entry.Path.IsLocal && PictureText.Supports(entry.Extension))
+            {
+                if (await PictureText.ReadAsync(entry.Path.Path, cancellationToken).ConfigureAwait(false) is not { } said)
+                {
+                    return null;
+                }
+                var (at, _) = _content!.Find(said);
+                return at < 0 ? ContentHit.None : ContentHit.InText(said, at);
+            }
             var provider = _registry.Resolve(entry.Path);
             await using var stream = await provider.OpenReadAsync(entry.Path, cancellationToken).ConfigureAwait(false);
             if (_options.OfficeDocuments && OfficeText.IsSupported(entry.Extension) && stream.CanSeek)

@@ -119,4 +119,30 @@ public sealed class ContentSearchTests : IDisposable
         Assert.Equal("3: The needle is in the third one", hit.Display);
         Assert.Equal("1: needle first", ContentHit.InText("needle first", 0).Display);
     }
+
+    [Fact]
+    public async Task Text_in_pictures_is_searched_through_the_recognizer()
+    {
+        // offline OCR (user's request, 19 December 2026): the picture's bytes are not searched, what it says is
+        _dir.Write("scan.png", "not text");
+        _dir.Write("other.png", "invoice");
+        _dir.Write("notes.txt", "the invoice");
+        PictureText.Forget();
+        PictureText.Recognizer = (path, _) => Task.FromResult<string?>(Path.GetFileName(path) == "scan.png" ? "Total\nInvoice 4711" : "nothing here");
+        try
+        {
+            var (found, searcher) = await SearchAsync(new SearchOptions { ContainingText = "invoice", TextInPictures = true });
+            Assert.Equal(["notes.txt", "scan.png"], found);
+            Assert.Equal("2: Invoice 4711", HitOf(searcher, "scan.png").Display);
+
+            // off: the pictures' bytes as before
+            (found, _) = await SearchAsync(new SearchOptions { ContainingText = "invoice", SkipBinary = false });
+            Assert.Equal(["notes.txt", "other.png"], found);
+        }
+        finally
+        {
+            PictureText.Recognizer = null;
+            PictureText.Forget();
+        }
+    }
 }

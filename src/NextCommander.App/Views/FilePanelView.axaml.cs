@@ -46,6 +46,10 @@ public partial class FilePanelView : UserControl
         // macOS: iCloud Drive and the other cloud clients (shown by what the selection is)
         ("Download now", null, "nc_CloudDownload"),
         ("Remove download", null, "nc_CloudRemoveDownload"),
+        // Time Machine / shadow copies of the local item under the cursor
+        ("Previous versions...", null, "nc_PreviousVersions"),
+        // offline OCR of the selected pictures / PDFs
+        ("Text in the picture", null, "nc_PictureText"),
         ("Add to Hotlist", null, "nc_AddToHotlist"),
         ("Add to pool...", "Alt+Insert", "nc_AddToPool"),
         ("Show in system file manager", "Ctrl+Shift+E", "nc_RevealInExplorer"),
@@ -443,6 +447,14 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_CloudRemoveDownload")
             {
                 control.IsVisible = cloud.Remove;
+            }
+            else if (control.Tag is "nc_PictureText")
+            {
+                control.IsVisible = selected && _vm is { } readFrom && ViewModels.MainWindowViewModel.PictureTextAvailable(readFrom);
+            }
+            else if (control.Tag is "nc_PreviousVersions")
+            {
+                control.IsVisible = selected && _vm is { } versionsOf && ViewModels.MainWindowViewModel.PreviousVersionsAvailable(versionsOf);
             }
             else if (control.Tag is "nc_InstallApp")
             {
