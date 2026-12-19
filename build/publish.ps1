@@ -9,7 +9,9 @@
   ./build/publish.ps1 -Rid linux-x64         # dist/NextCommander-<ver>-linux-x64.tar.gz, .deb and .rpm (nfpm)
                                              # (+ AppImage if appimagetool exists)
   ./build/publish.ps1 -Rid osx-arm64         # dist/NextCommander-<ver>-osx-arm64/NextCommander.app and a .zip of it
-                                             # signed when $env:MACOS_SIGN_IDENTITY is set; on macOS also a .dmg,
+                                             # signed when $env:MACOS_SIGN_IDENTITY is set, else with this Mac's
+                                             # "NextCommander Local Signing" (build/macos/new-signing-certificate.ps1),
+                                             # else ad-hoc; on macOS also a .dmg,
                                              # notarized when $env:MACOS_NOTARY_PROFILE (notarytool keychain profile) is set
   ./build/publish.ps1 -Rid all               # every platform above in turn; a failed one does not stop the others,
                                              # the summary at the end lists them (exit code 1 when one failed)
@@ -424,10 +426,24 @@ switch -Wildcard ($Rid) {
         # UTF-8 without BOM (Windows PowerShell 5.1 reads and writes the ANSI code page by default)
         [IO.File]::WriteAllText("$app/Contents/Info.plist", [IO.File]::ReadAllText("$PSScriptRoot/macos/Info.plist", [Text.Encoding]::UTF8).Replace('$VERSION', $numericVersion).Replace("`r`n", "`n"), (New-Object System.Text.UTF8Encoding $false))
         if (-not $hostWindows) { chmod +x "$app/Contents/MacOS/NextCommander" }
+        $localIdentity = if ($env:MACOS_LOCAL_IDENTITY) { $env:MACOS_LOCAL_IDENTITY } else { 'NextCommander Local Signing' }
+        $hasLocalIdentity = $false
+        if (Get-Command security -ErrorAction SilentlyContinue) {
+            security find-certificate -c $localIdentity 2>&1 | Out-Null
+            $hasLocalIdentity = $LASTEXITCODE -eq 0
+        }
         if ($env:MACOS_SIGN_IDENTITY) {
             codesign --force --deep --options runtime --timestamp --entitlements "$PSScriptRoot/macos/entitlements.plist" -s $env:MACOS_SIGN_IDENTITY $app
         }
+        elseif ($hasLocalIdentity) {
+            # This Mac's own certificate (build/macos/new-signing-certificate.ps1): the designated requirement is the
+            # bundle id and that certificate, the same for every build, so the privacy permissions (Full Disk Access
+            # for the Trash ...) stay from one version to the next; an ad-hoc signature lost them with every build.
+            codesign --force --deep -s $localIdentity $app
+            if ($LASTEXITCODE -ne 0) { throw "codesign failed" }
+        }
         elseif (Get-Command codesign -ErrorAction SilentlyContinue) {
+            Write-Warning "Signed ad-hoc: macOS' permissions (Full Disk Access ...) are lost with every build. Run build/macos/new-signing-certificate.ps1 once."
             # Ad-hoc signature of the whole bundle (Info.plist and resources sealed): without it a downloaded copy is
             # reported as "damaged" instead of "unidentified developer". Packed elsewhere only the program is signed.
             codesign --force --deep -s - $app

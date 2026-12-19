@@ -33,6 +33,8 @@ dotnet run --project src/NextCommander.App
                                                # (docs/release-notes/<version>.md, else feat/fix commits since the last tag),
                                                # draft with checked uploads (-Publish publishes; -DryRun local only; -Ref, -Rid)
 ./build/windows/new-signing-certificate.ps1 -Trust # setup signing certificate (CN=NextCommander, user store) + trust it on this machine (UAC)
+pwsh ./build/macos/new-signing-certificate.ps1     # this Mac's signing certificate ("NextCommander Local Signing", login keychain): publish.ps1 signs the .app with it
+                                               # instead of ad-hoc, so macOS' permissions (Full Disk Access for the Trash ...) survive a new build (19 December 2026)
 ./tests/servers/run-integration-tests.ps1      # remote tests against local FTP/SFTP/WebDAV/S3/SMB (+ Azurite if Node is there) servers (needs Python)
 python build/make_icons.py                     # application icons (Assets) from the design files in build/icons
 python build/make_menu_icons.py src/NextCommander.App/Styles/MenuIcons.axaml   # menu glyphs

@@ -2824,7 +2824,7 @@
   "CompareWindow.WasChangedByAnotherProgram": "{0} 已被其他程序更改。重新加载吗？在此所做的更改将丢失。",
   "MainWindow.PermissionNeeded": "需要权限",
   "MainWindow.OpenPrivacySettings": "打开隐私设置",
-  "MainWindow.TurnNextCommanderOnThere": "{0}\n\n在那里开启 NextCommander，然后重新启动 NextCommander。",
+  "MainWindow.TurnNextCommanderOnThere": "{0}\n\n在那里开启 NextCommander，然后重新启动 NextCommander。如果已经开启，请用 − 将其移除，再用 + 重新添加。",
   "CopyDialog.Destination": "目标",
   "CopyDialog.RecentFoldersInTheList": "列表中有最近的文件夹",
   "CopyDialog.OnlyFilesOfThisTypeTitle": "仅此类型的文件",
