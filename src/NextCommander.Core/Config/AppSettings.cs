@@ -766,6 +766,15 @@ public sealed class AppSettings
     /// <summary>Files opened last (Enter, a double click, Open with), the latest first, as <c>VfsPath</c> texts.</summary>
     public List<string> RecentFiles { get; set; } = [];
 
+    /// <summary>The public keys (age1… / ssh-…) files were last encrypted for (Files > Encryption), offered again.</summary>
+    public List<string> EncryptionRecipients { get; set; } = [];
+
+    /// <summary>How many entries Edit > Clipboard history keeps (0: none).</summary>
+    public int ClipboardHistoryLength { get; set; } = 20;
+
+    /// <summary>What the program put on the clipboard (files copied / cut, names and paths), the latest first.</summary>
+    public List<ClipboardHistoryEntry> ClipboardHistory { get; set; } = [];
+
     /// <summary>Folders each tab keeps for Back and Forward (Alt+Left / Alt+Right, the arrow buttons of the button bar).</summary>
     public int BackForwardLength { get; set; } = 20;
 

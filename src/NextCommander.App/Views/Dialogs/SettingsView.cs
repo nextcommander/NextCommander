@@ -2774,6 +2774,8 @@ public sealed partial class SettingsView : UserControl
             Number(history, "History", "Folder history length", "Number of folders in the Alt+Down list.", 5, 500, s => s.FolderHistoryLength, (s, v) => s.FolderHistoryLength = (int)v),
             Number(history, "History", "Recent files", "Files opened last (Enter, a double click, Open with) listed in Files > Recent files. 0: none kept.",
                 0, 50, s => s.RecentFilesLength, (s, v) => s.RecentFilesLength = (int)v),
+            Number(history, "History", "Clipboard history", "Files copied or cut and names or paths copied, listed in Edit > Clipboard history (Ctrl+Shift+V). 0: none kept.",
+                0, 100, s => s.ClipboardHistoryLength, (s, v) => s.ClipboardHistoryLength = (int)v),
             Number(history, "History", "Back / forward steps", "Folders each tab keeps for Back and Forward (Alt+Left / Alt+Right, the arrow buttons of the button bar; right click on them lists the folders). Kept on exit with the folder history.",
                 1, 200, s => s.BackForwardLength, (s, v) => s.BackForwardLength = (int)v),
             Number(history, "History", "Command line history length", null, 5, 500, s => s.CommandLineHistoryLength, (s, v) => s.CommandLineHistoryLength = (int)v),

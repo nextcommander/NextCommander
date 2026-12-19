@@ -401,37 +401,78 @@ public static class FileUndo
             plan.Add(N(lost, "1 file the tool wrote over or deleted cannot be brought back.", "{0} files the tool wrote over or deleted cannot be brought back."));
         }
         var title = $"Picture tool on {Items(Math.Max(created.Count, trashed.Count), created.Count > 0 ? created[0].Name : trashed[0].Name)}";
-        return new UndoStep(title, async ct =>
-        {
-            var started = DateTime.Now;
-            var count = 0;
-            var problems = new List<string>();
-            foreach (var path in created.AsEnumerable().Reverse())
-            {
-                ct.ThrowIfCancellationRequested();
-                try
-                {
-                    if (await registry.Resolve(path).GetEntryAsync(path, ct) is not null)
-                    {
-                        await RemoveAsync(registry, path, recursive: false, trash, ct);
-                        count++;
-                    }
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-                {
-                    problems.Add($"{path.ToDisplayString()}: {ex.Message}");
-                }
-            }
-            if (restorable.Count > 0)
-            {
-                // not the pictures just put there in the same place (an original replaced under its own name)
-                count += await Task.Run(() => RestoreFromTrash(store!, restorable, job.TrashedSince!.Value, started, problems, ct), ct);
-            }
-            return new UndoResult(count, problems);
-        })
+        return new UndoStep(title, ct => RemoveMadeAndRestoreAsync(registry, created, restorable, job.TrashedSince, store, trash, ct))
         {
             Plan = plan,
         };
+    }
+
+    /// <summary>
+    /// The PDF tools, encryption: the files they made are removed (to the Recycle Bin), then the originals changed in
+    /// place come back from the Recycle Bin; originals deleted for good (no Recycle Bin) stay as they are.
+    /// </summary>
+    public static UndoStep? ForMadeFiles(ProviderRegistry registry, IFileMakingJob job, ITrashStore? store, ITrashService? trash)
+    {
+        var created = job.Made.Select(VfsPath.Local).ToList();
+        var trashed = job.TrashedOriginals.Select(VfsPath.Local).ToList();
+        if (created.Count == 0 && trashed.Count == 0)
+        {
+            return null;
+        }
+        var plan = new List<string>();
+        if (created.Count > 0)
+        {
+            plan.Add(trash is { IsAvailable: true }
+                ? N(created.Count, "The file made is moved to the Recycle Bin:", "The {0} files made are moved to the Recycle Bin:")
+                : N(created.Count, "The file made is deleted:", "The {0} files made are deleted:"));
+            plan.AddRange(Names(created.Select(c => c.Name)));
+        }
+        var restorable = store is { CanRestore: true } && job.TrashedSince is not null ? trashed : [];
+        if (restorable.Count > 0)
+        {
+            plan.Add(N(restorable.Count, "1 original comes back from the Recycle Bin:", "{0} originals come back from the Recycle Bin:"));
+            plan.AddRange(Names(restorable.Select(t => t.Name)));
+        }
+        if (job.DeletedOriginals.Count is var lost and > 0)
+        {
+            plan.Add(N(lost, "1 original deleted for good cannot be brought back.", "{0} originals deleted for good cannot be brought back."));
+        }
+        var title = $"{job.Title}: {Items(Math.Max(created.Count, trashed.Count), created.Count > 0 ? created[0].Name : trashed[0].Name)}";
+        return new UndoStep(title, ct => RemoveMadeAndRestoreAsync(registry, created, restorable, job.TrashedSince, store, trash, ct))
+        {
+            Plan = plan,
+        };
+    }
+
+    /// <summary>The files made removed (the last first), then the originals put in the Recycle Bin since <paramref name="trashedSince"/> restored.</summary>
+    private static async Task<UndoResult> RemoveMadeAndRestoreAsync(ProviderRegistry registry, IReadOnlyList<VfsPath> created, IReadOnlyList<VfsPath> restorable,
+        DateTime? trashedSince, ITrashStore? store, ITrashService? trash, CancellationToken ct)
+    {
+        var started = DateTime.Now;
+        var count = 0;
+        var problems = new List<string>();
+        foreach (var path in created.Reverse())
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                if (await registry.Resolve(path).GetEntryAsync(path, ct) is not null)
+                {
+                    await RemoveAsync(registry, path, recursive: false, trash, ct);
+                    count++;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                problems.Add($"{path.ToDisplayString()}: {ex.Message}");
+            }
+        }
+        if (restorable.Count > 0 && store is not null && trashedSince is { } since)
+        {
+            // not the files just put there in the same place (an original replaced under its own name)
+            count += await Task.Run(() => RestoreFromTrash(store, restorable, since, started, problems, ct), ct);
+        }
+        return new UndoResult(count, problems);
     }
 
     /// <summary>Puts an entry back at its old place: renamed when the provider can, else copied back and removed.</summary>

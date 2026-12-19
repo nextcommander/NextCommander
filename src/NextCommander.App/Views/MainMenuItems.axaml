@@ -54,6 +54,17 @@
       <MenuItem Header="Who is using it?" Command="{Binding RunCommandCommand}" CommandParameter="nc_WhoUsesFile" />
       <MenuItem Header="Text in the picture" Command="{Binding RunCommandCommand}" CommandParameter="nc_PictureText" />
       <MenuItem Header="Previous versions..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PreviousVersions" />
+      <MenuItem Header="PDF tools">
+        <MenuItem Header="Merge PDF files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfMerge" />
+        <MenuItem Header="Split PDF files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfSplit" />
+        <MenuItem Header="Rotate pages..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfRotate" />
+        <MenuItem Header="Delete pages..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfDeletePages" />
+      </MenuItem>
+      <MenuItem Header="Encryption">
+        <MenuItem Header="Encrypt..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Encrypt" />
+        <MenuItem Header="Decrypt..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Decrypt" />
+        <MenuItem Header="Copy my public key" Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyMyPublicKey" />
+      </MenuItem>
       <Separator />
       <MenuItem x:Name="RecentFilesMenu" Header="Recent files" Tag="nc_OpenRecentFile">
         <MenuItem Header="Clear" />
@@ -81,6 +92,7 @@
       <MenuItem Header="Copy to clipboard" InputGesture="Ctrl+C" Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyToClipboard" />
       <MenuItem Header="Cut to clipboard" InputGesture="Ctrl+X" Command="{Binding RunCommandCommand}" CommandParameter="nc_CutToClipboard" />
       <MenuItem Header="Paste from clipboard" InputGesture="Ctrl+V" Command="{Binding RunCommandCommand}" CommandParameter="nc_PasteFromClipboard" />
+      <MenuItem Header="Clipboard history..." InputGesture="Ctrl+Shift+V" Command="{Binding RunCommandCommand}" CommandParameter="nc_ClipboardHistory" />
       <Separator />
       <MenuItem Header="Show list file in panel..." Command="{Binding RunCommandCommand}" CommandParameter="LOADLIST" />
       <Separator />
@@ -117,6 +129,7 @@
     </MenuItem>
     <MenuItem Header="_Commands">
       <MenuItem Header="Command palette..." InputGesture="Ctrl+Shift+P" Command="{Binding RunCommandCommand}" CommandParameter="nc_CommandPalette" />
+      <MenuItem Header="Quick open..." InputGesture="Ctrl+Shift+O" Command="{Binding RunCommandCommand}" CommandParameter="nc_QuickOpen" />
       <Separator />
       <MenuItem Header="Folder tree..." InputGesture="Alt+F10" Command="{Binding RunCommandCommand}" CommandParameter="nc_DirTree" />
       <MenuItem Header="Find files..." InputGesture="Alt+F7" Command="{Binding RunCommandCommand}" CommandParameter="nc_SearchFor" />

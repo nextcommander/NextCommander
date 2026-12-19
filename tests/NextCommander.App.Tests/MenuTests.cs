@@ -32,7 +32,7 @@ public sealed class MenuTests : IDisposable
         // related commands in submenus (the menu fits on a smaller screen)
         // Suggest comments (AI) beside Edit comment, shown while the AI features are on (5 December 2026)
         Assert.Equal(["Change attributes...", "Archive", "Compare by content...", "Associations", "Properties...", "Calculate occupied space...",
-            "Edit comment...", "Suggest comments (AI)...", "Print", "Split / combine", "Encode / decode", "Checksum", "Permissions...", "Copy share link...", "Share", "Download now", "Remove download", "Create link...", "Who is using it?", "Text in the picture", "Previous versions...",
+            "Edit comment...", "Suggest comments (AI)...", "Print", "Split / combine", "Encode / decode", "Checksum", "Permissions...", "Copy share link...", "Share", "Download now", "Remove download", "Create link...", "Who is using it?", "Text in the picture", "Previous versions...", "PDF tools", "Encryption",
             "Recent files", "Exit"], Headers(w, "_Files"));
         Assert.Equal("View", Headers(w, "_Edit")[0]); // the F key commands in their own menu after Files
         // macOS: Install... and Eject after them (disk images, apps, external disks; 5 December 2026)
@@ -152,7 +152,7 @@ public sealed class MenuTests : IDisposable
     public async Task Commands_menu_order_and_commands()
     {
         var (w, vm) = await _fx.OpenAsync();
-        Assert.Equal(["Command palette...", "Folder tree...", "Find files...", "Find files in separate process...", "Saved searches", "Volume label...", "System information...",
+        Assert.Equal(["Command palette...", "Quick open...", "Folder tree...", "Find files...", "Find files in separate process...", "Saved searches", "Volume label...", "System information...",
             "Hotlist", "Back", "Open command prompt window", "Internal terminal", "Suggest a command (AI)..." /* hidden while the AI is off */, "Assistant (AI)", "Branch View (with subfolders)", "Open Desktop folder",
             "Background transfer manager...", "Source <-> Target", "Target = Source", "Calculate folder sizes", "Show in system file manager", "Selection pools"], Headers(w, "_Commands"));
         // the tools in a menu of their own before Start (user's request, 24 November 2026)

@@ -131,4 +131,35 @@ public sealed class QuickListDialogTests : IDisposable
         var untranslated = missing.Where(t => !data.Contains(t) && t.Any(char.IsLetter)).ToList();
         Assert.True(untranslated.Count == 0, "Untranslated: " + string.Join(" | ", untranslated));
     }
+
+    [AvaloniaFact]
+    public async Task A_searching_list_shows_the_rows_of_the_last_text_typed()
+    {
+        await _fx.OpenAsync();
+        var asked = new List<string>();
+        var dialog = new QuickListDialog("Quick open", [new("recent.txt", "~/", 0)], ["Open"], async (text, ct) =>
+        {
+            asked.Add(text);
+            await Task.Yield();
+            return [.. Enumerable.Range(1, text.Length).Select(i => new QuickListItem($"{text}{i}.txt", "~/", i))];
+        });
+        _fx.Track(dialog);
+        dialog.Show();
+        await SettleAsync(4);
+        Assert.Equal(["recent.txt"], dialog.Shown.Select(r => r.Text)); // the empty box: the given rows
+
+        var done = 0;
+        dialog.SearchDone += () => done++;
+        dialog.Filter.Text = "a";
+        dialog.Filter.Text = "ab"; // the first question is cancelled before it is asked
+        await WaitUntilAsync(() => done > 0);
+        Assert.Equal(["ab"], asked);
+        Assert.Equal(["ab1.txt", "ab2.txt"], dialog.Shown.Select(r => r.Text));
+        Assert.Equal("2 items", dialog.CountText);
+
+        Press(dialog, Key.Down);
+        Press(dialog, Key.Enter);
+        Assert.Equal(2, dialog.Result?.Item.Value);
+        Assert.Equal(-1, dialog.Result?.Action);
+    }
 }

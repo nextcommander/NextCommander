@@ -1,0 +1,22 @@
+namespace NextCommander.Core.Operations;
+
+/// <summary>
+/// A job that makes new local files and may replace originals in place (the PDF tools, encryption): what Ctrl+Z
+/// takes away and brings back.
+/// </summary>
+public interface IFileMakingJob
+{
+    string Title { get; }
+
+    /// <summary>Files made (full local paths).</summary>
+    IReadOnlyList<string> Made { get; }
+
+    /// <summary>Originals replaced in place that went to the Recycle Bin.</summary>
+    IReadOnlyList<string> TrashedOriginals { get; }
+
+    /// <summary>Originals replaced in place that were deleted for good.</summary>
+    IReadOnlyList<string> DeletedOriginals { get; }
+
+    /// <summary>When the originals started going to the Recycle Bin.</summary>
+    DateTime? TrashedSince { get; }
+}

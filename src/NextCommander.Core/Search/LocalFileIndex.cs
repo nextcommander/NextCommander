@@ -1287,6 +1287,66 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         return result;
     }
 
+    /// <summary>A quick open match: the full path, a folder or not, its score (more: better).</summary>
+    public readonly record struct FuzzyResult(string Path, bool IsDirectory, int Score);
+
+    /// <summary>
+    /// Quick open (user's request, 19 December 2026): the <paramref name="max"/> best paths of the whole index for the
+    /// query (<see cref="FuzzyMatch"/>), the best first; empty while the index is not ready.
+    /// </summary>
+    public IReadOnlyList<FuzzyResult> FindFuzzy(string text, int max, CancellationToken cancellationToken = default)
+    {
+        var query = FuzzyMatch.Parse(text);
+        if (!IsReady || query.Name.Length == 0 || max <= 0)
+        {
+            return [];
+        }
+        var best = new PriorityQueue<(int Index, int Score), (int Score, int Index)>();
+        var buffer = new char[NodeStore.MaxNameBytes];
+        _lock.EnterReadLock();
+        try
+        {
+            for (var i = 0; i < _nodes.Count; i++)
+            {
+                if ((i & 0xFFFF) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+                if (_nodes.IsRemoved(i) || _nodes.Parent(i) < 0)
+                {
+                    continue;
+                }
+                if (FuzzyMatch.Score(query.Name, buffer.AsSpan(0, _nodes.Name(i, buffer))) is not { } score)
+                {
+                    continue;
+                }
+                if (query.Folders.Count > 0 && !FuzzyMatch.FoldersMatch(query.Folders, PathOfLocked(_nodes.Parent(i))))
+                {
+                    continue;
+                }
+                if (best.Count < max)
+                {
+                    best.Enqueue((i, score), (score, -i));
+                }
+                else if (best.TryPeek(out _, out var lowest) && score > lowest.Score)
+                {
+                    best.EnqueueDequeue((i, score), (score, -i));
+                }
+            }
+            var result = new List<FuzzyResult>(best.Count);
+            while (best.TryDequeue(out var item, out _))
+            {
+                result.Add(new FuzzyResult(PathOfLocked(item.Index), _nodes.IsDirectory(item.Index), item.Score));
+            }
+            result.Reverse();
+            return result;
+        }
+        finally
+        {
+            _lock.ExitReadLock();
+        }
+    }
+
     public async IAsyncEnumerable<string> QueryAsync(string root, IReadOnlyList<string> patterns, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var paths = await Task.Run(() => Query(root, patterns, cancellationToken), cancellationToken).ConfigureAwait(false);

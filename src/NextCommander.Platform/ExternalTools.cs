@@ -28,7 +28,7 @@ public sealed record ExternalTool(string Id, string Name, string Purpose, string
 }
 
 /// <summary>
-/// The programs some features need (user's request, 19 December 2026): 7-Zip, VLC, ffmpeg, Tesseract, Git, rclone, which
+/// The programs some features need (user's request, 19 December 2026): 7-Zip, VLC, ffmpeg, Tesseract, Git, rclone, age, GnuPG, which
 /// of them are there, and installing one through the system's package manager: winget on Windows, apt-get / dnf / zypper
 /// / pacman behind pkexec on Linux, Homebrew on macOS. Not yet tried on a real Windows or Linux.
 /// </summary>
@@ -74,6 +74,15 @@ public static class ExternalTools
         new("rclone", "rclone", "The rclone plugin's remotes", ["rclone"])
         {
             Winget = "Rclone.Rclone", Apt = ["rclone"], Dnf = ["rclone"], Zypper = ["rclone"], Pacman = ["rclone"], Brew = "rclone",
+        },
+        new("age", "age", "Encrypts files for your key or other people's", ["age"])
+        {
+            Winget = "FiloSottile.age", Apt = ["age"], Dnf = ["age"], Zypper = ["age"], Pacman = ["age"], Brew = "age",
+        },
+        new("gnupg", "GnuPG", "Encrypts files with a password; opens .gpg files", ["gpg", "gpg2"])
+        {
+            WindowsPaths = [@"%ProgramFiles(x86)%\GnuPG\bin\gpg.exe", @"%ProgramFiles%\GnuPG\bin\gpg.exe"], MacPaths = ["/usr/local/MacGPG2/bin/gpg"],
+            Winget = "GnuPG.GnuPG", Apt = ["gnupg"], Dnf = ["gnupg2"], Zypper = ["gpg2"], Pacman = ["gnupg"], Brew = "gnupg",
         },
     ];
 
