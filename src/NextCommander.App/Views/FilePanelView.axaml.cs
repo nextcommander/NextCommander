@@ -41,8 +41,11 @@ public partial class FilePanelView : UserControl
         ("Copy full path", "Ctrl+Shift+C", "nc_CopyFullNamesToClip"),
         // shown only where links can be made (S3, Azure, cloud drives)
         ("Copy share link...", null, "nc_CopyShareLink"),
-        // macOS: the system's share menu (AirDrop, Messages, Mail ...) for local files
-        ("Share...", null, "nc_Share"),
+        // macOS: the system's share services (AirDrop, Messages, Mail ...) for local files, as a submenu
+        ("Share", null, "nc_Share"),
+        // macOS: iCloud Drive and the other cloud clients (shown by what the selection is)
+        ("Download now", null, "nc_CloudDownload"),
+        ("Remove download", null, "nc_CloudRemoveDownload"),
         ("Add to Hotlist", null, "nc_AddToHotlist"),
         ("Add to pool...", "Alt+Insert", "nc_AddToPool"),
         ("Show in system file manager", "Ctrl+Shift+E", "nc_RevealInExplorer"),
@@ -368,6 +371,11 @@ public partial class FilePanelView : UserControl
                 menu.Items.Add(OpenWithMenu());
                 continue;
             }
+            if (command == "nc_Share")
+            {
+                menu.Items.Add(ShareMenu());
+                continue;
+            }
             var item = new MenuItem { Header = header, Tag = command };
             if (gesture is not null)
             {
@@ -398,6 +406,7 @@ public partial class FilePanelView : UserControl
         var installable = CursorIsInstallable();
         var volume = VolumeHere();
         var defaultCommand = DefaultMenuCommand();
+        var cloud = selected && _vm is { } cloudPanel ? MainWindowViewModel.CloudChoices(cloudPanel) : (Download: false, Remove: false);
         PutDefaultBack(menu);
         AddPluginActions(menu);
         DefaultFirst(menu, defaultCommand);
@@ -426,6 +435,14 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_Share")
             {
                 control.IsVisible = selected && ViewModels.MainWindowViewModel.ShareAvailable && SelectionIsLocal();
+            }
+            else if (control.Tag is "nc_CloudDownload")
+            {
+                control.IsVisible = cloud.Download;
+            }
+            else if (control.Tag is "nc_CloudRemoveDownload")
+            {
+                control.IsVisible = cloud.Remove;
             }
             else if (control.Tag is "nc_InstallApp")
             {
@@ -528,6 +545,21 @@ public partial class FilePanelView : UserControl
 
     /// <summary>The panel's place can make share links (Copy share link... is shown).</summary>
     /// <summary>Something of this computer is selected (the system's share menu takes local files only).</summary>
+    /// <summary>The Share submenu: the system's services for the selection, filled each time it opens, then More... (the picker).</summary>
+    private MenuItem ShareMenu()
+    {
+        var item = new MenuItem { Header = "Share", Tag = "nc_Share" };
+        item.Items.Add(new MenuItem { Header = "…", IsEnabled = false }); // a submenu needs an item to show its arrow
+        item.SubmenuOpened += (_, e) =>
+        {
+            if (ReferenceEquals(e.Source, item) && _vm is { } panel && MainViewModel is { } main)
+            {
+                Services.ShareMenu.Fill(item.Items, main, panel, () => Activated?.Invoke(this, EventArgs.Empty));
+            }
+        };
+        return item;
+    }
+
     private bool SelectionIsLocal() => _vm?.GetSelectedEntries().Any(e => e.Path.IsLocal) == true;
 
     private bool CanShareHere()

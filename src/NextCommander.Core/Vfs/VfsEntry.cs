@@ -11,6 +11,9 @@ public enum EntryAttributes
     Compressed = 16,
     Encrypted = 32,
     Sparse = 64,
+
+    /// <summary>Only in the cloud: a placeholder of a sync client (iCloud Drive, OneDrive ...) whose contents are not on this disk.</summary>
+    Offline = 128,
 }
 
 /// <summary>Immutable snapshot of a directory entry from any provider.</summary>

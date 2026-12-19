@@ -5,8 +5,8 @@ using Avalonia.Interactivity;
 namespace NextCommander.App.Views;
 
 /// <summary>
-/// The system's share menu (nc_Share, macOS): shown where the file list's menu was opened, else at the top of the active
-/// panel (the menu bar, a key).
+/// The system's share services (macOS): the Share submenus' services (<see cref="Services.ShareMenu"/>), and the share menu
+/// (nc_Share) shown where the file list's menu was opened, else at the top of the active panel (the menu bar, a key).
 /// </summary>
 public partial class MainWindow
 {
@@ -29,6 +29,22 @@ public partial class MainWindow
             }
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         _vm.ShowSharePicker = ShowSharePicker;
+        _vm.ShareTargetsOf = paths =>
+        [
+            .. NextCommander.Platform.MacOS.MacShare.Services(paths).Select(service => new ViewModels.ShareTarget(
+                service.Title,
+                Services.Icons.SystemFolderIcons.MacImageOf(service.Image, 32),
+                () => NextCommander.Platform.MacOS.MacShare.Share(service, paths))),
+        ];
+    }
+
+    /// <summary>Files > Share: the services for the active panel's selection, then More....</summary>
+    internal void FillShareMenu()
+    {
+        if (_vm is not null)
+        {
+            Services.ShareMenu.Fill(Menus.ShareMenu.Items, _vm, _vm.ActivePanel);
+        }
     }
 
     private bool ShowSharePicker(IReadOnlyList<string> paths)
