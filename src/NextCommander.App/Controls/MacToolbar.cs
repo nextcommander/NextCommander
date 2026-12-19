@@ -8,6 +8,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using NextCommander.App.ViewModels;
+using Avalonia.Controls.Primitives;
+using Avalonia.VisualTree;
 using NextCommander.Core.Config;
 
 namespace NextCommander.App.Controls;
@@ -94,28 +96,64 @@ public sealed class MacToolbar : Border
         public Border Glyph { get; } = glyph;
     }
 
-    /// <summary>F3 … F8 as the classic function key row has them; Shift gives the keys' Shift commands.</summary>
-    private static readonly KeySpec[] s_keys =
-    [
+    /// <summary>
+    /// The commands the bar can hold (<see cref="MacToolbarLayout"/>): F3 … F8 as the classic function key row has them
+    /// (Shift gives the keys' Shift commands), the terminal and hidden files pressed while on, and the ones added later
+    /// (user's request, 20 December 2026).
+    /// </summary>
+    private static readonly Dictionary<string, KeySpec> s_commands = new KeySpec[]
+    {
         new("nc_List", "View", Icons.View),
         new("nc_Edit", "Edit", Icons.Edit, "nc_EditNewFile", "New file"),
         new("nc_Copy", "Copy", Icons.Copy),
         new("nc_RenMov", "Move", Icons.Move, "nc_RenameOnly", "Rename"),
         new("nc_MkDir", "New folder", Icons.NewFolder, "nc_MkDirInTarget", "Folder in other panel"),
         new("nc_Delete", "Delete", Icons.Trash, "nc_DeletePermanent", "Delete permanently", Danger: true),
-    ];
-
-    /// <summary>The group after the function keys (user's request, 12 December 2026): the internal terminal and the hidden files, pressed while on.</summary>
-    private static readonly KeySpec[] s_switches =
-    [
         new("nc_ToggleTerminal", "Terminal", Icons.Terminal, IsOn: vm => vm.IsTerminalOpen),
         new("nc_SwitchHidSys", "Hidden", Icons.Hidden, IsOn: vm => vm.Settings.ShowHidden),
-    ];
+        new("nc_Share", "Share", Icons.Share),
+        new("nc_QuickOpen", "Quick open", Icons.QuickOpen),
+        new("nc_ClipboardHistory", "Clipboard", Icons.Clipboard),
+        new("nc_SearchFor", "Find", Icons.FindFiles),
+        new("nc_OpenNewTab", "New tab", Icons.NewTab),
+        new("nc_SyncDirs", "Synchronize", Icons.Sync),
+        new("nc_DiskCleanup", "Clean up", Icons.Cleanup),
+    }.ToDictionary(k => k.Command);
+
+    /// <summary>The name an item has in the customize window.</summary>
+    internal static string ItemLabel(string id) => id switch
+    {
+        MacToolbarLayout.Views => "View",
+        MacToolbarLayout.Search => "Search",
+        MacToolbarLayout.Space => "Space",
+        "nc_ToggleAssistant" => "Assistant",
+        "nc_CommandPalette" => "Command palette",
+        "nc_List" => "View file",
+        _ => s_commands.TryGetValue(id, out var spec) ? spec.Label : id,
+    };
+
+    /// <summary>The glyph an item is drawn with (16 × 16 path data).</summary>
+    internal static string ItemIcon(string id) => id switch
+    {
+        MacToolbarLayout.Views => Icons.Thumbs,
+        MacToolbarLayout.Search => Icons.Search,
+        MacToolbarLayout.Space => Icons.Space,
+        "nc_ToggleAssistant" => Icons.Assistant,
+        "nc_CommandPalette" => Icons.More,
+        _ => s_commands.TryGetValue(id, out var spec) ? spec.Icon : Icons.More,
+    };
+
+    /// <summary>An item's glyph as a control (the customize window's items).</summary>
+    internal static Control ItemGlyph(string id, double size) => Glyph(ItemIcon(id), size, default);
+
+    /// <summary>The items the bar was made with (made again when they change).</summary>
+    public IReadOnlyList<string> Items { get; }
 
     public MacToolbar(MainWindowViewModel vm)
     {
         _vm = vm;
         ShowsKeys = vm.Settings.MacToolbarKeys;
+        Items = MacToolbarLayout.Of(vm.Settings);
         Height = ShowsKeys ? KeysBarHeight : BarHeight;
         BorderThickness = new Thickness(0, 0, 0, 1);
         this[!BackgroundProperty] = this.GetResourceObservable("FmToolBarBrush").ToBinding();
@@ -208,18 +246,8 @@ public sealed class MacToolbar : Border
             Orientation = Orientation.Horizontal,
             Spacing = 10,
             VerticalAlignment = VerticalAlignment.Center,
-            Children =
-            {
-                LargeCapsule(_full, _brief, _thumbs, _quick), // Quick View last (user's request, 13 December 2026)
-                ShowsKeys ? KeyGroup(s_keys)
-                    : Capsule(Tool("Copy", Icons.Copy, "nc_Copy"), Tool("Move", Icons.Move, "nc_RenMov"), Tool("New folder", Icons.NewFolder, "nc_MkDir"),
-                        Tool("Delete", Icons.Trash, "nc_Delete")),
-                ShowsKeys ? KeyGroup(s_switches) : SwitchCapsule(),
-                _search,
-                _aiCapsule,
-                Capsule(Tool("Command palette", Icons.More, "nc_CommandPalette")),
-            },
         };
+        AddItems(right);
         DockPanel.SetDock(right, Dock.Right);
         Child = new DockPanel
         {
@@ -242,6 +270,8 @@ public sealed class MacToolbar : Border
                 ShowKeys();
             }
         };
+        // a right click on an empty place: Customize toolbar... and how the items show, as Finder's
+        PointerPressed += OnBarPressed;
         _vm.PropertyChanged += OnVmChanged;
         Follow(_vm.ActivePanel);
         PaintCapsules();
@@ -265,7 +295,7 @@ public sealed class MacToolbar : Border
         k => k.Glyph.Child is Viewbox { Child: Avalonia.Controls.Shapes.Path path } ? path.Stroke : null);
 
     /// <summary>Finder's "Icon and Text" items: the command's glyph in a capsule, its key cap and name under it.</summary>
-    private Control KeyGroup(KeySpec[] specs)
+    private Control KeyGroup(IEnumerable<KeySpec> specs)
     {
         var group = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         foreach (var spec in specs)
@@ -374,16 +404,112 @@ public sealed class MacToolbar : Border
 
     private readonly List<(Button Button, Func<MainWindowViewModel, bool> IsOn)> _switchTools = [];
 
-    /// <summary>The switches as icons in a capsule (the toolbar without the function keys).</summary>
-    private Border SwitchCapsule()
+    /// <summary>
+    /// The items of <see cref="Items"/> into the right part of the bar: commands next to each other share a capsule (as
+    /// icon and text: a group of keys), a space ends the group, two spaces leave a gap.
+    /// </summary>
+    private void AddItems(StackPanel right)
     {
-        var tools = s_switches.Select(spec =>
+        var run = new List<KeySpec>();
+        void Flush()
+        {
+            if (run.Count == 0)
+            {
+                return;
+            }
+            right.Children.Add(ShowsKeys ? KeyGroup([.. run]) : IconCapsule(run));
+            run.Clear();
+        }
+        string? previous = null;
+        foreach (var id in Items)
+        {
+            switch (id)
+            {
+                case MacToolbarLayout.Space:
+                    if (run.Count > 0)
+                    {
+                        Flush();
+                    }
+                    else if (previous is null or MacToolbarLayout.Space)
+                    {
+                        right.Children.Add(new Control { Width = 0 }); // one more gap
+                    }
+                    break;
+                case MacToolbarLayout.Views:
+                    Flush();
+                    right.Children.Add(LargeCapsule(_full, _brief, _thumbs, _quick)); // Quick View last (user's request, 13 December 2026)
+                    break;
+                case MacToolbarLayout.Search:
+                    Flush();
+                    right.Children.Add(_search);
+                    break;
+                case "nc_ToggleAssistant":
+                    Flush();
+                    right.Children.Add(_aiCapsule);
+                    break;
+                case "nc_CommandPalette":
+                    Flush();
+                    right.Children.Add(Capsule(Tool("Command palette", Icons.More, "nc_CommandPalette")));
+                    break;
+                default:
+                    if (s_commands.TryGetValue(id, out var spec))
+                    {
+                        run.Add(spec);
+                    }
+                    break;
+            }
+            previous = id;
+        }
+        Flush();
+        if (_keys.Count == 0)
+        {
+            ShowSwitches();
+        }
+    }
+
+    /// <summary>Commands as icons in a capsule (the toolbar without names); the switches pressed while on.</summary>
+    private Border IconCapsule(IEnumerable<KeySpec> specs)
+    {
+        var tools = specs.Select(spec =>
         {
             var button = Tool(spec.Label, spec.Icon, spec.Command);
-            _switchTools.Add((button, spec.IsOn!));
+            if (spec.IsOn is not null)
+            {
+                _switchTools.Add((button, spec.IsOn));
+            }
             return (Control)button;
         }).ToArray();
         return Capsule(tools);
+    }
+
+    /// <summary>The bar's own menu (a right click where no control is): Customize toolbar..., icon and text or icon only.</summary>
+    private void OnBarPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsRightButtonPressed || e.Source is Control source && source.FindAncestorOfType<Button>(includeSelf: true) is not null
+            || e.Source is Control inBox && inBox.FindAncestorOfType<TextBox>(includeSelf: true) is not null)
+        {
+            return;
+        }
+        e.Handled = true;
+        BarMenu().Open(this);
+    }
+
+    /// <summary>The bar's own menu (tests open it too).</summary>
+    internal ContextMenu BarMenu()
+    {
+        var customize = new MenuItem { Header = "Customize toolbar...", Icon = Services.MenuIcons.Create("nc_CustomizeToolbar") };
+        customize.Click += (_, _) => _vm.CustomizeToolbar();
+        MenuItem Mode(string header, bool keys)
+        {
+            var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.Radio, IsChecked = ShowsKeys == keys };
+            item.Click += (_, _) => _vm.SetMacToolbar(Items, keys);
+            return item;
+        }
+        return new ContextMenu
+        {
+            ItemsSource = new Control[] { customize, new Separator(), Mode("Icon and text", true), Mode("Icon only", false) },
+            Placement = PlacementMode.Pointer,
+        };
     }
 
     /// <summary>A key as its cap shows it: "F5", "⇧F4", "⌥F7" (empty when the command has no key).</summary>
@@ -799,6 +925,14 @@ public sealed class MacToolbar : Border
         public const string Trash = "M2.5,4 H13.5 M6,4 V2.5 H10 V4 M4,4 L4.7,13.5 H11.3 L12,4";
         public const string Search = "M11.5,7 A4.5,4.5 0 1 1 2.5,7 A4.5,4.5 0 1 1 11.5,7 Z M10.5,10.5 L13.5,13.5";
         public const string Assistant = "M8,1.5 L9.4,6.6 L14.5,8 L9.4,9.4 L8,14.5 L6.6,9.4 L1.5,8 L6.6,6.6 Z M13,1.5 V4.5 M11.5,3 H14.5";
+        public const string Share = "M8,1.5 V10 M5,4.5 L8,1.5 L11,4.5 M5.5,6.5 H4 A1.5,1.5 0 0 0 2.5,8 V13 A1.5,1.5 0 0 0 4,14.5 H12 A1.5,1.5 0 0 0 13.5,13 V8 A1.5,1.5 0 0 0 12,6.5 H10.5";
+        public const string QuickOpen = "M9.5,6.5 A4,4 0 1 1 1.5,6.5 A4,4 0 1 1 9.5,6.5 Z M8.5,9.5 L11,12 M11,4 H14.5 M12,7 H14.5 M13,10 H14.5";
+        public const string Clipboard = "M5.5,2.5 H4 A1.5,1.5 0 0 0 2.5,4 V13 A1.5,1.5 0 0 0 4,14.5 H12 A1.5,1.5 0 0 0 13.5,13 V4 A1.5,1.5 0 0 0 12,2.5 H10.5 M6,1.5 H10 V3.5 H6 Z M8,6.5 V9 L9.5,10.5 M11.5,9 A3.5,3.5 0 1 1 4.5,9 A3.5,3.5 0 1 1 11.5,9 Z";
+        public const string FindFiles = "M9,1.5 H3.5 A1,1 0 0 0 2.5,2.5 V13.5 A1,1 0 0 0 3.5,14.5 H6.5 M9,1.5 L12.5,5 V7 M9,1.5 V5 H12.5 M13,11 A2.5,2.5 0 1 1 8,11 A2.5,2.5 0 1 1 13,11 Z M12.3,12.8 L14.5,15";
+        public const string NewTab = "M1.5,13.5 V5 A1.5,1.5 0 0 1 3,3.5 H7.5 A1.5,1.5 0 0 1 9,5 V6.5 H13 A1.5,1.5 0 0 1 14.5,8 V13.5 Z M11.5,8.5 V12.5 M9.5,10.5 H13.5";
+        public const string Sync = "M2.5,6 A5.5,5.5 0 0 1 12.5,4 M12.5,1.5 V4 H10 M13.5,10 A5.5,5.5 0 0 1 3.5,12 M3.5,14.5 V12 H6";
+        public const string Cleanup = "M10.5,1.5 L7,8 M4,8 H10 L11,14.5 H3 Z M5.5,11 V14.5 M8.5,11 V14.5";
+        public const string Space = "M1.5,6 V10 M14.5,6 V10 M4,8 H5 M7.5,8 H8.5 M11,8 H12";
         public const string More = "M3.5,7.4 A0.6,0.6 0 1 1 3.5,8.6 A0.6,0.6 0 1 1 3.5,7.4 Z M8,7.4 A0.6,0.6 0 1 1 8,8.6 A0.6,0.6 0 1 1 8,7.4 Z M12.5,7.4 A0.6,0.6 0 1 1 12.5,8.6 A0.6,0.6 0 1 1 12.5,7.4 Z";
     }
 }

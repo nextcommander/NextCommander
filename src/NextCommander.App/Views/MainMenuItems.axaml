@@ -54,12 +54,6 @@
       <MenuItem Header="Who is using it?" Command="{Binding RunCommandCommand}" CommandParameter="nc_WhoUsesFile" />
       <MenuItem Header="Text in the picture" Command="{Binding RunCommandCommand}" CommandParameter="nc_PictureText" />
       <MenuItem Header="Previous versions..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PreviousVersions" />
-      <MenuItem Header="PDF tools">
-        <MenuItem Header="Merge PDF files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfMerge" />
-        <MenuItem Header="Split PDF files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfSplit" />
-        <MenuItem Header="Rotate pages..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfRotate" />
-        <MenuItem Header="Delete pages..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfDeletePages" />
-      </MenuItem>
       <MenuItem Header="Encryption">
         <MenuItem Header="Encrypt..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Encrypt" />
         <MenuItem Header="Decrypt..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Decrypt" />
@@ -298,6 +292,7 @@
       <MenuItem Header="Reread source" InputGesture="Ctrl+R" Command="{Binding RunCommandCommand}" CommandParameter="nc_RereadSource" />
       <MenuItem Header="Forget this folder's view" Command="{Binding RunCommandCommand}" CommandParameter="nc_ForgetFolderView" />
       <MenuItem Header="Sidebar" IsVisible="{Binding IsMacLook}" ToggleType="CheckBox" IsChecked="{Binding ShowMacSidebar, Mode=OneWay}" Command="{Binding RunCommandCommand}" CommandParameter="nc_ToggleSidebar" />
+      <MenuItem Header="Customize toolbar..." IsVisible="{Binding IsMacLook}" Command="{Binding RunCommandCommand}" CommandParameter="nc_CustomizeToolbar" />
     </MenuItem>
     <MenuItem Header="C_onfiguration">
       <!-- grouped by type (user's request, 19 November 2026): main settings, look, button bars, commands and lists,
@@ -330,7 +325,6 @@
         <MenuItem Header="Sync settings now" Command="{Binding RunCommandCommand}" CommandParameter="nc_SyncSettingsNow" />
         <MenuItem Header="Stop syncing settings..." Command="{Binding RunCommandCommand}" CommandParameter="nc_StopSettingsSync" />
       </MenuItem>
-      <MenuItem Header="Extra programs..." Command="{Binding RunCommandCommand}" CommandParameter="nc_ExternalTools" />
     </MenuItem>
     <!-- Tools (user's request, 24 November 2026): the tool windows, then rules, macros and scripts -->
     <MenuItem Header="_Tools">
@@ -345,6 +339,15 @@
       <Separator />
       <MenuItem Header="Apply patch..." Command="{Binding RunCommandCommand}" CommandParameter="nc_ApplyPatch" />
       <MenuItem Header="Merge files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_MergeFiles" />
+      <Separator />
+      <MenuItem Header="PDF tools">
+        <MenuItem Header="Merge PDF files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfMerge" />
+        <MenuItem Header="Split PDF files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfSplit" />
+        <MenuItem Header="Rotate pages..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfRotate" />
+        <MenuItem Header="Delete pages..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfDeletePages" />
+      </MenuItem>
+      <Separator />
+      <MenuItem Header="Extra programs..." Command="{Binding RunCommandCommand}" CommandParameter="nc_ExternalTools" />
       <Separator />
       <MenuItem Header="Rules" Tag="nc_Rules">
         <MenuItem Header="Rules..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Rules" />

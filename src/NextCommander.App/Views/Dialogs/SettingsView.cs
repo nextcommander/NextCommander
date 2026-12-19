@@ -2321,10 +2321,7 @@ public sealed partial class SettingsView : UserControl
         [
             // Layout
             .. (OperatingSystem.IsMacOS()
-                ? (SettingItem[])[.. MacLookAndMenuBar(layout, screen),
-                    Bool(layout, screen, "Function keys in the toolbar",
-                    "In the macOS look: View, Edit, Copy, Move, New folder and Delete with their keys under the icons; holding Shift shows the Shift commands.",
-                    s => s.MacToolbarKeys, (s, v) => s.MacToolbarKeys = v)]
+                ? (SettingItem[])[.. MacLookAndMenuBar(layout, screen), MacToolbarItem(layout, screen)]
                 : []),
             Bool(layout, screen, "Show button bar", null, s => s.ShowButtonBar, (s, v) => s.ShowButtonBar = v),
             Bool(layout, screen, "Show button bar 2 (vertical)", null, s => s.ShowVerticalButtonBar, (s, v) => s.ShowVerticalButtonBar = v),

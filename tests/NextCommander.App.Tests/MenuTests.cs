@@ -32,7 +32,7 @@ public sealed class MenuTests : IDisposable
         // related commands in submenus (the menu fits on a smaller screen)
         // Suggest comments (AI) beside Edit comment, shown while the AI features are on (5 December 2026)
         Assert.Equal(["Change attributes...", "Archive", "Compare by content...", "Associations", "Properties...", "Calculate occupied space...",
-            "Edit comment...", "Suggest comments (AI)...", "Print", "Split / combine", "Encode / decode", "Checksum", "Permissions...", "Copy share link...", "Share", "Download now", "Remove download", "Create link...", "Who is using it?", "Text in the picture", "Previous versions...", "PDF tools", "Encryption",
+            "Edit comment...", "Suggest comments (AI)...", "Print", "Split / combine", "Encode / decode", "Checksum", "Permissions...", "Copy share link...", "Share", "Download now", "Remove download", "Create link...", "Who is using it?", "Text in the picture", "Previous versions...", "Encryption",
             "Recent files", "Exit"], Headers(w, "_Files"));
         Assert.Equal("View", Headers(w, "_Edit")[0]); // the F key commands in their own menu after Files
         // macOS: Install... and Eject after them (disk images, apps, external disks; 5 December 2026)
@@ -157,7 +157,7 @@ public sealed class MenuTests : IDisposable
             "Background transfer manager...", "Source <-> Target", "Target = Source", "Calculate folder sizes", "Show in system file manager", "Selection pools"], Headers(w, "_Commands"));
         // the tools in a menu of their own before Start (user's request, 24 November 2026)
         // the picture tools after a separator (user's request, 6 December 2026)
-        Assert.Equal(["Multi-Rename Tool...", "Duplicate files...", "Synchronize directories...", "Folder sizes...", "Disk cleanup...", "Picture tool...", "Map of photos...", "Apply patch...", "Merge files...", "Rules", "Macros", "Scripts"],
+        Assert.Equal(["Multi-Rename Tool...", "Duplicate files...", "Synchronize directories...", "Folder sizes...", "Disk cleanup...", "Picture tool...", "Map of photos...", "Apply patch...", "Merge files...", "PDF tools", "Extra programs...", "Rules", "Macros", "Scripts"],
             Headers(w, "_Tools"));
         var tools = w.GetLogicalDescendants().OfType<MenuItem>().First(m => m.Header as string == "_Tools").Items.Cast<object>().ToList();
         Assert.IsType<Separator>(tools[tools.FindIndex(i => i is MenuItem { Header: "Picture tool..." }) - 1]);
@@ -232,7 +232,7 @@ public sealed class MenuTests : IDisposable
         Assert.Equal(["_Files", "_Edit", "_Mark", "_Commands", "Co_nnection", "_Show", "C_onfiguration", "_Tools", "_Start", "_Help"], top);
         // related options in submenus; navigation and tabs (formerly under "Other") on the menu itself
         Assert.Equal(["Display", "Tree", "Panels", "File filter", "Sort", "Group by", "What is shown", "Navigation", "Tabs",
-            "Workspaces", "Quick view panel", "Reread source", "Forget this folder's view", "Sidebar"], Headers(w, "_Show")); // Sidebar: shown in the macOS look only
+            "Workspaces", "Quick view panel", "Reread source", "Forget this folder's view", "Sidebar", "Customize toolbar..."], Headers(w, "_Show")); // Sidebar, Customize toolbar: shown in the macOS look only
         Assert.Equal(["Brief", "Full", "Comments", "Thumbnails view", "Custom columns mode", "Custom view modes", "Choose column set..."], Headers(w, "Display"));
         Assert.Equal(["Name", "Extension", "Time", "Size", "Unsorted", "Reversed order"], Headers(w, "Sort"));
         // filled when it opens: no groups, then the columns the panel shows (Kind always: the former "Type")
@@ -246,7 +246,7 @@ public sealed class MenuTests : IDisposable
         Assert.Equal(["Settings...", "Plugins...", "Color theme", "Dark <-> Normal", "Edit column sets...",
             "Button bar...", "Button bar 2 (vertical)...", "Add button to button bar...",
             "Commands and shortcuts...", "Add user command (uc_)...", "Edit Hotlist...",
-            "Save position", "Save settings", "Export settings...", "Import settings...", "Restore settings from a backup...", "Sync settings", "Extra programs..."], Headers(w, "C_onfiguration"));
+            "Save position", "Save settings", "Export settings...", "Import settings...", "Restore settings from a backup...", "Sync settings"], Headers(w, "C_onfiguration"));
         Assert.Equal(4, w.FindControl<Menu>("MainMenu")!.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "C_onfiguration").Items.OfType<Separator>().Count());
 
         File.WriteAllText(_fx.L("run.exe"), "x");

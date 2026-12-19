@@ -81,7 +81,7 @@ public partial class MainWindowViewModel
     /// <summary>No program for it: said, with an offer to install one under Extra programs.</summary>
     private async Task OfferEncryptionProgramsAsync(string title)
     {
-        if (await _dialogs.ConfirmAsync(title, "Encrypting needs age or GnuPG. Install one under Configuration > Extra programs?", "Extra programs..."))
+        if (await _dialogs.ConfirmAsync(title, "Encrypting needs age or GnuPG. Install one under Tools > Extra programs?", "Extra programs..."))
         {
             await ExecuteAsync("nc_ExternalTools");
         }
