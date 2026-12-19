@@ -116,6 +116,7 @@ public sealed class FileIconControl : Control
             var accent = Resource(host, "FmActiveAccentBrush", theme) ?? Brushes.SteelBlue;
             DrawUniform(context, linkGeometry, accent, null, new Rect(box.X, box.Bottom - LinkSize, LinkSize, LinkSize));
         }
+        DrawCloudBadge(context, item, box, host, theme);
         if (item.ShowHiddenMark)
         {
             var brush = Resource(host, "FmMarkedBrush", theme) ?? Brushes.Red;
@@ -128,6 +129,25 @@ public sealed class FileIconControl : Control
             // a whole pixel by the layout)
             context.DrawText(mark, new Point(box.Right - Math.Ceiling(mark.WidthIncludingTrailingWhitespace) + 3, box.Bottom - mark.Height + 3));
         }
+    }
+
+    /// <summary>
+    /// A cloud at the top right of the icon of an item only in the cloud (user's request, 19 December 2026: iCloud
+    /// Drive's status), with a halo of the list's background so it shows over the icon and on the cursor's row alike
+    /// (the fill drawn after it covers the lines where the cloud's circles overlap).
+    /// </summary>
+    internal static void DrawCloudBadge(DrawingContext context, FileItemViewModel item, Rect box, Control host, Avalonia.Styling.ThemeVariant theme)
+    {
+        if (!item.IsCloudOnly || !host.TryFindResource("MiCloud", out var cloud) || cloud is not Geometry geometry)
+        {
+            return;
+        }
+        var accent = Resource(host, "FmActiveAccentBrush", theme) ?? Brushes.SteelBlue;
+        var halo = Resource(host, "FmListBackgroundBrush", theme) ?? Brushes.White;
+        var size = Math.Max(LinkSize, Math.Round(box.Width * 0.55));
+        var badge = new Rect(box.Right - size + 2, box.Y - 1, size, size);
+        DrawUniform(context, geometry, halo, new Pen(halo, 3), badge);
+        DrawUniform(context, geometry, accent, null, badge);
     }
 
     /// <summary>A geometry scaled to fit, as a Path with Stretch="Uniform" draws it: its bounds moved to the corner.</summary>

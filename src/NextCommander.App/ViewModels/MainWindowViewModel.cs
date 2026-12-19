@@ -504,7 +504,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         "nc_CopyToClipboard", "nc_CutToClipboard", "nc_SetAttrib", "nc_PackFiles", "nc_UnpackFiles", "nc_TestArchive", "nc_CompareFilesByContent",
         "nc_AssociateWith", "nc_MultiRenameFiles", "nc_EditComment", "nc_PrintFile", "nc_SplitFile", "nc_CombineFiles", "nc_UUEncode", "nc_UUDecode",
         "nc_CRCcreate", "nc_CRCcheck", "nc_CopyNamesToClip", "nc_CopyFullNamesToClip", "nc_CopyDetailsToClip", "nc_CopyFullDetailsToClip",
-        "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share",
+        "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_CloudDownload", "nc_CloudRemoveDownload",
         "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool", "nc_PhotoMap",
     };
 
@@ -1729,6 +1729,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_CopyFullNamesToClip", "Copy full paths to clipboard", _ => CopyTextToClipboardAsync(ClipText.FullNames));
         c.Register("nc_CopyShareLink", "Copy a share link of the selected files (S3, Azure, cloud drives)", _ => CopyShareLinkAsync());
         c.Register("nc_Share", "Share the selected files with AirDrop, Messages, Mail and other apps (macOS)", _ => ShareAsync());
+        c.Register("nc_CloudDownload", "Download the selected files from iCloud Drive or another cloud (macOS)", _ => CloudFilesAsync(download: true));
+        c.Register("nc_CloudRemoveDownload", "Remove the downloaded copies of the selected files, keeping them in the cloud (macOS)", _ => CloudFilesAsync(download: false));
         c.Register("nc_CopyDetailsToClip", "Copy details to the clipboard", _ => CopyTextToClipboardAsync(ClipText.Details));
         c.Register("nc_CopySrcPathToClip", "Copy folder path to the clipboard", _ => CopyTextToClipboardAsync(ClipText.CurrentPath));
 

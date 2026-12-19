@@ -172,6 +172,9 @@ public sealed partial class FileItemViewModel : ObservableObject
 
     public bool IsLink => Entry?.IsLink == true;
 
+    /// <summary>Only in the cloud, not on this disk (iCloud Drive, OneDrive ...): a cloud on the icon.</summary>
+    public bool IsCloudOnly => Entry is { } entry && entry.Attributes.HasFlag(Core.Vfs.EntryAttributes.Offline);
+
     /// <summary>Name without extension for files (extension has its own column).</summary>
     public string Name { get; }
 

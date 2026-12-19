@@ -272,6 +272,10 @@ public sealed class NativeMainMenu
     /// <summary>The item's icon (by its command, or the Tag of a submenu header) drawn into a bitmap; cached per icon pack.</summary>
     private Bitmap? IconOf(MenuItem source)
     {
+        if (source.Icon is Image { Source: Bitmap own })
+        {
+            return own; // a picture of the system's (a share service's)
+        }
         if ((source.CommandParameter ?? source.Tag) is not string key || key.Length == 0)
         {
             return null;

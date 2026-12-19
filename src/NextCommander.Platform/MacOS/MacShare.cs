@@ -3,8 +3,9 @@ using System.Runtime.InteropServices;
 namespace NextCommander.Platform.MacOS;
 
 /// <summary>
-/// Finder's Share menu (user's request, 19 December 2026): the system's sharing picker (NSSharingServicePicker) for local
-/// files, with AirDrop, Messages, Mail, Notes and the sharing extensions installed, shown at a point of a window.
+/// Finder's Share menu (user's request, 19 December 2026): the services that can share local files (AirDrop, Messages,
+/// Mail, Notes and the sharing extensions installed) for a submenu, and the system's sharing picker
+/// (NSSharingServicePicker) shown at a point of a window.
 /// </summary>
 public static class MacShare
 {
@@ -36,15 +37,7 @@ public static class MacShare
             {
                 return false;
             }
-            var items = Send(Class("NSMutableArray"), Sel("array"));
-            foreach (var path in paths)
-            {
-                var url = Send(Class("NSURL"), Sel("fileURLWithPath:"), NSString(path));
-                if (url != IntPtr.Zero)
-                {
-                    Send(items, Sel("addObject:"), url);
-                }
-            }
+            var items = Urls(paths);
             var picker = Send(Send(Class("NSSharingServicePicker"), Sel("alloc")), Sel("initWithItems:"), items);
             if (picker == IntPtr.Zero)
             {
@@ -66,6 +59,83 @@ public static class MacShare
             return false;
         }
     }
+
+    // the services of the last list, retained until the next list (a menu item may be chosen while its menu is open)
+    private static readonly List<IntPtr> s_services = [];
+
+    /// <summary>
+    /// The services that can share <paramref name="paths"/>, as Finder's Share submenu lists them (AirDrop, Mail,
+    /// Messages ...); empty off macOS. The services of an earlier list can no longer be used.
+    /// </summary>
+    public static IReadOnlyList<MacShareService> Services(IReadOnlyList<string> paths)
+    {
+        if (!OperatingSystem.IsMacOS() || paths.Count == 0)
+        {
+            return [];
+        }
+        try
+        {
+            foreach (var old in s_services)
+            {
+                Send(old, Sel("release"));
+            }
+            s_services.Clear();
+            // sharingServicesForItems: is deprecated in favor of the picker's own menu, which a menu of another
+            // toolkit cannot hold; it still answers with the same services
+            var services = Send(Class("NSSharingService"), Sel("sharingServicesForItems:"), Urls(paths));
+            var count = services == IntPtr.Zero ? 0 : (long)Send(services, Sel("count"));
+            var list = new List<MacShareService>();
+            for (long i = 0; i < count; i++)
+            {
+                var service = SendIndex(services, Sel("objectAtIndex:"), (nuint)i);
+                if (service == IntPtr.Zero || Text(Send(service, Sel("menuItemTitle"))) is not { Length: > 0 } title)
+                {
+                    continue;
+                }
+                Send(service, Sel("retain"));
+                s_services.Add(service);
+                list.Add(new MacShareService(title, Send(service, Sel("image")), service));
+            }
+            return list;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or MarshalDirectiveException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Shares <paramref name="paths"/> with a service of the last list; whether it took them.</summary>
+    public static bool Share(MacShareService service, IReadOnlyList<string> paths)
+    {
+        if (!OperatingSystem.IsMacOS() || !s_services.Contains(service.Handle) || paths.Count == 0)
+        {
+            return false;
+        }
+        var items = Urls(paths);
+        if (((long)Send(service.Handle, Sel("canPerformWithItems:"), items) & 1) != 1)
+        {
+            return false;
+        }
+        Send(service.Handle, Sel("performWithItems:"), items);
+        return true;
+    }
+
+    private static IntPtr Urls(IReadOnlyList<string> paths)
+    {
+        var items = Send(Class("NSMutableArray"), Sel("array"));
+        foreach (var path in paths)
+        {
+            var url = Send(Class("NSURL"), Sel("fileURLWithPath:"), NSString(path));
+            if (url != IntPtr.Zero)
+            {
+                Send(items, Sel("addObject:"), url);
+            }
+        }
+        return items;
+    }
+
+    private static string? Text(IntPtr nsString) =>
+        nsString == IntPtr.Zero ? null : Marshal.PtrToStringUTF8(Send(nsString, Sel("UTF8String")));
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct NSRect(double X, double Y, double Width, double Height);
@@ -125,6 +195,12 @@ public static class MacShare
     private static extern IntPtr Send(IntPtr receiver, IntPtr selector, IntPtr argument);
 
     [DllImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static extern IntPtr SendIndex(IntPtr receiver, IntPtr selector, nuint index);
+
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")]
     private static extern void ShowRelative(IntPtr receiver, IntPtr selector, NSRect rect, IntPtr view, nuint edge);
 #pragma warning restore SYSLIB1054
 }
+
+/// <summary>A service of <see cref="MacShare.Services"/>: its name as the system shows it and its picture (an NSImage).</summary>
+public sealed record MacShareService(string Title, IntPtr Image, IntPtr Handle);

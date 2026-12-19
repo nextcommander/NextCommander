@@ -763,6 +763,7 @@ public partial class MainWindow : Window
         made.MacrosMenu.SubmenuOpened += (_, _) => FillMacrosMenu();
         made.PoolsMenu.SubmenuOpened += (_, _) => FillPoolsMenu();
         made.RecentFilesMenu.SubmenuOpened += (_, _) => FillRecentFilesMenu();
+        made.ShareMenu.SubmenuOpened += (_, _) => FillShareMenu();
         if (_vm is { ShowMenuIcons: false })
         {
             Services.MenuIcons.Clear(MainMenu.Items);

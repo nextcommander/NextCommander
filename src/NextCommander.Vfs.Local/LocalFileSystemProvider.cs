@@ -343,7 +343,7 @@ public sealed partial class LocalFileSystemProvider : IFileSystemProvider, ILink
             LastWriteTime = SafeTime(() => info.LastWriteTime),
             CreationTime = SafeTime(() => info.CreationTime),
             LastAccessTime = SafeTime(() => info.LastAccessTime),
-            Attributes = MapAttributes(attributes),
+            Attributes = MapAttributes(attributes) | (OperatingSystem.IsMacOS() && CloudFlags.IsDataless(info.FullName) ? EntryAttributes.Offline : EntryAttributes.None),
             UnixMode = mode,
         };
     }
@@ -402,6 +402,10 @@ public sealed partial class LocalFileSystemProvider : IFileSystemProvider, ILink
         if (a.HasFlag(FileAttributes.SparseFile))
         {
             r |= EntryAttributes.Sparse;
+        }
+        if (OperatingSystem.IsWindows() && (a & (FileAttributes.Offline | CloudFlags.RecallOnOpen | CloudFlags.RecallOnDataAccess)) != 0)
+        {
+            r |= EntryAttributes.Offline; // a cloud file not on the disk (OneDrive's "online-only")
         }
         return r;
     }

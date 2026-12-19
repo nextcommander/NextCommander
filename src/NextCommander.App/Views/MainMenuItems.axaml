@@ -45,7 +45,11 @@
       </MenuItem>
       <MenuItem Header="Permissions..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Permissions" />
       <MenuItem Header="Copy share link..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyShareLink" />
-      <MenuItem Header="Share..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Share" IsVisible="{OnPlatform False, macOS=True}" />
+      <MenuItem x:Name="ShareMenu" Header="Share" Tag="nc_Share" IsVisible="{OnPlatform False, macOS=True}">
+        <MenuItem Header="…" IsEnabled="False" />
+      </MenuItem>
+      <MenuItem Header="Download now" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloudDownload" IsVisible="{OnPlatform False, macOS=True}" />
+      <MenuItem Header="Remove download" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloudRemoveDownload" IsVisible="{OnPlatform False, macOS=True}" />
       <Separator />
       <MenuItem x:Name="RecentFilesMenu" Header="Recent files" Tag="nc_OpenRecentFile">
         <MenuItem Header="Clear" />

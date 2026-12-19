@@ -141,6 +141,9 @@ public static class SystemFolderIcons
         return image == IntPtr.Zero ? IntPtr.Zero : Send(Send(image, Sel("copy")), Sel("autorelease"));
     });
 
+    /// <summary>An NSImage of the system (a share service's ...) drawn at <paramref name="size"/> pixels; a copy, so the system's keeps its size.</summary>
+    internal static Bitmap? MacImageOf(IntPtr image, int size) => image == IntPtr.Zero ? null : MacImage(size, () => Send(Send(image, Sel("copy")), Sel("autorelease")));
+
     private static Bitmap? MacImage(int size, Func<IntPtr> imageOf)
     {
         var pool = objc_autoreleasePoolPush();
