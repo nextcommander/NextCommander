@@ -549,6 +549,18 @@ public sealed class AppSettings
     /// <summary>The context menu of the file list is the system's (Windows Explorer's); Shift+right click opens the application's.</summary>
     public bool SystemContextMenu { get; set; } = true;
 
+    /// <summary>A job that ran 10 s or more and ended while the window was in the background is told by a notification of the system.</summary>
+    public bool NotifyWhenJobsEnd { get; set; } = true;
+
+    /// <summary>Linux: NextCommander opens folders and answers other programs' "Show in folder" (user's request, 19 December 2026).</summary>
+    public bool LinuxDefaultFileManager { get; set; }
+
+    /// <summary>Linux: the program of folders before NextCommander was made it (given back when the switch is turned off).</summary>
+    public string? LinuxPreviousFileManager { get; set; }
+
+    /// <summary>Linux: "Open in NextCommander" in Dolphin's and GNOME Files' menus.</summary>
+    public bool LinuxOpenInMenus { get; set; }
+
     /// <summary>Version of the settings file: <see cref="SettingsStore.Load"/> upgrades older files.</summary>
     public int SettingsVersion { get; set; } = CurrentSettingsVersion;
 

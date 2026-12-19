@@ -763,7 +763,16 @@ public partial class MainWindow : Window
         made.MacrosMenu.SubmenuOpened += (_, _) => FillMacrosMenu();
         made.PoolsMenu.SubmenuOpened += (_, _) => FillPoolsMenu();
         made.RecentFilesMenu.SubmenuOpened += (_, _) => FillRecentFilesMenu();
-        made.ShareMenu.SubmenuOpened += (_, _) => FillShareMenu();
+        if (ViewModels.MainWindowViewModel.ShareHasServices)
+        {
+            made.ShareMenu.SubmenuOpened += (_, _) => FillShareMenu();
+        }
+        else
+        {
+            // Windows: no services to list, the item opens the system's share window
+            made.ShareMenu.Items.Clear();
+            made.ShareMenu.Click += (_, _) => _ = _vm?.ExecuteAsync("nc_Share");
+        }
         if (_vm is { ShowMenuIcons: false })
         {
             Services.MenuIcons.Clear(MainMenu.Items);

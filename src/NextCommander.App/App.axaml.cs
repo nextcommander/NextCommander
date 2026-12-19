@@ -267,6 +267,7 @@ public partial class App : Application
         vm.ApplySemanticIndexing(); // the search by meaning's background index, when it is on
         vm.ApplyCleanupSchedule(); // the disk cleanup by itself and the full-disk strip, when they are on
         vm.ApplySettingsSync(); // the settings kept in sync through a folder, when one is set
+        vm.ApplyFileManagerSettings(); // Linux: the desktop's file manager, Dolphin / Files menus
         StartupTiming.Finish("rules");
         if (StartupTiming.CloseWhenMeasured)
         {

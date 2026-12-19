@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 
@@ -16,6 +17,24 @@ public partial class MainWindow
 
     private void WireShare()
     {
+        if (_vm is not null)
+        {
+            // the notification of a long job that ended in the background (MainWindowViewModel.JobNotices.cs)
+            _vm.WindowIsActive = () => IsActive;
+            // another program's "Show in folder" (Linux, MainWindowViewModel.FileManager.cs): the window comes forward
+            _vm.BringToFront = () =>
+            {
+                if (!IsVisible)
+                {
+                    Show();
+                }
+                if (WindowState == WindowState.Minimized)
+                {
+                    WindowState = WindowState.Normal;
+                }
+                Activate();
+            };
+        }
         if (_vm is null || !ViewModels.MainWindowViewModel.ShareAvailable)
         {
             return;
@@ -29,6 +48,10 @@ public partial class MainWindow
             }
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         _vm.ShowSharePicker = ShowSharePicker;
+        if (!ViewModels.MainWindowViewModel.ShareHasServices)
+        {
+            return; // Windows: the share window only
+        }
         _vm.ShareTargetsOf = paths =>
         [
             .. NextCommander.Platform.MacOS.MacShare.Services(paths).Select(service => new ViewModels.ShareTarget(
@@ -52,6 +75,11 @@ public partial class MainWindow
         if (TryGetPlatformHandle() is not { } handle)
         {
             return false;
+        }
+        if (OperatingSystem.IsWindows())
+        {
+            // the Share item of Explorer's menu (Windows 10 / 11): Windows' share window over this one
+            return NextCommander.Platform.Windows.ShellContextMenu.InvokeVerb(handle.Handle, paths, "Windows.ModernShare");
         }
         var at = SharePoint();
         return NextCommander.Platform.MacOS.MacShare.Show(handle.Handle, handle.HandleDescriptor ?? string.Empty, paths, at.X, at.Y, ClientSize.Height);

@@ -91,5 +91,11 @@ public sealed class SearchOptions
     /// <summary>Take candidates from the OS file index (Everything / locate / Spotlight) for local folders when available.</summary>
     public bool UseIndex { get; set; }
 
+    /// <summary>
+    /// Take the candidates of a content search from the system's content index (<see cref="ContentIndexes"/>: Windows
+    /// Search, LocalSearch, Baloo, Spotlight) for local folders: faster, but only whole words in what the system indexes.
+    /// </summary>
+    public bool UseContentIndex { get; set; }
+
     public SearchOptions Clone() => (SearchOptions)MemberwiseClone();
 }

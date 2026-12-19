@@ -85,8 +85,15 @@ public static unsafe class ShellContextMenu
     /// <summary>First command id of the application's own items (above the shell's range).</summary>
     private const int FirstExtraCommand = 0x8000;
 
+    /// <summary>
+    /// Runs one verb of the items' shell menu without showing it ("Windows.ModernShare": Windows' share window, user's
+    /// request 19 December 2026). False when the menu could not be made or the verb is not there.
+    /// </summary>
+    public static bool InvokeVerb(IntPtr owner, IReadOnlyList<string> paths, string verb) =>
+        Show(owner, paths, 0, 0, extended: false, verbIcon: null, probe: null, extras: null, invokeVerb: verb);
+
     private static bool Show(IntPtr owner, IReadOnlyList<string> paths, int x, int y, bool extended, Func<string, IntPtr>? verbIcon, Action<IntPtr>? probe,
-        IReadOnlyList<SystemMenuItem>? extras)
+        IReadOnlyList<SystemMenuItem>? extras, string? invokeVerb = null)
     {
         if (paths.Count == 0)
         {
@@ -165,6 +172,21 @@ public static unsafe class ShellContextMenu
             {
                 probe(menu);
                 return true;
+            }
+            if (invokeVerb is not null)
+            {
+                // IContextMenu::InvokeCommand (slot 4) with the verb's name
+                var name = Marshal.StringToHGlobalAnsi(invokeVerb);
+                try
+                {
+                    var byName = new CMINVOKECOMMANDINFO { cbSize = sizeof(CMINVOKECOMMANDINFO), hwnd = owner, lpVerb = name, nShow = 1 };
+                    var invoke = (delegate* unmanaged[Stdcall]<IntPtr, CMINVOKECOMMANDINFO*, int>)Method(contextMenu, 4);
+                    return invoke(contextMenu, &byName) == 0;
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(name);
+                }
             }
 
             // submenus filled when opened and owner-drawn items need the window's menu messages

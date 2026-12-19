@@ -131,7 +131,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RightSide.RestoreSplit((SideSplit)settings.RightSplitMode, settings.RightSecondTab);
 
         _jobs.JobStarted += (_, _) => UpdateBackgroundJobs();
-        _jobs.JobFinished += (_, _) => UpdateBackgroundJobs();
+        _jobs.JobFinished += (_, job) =>
+        {
+            UpdateBackgroundJobs();
+            NoticeJobEnded(job);
+        };
         RegisterCommands();
         RegisterUserCommands();
         NextCommander.Core.Tools.Descriptions.Encoding = settings.DescriptionEncoding;
@@ -370,6 +374,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         panel.ColumnValues = ColumnValues;
         panel.OpenHandler = OpenWithAssociationAsync;
         panel.ResolveNetworkTarget = ResolveNetworkTargetAsync;
+        panel.AskDrivePassword = (drive, retry) => _dialogs.PromptPasswordAsync("Unlock",
+            string.Format(CultureInfo.CurrentCulture, retry ? "Wrong passphrase. The passphrase of {0}:" : "The passphrase of {0}:", drive.Name));
         panel.OppositePanel = () => LeftSide.Tabs.Contains(panel) ? Right : RightSide.Tabs.Contains(panel) ? Left : null;
         panel.PropertyChanged += OnPanelPropertyChanged;
         panel.ErrorOccurred += OnPanelError;
@@ -504,7 +510,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         "nc_CopyToClipboard", "nc_CutToClipboard", "nc_SetAttrib", "nc_PackFiles", "nc_UnpackFiles", "nc_TestArchive", "nc_CompareFilesByContent",
         "nc_AssociateWith", "nc_MultiRenameFiles", "nc_EditComment", "nc_PrintFile", "nc_SplitFile", "nc_CombineFiles", "nc_UUEncode", "nc_UUDecode",
         "nc_CRCcreate", "nc_CRCcheck", "nc_CopyNamesToClip", "nc_CopyFullNamesToClip", "nc_CopyDetailsToClip", "nc_CopyFullDetailsToClip",
-        "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_CloudDownload", "nc_CloudRemoveDownload", "nc_PreviousVersions", "nc_PictureText",
+        "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_CloudDownload", "nc_CloudRemoveDownload", "nc_PreviousVersions", "nc_PictureText", "nc_WhoUsesFile", "nc_CreateLink",
         "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool", "nc_PhotoMap",
     };
 
@@ -1462,6 +1468,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_MasterPassword", "Set / change master password", _ => MasterPasswordAsync());
         c.Register("nc_ExportSettings", "Export settings (options, connections, Hotlist, own themes ...) to a file for another installation", _ => ExportSettingsAsync());
         c.Register("nc_ImportSettings", "Import settings exported from another installation (restarts the program)", _ => ImportSettingsAsync());
+        c.Register("nc_ExternalTools", "Show the programs some features need (7-Zip, VLC, FFmpeg, Tesseract, Git, rclone) and install a missing one", _ => ExternalToolsAsync());
         c.Register("nc_RestoreSettings", "Restore the settings from one of the last configurations that loaded (restarts the program)", _ => RestoreSettingsAsync());
         c.Register("nc_MultiRenameFiles", "Multi-Rename Tool (Ctrl+M)", _ => MultiRenameAsync());
         c.Register("nc_SyncDirs", "Synchronize directories", _ => SyncDirsAsync());
@@ -1728,11 +1735,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_CopyNamesToClip", "Copy names to the clipboard", _ => CopyTextToClipboardAsync(ClipText.Names));
         c.Register("nc_CopyFullNamesToClip", "Copy full paths to clipboard", _ => CopyTextToClipboardAsync(ClipText.FullNames));
         c.Register("nc_CopyShareLink", "Copy a share link of the selected files (S3, Azure, cloud drives)", _ => CopyShareLinkAsync());
-        c.Register("nc_Share", "Share the selected files with AirDrop, Messages, Mail and other apps (macOS)", _ => ShareAsync());
+        c.Register("nc_Share", "Share the selected files through the system's share menu (AirDrop, Messages, Mail ... on macOS; Windows' share window)", _ => ShareAsync());
         c.Register("nc_CloudDownload", "Download the selected files from iCloud Drive or another cloud (macOS)", _ => CloudFilesAsync(download: true));
         c.Register("nc_CloudRemoveDownload", "Remove the downloaded copies of the selected files, keeping them in the cloud (macOS)", _ => CloudFilesAsync(download: false));
+        c.Register("nc_CreateLink", "Create a symbolic link, hard link or junction to the file or folder under the cursor", _ => CreateLinkAsync());
+        c.Register("nc_WhoUsesFile", "List the programs that keep the file or folder under the cursor open, and close them", _ => ShowFileUsersAsync());
         c.Register("nc_PictureText", "Show the text in the selected pictures and PDFs, read offline (OCR)", _ => ShowPictureTextAsync());
-        c.Register("nc_PreviousVersions", "List the earlier versions of the file under the cursor that Time Machine or the shadow copies keep", _ => ShowPreviousVersionsAsync());
+        c.Register("nc_PreviousVersions", "List the earlier versions of the file under the cursor that Time Machine, the shadow copies or the snapshots keep", _ => ShowPreviousVersionsAsync());
         c.Register("nc_CopyDetailsToClip", "Copy details to the clipboard", _ => CopyTextToClipboardAsync(ClipText.Details));
         c.Register("nc_CopySrcPathToClip", "Copy folder path to the clipboard", _ => CopyTextToClipboardAsync(ClipText.CurrentPath));
 
@@ -3001,6 +3010,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ApplySettingsSync();
         SyncSettingsSoon(); // a change of the Configuration window goes to the other computers
         ApplyTagSettings();
+        ApplyFileManagerSettings();
         if (Avalonia.Application.Current is { } app)
         {
             Services.UiFonts.Apply(app, _settings);

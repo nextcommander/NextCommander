@@ -115,7 +115,11 @@ internal sealed class LinuxPlatformService : PlatformServiceBase, IPlatformServi
                 }
                 else
                 {
-                    result.Add(new DriveItem(disk.Name, string.Empty, null, disk.Size, 0, disk.Removable ? DriveKind.Removable : DriveKind.Fixed, false) { Device = disk.Device });
+                    result.Add(new DriveItem(disk.Name, string.Empty, null, disk.Size, 0, disk.Removable ? DriveKind.Removable : DriveKind.Fixed, false)
+                    {
+                        Device = disk.Device,
+                        IsLocked = disk.Locked,
+                    });
                 }
             }
         }

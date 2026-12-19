@@ -143,6 +143,12 @@ public sealed class FileSearcher
         {
             if (VfsPath.TryParse(EnvironmentExpanderShim(part.Trim('"')), out var root))
             {
+                if (UsesContentIndex && root!.IsLocal && ContentIndexes.Default is { } contents
+                    && await TryCandidatesAsync(contents.Name, trustEmpty: false, contents.QueryAsync(Path.TrimEndingDirectorySeparator(root.Path),
+                        _options.ContainingText!, cancellationToken), root, found, cancellationToken).ConfigureAwait(false))
+                {
+                    continue;
+                }
                 if (_options.UseIndex && root!.IsLocal && FileIndexes.Default is { } index
                     && await TryIndexAsync(index, root, found, cancellationToken).ConfigureAwait(false))
                 {
@@ -184,16 +190,35 @@ public sealed class FileSearcher
     /// Checks the index candidates below <paramref name="root"/> with every criterion. False (walk instead) when the index
     /// fails before producing anything, or when an outside index produces nothing.
     /// </summary>
-    private async Task<bool> TryIndexAsync(IFileIndex index, VfsPath root, Action<VfsEntry> found, CancellationToken cancellationToken)
+    private Task<bool> TryIndexAsync(IFileIndex index, VfsPath root, Action<VfsEntry> found, CancellationToken cancellationToken)
     {
         var patterns = FileIndexes.SimplePatterns(_options.NameMask, _options.NameIsRegex) ?? [];
+        return TryCandidatesAsync(index.Name, trustEmpty: index is LocalFileIndex,
+            index.QueryAsync(Path.TrimEndingDirectorySeparator(root.Path), patterns, cancellationToken), root, found, cancellationToken);
+    }
+
+    /// <summary>
+    /// A content search that can ask the system's content index: the switch, a text that is words (not a regex, not
+    /// "not containing"), no duplicates.
+    /// </summary>
+    private bool UsesContentIndex =>
+        _options.UseContentIndex && !string.IsNullOrWhiteSpace(_options.ContainingText) && !_options.ContentIsRegex && !_options.NotContaining
+        && _options.Duplicates == DuplicateMode.None && ContentIndexes.Words(_options.ContainingText!).Count > 0;
+
+    /// <summary>
+    /// Checks an index's candidates below <paramref name="root"/> with every criterion. False (walk instead) when the index
+    /// fails before producing anything, or produces nothing and is not trusted with an empty answer.
+    /// </summary>
+    private async Task<bool> TryCandidatesAsync(string indexName, bool trustEmpty, IAsyncEnumerable<string> candidates, VfsPath root, Action<VfsEntry> found,
+        CancellationToken cancellationToken)
+    {
         var rootPath = Path.TrimEndingDirectorySeparator(root.Path);
         var provider = _registry.Resolve(root);
         var any = false;
         try
         {
-            Progress.CurrentDirectory = $"{rootPath} ({index.Name})";
-            await foreach (var path in index.QueryAsync(rootPath, patterns, cancellationToken).ConfigureAwait(false))
+            Progress.CurrentDirectory = $"{rootPath} ({indexName})";
+            await foreach (var path in candidates.ConfigureAwait(false))
             {
                 any = true;
                 if (!IsBelow(path, rootPath, out var relative) || !PassesWalkRules(relative))
@@ -214,14 +239,14 @@ public sealed class FileSearcher
                     await CheckAsync(entry, found, cancellationToken).ConfigureAwait(false);
                 }
             }
-            if (!any && index is not LocalFileIndex)
+            if (!any && !trustEmpty)
             {
                 // Spotlight, Everything and locate answer nothing, without an error, for a folder they do not cover
                 // (Spotlight: /private/var, excluded folders, disks without indexing; locate: files newer than its
                 // database): walked instead. The program's own index refuses a folder it does not cover.
                 return false;
             }
-            Progress.IndexUsed = index.Name;
+            Progress.IndexUsed = indexName;
             return true;
         }
         catch (IOException ex) when (!any)

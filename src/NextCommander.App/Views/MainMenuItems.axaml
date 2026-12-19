@@ -45,13 +45,15 @@
       </MenuItem>
       <MenuItem Header="Permissions..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Permissions" />
       <MenuItem Header="Copy share link..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyShareLink" />
-      <MenuItem x:Name="ShareMenu" Header="Share" Tag="nc_Share" IsVisible="{OnPlatform False, macOS=True}">
+      <MenuItem x:Name="ShareMenu" Header="Share" Tag="nc_Share" IsVisible="{OnPlatform False, macOS=True, Windows=True}">
         <MenuItem Header="…" IsEnabled="False" />
       </MenuItem>
-      <MenuItem Header="Download now" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloudDownload" IsVisible="{OnPlatform False, macOS=True}" />
-      <MenuItem Header="Remove download" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloudRemoveDownload" IsVisible="{OnPlatform False, macOS=True}" />
+      <MenuItem Header="{OnPlatform 'Download now', Windows='Always keep on this device'}" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloudDownload" IsVisible="{OnPlatform False, macOS=True, Windows=True}" />
+      <MenuItem Header="{OnPlatform 'Remove download', Windows='Free up space'}" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloudRemoveDownload" IsVisible="{OnPlatform False, macOS=True, Windows=True}" />
+      <MenuItem Header="Create link..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CreateLink" />
+      <MenuItem Header="Who is using it?" Command="{Binding RunCommandCommand}" CommandParameter="nc_WhoUsesFile" />
       <MenuItem Header="Text in the picture" Command="{Binding RunCommandCommand}" CommandParameter="nc_PictureText" />
-      <MenuItem Header="Previous versions..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PreviousVersions" IsVisible="{OnPlatform False, macOS=True, Windows=True}" />
+      <MenuItem Header="Previous versions..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PreviousVersions" />
       <Separator />
       <MenuItem x:Name="RecentFilesMenu" Header="Recent files" Tag="nc_OpenRecentFile">
         <MenuItem Header="Clear" />
@@ -315,6 +317,7 @@
         <MenuItem Header="Sync settings now" Command="{Binding RunCommandCommand}" CommandParameter="nc_SyncSettingsNow" />
         <MenuItem Header="Stop syncing settings..." Command="{Binding RunCommandCommand}" CommandParameter="nc_StopSettingsSync" />
       </MenuItem>
+      <MenuItem Header="Extra programs..." Command="{Binding RunCommandCommand}" CommandParameter="nc_ExternalTools" />
     </MenuItem>
     <!-- Tools (user's request, 24 November 2026): the tool windows, then rules, macros and scripts -->
     <MenuItem Header="_Tools">

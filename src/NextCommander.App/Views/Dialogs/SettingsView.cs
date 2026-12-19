@@ -2510,10 +2510,18 @@ public sealed partial class SettingsView : UserControl
             .. (OperatingSystem.IsLinux()
                 ? new[] { Bool(operation, "Main program", "Use the native Wayland backend",
                     "Takes effect after a restart. Dragging files to other programs works in a Wayland session; the window cannot restore its saved position and remote desktop sessions open in their own window.",
-                    s => s.UseWayland, (s, v) => s.UseWayland = v) }
+                    s => s.UseWayland, (s, v) => s.UseWayland = v),
+                    Bool(operation, "Main program", "Make NextCommander the file manager",
+                        "Folders open in NextCommander, and other programs' \"Show in folder\" shows the file here. Turned off, the file manager used before comes back.",
+                        s => s.LinuxDefaultFileManager, (s, v) => s.LinuxDefaultFileManager = v),
+                    Bool(operation, "Main program", "\"Open in NextCommander\" in Dolphin and Files",
+                        "Adds the item to the menus of KDE's Dolphin and of GNOME Files (its Scripts menu).",
+                        s => s.LinuxOpenInMenus, (s, v) => s.LinuxOpenInMenus = v) }
                 : []),
             Bool(operation, "Main program", "Move to the system tray when minimized", "The window leaves the taskbar; clicking the tray icon brings it back.",
                 s => s.MinimizeToTray, (s, v) => s.MinimizeToTray = v),
+            Bool(operation, "Main program", "Notify when a long operation ends", "A copy, move, search ... of 10 seconds or more that ends while NextCommander is in the background is told by a notification of the system.",
+                s => s.NotifyWhenJobsEnd, (s, v) => s.NotifyWhenJobsEnd = v),
             Bool(operation, "Main program", "Show progress in the title", "Percentage in the window title during long operations.", s => s.ProgressInTitle, (s, v) => s.ProgressInTitle = v),
             Bool(operation, "Navigation", "Always go to the root when changing drives", "When off, goes back to the folder last used on that drive; a drive not used yet opens at the other panel's folder when it shows that drive.",
                 s => s.DriveChangeGoesToRoot, (s, v) => s.DriveChangeGoesToRoot = v),

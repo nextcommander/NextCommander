@@ -457,8 +457,28 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - APFS local snapshots (`tmutil listlocalsnapshots /`): mounting one needs root (`mount_apfs -s`); not offered yet.
 - Previous versions of SMB shares (SMB2 TIMEWARP token / FSCTL_SRV_ENUMERATE_SNAPSHOTS) are not read yet.
 - Time Machine and the Windows shadow copies were not tried on a real backup (this Mac has no Time Machine disk).
-- Windows' own OCR (Windows.Media.Ocr, WinRT) is not used; Windows reads text only through an installed tesseract.
+- Windows' own OCR (Windows.Media.Ocr) goes through Windows PowerShell 5.1 (about a second a picture for its start); a
+  WinRT projection in the program would be faster. Not tried on a real Windows.
 - The Trash: Put Back is still impossible on macOS (Finder keeps the original places privately).
+
+## Windows and Linux additions (user's request, 19 December 2026): what is left
+Written on a Mac and tested with made-up programs only; each needs a try on a real Windows / Linux:
+- KDE tags (`user.xdg.tags`): tried with a fake attribute store; Dolphin reading what the program wrote is not checked.
+  KDE's comments (`user.xdg.comment`) are not used (comments stay in descript.ion).
+- Btrfs (Snapper) / ZFS / Timeshift snapshots as previous versions; Snapper's are often readable by root only.
+- OneDrive's "Always keep on this device" / "Free up space" (`attrib +P -U` / `-P +U`).
+- "Who is using it?": Windows' Restart Manager, Linux /proc (only the user's own processes without root).
+- Create link: Windows needs Developer Mode or administrator rights for symbolic links (junctions work without).
+- The job-ended notification: Windows' balloon through Shell_NotifyIcon (not a toast with the app's identity), Linux
+  notify-send / gdbus.
+- Locked BitLocker (the shell's unlock-bde verb) and LUKS (udisksctl unlock) drives; the drive list shows no lock icon yet.
+- NextCommander as the Linux file manager (org.freedesktop.FileManager1 through Tmds.DBus.Protocol, xdg-mime, Dolphin's
+  service menu, a Nautilus script); the bus part has no automatic test (no session bus in the tests).
+- Extra programs: winget / apt-get / dnf / zypper / pacman / Homebrew package names may need corrections per release.
+- Windows' share window (the shell verb Windows.ModernShare): files of one folder only (the shell menu is made for the
+  first item's folder).
+- The system's content index in Find files: Windows Search (ADODB through Windows PowerShell), LocalSearch / Tracker,
+  Baloo, Spotlight; only whole words / word starts, only what the system indexes.
 
 ## User's report (19 December 2026): the drive change did not open the other panel's folder
 - [x] The first change to a drive opens the other panel's folder when it is on that drive (since 16 December 2026), but

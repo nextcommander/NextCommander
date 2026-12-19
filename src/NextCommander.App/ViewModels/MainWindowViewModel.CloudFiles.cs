@@ -7,7 +7,8 @@ namespace NextCommander.App.ViewModels;
 /// iCloud Drive's status (macOS, user's request, 19 December 2026): a file only in the cloud carries
 /// <see cref="EntryAttributes.Offline"/> (drawn as a cloud on its icon); nc_CloudDownload (Download now) and
 /// nc_CloudRemoveDownload (Remove download) of the file list menu and Files ask the system, as Finder does, for iCloud
-/// Drive and the File Provider clients alike (<see cref="MacCloudFiles"/>). The files change in the background, so the
+/// Drive and the File Provider clients alike (<see cref="MacCloudFiles"/>); on Windows (19 December 2026) the same
+/// commands are OneDrive's Always keep on this device / Free up space (<see cref="Platform.Windows.WindowsCloudFiles"/>). The files change in the background, so the
 /// panel is read again a little later too.
 /// </summary>
 public partial class MainWindowViewModel
@@ -22,9 +23,9 @@ public partial class MainWindowViewModel
     internal static TimeSpan[] CloudRefreshDelays { get; set; } = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(8)];
 
     /// <summary>The cloud items exist on this system (macOS).</summary>
-    public static bool CloudFilesAvailable => OperatingSystem.IsMacOS() || IsInCloudOverride is not null;
+    public static bool CloudFilesAvailable => Platform.CloudFiles.Available || IsInCloudOverride is not null;
 
-    private static bool IsInCloud(string path) => IsInCloudOverride?.Invoke(path) ?? MacCloudFiles.IsInCloud(path);
+    private static bool IsInCloud(string path) => IsInCloudOverride?.Invoke(path) ?? Platform.CloudFiles.IsInCloud(path);
 
     // the system is asked about this many selected items at most when a menu opens
     private const int CloudCheckLimit = 50;
@@ -68,7 +69,9 @@ public partial class MainWindowViewModel
             .Where(e => download ? e.Attributes.HasFlag(EntryAttributes.Offline) || IsInCloud(e.Path.Path) : !e.Attributes.HasFlag(EntryAttributes.Offline) && IsInCloud(e.Path.Path))
             .Select(e => e.Path.Path)
             .ToList());
-        var title = download ? "Download now" : "Remove download";
+        var title = OperatingSystem.IsWindows()
+            ? download ? "Always keep on this device" : "Free up space"
+            : download ? "Download now" : "Remove download";
         if (paths.Count == 0)
         {
             await _dialogs.ShowMessageAsync(title, download
@@ -77,7 +80,7 @@ public partial class MainWindowViewModel
             return;
         }
         var errors = await Task.Run(() => paths
-            .Select(p => (Path: p, Error: CloudCallOverride is { } call ? call(p, download) : download ? MacCloudFiles.Download(p) : MacCloudFiles.RemoveDownload(p)))
+            .Select(p => (Path: p, Error: CloudCallOverride is { } call ? call(p, download) : download ? Platform.CloudFiles.Download(p) : Platform.CloudFiles.RemoveDownload(p)))
             .Where(r => r.Error is not null)
             .ToList());
         await panel.RefreshAsync();

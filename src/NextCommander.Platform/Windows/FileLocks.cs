@@ -59,6 +59,63 @@ public static partial class FileLocks
         }
     }
 
+    /// <summary>The programs that have one of <paramref name="paths"/> open, with their process ids.</summary>
+    public static IReadOnlyList<(int ProcessId, string Name)> Holders(IReadOnlyList<string> paths)
+    {
+        if (!OperatingSystem.IsWindows() || paths.Count == 0)
+        {
+            return [];
+        }
+        try
+        {
+            return QueryHolders(paths);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or ExternalException)
+        {
+            return [];
+        }
+    }
+
+    private static unsafe List<(int, string)> QueryHolders(IReadOnlyList<string> paths)
+    {
+        var key = stackalloc char[CchRmSessionKey + 1];
+        if (RmStartSession(out var session, 0, key) != 0)
+        {
+            return [];
+        }
+        try
+        {
+            if (RmRegisterResources(session, (uint)paths.Count, [.. paths], 0, IntPtr.Zero, 0, IntPtr.Zero) != 0)
+            {
+                return [];
+            }
+            uint count = 0;
+            if (RmGetList(session, out var needed, ref count, null, out _) != ErrorMoreData || needed == 0)
+            {
+                return [];
+            }
+            var infos = new RmProcessInfo[needed];
+            count = needed;
+            fixed (RmProcessInfo* first = infos)
+            {
+                if (RmGetList(session, out _, ref count, first, out _) != 0)
+                {
+                    return [];
+                }
+                var found = new List<(int, string)>();
+                for (var i = 0; i < count; i++)
+                {
+                    found.Add((first[i].Process.ProcessId, new string(first[i].AppName)));
+                }
+                return found;
+            }
+        }
+        finally
+        {
+            _ = RmEndSession(session);
+        }
+    }
+
     private static unsafe List<string> Query(string path)
     {
         var key = stackalloc char[CchRmSessionKey + 1];
