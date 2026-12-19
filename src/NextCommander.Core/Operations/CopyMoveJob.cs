@@ -404,6 +404,7 @@ public sealed class CopyMoveJob : FileJob
             }
         }, ct).ConfigureAwait(false);
         CopyPermissionsOf(item.Source.Path, item.Destination, directory: true);
+        Tags.TagStore.Current?.FileCopied(item.Source.Path, item.Destination);
     }
 
     /// <summary>The NTFS access rules of a local source onto its local copy (Copy NTFS permissions); a failure is listed, the copy stays.</summary>
@@ -738,6 +739,7 @@ public sealed class CopyMoveJob : FileJob
             await TrySetAttributesAsync(target, destination, source, ct).ConfigureAwait(false);
         }
         CopyPermissionsOf(source.Path, destination, directory: false);
+        Tags.TagStore.Current?.FileCopied(source.Path, destination); // Finder's tags live in the file
 
         if (_options.Verify && !await VerifyAsync(sourceDigest, target, destination, ct).ConfigureAwait(false))
         {

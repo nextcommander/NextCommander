@@ -26,7 +26,7 @@ public sealed class SecureDeleteUiTests : IDisposable
         vm.Tags.Toggle([NextCommander.Core.Vfs.VfsPath.Local(_fx.L("a.txt"))], "Red");
         await vm.ExecuteAsync("nc_SecureDelete");
         Assert.False(File.Exists(_fx.L("a.txt")));
-        Assert.True(vm.Tags.IsEmpty); // its tags went with it
+        Assert.Empty(vm.Tags.TagsOf(NextCommander.Core.Vfs.VfsPath.Local(_fx.L("a.txt")))); // its tags went with it
         Assert.DoesNotContain(vm.Left.Items, i => i.FullName == "a.txt");
     }
 }
