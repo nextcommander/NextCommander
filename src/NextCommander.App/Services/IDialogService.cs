@@ -200,6 +200,10 @@ public interface IDialogService
     /// <summary>Searchable list with optional extra action buttons.</summary>
     Task<QuickListResult?> ShowQuickListAsync(string title, IReadOnlyList<QuickListItem> items, IReadOnlyList<string>? actions = null);
 
+    /// <summary>The same list whose rows come from <paramref name="search"/> for the typed text (quick open); <paramref name="items"/> while the box is empty.</summary>
+    Task<QuickListResult?> SearchQuickListAsync(string title, IReadOnlyList<QuickListItem> items,
+        Func<string, CancellationToken, Task<IReadOnlyList<QuickListItem>>> search, IReadOnlyList<string>? actions = null);
+
     /// <summary>Add to pool: the pool chosen, or a new one's name; null when cancelled.</summary>
     Task<Views.Dialogs.AddToPoolAnswer?> ChooseAddToPoolAsync(Views.Dialogs.AddToPoolRequest request);
 

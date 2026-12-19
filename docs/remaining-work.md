@@ -480,6 +480,15 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
 - The system's content index in Find files: Windows Search (ADODB through Windows PowerShell), LocalSearch / Tracker,
   Baloo, Spotlight; only whole words / word starts, only what the system indexes.
 
+## Clipboard history, quick open, PDF tools, encryption, session restore (user's request, 19 December 2026): what is left
+- Encryption was tested with made-up age / gpg programs only (neither is installed on this Mac); a real round trip with
+  age 1.x and GnuPG 2.4 is still to be tried, also on Windows and Linux.
+- The clipboard history keeps what the program copied; what other programs copy is not watched.
+- Quick open without the program's own file index falls back to the system's index under the home folder (2,000 at most).
+- PDF tools: no page thumbnails to pick pages from yet (pages are typed as "1-3, 7"); password-protected PDFs were not tried.
+- The session restore queues again only copies and moves (not packing, deleting or other jobs); a copy queued again
+  starts from the beginning and asks about the files it had copied already.
+
 ## User's report (19 December 2026): the drive change did not open the other panel's folder
 - [x] The first change to a drive opens the other panel's folder when it is on that drive (since 16 December 2026), but
   it compared the other panel's drive entry: on macOS / Linux the home folder is an entry of its own ("~"), so a panel

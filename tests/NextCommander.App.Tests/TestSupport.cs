@@ -594,6 +594,21 @@ internal sealed class FakeDialogs : IDialogService
         return Task.CompletedTask;
     }
 
+    /// <summary>What a searching list is asked for (each in turn; the rows of the last go to <see cref="QuickListHandler"/>).</summary>
+    public List<string> QuickSearches { get; } = [];
+
+    public async Task<QuickListResult?> SearchQuickListAsync(string title, IReadOnlyList<QuickListItem> items,
+        Func<string, CancellationToken, Task<IReadOnlyList<QuickListItem>>> search, IReadOnlyList<string>? actions = null)
+    {
+        var rows = items;
+        foreach (var text in QuickSearches)
+        {
+            rows = await search(text, CancellationToken.None);
+        }
+        LastQuickList = rows;
+        return QuickListHandler?.Invoke(rows);
+    }
+
     public Task<QuickListResult?> ShowQuickListAsync(string title, IReadOnlyList<QuickListItem> items, IReadOnlyList<string>? actions = null)
     {
         LastQuickList = items;

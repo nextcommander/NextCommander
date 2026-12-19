@@ -298,6 +298,28 @@ public sealed class LocalFileIndexTests : IDisposable
     }
 
     [Fact]
+    public async Task Quick_open_finds_the_best_names_of_the_whole_index()
+    {
+        MakeTree();
+        using var index = Create();
+        Assert.Empty(index.FindFuzzy("rapor", 10)); // not ready
+        await index.StartAsync();
+
+        var found = index.FindFuzzy("rapor", 10);
+        Assert.Equal(["rapor.txt", "Rapor 2024.TXT"], found.Select(f => Path.GetFileName(f.Path)));
+        Assert.All(found, f => Assert.False(f.IsDirectory));
+
+        Assert.Equal("kod.cs", Path.GetFileName(index.FindFuzzy("kdcs", 10).Single().Path)); // letters in order
+        var folder = index.FindFuzzy("belge", 10).Single();
+        Assert.True(folder.IsDirectory);
+        Assert.Equal(Path.Combine(Root, "Belgeler"), folder.Path);
+
+        Assert.Equal(["Rapor 2024.TXT"], index.FindFuzzy("belg/rapor", 10).Select(f => Path.GetFileName(f.Path))); // a folder part
+        Assert.Single(index.FindFuzzy("rapor", 1));
+        Assert.Empty(index.FindFuzzy("zzz", 10));
+    }
+
+    [Fact]
     public void The_index_leaves_its_own_folder_out()
     {
         // saving the index is no change of the index (its file lies under the home folder it indexes)

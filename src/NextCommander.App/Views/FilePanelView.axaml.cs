@@ -53,6 +53,11 @@ public partial class FilePanelView : UserControl
         ("Who is using it?", null, "nc_WhoUsesFile"),
         // offline OCR of the selected pictures / PDFs
         ("Text in the picture", null, "nc_PictureText"),
+        // the selected local PDFs: merge, split, rotate, delete pages (a submenu)
+        ("PDF tools", null, PdfToolsTag),
+        // age / GnuPG: shown by what the selection is
+        ("Encrypt...", null, "nc_Encrypt"),
+        ("Decrypt...", null, "nc_Decrypt"),
         ("Add to Hotlist", null, "nc_AddToHotlist"),
         ("Add to pool...", "Alt+Insert", "nc_AddToPool"),
         ("Show in system file manager", "Ctrl+Shift+E", "nc_RevealInExplorer"),
@@ -69,6 +74,8 @@ public partial class FilePanelView : UserControl
     ];
 
     private const string TrashOnly = "trash";
+
+    private const string PdfToolsTag = "pdf.tools";
 
     private const string PoolOnly = "pool";
 
@@ -378,6 +385,11 @@ public partial class FilePanelView : UserControl
                 menu.Items.Add(OpenWithMenu());
                 continue;
             }
+            if (command == PdfToolsTag)
+            {
+                menu.Items.Add(PdfToolsMenu());
+                continue;
+            }
             if (command == "nc_Share" && ViewModels.MainWindowViewModel.ShareHasServices)
             {
                 menu.Items.Add(ShareMenu());
@@ -462,6 +474,18 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_PictureText")
             {
                 control.IsVisible = selected && _vm is { } readFrom && ViewModels.MainWindowViewModel.PictureTextAvailable(readFrom);
+            }
+            else if (control.Tag is "nc_Encrypt")
+            {
+                control.IsVisible = selected && _vm is { } encryptFrom && ViewModels.MainWindowViewModel.EncryptAvailable(encryptFrom);
+            }
+            else if (control.Tag is "nc_Decrypt")
+            {
+                control.IsVisible = selected && _vm is { } decryptFrom && ViewModels.MainWindowViewModel.DecryptAvailable(decryptFrom);
+            }
+            else if (control.Tag is PdfToolsTag)
+            {
+                control.IsVisible = selected && _vm is { } pdfsOf && ViewModels.MainWindowViewModel.PdfToolsAvailable(pdfsOf);
             }
             else if (control.Tag is "nc_PreviousVersions")
             {
@@ -569,6 +593,34 @@ public partial class FilePanelView : UserControl
     /// <summary>The panel's place can make share links (Copy share link... is shown).</summary>
     /// <summary>Something of this computer is selected (the system's share menu takes local files only).</summary>
     /// <summary>The Share submenu: the system's services for the selection, filled each time it opens, then More... (the picker).</summary>
+    /// <summary>The PDF tools as a submenu (its items' icons set when it opens).</summary>
+    private MenuItem PdfToolsMenu()
+    {
+        var menu = new MenuItem { Header = "PDF tools", Tag = PdfToolsTag };
+        foreach (var (header, command) in new[]
+        {
+            ("Merge PDF files...", "nc_PdfMerge"), ("Split PDF files...", "nc_PdfSplit"), ("Rotate pages...", "nc_PdfRotate"), ("Delete pages...", "nc_PdfDeletePages"),
+        })
+        {
+            var item = new MenuItem { Header = header, Tag = command };
+            item.Click += OnMenuItemClick;
+            menu.Items.Add(item);
+        }
+        menu.SubmenuOpened += (_, e) =>
+        {
+            if (ReferenceEquals(e.Source, menu))
+            {
+                var icons = _vm?.Settings.ShowMenuIcons != false;
+                foreach (var item in menu.Items.OfType<MenuItem>())
+                {
+                    item.Icon = icons && item.Tag is string command ? Services.MenuIcons.Create(command) : null;
+                    item.IsEnabled = item.Tag is not "nc_PdfMerge" || _vm?.GetSelectedEntries().Count(e => e.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) >= 2;
+                }
+            }
+        };
+        return menu;
+    }
+
     private MenuItem ShareMenu()
     {
         var item = new MenuItem { Header = "Share", Tag = "nc_Share" };

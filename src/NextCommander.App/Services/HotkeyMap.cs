@@ -40,6 +40,8 @@ public sealed class HotkeyMap
         ["Ctrl+C"] = "nc_CopyToClipboard",
         ["Ctrl+X"] = "nc_CutToClipboard",
         ["Ctrl+V"] = "nc_PasteFromClipboard",
+        ["Ctrl+Shift+V"] = "nc_ClipboardHistory",
+        ["Ctrl+Shift+O"] = "nc_QuickOpen",
 
         // Views
         ["Ctrl+F1"] = "nc_SrcShort",

@@ -126,8 +126,10 @@ public partial class App : Application
             NextCommander.App.Services.MacAppMenu.Connect(vm.Commands); // About and Settings in the macOS application menu
             _ = vm.Tunnels.StartAutomaticAsync(); // the tunnels that start with the program (dialogs need the owner)
             desktop.ShutdownRequested += (_, _) => vm.SaveSettings();
+            vm.StartSession(store.Directory); // session.json: a crash leaves it behind, offered at the next start
             desktop.Exit += (_, _) =>
             {
+                vm.EndSession(); // a clean exit
                 vm.Tunnels.StopAll();
                 // Write buffered archive changes and remove temp copies (local work: waited for, on the pool).
                 Task.Run(() => Services.GetRequiredService<NextCommander.Vfs.Archive.ArchiveFileSystemProvider>().DisposeAsync().AsTask()).GetAwaiter().GetResult();
@@ -285,6 +287,7 @@ public partial class App : Application
             await vm.HandleArgumentsAsync(args);
         }
         ready.TrySetResult();
+        vm.OfferSessionRestore(); // the program ended without closing last time: its tabs and copies offered again
         await vm.ShowWelcomeTourAtFirstStartAsync(); // the first start only (user's request, 6 December 2026)
     }
 

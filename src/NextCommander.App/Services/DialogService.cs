@@ -623,6 +623,14 @@ public sealed class DialogService : IDialogService
         return dialog.Result;
     }
 
+    public async Task<QuickListResult?> SearchQuickListAsync(string title, IReadOnlyList<QuickListItem> items,
+        Func<string, CancellationToken, Task<IReadOnlyList<QuickListItem>>> search, IReadOnlyList<string>? actions = null)
+    {
+        var dialog = new QuickListDialog(title, items, actions, search);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result;
+    }
+
     public async Task<Views.Dialogs.AddToPoolAnswer?> ChooseAddToPoolAsync(Views.Dialogs.AddToPoolRequest request)
     {
         var dialog = new Views.Dialogs.AddToPoolDialog(request);

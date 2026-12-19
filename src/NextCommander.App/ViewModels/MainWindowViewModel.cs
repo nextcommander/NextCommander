@@ -507,7 +507,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public static readonly IReadOnlySet<string> SelectionCommands = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "nc_List", "nc_Edit", "nc_OpenWith", "nc_OpenArchive", "nc_Copy", "nc_RenMov", "nc_RenameOnly", "nc_Delete", "nc_DeletePermanent",
-        "nc_CopyToClipboard", "nc_CutToClipboard", "nc_SetAttrib", "nc_PackFiles", "nc_UnpackFiles", "nc_TestArchive", "nc_CompareFilesByContent",
+        "nc_CopyToClipboard", "nc_CutToClipboard", "nc_PdfMerge", "nc_PdfSplit", "nc_PdfRotate", "nc_PdfDeletePages", "nc_Encrypt", "nc_Decrypt", "nc_SetAttrib", "nc_PackFiles", "nc_UnpackFiles", "nc_TestArchive", "nc_CompareFilesByContent",
         "nc_AssociateWith", "nc_MultiRenameFiles", "nc_EditComment", "nc_PrintFile", "nc_SplitFile", "nc_CombineFiles", "nc_UUEncode", "nc_UUDecode",
         "nc_CRCcreate", "nc_CRCcheck", "nc_CopyNamesToClip", "nc_CopyFullNamesToClip", "nc_CopyDetailsToClip", "nc_CopyFullDetailsToClip",
         "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_CloudDownload", "nc_CloudRemoveDownload", "nc_PreviousVersions", "nc_PictureText", "nc_WhoUsesFile", "nc_CreateLink",
@@ -1521,6 +1521,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterMacroCommands(c);
         RegisterPoolCommands(c);
         RegisterRecentFileCommands(c);
+        RegisterClipboardHistoryCommands(c);
+        RegisterQuickOpenCommands(c);
+        RegisterPdfCommands(c);
+        RegisterEncryptionCommands(c);
+        RegisterSessionCommands(c);
         RegisterPictureCommands(c);
         RegisterDiskCleanupCommands(c);
         RegisterSettingsSyncCommands(c);
@@ -5640,6 +5645,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             DeleteJob { UsesTrash: true } delete => Services.FileUndo.ForTrash(_platform.TrashStore, delete),
             Core.Rename.MultiRenameJob rename => Services.FileUndo.ForMultiRename(rename),
             Services.Pictures.PictureJob pictures => Services.FileUndo.ForPictures(_registry, pictures, _platform.TrashStore, _platform.IsAvailable ? _platform : null),
+            IFileMakingJob made => Services.FileUndo.ForMadeFiles(_registry, made, TrashOverride is null ? _platform.TrashStore : null, TrashService),
             _ => null,
         });
     }
@@ -5986,6 +5992,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (text.Length > 0)
         {
             await Clipboard.SetTextAsync(text);
+            RecordClipboardText(text);
         }
     }
 
@@ -6002,12 +6009,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
         await FileClipboard.SetAsync(entries, cut);
+        RecordClipboardFiles(entries.Select(e => e.Path.Path), cut);
     }
 
     private async Task PasteAsync()
     {
-        var panel = ActivePanel;
-        if (panel.CurrentPath is not { } target)
+        if (ActivePanel.CurrentPath is not { } target)
         {
             return;
         }
@@ -6023,6 +6030,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     await DownloadAsync(urls, target);
                 }
             }
+            return;
+        }
+        await PastePathsAsync(paths, cut);
+    }
+
+    /// <summary>Copies (or moves, <paramref name="cut"/>) local files into the active panel's folder.</summary>
+    private async Task PastePathsAsync(IReadOnlyList<string> paths, bool cut)
+    {
+        var panel = ActivePanel;
+        if (panel.CurrentPath is not { } target)
+        {
             return;
         }
         var sources = new List<VfsEntry>();
