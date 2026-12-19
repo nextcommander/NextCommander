@@ -45,6 +45,7 @@
       </MenuItem>
       <MenuItem Header="Permissions..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Permissions" />
       <MenuItem Header="Copy share link..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyShareLink" />
+      <MenuItem Header="Share..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Share" IsVisible="{OnPlatform False, macOS=True}" />
       <Separator />
       <MenuItem x:Name="RecentFilesMenu" Header="Recent files" Tag="nc_OpenRecentFile">
         <MenuItem Header="Clear" />
