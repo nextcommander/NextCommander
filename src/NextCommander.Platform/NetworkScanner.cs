@@ -64,6 +64,7 @@ public static partial class NetworkScanner
         (NetworkService.Sftp, 22), (NetworkService.Ftp, 21), (NetworkService.Smb, 445), (NetworkService.Http, 80), (NetworkService.Https, 443),
     ];
 
+    // macOS: the same services are listed as NSBonjourServices in build/macos/Info.plist (the local network permission)
     private static readonly string[] s_mdnsServices =
     [
         "_sftp-ssh._tcp.local", "_ssh._tcp.local", "_smb._tcp.local", "_ftp._tcp.local", "_webdav._tcp.local", "_webdavs._tcp.local",
