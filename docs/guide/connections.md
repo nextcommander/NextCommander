@@ -220,6 +220,8 @@ Log in with a password, a private key file (which may have its own passphrase), 
 the Windows OpenSSH agent, PuTTY's Pageant, or the agent of `SSH_AUTH_SOCK` on Linux and macOS. The keys stay in the
 agent, which signs the login. With a **jump host** (`user@bastion:22`), the connection goes through that SSH server;
 it logs in with the same key file, agent or password, and its key is confirmed like a server's.
+On macOS and Linux, *Configuration > Options > Copy and delete > Send only the changes of big files over SSH (rsync)*
+sends only the changed parts of a file of 8 MB or more that is replaced on the other side (rsync on both computers).
 
 ### SCP
 For SSH servers that have no SFTP subsystem. The login (password or key file) is the same as for SFTP. Folders are
@@ -238,7 +240,7 @@ Without a user name the connection is anonymous. File times are kept when copyin
 
 ### SMB
 The user is `DOMAIN\user` or just `user`; leave it empty for a guest login. The root lists the machine's
-shares.
+shares. *Files > Previous versions...* lists the snapshots the server keeps of a file.
 
 ### NFS
 NFSv3 exports of a Unix or Linux server or a NAS, opened without mounting them. Give the server's address;
@@ -523,6 +525,17 @@ options of its type:
 
 A **pinned** host key or certificate (`SHA256:...`) is the only one trusted for the connection: another one is
 refused without asking.
+
+## SSH keys
+
+*Connection > SSH keys...* shows the keys of your `.ssh` folder:
+
+- **Keys:** each key's type, size, fingerprint and whether it has a passphrase. *New key* (Ed25519, RSA 4096 or ECDSA),
+  *Copy public key*, *Show in panel*, *Change passphrase*, *Delete* (to the trash), and *Install on a server...*: the
+  public key is added to the server's `authorized_keys` through a saved SFTP or SCP connection, which can then use the
+  key (and forget its saved password).
+- **Known hosts:** the servers whose keys were accepted, from `known_hosts` and NextCommander's own list; search,
+  check a host, delete an entry.
 
 ## Security
 

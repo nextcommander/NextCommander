@@ -87,6 +87,8 @@ Operation > Selection (with Num +)* > *Also select directories* makes them take 
 | Ctrl+Z | Undo the last file operation (copy, move, rename, new folder, to the recycle bin) |
 | Ctrl+Alt+Z | Edit comment... |
 | Ctrl+M | Multi-Rename Tool... |
+| Ctrl+Shift+V | Clipboard history... |
+| Ctrl+Shift+O | Quick open... |
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy to clipboard / Cut to clipboard / Paste from clipboard |
 | Alt+F4 | Exit |
 
@@ -122,6 +124,9 @@ Operation > Selection (with Num +)* > *Also select directories* makes them take 
 | Ctrl+F8 | Show / hide tree panel |
 | Alt+F10 | Folder tree window... |
 | Ctrl+Q | Quick view panel |
+| F11 | Gallery |
+| Ctrl+Alt+1 … Ctrl+Alt+6 | Panel layouts: two, one, stacked, four, with Quick View, with the tree |
+| Cmd+Y (macOS) | Quick Look |
 | Ctrl+Shift+D | Dark theme <-> system colors |
 
 ## Search and tools
