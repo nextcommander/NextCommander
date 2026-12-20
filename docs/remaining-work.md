@@ -497,14 +497,20 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
 - Delta copy over SSH: not tried on Linux or with rsync 3 as the local side, nor through jump hosts; pausing a job does not pause a running rsync; `tests/servers/sftp_server.py`'s fake exec shell may hang the rsync check (fix before `run-integration-tests.ps1`).
 - Multi-rename's "Leading number → 001" preset renumbers in list order (a regex cannot pad the old number).
 - Undo history: only tried headless; copy steps list files and moved folders, not folders a copy made; multi-step undo cannot be cancelled midway.
-- Convert to PDF: no real conversion run (no soffice here), Windows / Linux untried; a PDF written over on a server is not restored by undo; the dialog's choices kept for the session only.
+- Convert to PDF: a real conversion runs in the tests with LibreOffice installed (20 December 2026), Windows / Linux untried; a PDF written over on a server is not restored by undo; the dialog's choices kept for the session only.
 - Quick Look: the real panel not tried in a real window (the NSApp controller methods, arrow keys / Space / Esc in the panel, Cmd+Y while the panel is key); following covers only the panel it was opened from.
 - Compare archives: the CRC shortcut not tried with 7z; the compare window opened from a read-only archive side does not refuse saving itself; archive vs folder always reads the bytes.
 - Large folders: the "after" numbers and the panel tests after the tag cache not run yet; sort / filter still ~0.25-0.5 s on a rebuild; refresh 2.1 s (reuse unchanged rows); tags still read on the UI thread once per listing; a Release run; 789 bytes per row; a tag changed in Finder shows after the next listing, not at a re-sort.
 - Backup jobs: App tests not run; not tried in a real window, against a remote target or with a real schedule; runs only while the program is open (no system task); with versions off, earlier version folders are never pruned.
 - Folder sizes: overlaps the older `AutoDirectorySizes` (UI-thread dispatcher, one folder at a time) — fold or remove it; a deep change by another program can show an old size up to 10 min; folders the index excludes are not counted; not tried in a real window or on Windows / Linux.
 - SSH key manager: App tests not run; Install not tried against a real server; not tried on Windows; a saved password stays after Use the key; Change passphrase on a .ppk goes to ssh-keygen, which cannot read it.
-- Tests of this batch not run after the user stopped them (20 December 2026): App `BackupUiTests`, `SshKeysUiTests`, the panel / sort / filter / tag tests after the tag cache, the large-folder benchmark's "after" numbers.
+- Tests of this batch not run after the user stopped them (20 December 2026): the panel / sort / filter / tag tests after the tag cache, the large-folder benchmark's "after" numbers.
+- Folder notes: not looked at in a real window (the strip, the grip, links and relative pictures in the HtmlPanel); long lines of a text note scroll sideways; new notes only in local folders; fold state and height shared by all panels; only .md is Markdown.
+- Rename presets: MP4 / Ogg tags untested; PDF XMP titles only in uncompressed metadata; old .doc / .xls / .ppt only the first-line fallback; a non-seekable remote file copied whole to read its tags; the preview made again once, not step by step.
+- Job queue: devices not tried with real external / network disks or on Windows / Linux; jobs without `Places` (pack, attributes, PDF, crypto, backups ...) run alone; the F2 queue window has no priority controls; the default is now 2 jobs at a time.
+- Remote search: not tried against a real server, GNU find only against expected strings, BusyBox not at all; grep finds UTF-8 only; no match lines for files grep decided; other server errors in English.
+- Gallery: not tried in a real window (full screen on macOS, VLC video, PDFs, wheel, strip clicks); the undo through the trash store on Windows / Linux untested; files of servers / archives shown but neither trashed nor turned; R needs an existing EXIF orientation value.
+- Git badges: not looked at in a real window (badge size over Finder icons, the chip in both themes and the macOS look); no repository watcher on Linux; no tool tips in the brief / thumbnail views.
 
 ## User's report (19 December 2026): the drive change did not open the other panel's folder
 - [x] The first change to a drive opens the other panel's folder when it is on that drive (since 16 December 2026), but
