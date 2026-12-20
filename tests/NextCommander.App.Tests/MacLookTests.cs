@@ -127,14 +127,14 @@ public sealed class MacLookTests : IDisposable
         sidebar.Click("Red");
         Assert.Null(vm.Left.TagFilter);
         // Recent at the top (Finder's Recents): the recent files as a list in the panel (user's request, 12 December 2026)
-        Assert.Equal("Recent", sidebar.RowTexts.First());
+        Assert.Equal("Recents", sidebar.RowTexts.First());
         vm.RecordRecentFile(VfsPath.Local(_fx.L("mac", "a.txt")));
         vm.SharedFilesOverride = _ => Task.FromResult<IReadOnlyList<string>>([_fx.L("mac", "b.pdf")]);
         sidebar.Rebuild();
         sidebar.Click("Shared");
         await WaitUntilAsync(() => vm.Left.VirtualTitle == "Shared");
         Assert.Contains(vm.Left.Items, i => i.Entry?.Path == VfsPath.Local(_fx.L("mac", "b.pdf")));
-        sidebar.Click("Recent");
+        sidebar.Click("Recents");
         await WaitUntilAsync(() => vm.Left.VirtualTitle == "Recent");
         Assert.Contains(vm.Left.Items, i => i.Entry?.Path == VfsPath.Local(_fx.L("mac", "a.txt")));
         // the list by its name in the toolbar and its menu, not "[folder]" (user's report, 12 December 2026)
@@ -147,7 +147,7 @@ public sealed class MacLookTests : IDisposable
         vm.Settings.Connections.Add(new Core.Config.RemoteConnection { Name = "Build server", Host = "example.invalid" });
         sidebar.Rebuild();
         var rows = sidebar.RowTexts.ToList();
-        Assert.Equal("Recent", rows[0]);
+        Assert.Equal("Recents", rows[0]);
         Assert.Equal("Shared", rows[1]);
         Assert.True(rows.IndexOf("Build server") > rows.IndexOf("Trash") && rows.IndexOf("Build server") < rows.IndexOf("Red"));
         Assert.True(sidebar.HeaderTexts.ToList().IndexOf("Remotes") == sidebar.HeaderTexts.ToList().IndexOf("Tags") - 1);

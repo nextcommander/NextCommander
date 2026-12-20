@@ -6005,6 +6005,7 @@
   "AddToPoolDialog.SearchOrName": "Rechercher ou nommer une nouvelle réserve…",
   "AddToPoolDialog.StartEmptyPool": "Créer une réserve vide et y ajouter ces éléments",
   "AddToPoolDialog.YourPools": "Vos réserves",
+  "MacSidebar.Recents": "Récents",
   "MacSidebar.Remotes": "Connexions distantes",
   "InstallPackageWindow.Architecture": "Architecture",
   "InstallPackageWindow.InstallPuts": "Installer place {0} sur cet ordinateur avec ses dépendances ; le système demande votre mot de passe.",
