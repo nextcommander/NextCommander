@@ -333,6 +333,7 @@ public static class MenuIcons
         ["nc_CreateLink"] = new("MiDoc", Blue, "OvArrowRight", Teal),
         ["nc_WhoUsesFile"] = new("MiLock", Orange, "OvSearch", Blue),
         ["nc_PictureText"] = new("FmImageIcon", Teal, "OvText", Blue),
+        ["nc_RemovePersonalData"] = new("MiDoc", Blue, "OvX", Red),
         ["nc_CloudRemoveDownload"] = new("MiCloud", Gray, "OvX", Red),
         ["nc_Share"] = new("MiArrowUp", Blue),
         ["nc_AirDrop"] = new("MiArrowUp", Blue, "OvWifi", Blue),

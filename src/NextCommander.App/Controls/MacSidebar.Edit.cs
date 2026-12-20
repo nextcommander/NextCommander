@@ -24,7 +24,8 @@ public sealed partial class MacSidebar
     /// What a row stands for: the id it is left out by (<see cref="MacSidebarItems"/>), the place a drop goes to, its
     /// hotlist entry (a favorite of the user), whether it is AirDrop, whether it is in the Favorites section.
     /// </summary>
-    internal sealed record RowInfo(string? HideId, VfsPath? Target = null, HotlistEntry? Favorite = null, bool IsAirDrop = false, bool InFavorites = false);
+    internal sealed record RowInfo(string? HideId, VfsPath? Target = null, HotlistEntry? Favorite = null, bool IsAirDrop = false, bool InFavorites = false,
+        bool IsTrash = false);
 
     private readonly Dictionary<Border, RowInfo> _rows = [];
     private readonly Canvas _overlay = new() { IsHitTestVisible = false };
@@ -37,7 +38,6 @@ public sealed partial class MacSidebar
     private Border? _pressed;
     private Point _pressedAt;
     private bool _dragged;
-    private bool _swallowClick;
 
     // the row lit by a drop going on
     private Border? _dropRow;
@@ -119,7 +119,6 @@ public sealed partial class MacSidebar
             if (_dragged)
             {
                 e.Pointer.Capture(null);
-                _swallowClick = true;
                 MoveFavoriteTo(info.Favorite, FavoriteGap(e.GetPosition(_list).Y).Before);
             }
         };
@@ -132,16 +131,11 @@ public sealed partial class MacSidebar
         };
     }
 
-    /// <summary>Whether the release that just came ended a drag (the row's click is not an opening then).</summary>
-    private bool TakeDragged()
-    {
-        if (!_swallowClick)
-        {
-            return false;
-        }
-        _swallowClick = false;
-        return true;
-    }
+    /// <summary>
+    /// Whether the release on <paramref name="row"/> ends a drag of it (the row's click is not an opening then). Asked by
+    /// the opening handler, which was added before the drag's own and so runs first.
+    /// </summary>
+    private bool EndsDrag(Border row) => ReferenceEquals(_pressed, row) && _dragged;
 
     /// <summary>Moves a favorite before another one (tests call it as a drag would).</summary>
     internal void MoveFavoriteTo(HotlistEntry entry, HotlistEntry? before) => _vm.MoveFavorite(entry, before);
@@ -196,6 +190,8 @@ public sealed partial class MacSidebar
     }
 
     /// <summary>The info of the row with this text (tests).</summary>
+    internal Border? RowOf(string text) => _rows.Keys.FirstOrDefault(r => r.Tag as string == text);
+
     internal RowInfo? InfoOf(string text) => _rows.FirstOrDefault(r => r.Key.Tag as string == text).Value;
 
     /// <summary>The texts of a row's right-click menu (tests).</summary>
@@ -242,6 +238,7 @@ public sealed partial class MacSidebar
         AddFavorite,
         CopyInto,
         AirDrop,
+        Trash,
     }
 
     private (DropKind Kind, Border? Row, HotlistEntry? Before) DropAt(Point inList, bool allFolders, bool anyLocal)
@@ -263,6 +260,11 @@ public sealed partial class MacSidebar
             if (info.IsAirDrop)
             {
                 return anyLocal ? (DropKind.AirDrop, over, null) : (DropKind.None, null, null);
+            }
+            if (info.IsTrash)
+            {
+                // as Finder: items of this computer dropped on the Trash go into it
+                return anyLocal ? (DropKind.Trash, over, null) : (DropKind.None, null, null);
             }
             // the middle of a place: into it; its edges in Favorites: a new favorite at that place
             var edge = Math.Min(inList.Y - over.Bounds.Top, over.Bounds.Bottom - inList.Y) < over.Bounds.Height * 0.25;
@@ -316,6 +318,7 @@ public sealed partial class MacSidebar
         {
             DropKind.None => DragDropEffects.None,
             DropKind.AddFavorite => DragDropEffects.Link,
+            DropKind.Trash => DragDropEffects.Move,
             DropKind.CopyInto when e.KeyModifiers.HasFlag(KeyModifiers.Shift) => DragDropEffects.Move,
             _ => DragDropEffects.Copy,
         };
@@ -334,6 +337,24 @@ public sealed partial class MacSidebar
         {
             case DropKind.AirDrop:
                 await _vm.SendWithAirDropAsync(local);
+                break;
+            case DropKind.Trash:
+                if (drag is { } dragged)
+                {
+                    await _vm.MoveDroppedToTrashAsync(dragged.Entries, dragged.Source);
+                }
+                else
+                {
+                    var dropped = new List<VfsEntry>();
+                    foreach (var path in local)
+                    {
+                        if (await _vm.ActivePanel.GetEntryAsync(VfsPath.Local(path)) is { } entry)
+                        {
+                            dropped.Add(entry);
+                        }
+                    }
+                    await _vm.MoveDroppedToTrashAsync(dropped, null);
+                }
                 break;
             case DropKind.AddFavorite:
                 IEnumerable<VfsPath> folders = drag is { } d ? d.Entries.Select(x => x.Path) : local.Select(VfsPath.Local);

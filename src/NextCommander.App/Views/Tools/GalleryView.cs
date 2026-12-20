@@ -182,7 +182,7 @@ public sealed partial class GalleryView : UserControl, IDisposable
             IsVisible = false,
             MaxWidth = 700,
         };
-        _hint.Text = "← → move · Delete to the trash · Ctrl+Z undo · 1-7 tags · 0 no tags · M mark · R turn · I info · F fit / 100% · Space play · C compare · G keep the best of a group · B next blurry · Shift+B mark the blurry ones · Esc close";
+        _hint.Text = "← → move · Delete to the trash · Ctrl+Z undo · 1-7 tags · 0 no tags · M mark · R turn · I info · F fit / 100% · Space play · C compare · S group similar · G keep the best of a group · B next blurry · Shift+B mark the blurry ones · Esc close";
 
         var stageArea = new Grid();
         stageArea.Children.AddRange([_stage, _note, _ask]);
@@ -343,6 +343,9 @@ public sealed partial class GalleryView : UserControl, IDisposable
                 return true;
             case Key.G when !command:
                 AskKeepBest();
+                return true;
+            case Key.S when !command:
+                ToggleGroupAlike();
                 return true;
             case Key.B when !command && shift:
                 Working = MarkBlurryAsync();

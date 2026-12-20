@@ -58,6 +58,7 @@
         <MenuItem Header="Decode (MIME, UUE, XXE)..." Command="{Binding RunCommandCommand}" CommandParameter="nc_UUDecode" />
       </MenuItem>
       <MenuItem Header="Text in the picture" Command="{Binding RunCommandCommand}" CommandParameter="nc_PictureText" />
+      <MenuItem Header="Remove personal data..." Command="{Binding RunCommandCommand}" CommandParameter="nc_RemovePersonalData" />
       <Separator />
       <MenuItem x:Name="ShareMenu" Header="Share" Tag="nc_Share" IsVisible="{OnPlatform False, macOS=True, Windows=True}">
         <MenuItem Header="…" IsEnabled="False" />

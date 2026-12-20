@@ -1155,10 +1155,15 @@ Design rules (to keep with the project's rules):
 ## Music tags, gallery compare, settings changes, command palette (user's request, 20 December 2026): what is left
 - Settings changes: passwords / AI keys / plugin secrets typed in the window are never listed or recorded; the nav row has no count; not looked at in a real window.
 - Command palette: the Assign button and the hint strip not tried in a real window; the threshold (10) is not a setting; commands with a parameter are never counted.
-- Gallery bursts: only neighbors in the gallery's order are grouped; measurements are kept in memory only; after R the hash / sharpness are not measured again; not tried in a real window (group line, scroll sync, title buttons).
+- Gallery bursts: runs are neighbors in the gallery's order (S gathers similar pictures together first, 20 December 2026; the measurements are kept on the disk in picturequality.bin since then); after R the hash / sharpness are not measured again; not tried in a real window (group line, scroll sync, title buttons).
 - Music tags: writing m4a / ogg / opus / aiff / wma / ape / wv is not tested (only MP3, FLAC, WAV); upload back only tested with a fake provider; undoing a multi-artist field writes "A; B" back split on "; "; not opened in a real window.
 - The new App tests (`MusicTagsUiTests`, `GalleryBurstsTests`) and the full suites were not run before the release (tests stopped at the user's request).
 - Music tags encoding repair (`TagText`) and the Turkish look test `MusicTagsLookTests`, and the two fixed App tests (`DocumentPreviewUiTests.An_old_word_document_is_previewed_without_office`, `MenuTweaksTests`), were not run (tests stopped at the user's request); the full App suite stopped part way (two failures found, both fixed).
+
+## Sidebar, gallery grouping, personal data (user's request, 20 December 2026): what is left
+- Sidebar editing was tried in a real window (menus, Open in New Tab, dragging favorites, drops, AirDrop's window, Remove from Sidebar); dropping onto the Trash was not, to keep test files out of the user's real Trash.
+- Gallery S (group similar): not tried in a real window; the disk cache is saved when the gallery closes only.
+- Remove personal data: local files only (no servers / archives); PDF titles are kept; a PDF keeping its Info in an object stream or compressed XMP is left as it was (no rewriting of compressed parts); Office custom properties (docProps/custom.xml) and embedded objects are left; HEIC / RAW photos are not cleaned; the session restore does not bring the job back; not tried in a real window, and its tests (`PersonalDataTests`, `PersonalDataUiTests`, `GalleryBurstsTests` S test, `MacSidebarEditTests` trash drop) were not run.
 
 ## Backups while the program is closed (user's request, 20 December 2026): what is left
 - A real `--backup` run started by launchd / systemd / schtasks has not been tried (fakes only).

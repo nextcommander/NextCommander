@@ -183,4 +183,56 @@ public sealed class GalleryPictureTests
         Assert.Equal(quality, cache.Get("a", 5, time));
         Assert.Null(cache.Get("n0", 1, time));
     }
+
+    [Fact]
+    public void Similar_pictures_are_gathered_wherever_they_are()
+    {
+        // a, x, b (like a), y (like x), - (not a picture), c (like a)
+        ulong a = 0b1111_0000, x = ulong.MaxValue, b = a | 1, y = x ^ 2, c = a | 4;
+        Assert.Equal([0, 2, 5, 1, 3, 4], PictureBursts.GatherAlike([a, x, b, y, null, c]));
+        Assert.Equal([0, 1, 2], PictureBursts.GatherAlike([a, null, x])); // nothing alike: the order stays
+        Assert.Empty(PictureBursts.GatherAlike([]));
+        // anchored on the first: a chain a ~ m ~ z does not pull z to a when it is far from it
+        ulong m = a ^ 0b1111_1111_0000_0000, z = m ^ 0b1111_1111_0000_0000_0000_0000;
+        var threshold = PerceptualHash.Distance(a, m);
+        Assert.Equal([0, 1, 2], PictureBursts.GatherAlike([a, m, z], threshold));
+        Assert.True(PerceptualHash.Distance(a, z) > threshold);
+    }
+
+    [Fact]
+    public void The_cache_is_kept_in_a_file()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "nc-quality-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var file = Path.Combine(folder, PictureQualityCache.FileName);
+            var time = new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Local);
+            var quality = new PictureQuality(new PictureFingerprint(0xABCDEF, 4000, 3000), new SharpnessScore(321.5, 48.25));
+            var cache = new PictureQualityCache();
+            Assert.False(cache.Changed);
+            cache.Set("/photos/a.jpg", 1234, time, quality);
+            cache.Set("/photos/broken.jpg", 9, time, PictureQuality.Unreadable);
+            Assert.True(cache.Changed);
+            cache.Save(file);
+            Assert.False(cache.Changed);
+
+            var read = PictureQualityCache.Load(file);
+            Assert.Equal(2, read.Count);
+            Assert.Equal(quality, read.Get("/photos/a.jpg", 1234, time));
+            Assert.Equal(quality, read.Get("/photos/a.jpg", 1234, time.ToUniversalTime())); // the same moment in UTC
+            Assert.Equal(PictureQuality.Unreadable, read.Get("/photos/broken.jpg", 9, time));
+            Assert.Null(read.Get("/photos/a.jpg", 1235, time)); // changed since
+
+            File.WriteAllText(file, "damaged");
+            Assert.Equal(0, PictureQualityCache.Load(file).Count);
+            Assert.Equal(0, PictureQualityCache.Load(Path.Combine(folder, "missing.bin")).Count);
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
 }

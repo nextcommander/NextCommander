@@ -113,7 +113,7 @@ public sealed partial class GalleryView
     }
 
     private void RecomputeRuns() =>
-        _runs = PictureBursts.Find([.. _items.Select(e => _quality.TryGetValue(CacheKey(e), out var q) && q.Fingerprint.IsReadable && q.Sharpness.IsJudged ? q.Fingerprint.Hash : (ulong?)null)]);
+        _runs = PictureBursts.Find([.. _items.Select(GroupHash)]);
 
     private PictureRun? RunOf(int index)
     {
@@ -213,6 +213,7 @@ public sealed partial class GalleryView
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(ToolButton("Compare", "Compare side by side (C)", StartCompare));
+        row.Children.Add(ToolButton("Group similar", "Put similar pictures next to each other, or back in their own order (S)", ToggleGroupAlike));
         row.Children.Add(ToolButton("Keep the best", "Keep the best picture of this group of similar pictures, the others to the trash (G)", AskKeepBest));
         row.Children.Add(ToolButton("Mark the blurry ones", "Mark the blurry pictures in the panel (Shift+B)", () => Working = MarkBlurryAsync()));
         return row;

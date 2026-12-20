@@ -38,6 +38,9 @@ public partial class MainWindowViewModel
         }
         var cursor = panel.CursorItem?.Entry?.Path;
         var start = Math.Max(0, items.FindIndex(e => e.Path == cursor));
+        // the pictures measured in earlier runs (sharpness, likeness), read once
+        var folder = _store.Directory;
+        await Task.Run(() => Services.Pictures.PictureQualityReader.UseFolder(folder));
         GalleryRequested?.Invoke(this, new GalleryRequest(items, start, _registry)
         {
             Thumbnails = panel.Thumbnails,
@@ -121,6 +124,7 @@ public partial class MainWindowViewModel
     /// <summary>The panel is read again when files changed, and its cursor goes to the item the gallery showed last.</summary>
     private async Task GalleryClosedAsync(PanelViewModel panel, VfsEntry? last, bool changed)
     {
+        _ = Task.Run(Services.Pictures.PictureQualityReader.Save);
         if (changed)
         {
             await panel.RefreshAsync();

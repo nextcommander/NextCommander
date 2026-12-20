@@ -514,7 +514,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         "nc_AssociateWith", "nc_MultiRenameFiles", "nc_EditComment", "nc_PrintFile", "nc_SplitFile", "nc_CombineFiles", "nc_UUEncode", "nc_UUDecode",
         "nc_CRCcreate", "nc_CRCcheck", "nc_CopyNamesToClip", "nc_CopyFullNamesToClip", "nc_CopyDetailsToClip", "nc_CopyFullDetailsToClip",
         "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_AirDrop", "nc_QuickLook", "nc_CloudDownload", "nc_CloudRemoveDownload", "nc_PreviousVersions", "nc_PictureText", "nc_WhoUsesFile", "nc_CreateLink",
-        "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool", "nc_PhotoMap", "nc_EditMusicTags",
+        "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool", "nc_PhotoMap", "nc_EditMusicTags", "nc_RemovePersonalData",
     };
 
     /// <summary>Whether the active panel has files or folders selected (marked ones, or the one under the cursor that is not [..]).</summary>
@@ -1777,6 +1777,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_CopyShareLink", "Copy a share link of the selected files (S3, Azure, cloud drives)", _ => CopyShareLinkAsync());
         c.Register("nc_Share", "Share the selected files through the system's share menu (AirDrop, Messages, Mail ... on macOS; Windows' share window)", _ => ShareAsync());
         c.Register("nc_AirDrop", "Send the selected files with AirDrop (macOS)", _ => AirDropSelectionAsync());
+        c.Register("nc_RemovePersonalData", "Remove the location or all personal data of the selected photos, documents and PDF files", _ => RemovePersonalDataAsync());
         c.Register("nc_CloudDownload", "Download the selected files from iCloud Drive or another cloud (macOS)", _ => CloudFilesAsync(download: true));
         c.Register("nc_CloudRemoveDownload", "Remove the downloaded copies of the selected files, keeping them in the cloud (macOS)", _ => CloudFilesAsync(download: false));
         c.Register("nc_CreateLink", "Create a symbolic link, hard link or junction to the file or folder under the cursor", _ => CreateLinkAsync());
@@ -5928,6 +5929,21 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         var job = new DeleteJob(_registry, entries, useTrash ? _platform : null) { Interaction = new UiJobInteraction(_dialogs) };
         await RunJobAsync(job, queue: false, source, entries);
+    }
+
+    /// <summary>
+    /// Items dropped on the macOS sidebar's Trash: moved to the trash at once, as Finder does (user's request, 20 December
+    /// 2026); local items only (others have no trash), undone with Ctrl+Z like F8.
+    /// </summary>
+    public async Task MoveDroppedToTrashAsync(IReadOnlyList<VfsEntry> entries, PanelViewModel? source)
+    {
+        var local = entries.Where(e => e.Path.IsLocal).ToList();
+        if (local.Count == 0 || TrashService is not { } trash)
+        {
+            return;
+        }
+        var job = new DeleteJob(_registry, local, trash) { Interaction = new UiJobInteraction(_dialogs) };
+        await RunJobAsync(job, queue: false, source ?? ActivePanel, local);
     }
 
     private async Task ExchangePanelsAsync()
