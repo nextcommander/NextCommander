@@ -164,6 +164,7 @@ public partial class App : Application
                 NextCommander.App.Services.FileIndexService.Stop();
                 vm.StopSemanticIndexing();
                 vm.StopCleanupSchedule();
+                vm.StopBackupSchedule();
                 vm.StopSettingsSync();
                 Log.CloseAndFlush();
             };
@@ -268,6 +269,7 @@ public partial class App : Application
         vm.StartRules();
         vm.ApplySemanticIndexing(); // the search by meaning's background index, when it is on
         vm.ApplyCleanupSchedule(); // the disk cleanup by itself and the full-disk strip, when they are on
+        vm.ApplyBackupSchedule(); // the backup jobs with a schedule
         vm.ApplySettingsSync(); // the settings kept in sync through a folder, when one is set
         vm.ApplyFileManagerSettings(); // Linux: the desktop's file manager, Dolphin / Files menus
         StartupTiming.Finish("rules");

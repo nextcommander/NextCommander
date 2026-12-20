@@ -289,11 +289,16 @@ public sealed class DialogService : IDialogService
         ShowTool(new Views.Tools.MultiRenameWindow(entries, context, refresh));
 
     /// <summary>Synchronize directories as a page (tab) of the main window.</summary>
-    public void ShowSyncDirs(VfsPath left, VfsPath right, ToolContext context)
+    public void ShowSyncDirs(VfsPath left, VfsPath right, ToolContext context, bool byContent = false)
     {
         if (RequireOwner() is Views.MainWindow main)
         {
-            main.ShowSync(new Views.Tools.SyncDirsView(left, right, context));
+            var view = new Views.Tools.SyncDirsView(left, right, context);
+            if (byContent)
+            {
+                view.CompareByContentOnce();
+            }
+            main.ShowSync(view);
         }
     }
 
@@ -365,6 +370,13 @@ public sealed class DialogService : IDialogService
     public async Task<TimeSpan?> ShowShareLinkDialogAsync(ShareLinkRequest request)
     {
         var dialog = new ShareLinkDialog(request);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result;
+    }
+
+    public async Task<ConvertToPdfChoice?> AskConvertToPdfAsync(ConvertToPdfRequest request)
+    {
+        var dialog = new ConvertToPdfDialog(request);
         await dialog.ShowDialog(DialogOwner());
         return dialog.Result;
     }
@@ -547,6 +559,27 @@ public sealed class DialogService : IDialogService
         }
     }
 
+    private Views.Connections.SshKeysWindow? _sshKeys;
+
+    public void ShowSshKeys(Views.Connections.SshKeysRequest request)
+    {
+        if (_sshKeys is { } open)
+        {
+            open.Activate();
+            return;
+        }
+        _sshKeys = new Views.Connections.SshKeysWindow(request);
+        _sshKeys.Closed += (_, _) => _sshKeys = null;
+        if (Owner is { } owner)
+        {
+            _sshKeys.Show(owner);
+        }
+        else
+        {
+            _sshKeys.Show();
+        }
+    }
+
     public void ShowSshTunnels(AppSettings settings, TunnelService tunnels, Action save)
     {
         if (_tunnels is { } open)
@@ -634,6 +667,13 @@ public sealed class DialogService : IDialogService
     public async Task<Views.Dialogs.AddToPoolAnswer?> ChooseAddToPoolAsync(Views.Dialogs.AddToPoolRequest request)
     {
         var dialog = new Views.Dialogs.AddToPoolDialog(request);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result;
+    }
+
+    public async Task<UndoStep?> ShowUndoHistoryAsync(Views.Dialogs.UndoHistoryRequest request)
+    {
+        var dialog = new Views.Dialogs.UndoHistoryDialog(request);
         await dialog.ShowDialog(DialogOwner());
         return dialog.Result;
     }

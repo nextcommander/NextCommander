@@ -57,7 +57,6 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private string? _readError;
     private IDisposable? _watcher;
     private CancellationTokenSource? _loadCts;
-    private CancellationTokenSource? _sizeCts;
     private HashSet<string>? _savedSelection;
     private DateTime _enteredAt = DateTime.UtcNow;
     private bool _workedHere;
@@ -959,6 +958,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// <summary>The panel on the other side (set by the main window): a drive not used here yet opens at its folder there.</summary>
     public Func<PanelViewModel?>? OppositePanel { get; set; }
 
+    /// <summary>Space in the list runs another command (Quick Look by its setting): whether it took the key (set by the main window).</summary>
+    public Func<bool>? SpaceKey { get; set; }
+
     /// <summary>
     /// The user chose a drive (drive box, drive buttons, Alt+F1): goes to its root or the folder last used there.
     /// <see cref="SelectedDrive"/> itself only shows the drive of the current folder; setting it never navigates (a drive
@@ -1319,7 +1321,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             ResetWatcher(provider, path);
         }
-        StartAutomaticDirectorySizes();
+        StartFolderSizes();
         RecordVisit(path);
         Navigated?.Invoke(this, path);
         return true;
@@ -1533,6 +1535,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         _entries = fresh;
         _readError = null;
         RebuildItems(cursorName, marked, cursorIndex, reuseRows);
+        StartFolderSizes();
         UpdateFreeSpace();
     }
 
@@ -2225,7 +2228,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     {
         if (string.Equals(field, "tags.names", StringComparison.OrdinalIgnoreCase))
         {
-            var tags = Core.Tags.TagStore.Current?.TagsOf(entry.Path) ?? [];
+            var tags = Core.Tags.TagStore.Current is { } store ? TagsOfEntry(store, entry) : [];
             // sorted: the same tags given in another order are the same group
             return (true, tags.Count == 0 ? null : string.Join(", ", tags.Order(StringComparer.CurrentCultureIgnoreCase)));
         }
@@ -2434,7 +2437,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             && (filter is null || filter.IsMatch(ShownNameOf(e))) && (hiddenNames is null || !hiddenNames.Contains(e.Name))
             && (typeFilter is null || e.IsDirectory || typeFilter.MatchesFile(e.Name))
             && (onlySelected is null || onlySelected.Contains(KeyOf(e)))
-            && (tagFilter is null || (tags is not null && tags.TagsOf(e.Path).Contains(tagFilter, StringComparer.OrdinalIgnoreCase))));
+            && (tagFilter is null || (tags is not null && TagsOfEntry(tags, e).Contains(tagFilter, StringComparer.OrdinalIgnoreCase))));
         var sorted = visible;
 
         var options = DisplayOptions.From(_settings);
@@ -2578,7 +2581,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
         return entry =>
         {
-            foreach (var tag in tags.TagsOf(entry.Path))
+            foreach (var tag in TagsOfEntry(tags, entry))
             {
                 if (labels.TryGetValue(tag, out var brush))
                 {
@@ -2724,6 +2727,14 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             ? (a, b) => a.LastWriteTime.CompareTo(b.LastWriteTime)
             : ByName;
         var dirDesc = desc && (col == SortColumn.Name || (col == SortColumn.Date && !byNameOnly));
+        if (col == SortColumn.Size && !byNameOnly && _directorySizes.Count > 0)
+        {
+            // the folder sizes known (Space, shown folder sizes): by them; a folder without one counts as smaller than
+            // any, and folders without one keep their name order
+            var sizes = _directorySizes;
+            dirPrimary = (a, b) => sizes.GetValueOrDefault(a.Name, -1).CompareTo(sizes.GetValueOrDefault(b.Name, -1));
+            dirDesc = desc;
+        }
 
         static Comparison<VfsEntry> Build(Comparison<VfsEntry> primary, bool descending, Comparison<VfsEntry> tie) => (a, b) =>
         {
@@ -3133,42 +3144,6 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void StartAutomaticDirectorySizes()
-    {
-        _sizeCts?.Cancel();
-        _sizeCts?.Dispose();
-        _sizeCts = null;
-        if (_settings.AutoDirectorySizes == DirectorySizeMode.Off || CurrentPath is not { IsLocal: true })
-        {
-            return;
-        }
-        var cts = new CancellationTokenSource();
-        _sizeCts = cts;
-        var targets = Items.Where(i => i.Entry is { IsDirectory: true, IsLink: false }).ToList();
-        _ = Task.Run(async () =>
-        {
-            // the footer counted again at most every 250 ms (it goes through every row), not after each folder
-            var lastStatus = Environment.TickCount64;
-            foreach (var item in targets)
-            {
-                if (cts.IsCancellationRequested)
-                {
-                    return;
-                }
-                await Dispatcher.UIThread.InvokeAsync(() => CalculateDirectorySizeAsync(item, cts.Token, updateStatus: false));
-                if (Environment.TickCount64 - lastStatus >= 250)
-                {
-                    lastStatus = Environment.TickCount64;
-                    await Dispatcher.UIThread.InvokeAsync(UpdateStatus);
-                }
-            }
-            if (!cts.IsCancellationRequested)
-            {
-                await Dispatcher.UIThread.InvokeAsync(UpdateStatus);
-            }
-        });
-    }
-
     private static readonly Lazy<NextCommander.Core.Search.EverythingIndex> s_everything = new(() => new NextCommander.Core.Search.EverythingIndex());
 
     /// <param name="updateStatus">False when the caller counts the footer again itself (many folders in a row).</param>
@@ -3494,6 +3469,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     private void OnWatchedChange()
     {
+        ForgetChangedFolderSize();
         if (InBackground && _settings.NoRefreshInBackground)
         {
             RefreshPending = true;
@@ -3622,7 +3598,6 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     {
         _watcher?.Dispose();
         _loadCts?.Dispose();
-        _sizeCts?.Cancel();
-        _sizeCts?.Dispose();
+        StopFolderSizes();
     }
 }

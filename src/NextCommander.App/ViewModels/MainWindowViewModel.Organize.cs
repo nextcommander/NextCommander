@@ -129,6 +129,7 @@ public sealed partial class MainWindowViewModel
         })
         {
             Plan = [.. card.Groups.Take(8).Select(g => T($"{g.Files.Count} files back from {g.Folder}"))],
+            Files = [.. steps.SelectMany(s => s.Files).Distinct()],
         });
         card.Result = T($"Moved {moved} files into {card.Groups.Count} folders");
     }

@@ -377,6 +377,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         panel.ResolveNetworkTarget = ResolveNetworkTargetAsync;
         panel.AskDrivePassword = (drive, retry) => _dialogs.PromptPasswordAsync("Unlock",
             string.Format(CultureInfo.CurrentCulture, retry ? "Wrong passphrase. The passphrase of {0}:" : "The passphrase of {0}:", drive.Name));
+        panel.SpaceKey = SpaceOpensQuickLook;
         panel.OppositePanel = () => LeftSide.Tabs.Contains(panel) ? Right : RightSide.Tabs.Contains(panel) ? Left : null;
         panel.PropertyChanged += OnPanelPropertyChanged;
         panel.ErrorOccurred += OnPanelError;
@@ -508,10 +509,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public static readonly IReadOnlySet<string> SelectionCommands = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "nc_List", "nc_Edit", "nc_OpenWith", "nc_OpenArchive", "nc_Copy", "nc_RenMov", "nc_RenameOnly", "nc_Delete", "nc_DeletePermanent",
-        "nc_CopyToClipboard", "nc_CutToClipboard", "nc_PdfMerge", "nc_PdfSplit", "nc_PdfRotate", "nc_PdfDeletePages", "nc_Encrypt", "nc_Decrypt", "nc_SetAttrib", "nc_PackFiles", "nc_UnpackFiles", "nc_TestArchive", "nc_CompareFilesByContent",
+        "nc_CopyToClipboard", "nc_CutToClipboard", "nc_ConvertToPdf", "nc_PdfMerge", "nc_PdfSplit", "nc_PdfRotate", "nc_PdfDeletePages", "nc_Encrypt", "nc_Decrypt", "nc_SetAttrib", "nc_PackFiles", "nc_UnpackFiles", "nc_TestArchive", "nc_CompareArchives", "nc_CompareFilesByContent",
         "nc_AssociateWith", "nc_MultiRenameFiles", "nc_EditComment", "nc_PrintFile", "nc_SplitFile", "nc_CombineFiles", "nc_UUEncode", "nc_UUDecode",
         "nc_CRCcreate", "nc_CRCcheck", "nc_CopyNamesToClip", "nc_CopyFullNamesToClip", "nc_CopyDetailsToClip", "nc_CopyFullDetailsToClip",
-        "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_CloudDownload", "nc_CloudRemoveDownload", "nc_PreviousVersions", "nc_PictureText", "nc_WhoUsesFile", "nc_CreateLink",
+        "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_QuickLook", "nc_CloudDownload", "nc_CloudRemoveDownload", "nc_PreviousVersions", "nc_PictureText", "nc_WhoUsesFile", "nc_CreateLink",
         "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool", "nc_PhotoMap",
     };
 
@@ -1382,6 +1383,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             UpdateQuickView();
         }
+        if (e.PropertyName == nameof(PanelViewModel.CursorItem) && sender is PanelViewModel moved)
+        {
+            FollowQuickLook(moved);
+        }
         if (e.PropertyName is nameof(PanelViewModel.CursorItem) or nameof(PanelViewModel.StatusText) or nameof(PanelViewModel.Items)
             or nameof(PanelViewModel.IsActive))
         {
@@ -1442,6 +1447,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_Edit", "Edit file (F4)", EditAsync);
         c.Register("nc_EditNewFile", "Create and edit new file", NewFileAsync);
         c.Register("nc_QuickView", "Quick View panel (Ctrl+Q)", ToggleQuickView);
+        c.Register("nc_QuickLook", "Quick Look: the selected files in the system's Quick Look panel (macOS)", _ => ToggleQuickLookAsync());
         c.Register("nc_Config", "Settings", search => ShowSettingsAsync(string.IsNullOrWhiteSpace(search) ? null : search));
         c.Register("nc_SearchStandalone", "Find files in separate process (Alt+Shift+F7)", _ => SearchStandaloneAsync());
         c.Register("nc_VolumeLabel", "Change volume label", _ => VolumeLabelAsync());
@@ -1529,6 +1535,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterMenuCommands(c);
         RegisterWorkspaceCommands(c);
         RegisterRuleCommands(c);
+        RegisterBackupCommands(c);
         RegisterTagCommands(c);
         RegisterSavedSearchCommands(c);
         RegisterSplitCommands(c);
@@ -1538,6 +1545,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterClipboardHistoryCommands(c);
         RegisterQuickOpenCommands(c);
         RegisterPdfCommands(c);
+        RegisterConvertToPdfCommands(c);
+        RegisterCompareArchiveCommands(c);
         RegisterEncryptionCommands(c);
         RegisterSessionCommands(c);
         RegisterVaultCommands(c);
@@ -1583,10 +1592,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             _settings.SizeDisplay = _settings.SizeDisplay == SizeDisplay.Bytes ? SizeDisplay.Dynamic : SizeDisplay.Bytes));
         c.Register("nc_SwitchAutoDirSizes", "Calculate folder sizes automatically", () =>
         {
-            _settings.AutoDirectorySizes = _settings.AutoDirectorySizes == DirectorySizeMode.Off ? DirectorySizeMode.LocalOnly : DirectorySizeMode.Off;
-            if (_settings.AutoDirectorySizes != DirectorySizeMode.Off)
+            // the shown folder sizes, those the index does not cover calculated too (the old automatic sizes)
+            var on = !(_settings.ShowFolderSizes && _settings.ShowFolderSizesCalculate);
+            _settings.ShowFolderSizes = on;
+            _settings.ShowFolderSizesCalculate = on;
+            foreach (var tab in LeftSide.Tabs.Concat(RightSide.Tabs))
             {
-                _ = ActivePanel.CalculateAllDirectorySizesAsync();
+                tab.ApplyFolderSizes();
             }
         });
         c.Register("nc_SwitchDarkmode", "Dark theme <-> system colors", ToggleDark);
@@ -1782,6 +1794,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_ToggleAssistant", "Assistant (AI)", _ => ToggleAssistantAsync());
         c.Register("nc_AskAssistant", "Ask the assistant (AI)", AskAssistantCommandAsync);
         c.Register("nc_Undo", "Undo the last file operation", _ => UndoAsync());
+        c.Register("nc_UndoHistory", "Show the file operations that can be undone and undo several at once", _ => UndoHistoryAsync());
     }
 
     /// <summary>Registers uc_* commands from the settings.</summary>
@@ -3056,6 +3069,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         StartRules();
         ApplySemanticIndexing();
         ApplyCleanupSchedule();
+        ApplyBackupSchedule();
         ApplySettingsSync();
         SyncSettingsSoon(); // a change of the Configuration window goes to the other computers
         ApplyTagSettings();
@@ -3082,6 +3096,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             tab.Reapply();
             tab.NotifyLayoutSettings();
             tab.RefreshWatcher();
+            tab.ApplyFolderSizes();
         }
         OnPropertyChanged(nameof(VerticalPanels));
         OnPropertyChanged(nameof(IsDarkTheme));
@@ -5727,15 +5742,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
         Undo.Pop();
-        UndoResult result;
-        try
-        {
-            result = await next.RunAsync(CancellationToken.None);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
-        {
-            result = new UndoResult(0, [ex.Message]);
-        }
+        var result = await UndoHistory.RunStepAsync(next, CancellationToken.None);
         Services.OperationLog.Single(_settings, Services.OperationLog.Kind.CopyMove, "Undo", next.Title, failed: result.Problems.Count > 0);
         await _registry.FlushAsync();
         await Task.WhenAll(Left.RefreshAsync(), Right.RefreshAsync());

@@ -16,7 +16,19 @@ public sealed record UndoStep(string Title, Func<CancellationToken, Task<UndoRes
     /// in the user's language.
     /// </summary>
     public IReadOnlyList<string> Plan { get; init; } = [];
+
+    /// <summary>When the operation was done (the undo history shows it).</summary>
+    public DateTime Time { get; init; } = DateTime.Now;
+
+    /// <summary>The files and folders the operation touched, as shown paths (the undo history lists them).</summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
 }
+
+/// <summary>
+/// What "Undo to here" of the undo history did: the steps undone (the newest first), the step that failed (taken off the
+/// history as Ctrl+Z takes it, whatever comes of it; the older ones stay) and its problems.
+/// </summary>
+public sealed record UndoBatchResult(IReadOnlyList<UndoStep> Undone, UndoStep? Failed, IReadOnlyList<string> Problems);
 
 /// <summary>
 /// The file operations of the main window that can be undone, the latest last (nc_Undo, Ctrl+Z; the user's request,
@@ -62,6 +74,49 @@ public sealed class UndoHistory
         _steps.RemoveAt(_steps.Count - 1);
         Changed?.Invoke(this, EventArgs.Empty);
         return step;
+    }
+
+    /// <summary>The operations kept, the newest first (the undo history window).</summary>
+    public IReadOnlyList<UndoStep> Steps => [.. Enumerable.Reverse(_steps)];
+
+    /// <summary>Runs one step, an error of the file system counted as its problem.</summary>
+    public static async Task<UndoResult> RunStepAsync(UndoStep step, CancellationToken cancellation)
+    {
+        try
+        {
+            return await step.RunAsync(cancellation);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+        {
+            return new UndoResult(0, [ex.Message]);
+        }
+    }
+
+    /// <summary>
+    /// "Undo to here" (the undo history, user's request 20 December 2026): every step newer than <paramref name="target"/>
+    /// and the target itself undone one by one, the newest first, as Ctrl+Z would; the first step with a problem stops it.
+    /// </summary>
+    public async Task<UndoBatchResult> UndoThroughAsync(UndoStep target, CancellationToken cancellation = default)
+    {
+        var undone = new List<UndoStep>();
+        if (!_steps.Contains(target))
+        {
+            return new UndoBatchResult(undone, null, []);
+        }
+        while (Pop() is { } step)
+        {
+            var result = await RunStepAsync(step, cancellation);
+            if (result.Problems.Count > 0)
+            {
+                return new UndoBatchResult(undone, step, result.Problems);
+            }
+            undone.Add(step);
+            if (ReferenceEquals(step, target))
+            {
+                break;
+            }
+        }
+        return new UndoBatchResult(undone, null, []);
     }
 }
 
@@ -152,6 +207,7 @@ public static class FileUndo
         return new UndoStep(title, ct => job.IsMove ? UndoMoveAsync(registry, done, ct) : UndoCopyAsync(registry, done, trash, ct))
         {
             Plan = PlanOf(job, done, trash is { IsAvailable: true } && job.TargetDirectory.IsLocal),
+            Files = [.. done.Where(d => d.Kind == CopyMoveDoneKind.File || (d.Kind == CopyMoveDoneKind.Directory && d.Whole)).Select(d => d.Target.ToDisplayString())],
         };
     }
 
@@ -255,6 +311,7 @@ public static class FileUndo
         })
         {
             Plan = [T("“{0}” is renamed back to “{1}” (in {2}).", to.Name, from.Name, to.Parent?.ToDisplayString() ?? "?")],
+            Files = [to.ToDisplayString()],
         };
 
     /// <summary>A multi-rename: every file back to its name (the job's own undo).</summary>
@@ -272,6 +329,7 @@ public static class FileUndo
         })
         {
             Plan = [N(job.Done.Count, "1 file gets its name back:", "{0} files get their names back:"), .. Names(job.Done.Select(d => $"{d.To.Name} → {d.From.Name}"))],
+            Files = [.. job.Done.Select(d => d.To.ToDisplayString())],
         };
     }
 
@@ -310,6 +368,7 @@ public static class FileUndo
         })
         {
             Plan = plan,
+            Files = [.. created.Select(c => c.ToDisplayString())],
         };
     }
 
@@ -333,6 +392,7 @@ public static class FileUndo
         {
             Plan = [N(trashed.Count, "1 item comes back from the Recycle Bin to where it was:", "{0} items come back from the Recycle Bin to where they were:"),
                 .. Names(trashed.Select(t => t.ToDisplayString()))],
+            Files = [.. trashed.Select(t => t.ToDisplayString())],
         };
     }
 
@@ -404,6 +464,7 @@ public static class FileUndo
         return new UndoStep(title, ct => RemoveMadeAndRestoreAsync(registry, created, restorable, job.TrashedSince, store, trash, ct))
         {
             Plan = plan,
+            Files = [.. created.Concat(restorable).Select(p => p.ToDisplayString()).Distinct()],
         };
     }
 
@@ -413,7 +474,7 @@ public static class FileUndo
     /// </summary>
     public static UndoStep? ForMadeFiles(ProviderRegistry registry, IFileMakingJob job, ITrashStore? store, ITrashService? trash)
     {
-        var created = job.Made.Select(VfsPath.Local).ToList();
+        var created = job.MadePaths.ToList();
         var trashed = job.TrashedOriginals.Select(VfsPath.Local).ToList();
         if (created.Count == 0 && trashed.Count == 0)
         {
@@ -441,6 +502,7 @@ public static class FileUndo
         return new UndoStep(title, ct => RemoveMadeAndRestoreAsync(registry, created, restorable, job.TrashedSince, store, trash, ct))
         {
             Plan = plan,
+            Files = [.. created.Concat(restorable).Select(p => p.ToDisplayString()).Distinct()],
         };
     }
 

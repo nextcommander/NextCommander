@@ -209,6 +209,10 @@ public sealed class DirectoryComparer(ProviderRegistry registry, SyncOptions opt
     /// </summary>
     public async Task<bool> SameTextAsync(VfsEntry left, VfsEntry right, CancellationToken ct)
     {
+        if (SameByStoredCrc(left, right) == true)
+        {
+            return true; // the same bytes: the same text whatever the options
+        }
         if (left.Size > MaxTextBytes || right.Size > MaxTextBytes)
         {
             return await SameContentAsync(left, right, ct).ConfigureAwait(false);
@@ -269,12 +273,25 @@ public sealed class DirectoryComparer(ProviderRegistry registry, SyncOptions opt
         return lines;
     }
 
-    /// <summary>Byte comparison of two files (any providers).</summary>
+    /// <summary>
+    /// Whether two files are the same by the CRC-32 their places store (entries of zip / 7z / rar archives): null when
+    /// either has none, so the bytes must be read.
+    /// </summary>
+    public static bool? SameByStoredCrc(VfsEntry left, VfsEntry right) =>
+        left.Crc32 is { } a && right.Crc32 is { } b && !left.IsDirectory && !right.IsDirectory
+            ? left.Size == right.Size && a == b
+            : null;
+
+    /// <summary>Byte comparison of two files (any providers); archive entries with stored CRCs on both sides are not read.</summary>
     public async Task<bool> SameContentAsync(VfsEntry left, VfsEntry right, CancellationToken ct)
     {
         if (left.Size != right.Size)
         {
             return false;
+        }
+        if (SameByStoredCrc(left, right) is { } byCrc)
+        {
+            return byCrc;
         }
         await using var a = await registry.Resolve(left.Path).OpenReadAsync(left.Path, ct).ConfigureAwait(false);
         await using var b = await registry.Resolve(right.Path).OpenReadAsync(right.Path, ct).ConfigureAwait(false);

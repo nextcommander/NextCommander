@@ -300,7 +300,7 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         }
         finally
         {
-            _lock.ExitWriteLock();
+            ExitWriteLock();
         }
     }
 
@@ -325,7 +325,7 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         }
         finally
         {
-            _lock.ExitWriteLock();
+            ExitWriteLock();
         }
         var stack = new Stack<(int Node, string Path)>();
         stack.Push((rootNode, root));
@@ -479,7 +479,7 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         }
         finally
         {
-            _lock.ExitWriteLock();
+            ExitWriteLock();
         }
     }
 
@@ -1073,7 +1073,7 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         }
         finally
         {
-            _lock.ExitWriteLock();
+            ExitWriteLock();
         }
         return true;
     }
@@ -1420,46 +1420,6 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         return result;
     }
 
-    /// <summary>Total size of the files under a folder from the index (null: not indexed or not ready).</summary>
-    public long? FolderSize(string folder)
-    {
-        if (!IsReady)
-        {
-            return null;
-        }
-        _lock.EnterReadLock();
-        try
-        {
-            var start = FindDirectoryLocked(folder);
-            if (start < 0 || !_nodes.IsListed(start))
-            {
-                return null;
-            }
-            long total = 0;
-            var stack = new Stack<int>();
-            stack.Push(start);
-            while (stack.Count > 0)
-            {
-                for (var child = _nodes.FirstChild(stack.Pop()); child >= 0; child = _nodes.NextSibling(child))
-                {
-                    if (_nodes.IsDirectory(child))
-                    {
-                        stack.Push(child);
-                    }
-                    else
-                    {
-                        total += _nodes.Size(child);
-                    }
-                }
-            }
-            return total;
-        }
-        finally
-        {
-            _lock.ExitReadLock();
-        }
-    }
-
     // ---------------------------------------------------------------- saving
 
     private void SaveIfDirty()
@@ -1544,7 +1504,7 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
         }
         finally
         {
-            _lock.ExitWriteLock();
+            ExitWriteLock();
         }
     }
 
@@ -1707,7 +1667,7 @@ public sealed partial class LocalFileIndex : IFileIndex, IDisposable
             }
             finally
             {
-                _lock.ExitWriteLock();
+                ExitWriteLock();
             }
             LastUpdated = File.GetLastWriteTime(file);
         }

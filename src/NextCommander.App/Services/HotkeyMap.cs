@@ -7,7 +7,7 @@ namespace NextCommander.App.Services;
 /// <summary>Key gesture → command line. Settings may override the defaults.</summary>
 public sealed class HotkeyMap
 {
-    public static readonly IReadOnlyDictionary<string, string> Defaults = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    public static readonly IReadOnlyDictionary<string, string> Defaults = WithMacKeys(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         // Files
         ["F2"] = "nc_RereadSource",
@@ -140,7 +140,20 @@ public sealed class HotkeyMap
         ["Ctrl+Shift+E"] = "nc_RevealInExplorer",
         ["Alt+Shift+F11"] = "nc_FocusButtonBar",
         ["Ctrl+Shift+F12"] = "nc_CommandBrowser",
-    };
+    });
+
+    /// <summary>
+    /// macOS' own keys: Cmd+Y Quick Look, as in Finder (a Cmd binding wins over Cmd taken for Ctrl, so Ctrl+Y still
+    /// clears the quick filter; <see cref="Find(KeyEventArgs)"/>).
+    /// </summary>
+    private static Dictionary<string, string> WithMacKeys(Dictionary<string, string> keys)
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            keys["Meta+Y"] = "nc_QuickLook";
+        }
+        return keys;
+    }
 
     private readonly AppSettings _settings;
     private List<(KeyGesture Gesture, string Text, string Command)> _bindings = [];

@@ -2323,7 +2323,9 @@ public sealed partial class SettingsView : UserControl
             .. (OperatingSystem.IsMacOS()
                 ? (SettingItem[])[.. MacLookAndMenuBar(layout, screen), MacToolbarItem(layout, screen),
                     Bool(layout, screen, "Icon in the menu bar", "The favorites, the recent files and Quick open from the menu bar, also while the window is hidden.",
-                        s => s.MacMenuBarIcon, (s, v) => s.MacMenuBarIcon = v)]
+                        s => s.MacMenuBarIcon, (s, v) => s.MacMenuBarIcon = v),
+                    Bool(layout, screen, "Space opens Quick Look", "Space in the file list shows the selected files in the system's Quick Look panel, as in Finder, instead of marking (Insert still marks).",
+                        s => s.SpaceOpensQuickLook, (s, v) => s.SpaceOpensQuickLook = v)]
                 : []),
             Bool(layout, screen, "Show button bar", null, s => s.ShowButtonBar, (s, v) => s.ShowButtonBar = v),
             Bool(layout, screen, "Show button bar 2 (vertical)", null, s => s.ShowVerticalButtonBar, (s, v) => s.ShowVerticalButtonBar = v),
@@ -2391,8 +2393,10 @@ public sealed partial class SettingsView : UserControl
             Bool(display, "Help texts", "Show volume labels for drives", "In the drive list.", s => s.ShowDriveLabels, (s, v) => s.ShowDriveLabels = v),
             Bool(display, "Help texts", "Show file names that do not fit as a tooltip", null, s => s.ShowTruncatedNameTips, (s, v) => s.ShowTruncatedNameTips = v),
             Bool(display, "Help texts", "Show file comments in the tooltip (descript.ion)", null, s => s.ShowCommentTips, (s, v) => s.ShowCommentTips = v, indent: true),
-            Choice(display, "Folder sizes", "Calculate folder sizes automatically", null, [("Off", DirectorySizeMode.Off), ("Local drives only", DirectorySizeMode.LocalOnly)],
-                s => s.AutoDirectorySizes, (s, v) => s.AutoDirectorySizes = v),
+            Bool(display, "Folder sizes", "Show folder sizes", "Local folders show their total size in the Size column, from the program's file index (Operation > File index) where it covers them.",
+                s => s.ShowFolderSizes, (s, v) => s.ShowFolderSizes = v),
+            Bool(display, "Folder sizes", "Also calculate folders the index does not cover", "Added up in the background while the folder is shown.",
+                s => s.ShowFolderSizesCalculate, (s, v) => s.ShowFolderSizesCalculate = v, indent: true),
 
             FileChoice(icons, "Icon pack", "Icon pack",
                 "The icons of the menus and button bars; when the operating system's icons are not used, also those of the drive buttons and the file list.",

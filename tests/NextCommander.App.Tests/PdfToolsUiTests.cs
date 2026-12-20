@@ -101,7 +101,7 @@ public sealed class PdfToolsUiTests : IDisposable
 
         var panel = w.GetVisualDescendants().OfType<Views.FilePanelView>().First(p => ReferenceEquals(p.DataContext, vm.Left));
         Assert.Contains(panel.MenuShown(), i => i.Text == "PDF tools" && i.Visible);
-        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "a.txt");
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "b.log"); // a.txt shows them since Convert to PDF
         Assert.Contains(panel.MenuShown(), i => i.Text == "PDF tools" && !i.Visible);
     }
 }

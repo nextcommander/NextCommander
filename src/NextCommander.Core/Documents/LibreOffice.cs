@@ -44,6 +44,15 @@ public static class LibreOffice
         }
     }
 
+    /// <summary>Looks for the program again at the next <see cref="Program"/> (installed meanwhile).</summary>
+    public static void SearchAgain()
+    {
+        if (s_program is null)
+        {
+            s_searched = false;
+        }
+    }
+
     public static bool Supports(string extension) => Extensions.Contains(extension) && Program is not null;
 
     private static string? Find()

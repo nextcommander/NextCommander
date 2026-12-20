@@ -37,8 +37,8 @@ public sealed class MenuTests : IDisposable
         Assert.Equal("View", Headers(w, "_Edit")[0]); // the F key commands in their own menu after Files
         // macOS: Install... and Eject after them (disk images, apps, external disks; 5 December 2026)
         Assert.Equal(OperatingSystem.IsMacOS()
-            ? ["Pack...", "Unpack files...", "Test archives", "Mount disc image", "Unmount disc image", "Install...", "Eject"]
-            : ["Pack...", "Unpack files...", "Test archives", "Mount disc image", "Unmount disc image"],
+            ? ["Pack...", "Unpack files...", "Test archives", "Compare archives...", "Mount disc image", "Unmount disc image", "Install...", "Eject"]
+            : ["Pack...", "Unpack files...", "Test archives", "Compare archives...", "Mount disc image", "Unmount disc image"],
             w.GetLogicalDescendants().OfType<MenuItem>().First(m => m.Header as string == "Archive").Items.OfType<MenuItem>().Where(m => m.IsVisible).Select(m => (string)m.Header!));
         Assert.Equal(["Create checksums (MD5/SHA)...", "Verify checksums"], Headers(w, "Checksum"));
         var mark = Headers(w, "_Mark");
@@ -232,7 +232,7 @@ public sealed class MenuTests : IDisposable
         Assert.Equal(["_Files", "_Edit", "_Mark", "_Commands", "Co_nnection", "_Show", "C_onfiguration", "_Tools", "_Start", "_Help"], top);
         // related options in submenus; navigation and tabs (formerly under "Other") on the menu itself
         Assert.Equal(["Display", "Tree", "Panels", "File filter", "Sort", "Group by", "What is shown", "Navigation", "Tabs",
-            "Workspaces", "Quick view panel", "Reread source", "Forget this folder's view", "Sidebar", "Customize toolbar..."], Headers(w, "_Show")); // Sidebar, Customize toolbar: shown in the macOS look only
+            "Workspaces", "Quick view panel", "Quick Look", "Reread source", "Forget this folder's view", "Sidebar", "Customize toolbar..."], Headers(w, "_Show")); // Quick Look: macOS only; Sidebar, Customize toolbar: shown in the macOS look only
         Assert.Equal(["Brief", "Full", "Comments", "Thumbnails view", "Custom columns mode", "Custom view modes", "Choose column set..."], Headers(w, "Display"));
         Assert.Equal(["Name", "Extension", "Time", "Size", "Unsorted", "Reversed order"], Headers(w, "Sort"));
         // filled when it opens: no groups, then the columns the panel shows (Kind always: the former "Type")

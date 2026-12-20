@@ -212,6 +212,17 @@ internal sealed class FakeDialogs : IDialogService
         return Task.FromResult(AddToPoolHandler(request));
     }
 
+    /// <summary>ShowUndoHistoryAsync: the last request, and the answer (default: closed).</summary>
+    public NextCommander.App.Views.Dialogs.UndoHistoryRequest? LastUndoHistory { get; private set; }
+
+    public Func<NextCommander.App.Views.Dialogs.UndoHistoryRequest, NextCommander.App.Services.UndoStep?> UndoHistoryHandler { get; set; } = _ => null;
+
+    public Task<NextCommander.App.Services.UndoStep?> ShowUndoHistoryAsync(NextCommander.App.Views.Dialogs.UndoHistoryRequest request)
+    {
+        LastUndoHistory = request;
+        return Task.FromResult(UndoHistoryHandler(request));
+    }
+
     public Task ShowAiAnswerAsync(string title, NextCommander.Core.Ai.AiAnswer answer)
     {
         AiAnswers.Add(answer);
@@ -273,6 +284,10 @@ internal sealed class FakeDialogs : IDialogService
     public int SshTunnelsShown { get; private set; }
 
     public void ShowSshTunnels(AppSettings settings, TunnelService tunnels, Action save) => SshTunnelsShown++;
+
+    public List<Views.Connections.SshKeysRequest> SshKeysShown { get; } = [];
+
+    public void ShowSshKeys(Views.Connections.SshKeysRequest request) => SshKeysShown.Add(request);
 
     public List<string?> NetworkToolsShown { get; } = [];
 
@@ -337,6 +352,17 @@ internal sealed class FakeDialogs : IDialogService
     {
         LastShareLink = request;
         return ShareLinkHandler?.Invoke(request) ?? Task.FromResult<TimeSpan?>(null);
+    }
+
+    /// <summary>Convert to PDF...: the request shown; the handler answers (default: the request's own choices).</summary>
+    public Views.Dialogs.ConvertToPdfRequest? LastConvertToPdf { get; private set; }
+
+    public Func<Views.Dialogs.ConvertToPdfRequest, Views.Dialogs.ConvertToPdfChoice?>? ConvertToPdfHandler { get; set; }
+
+    public Task<Views.Dialogs.ConvertToPdfChoice?> AskConvertToPdfAsync(Views.Dialogs.ConvertToPdfRequest request)
+    {
+        LastConvertToPdf = request;
+        return Task.FromResult(ConvertToPdfHandler is { } handler ? handler(request) : new Views.Dialogs.ConvertToPdfChoice(request.Target, request.Existing));
     }
 
     /// <summary>The answer of the Windows permissions window (null: closed).</summary>
@@ -456,7 +482,13 @@ internal sealed class FakeDialogs : IDialogService
 
     public void ShowMultiRename(IReadOnlyList<VfsEntry> entries, ToolContext context, Func<Task> refresh) => LastMultiRename = entries;
 
-    public void ShowSyncDirs(VfsPath left, VfsPath right, ToolContext context) => LastSync = (left, right);
+    public void ShowSyncDirs(VfsPath left, VfsPath right, ToolContext context, bool byContent = false)
+    {
+        LastSync = (left, right);
+        LastSyncByContent = byContent;
+    }
+
+    public bool LastSyncByContent { get; private set; }
 
     public void ShowCompare(VfsEntry left, VfsEntry right, ToolContext context) => LastCompare = (left, right);
 

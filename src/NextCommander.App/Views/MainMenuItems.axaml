@@ -11,6 +11,7 @@
         <MenuItem Header="Pack..." InputGesture="Alt+F5" Command="{Binding RunCommandCommand}" CommandParameter="nc_PackFiles" />
         <MenuItem Header="Unpack files..." InputGesture="Alt+F9" Command="{Binding RunCommandCommand}" CommandParameter="nc_UnpackFiles" />
         <MenuItem Header="Test archives" InputGesture="Alt+Shift+F9" Command="{Binding RunCommandCommand}" CommandParameter="nc_TestArchive" />
+        <MenuItem Header="Compare archives..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CompareArchives" />
         <Separator />
         <MenuItem Header="Mount disc image" Command="{Binding RunCommandCommand}" CommandParameter="nc_MountImage" />
         <MenuItem Header="Unmount disc image" Command="{Binding RunCommandCommand}" CommandParameter="nc_UnmountImage" />
@@ -94,6 +95,7 @@
       <MenuItem Header="Show list file in panel..." Command="{Binding RunCommandCommand}" CommandParameter="LOADLIST" />
       <Separator />
       <MenuItem Header="Undo" InputGesture="Ctrl+Z" Command="{Binding RunCommandCommand}" CommandParameter="nc_Undo" />
+      <MenuItem Header="Undo history..." Command="{Binding RunCommandCommand}" CommandParameter="nc_UndoHistory" />
     </MenuItem>
     <MenuItem Header="_Mark">
       <MenuItem Header="Select group..." InputGesture="Add" Command="{Binding RunCommandCommand}" CommandParameter="nc_SpreadSelection" />
@@ -172,6 +174,7 @@
                 Command="{Binding RunCommandCommand}" CommandParameter="nc_LinkShare" />
       <Separator />
       <MenuItem Header="SSH tunnels..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SshTunnels" />
+      <MenuItem Header="SSH keys..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SshKeys" />
       <MenuItem Header="Network tools..." Command="{Binding RunCommandCommand}" CommandParameter="nc_NetworkTools" />
       <Separator />
       <MenuItem Header="Network (machines of the local network)" Command="{Binding RunCommandCommand}" CommandParameter="nc_OpenNetwork" />
@@ -292,6 +295,7 @@
       </MenuItem>
       <Separator />
       <MenuItem Header="Quick view panel" InputGesture="Ctrl+Q" Command="{Binding RunCommandCommand}" CommandParameter="nc_QuickView" />
+      <MenuItem Header="Quick Look" InputGesture="Meta+Y" IsVisible="{OnPlatform False, macOS=True}" Command="{Binding RunCommandCommand}" CommandParameter="nc_QuickLook" />
       <MenuItem Header="Reread source" InputGesture="Ctrl+R" Command="{Binding RunCommandCommand}" CommandParameter="nc_RereadSource" />
       <MenuItem Header="Forget this folder's view" Command="{Binding RunCommandCommand}" CommandParameter="nc_ForgetFolderView" />
       <MenuItem Header="Sidebar" IsVisible="{Binding IsMacLook}" ToggleType="CheckBox" IsChecked="{Binding ShowMacSidebar, Mode=OneWay}" Command="{Binding RunCommandCommand}" CommandParameter="nc_ToggleSidebar" />
@@ -334,6 +338,7 @@
       <MenuItem Header="Multi-Rename Tool..." InputGesture="Ctrl+M" Command="{Binding RunCommandCommand}" CommandParameter="nc_MultiRenameFiles" />
       <MenuItem Header="Duplicate files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_FindDuplicates" />
       <MenuItem Header="Synchronize directories..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SyncDirs" />
+      <MenuItem Header="Backups..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Backups" />
       <MenuItem Header="Folder sizes..." Command="{Binding RunCommandCommand}" CommandParameter="nc_DiskUsage" />
       <MenuItem Header="Disk cleanup..." Command="{Binding RunCommandCommand}" CommandParameter="nc_DiskCleanup" />
       <Separator />
@@ -344,6 +349,8 @@
       <MenuItem Header="Merge files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_MergeFiles" />
       <Separator />
       <MenuItem Header="PDF tools">
+        <MenuItem Header="Convert to PDF..." Command="{Binding RunCommandCommand}" CommandParameter="nc_ConvertToPdf" />
+        <Separator />
         <MenuItem Header="Merge PDF files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfMerge" />
         <MenuItem Header="Split PDF files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfSplit" />
         <MenuItem Header="Rotate pages..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PdfRotate" />

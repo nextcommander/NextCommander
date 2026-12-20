@@ -101,6 +101,7 @@ public sealed partial class MainWindowViewModel
         })
         {
             Plan = [.. chosen.Take(8).Select(c => before[c.Name] is { } old ? T($"{c.Name}: back to “{old}”") : T($"{c.Name}: comment removed"))],
+            Files = [.. chosen.Select(c => Path.Combine(folder.Path, c.Name))],
         });
         await panel.RefreshAsync();
     }

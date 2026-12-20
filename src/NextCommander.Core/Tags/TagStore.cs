@@ -92,6 +92,11 @@ public sealed class TagStore
     /// <summary>Tags were added, removed or moved.</summary>
     public event EventHandler? Changed;
 
+    private int _version;
+
+    /// <summary>Grows with every change the program makes (a list keeps the tags it read while this stays).</summary>
+    public int Version => Volatile.Read(ref _version);
+
     /// <summary>Where the tags of the files it handles live (Finder's on macOS); null: all in tags.json.</summary>
     public IFileTagSource? Source { get; set; }
 
@@ -264,6 +269,7 @@ public sealed class TagStore
         if (source.Handles(to))
         {
             source.Copy(from, to);
+            Interlocked.Increment(ref _version);
             return;
         }
         if (source.Read(from) is { Count: > 0 } tags)
@@ -398,6 +404,7 @@ public sealed class TagStore
                 }
             }
         }
+        Interlocked.Increment(ref _version);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

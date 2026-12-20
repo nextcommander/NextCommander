@@ -314,7 +314,19 @@ public sealed class AppSettings
     /// <summary>.NET date format for the date column, e.g. "yyyy-MM-dd HH:mm:ss.fff"; null = culture short date + HH:mm.</summary>
     public string? DateFormat { get; set; }
 
-    public DirectorySizeMode AutoDirectorySizes { get; set; } = DirectorySizeMode.Off;
+    /// <summary>
+    /// "Calculate folder sizes automatically" of before 20 December 2026: read from older files and moved into
+    /// <see cref="ShowFolderSizes"/> + <see cref="ShowFolderSizesCalculate"/> by <see cref="Upgrade"/>, then not written again.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyName("AutoDirectorySizes")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DirectorySizeMode? LegacyAutoDirectorySizes { get; set; }
+
+    /// <summary>Local folders show their total size in the Size column, from the program's file index where it covers them.</summary>
+    public bool ShowFolderSizes { get; set; }
+
+    /// <summary>With <see cref="ShowFolderSizes"/>: folders the file index does not cover are added up in the background.</summary>
+    public bool ShowFolderSizesCalculate { get; set; }
 
     public bool ColorsEnabled { get; set; } = true;
 
@@ -365,6 +377,9 @@ public sealed class AppSettings
 
     /// <summary>Rules carried out while the program runs (Tools > Rules): arriving files moved or copied, nightly synchronizations.</summary>
     public List<Automation.FileRule> Rules { get; set; } = [];
+
+    /// <summary>Backup jobs (Tools > Backups): folders mirrored or backed up on a schedule or by hand, with their history.</summary>
+    public List<Backup.BackupJobDefinition> BackupJobs { get; set; } = [];
 
     /// <summary>Show the tab strip even with a single tab.</summary>
     public bool AlwaysShowTabs { get; set; } = true;
@@ -493,6 +508,9 @@ public sealed class AppSettings
 
     /// <summary>macOS: an icon in the menu bar with the favorites, the recent files, Quick open, Show and Quit (user's request, 20 December 2026).</summary>
     public bool MacMenuBarIcon { get; set; }
+
+    /// <summary>macOS: Space in the file list opens / closes the system's Quick Look panel (nc_QuickLook) instead of marking (user's request, 20 December 2026).</summary>
+    public bool SpaceOpensQuickLook { get; set; }
 
     // ---- Operation (Configuration > Operation) ----
     /// <summary>Minimizing hides the window; an icon in the notification area brings it back.</summary>
@@ -633,6 +651,13 @@ public sealed class AppSettings
         {
             UseWayland = true; // earlier files wrote the old default off (user's request, 10 December 2026: Wayland by default)
         }
+        if (LegacyAutoDirectorySizes is DirectorySizeMode.LocalOnly)
+        {
+            // the old automatic folder sizes became the shown folder sizes (user's request, 20 December 2026)
+            ShowFolderSizes = true;
+            ShowFolderSizesCalculate = true;
+        }
+        LegacyAutoDirectorySizes = null;
         FtpShowHidden = null;
         SettingsVersion = CurrentSettingsVersion;
     }
