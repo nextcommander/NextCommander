@@ -1165,6 +1165,11 @@ Design rules (to keep with the project's rules):
 - Gallery S (group similar): not tried in a real window; the disk cache is saved when the gallery closes only.
 - Remove personal data: local files only (no servers / archives); PDF titles are kept; a PDF keeping its Info in an object stream or compressed XMP is left as it was (no rewriting of compressed parts); Office custom properties (docProps/custom.xml) and embedded objects are left; HEIC / RAW photos are not cleaned; the session restore does not bring the job back; not tried in a real window, and its tests (`PersonalDataTests`, `PersonalDataUiTests`, `GalleryBurstsTests` S test, `MacSidebarEditTests` trash drop) were not run.
 
+## User's report (20 December 2026): Trash, Share, AirDrop, Macintosh HD: what is left
+- Restore / Ctrl+Z from the macOS Trash know the places of the program's own moves (recorded since 26.12.639) and of Finder's moves only with Full Disk Access (.DS_Store); items trashed by older versions or by other programs cannot be put back. Not tried with the real Trash (tests use a folder).
+- Windows Share: when the shell's "Windows.ModernShare" verb is not taken by name, its menu item is invoked by id; not tried on Windows. The macOS Share > More... worked in a real window (both the menu bar and the file list menu); the failure the user saw was not reproduced.
+- The sidebar's drag feedback, Macintosh HD (always the root) and AirDrop (sends the selection) were checked in a real window / headless tests.
+
 ## Backups while the program is closed (user's request, 20 December 2026): what is left
 - A real `--backup` run started by launchd / systemd / schtasks has not been tried (fakes only).
 - Remote and cloud targets while closed not tried against real servers; plugin places (rclone, Docker ...) are not loaded in the task, so such jobs fail while closed; with a master password remote jobs fail while closed.

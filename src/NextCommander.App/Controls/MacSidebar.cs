@@ -245,18 +245,20 @@ public sealed partial class MacSidebar : Border
                 double? usage = drive.TotalSize > 0 && !ejectable ? 1 - ((double)drive.FreeSpace / drive.TotalSize) : null; // kept (user's request)
                 if (drive.Kind is DriveKind.Fixed or DriveKind.Removable or DriveKind.Optical or DriveKind.Network)
                 {
-                    Row(name, null, root == here, () => panel.ChangeDriveAsync(drive), usage: usage, eject: eject, noloc: true,
+                    Row(name, null, root == here, () => panel.ChangeDriveAsync(drive, toRoot: true), usage: usage, eject: eject, noloc: true,
                         custom: StrokedGlyph(drive.Kind == DriveKind.Network ? NetworkDiskGlyph : DiskGlyph, muted: true), info: driveInfo);
                     continue;
                 }
                 // a phone or another cloud client's folder keeps its own picture
                 var icon = (root.Length > 0 && Directory.Exists(root) ? Icon(root) : null) ?? DriveIconConverter.IconFor(drive);
-                Row(name, icon, root == here, () => panel.ChangeDriveAsync(drive), usage: usage, eject: eject, noloc: true,
+                Row(name, icon, root == here, () => panel.ChangeDriveAsync(drive, toRoot: true), usage: usage, eject: eject, noloc: true,
                     glyph: icon is null ? IconPacks.Glyph(DriveIconConverter.GlyphKeyOf(drive)) : null, info: driveInfo);
             }
-            if (Shows(MacSidebarItems.AirDrop) && (Directory.Exists(AirDropApp) || AirDropOverride is not null))
+            if (Shows(MacSidebarItems.AirDrop) && (MainWindowViewModel.AirDropAvailable || AirDropOverride is not null))
             {
-                Row("AirDrop", null, false, OpenAirDropAsync, custom: StrokedGlyph(AirDropGlyph, muted: true),
+                // the selected files go to the system's AirDrop window (user's report, 20 December 2026: Finder's
+                // AirDrop window opened, outside the program)
+                Row("AirDrop", null, false, () => AirDropOverride?.Invoke() ?? _vm.AirDropRowAsync(), custom: StrokedGlyph(AirDropGlyph, muted: true),
                     info: new RowInfo(MacSidebarItems.AirDrop, IsAirDrop: true));
             }
             if (Shows(MacSidebarItems.Network))
@@ -362,9 +364,6 @@ public sealed partial class MacSidebar : Border
     private const string NetworkGlyph = "M14.5,8 A6.5,6.5 0 1 1 1.5,8 A6.5,6.5 0 1 1 14.5,8 Z M1.5,8 H14.5 M8,1.5 C5.8,3.6 5.8,12.4 8,14.5 M8,1.5 C10.2,3.6 10.2,12.4 8,14.5";
     private const string TrashGlyph = "M2.5,4 H13.5 M6,4 V2.5 H10 V4 M3.8,4 L4.6,14 H11.4 L12.2,4 M6.5,6.5 V11.5 M9.5,6.5 V11.5";
 
-    /// <summary>Finder's AirDrop window, opened by the AirDrop row.</summary>
-    private const string AirDropApp = "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app";
-
     /// <summary>iCloud Drive's folder ("~/Library/Mobile Documents/com~apple~CloudDocs"), null outside macOS.</summary>
     internal static string? ICloudDrivePath() => OperatingSystem.IsMacOS()
         ? Path.Combine(KnownFolders.Home, "Library", "Mobile Documents", "com~apple~CloudDocs")
@@ -373,10 +372,8 @@ public sealed partial class MacSidebar : Border
     private static bool IsAtOrUnder(string path, string folder) =>
         path == folder.TrimEnd('/') || path.StartsWith(folder.TrimEnd('/') + "/", StringComparison.Ordinal);
 
-    /// <summary>Tests: what the AirDrop row opens instead of Finder's window.</summary>
+    /// <summary>Tests: what a click on the AirDrop row does instead of sending the selection (and the row shown off macOS).</summary>
     internal static Func<Task>? AirDropOverride { get; set; }
-
-    private static Task OpenAirDropAsync() => AirDropOverride is { } fake ? fake() : OpenAsync("-a", AirDropApp);
 
     /// <summary>Tests: what the iCloud Drive row opens instead of the system's settings while the folder is missing.</summary>
     internal static Func<Task>? ICloudSettingsOverride { get; set; }

@@ -4940,6 +4940,7 @@
   "MainWindow.SelectPhotosFirst": "Önce fotoğrafları seçin (JPEG, HEIC, PNG, WebP, TIFF ya da fotoğraf makinesi RAW dosyaları).",
   "MainWindow.SelectPicturesFirstJPEGPNG": "Önce resimleri seçin (JPEG, PNG, WebP, HEIC, RAW, GIF ya da BMP).",
   "MainWindow.SelectPicturesOrPDFsOf": "Bu bilgisayardaki resimleri ya da PDF'leri seçin.",
+  "MainWindow.SelectTheFilesToSendAirDrop": "AirDrop ile gönderilecek dosyaları seç ya da kenar çubuğundaki AirDrop'un üzerine bırak.",
   "MainWindow.SelectThese": "Bunları seç",
   "MainWindow.SelectedItems": "{0} öğe seçildi",
   "MainWindow.SessionContinue": "Devam et",
@@ -6380,5 +6381,7 @@
   "PersonalData.PdfUnreadable": "PDF temizlikten sonra okunamadı; olduğu gibi bırakıldı.",
   "PersonalData.Summary": "Temizlenen: {0} dosya. Kaldırılacak bir şey olmayan: {1} dosya.",
   "PersonalData.Title": "Kişisel verileri kaldır",
-  "PersonalData.TooLarge": "Dosya çok büyük."
+  "PersonalData.TooLarge": "Dosya çok büyük.",
+  "Trash.IsThereNow": "{0} şu anda orada var.",
+  "Trash.WhereThisItemCameFrom": "Bu öğenin nereden geldiği bilinmiyor (Finder bunu yalnız kendi taşıdıkları için tutar): bunun yerine dışarı kopyala."
 }

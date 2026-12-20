@@ -83,6 +83,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Services.PathAutoComplete.Settings = settings;
         _store = store;
         _dialogs = dialogs;
+        // where the items the program moved into the macOS Trash came from (Restore, Ctrl+Z)
+        NextCommander.Platform.Trash.MacTrashOrigins.FilePath = Path.Combine(store.Directory, "trash-origins.txt");
         Ai = new AiService(settings, dialogs) { LoadKey = LoadAiKeyAsync, IndexFolder = store.Directory };
         AiService.Shared = Ai; // not a static of a window class: view models are made off the UI thread in plain tests
         _jobs = jobs;
@@ -2448,7 +2450,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                         await panel.NavigateAsync(parentDir);
                     }
                 }
-                var job = new DeleteJob(_registry, [entry], trash ? _platform : null) { Interaction = new UiJobInteraction(_dialogs) };
+                var job = new DeleteJob(_registry, [entry], trash ? TrashOverride ?? _platform : null) { Interaction = new UiJobInteraction(_dialogs) };
                 await RunJobAsync(job, queue: false, null, [entry]);
                 TreeChanged?.Invoke(this, parentDir);
                 break;
@@ -5718,7 +5720,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Undo.Push(job switch
         {
             CopyMoveJob copy => Services.FileUndo.ForCopyMove(_registry, copy, _platform),
-            DeleteJob { UsesTrash: true } delete => Services.FileUndo.ForTrash(_platform.TrashStore, delete),
+            DeleteJob { UsesTrash: true } delete => Services.FileUndo.ForTrash(TrashOverride is null ? _platform.TrashStore : TrashOverride as Platform.Trash.ITrashStore, delete),
             Core.Rename.MultiRenameJob rename => Services.FileUndo.ForMultiRename(rename),
             Services.Pictures.PictureJob pictures => Services.FileUndo.ForPictures(_registry, pictures, _platform.TrashStore, _platform.IsAvailable ? _platform : null),
             IFileMakingJob made => Services.FileUndo.ForMadeFiles(_registry, made, TrashOverride is null ? _platform.TrashStore : null, TrashService),
@@ -5833,7 +5835,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             await panel.RefreshAsync();
             return;
         }
-        var job = new DeleteJob(_registry, sources, useTrash ? _platform : null) { Interaction = new UiJobInteraction(_dialogs) };
+        var job = new DeleteJob(_registry, sources, useTrash ? TrashOverride ?? _platform : null) { Interaction = new UiJobInteraction(_dialogs) };
         await RunJobAsync(job, queue: false, panel, sources);
     }
 
@@ -5927,7 +5929,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             return;
         }
-        var job = new DeleteJob(_registry, entries, useTrash ? _platform : null) { Interaction = new UiJobInteraction(_dialogs) };
+        var job = new DeleteJob(_registry, entries, useTrash ? TrashOverride ?? _platform : null) { Interaction = new UiJobInteraction(_dialogs) };
         await RunJobAsync(job, queue: false, source, entries);
     }
 

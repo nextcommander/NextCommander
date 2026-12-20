@@ -142,4 +142,44 @@ public sealed class MacSidebarEditTests : IDisposable
         Assert.Equal([_fx.L("air", "a.txt")], sent);
         Assert.Contains("Send the selected files", w.MacSidebar!.MenuTexts("AirDrop"));
     }
+
+    [AvaloniaFact]
+    public async Task The_system_disk_opens_at_its_root_and_airdrop_sends_the_selection()
+    {
+        // as Finder (user's report, 20 December 2026): Macintosh HD went to the folder last used there, AirDrop opened Finder
+        if (!OperatingSystem.IsMacOS())
+        {
+            return; // the macOS drives and AirDrop
+        }
+        Directory.CreateDirectory(_fx.L("disk"));
+        File.WriteAllText(_fx.L("disk", "a.txt"), "hello");
+        MacLook.Set(true);
+        var (w, vm) = await _fx.OpenAsync();
+        var sent = new List<IReadOnlyList<string>>();
+        vm.AirDropOverride = paths =>
+        {
+            sent.Add(paths);
+            return true;
+        };
+        await vm.Left.NavigateAsync(VfsPath.Local("/"));
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L("disk")));
+        await SettleAsync();
+        var sidebar = w.MacSidebar!;
+        var disk = MacSidebar.SystemDiskName() ?? sidebar.RowTexts.First(t => vm.Left.Drives.Any(d => d.RootPath == "/" && (d.Label == t || d.Name == t)));
+        await vm.Left.ChangeDriveAsync(vm.Left.Drives.First(d => d.RootPath == "/")); // the drive box: the folder last used there
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L("disk")));
+        sidebar.Click(disk);
+        await UiFixture.WaitUntilAsync(() => vm.Left.CurrentPath?.Path == "/");
+
+        // AirDrop sends the selected files; without a selection it says how
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L("disk")), "a.txt");
+        sidebar.Click("AirDrop");
+        await UiFixture.WaitUntilAsync(() => sent.Count == 1);
+        Assert.Equal([_fx.L("disk", "a.txt")], sent[0]);
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L("disk")));
+        vm.Left.CursorItem = vm.Left.Items.First(i => i.FullName == "..");
+        sidebar.Click("AirDrop");
+        await UiFixture.WaitUntilAsync(() => _fx.Dialogs.Messages.Any(m => m.StartsWith("Select the files to send with AirDrop", StringComparison.Ordinal)));
+        Assert.Single(sent);
+    }
 }

@@ -12,10 +12,13 @@ public interface ITrashStore
     /// <summary>"Recycle Bin" (Windows) or "Trash".</summary>
     string Name { get; }
 
-    /// <summary>False where the system keeps no original locations (macOS: Finder's "Put Back" data is private).</summary>
+    /// <summary>False where the system keeps no original locations.</summary>
     bool CanRestore { get; }
 
     IReadOnlyList<TrashItem> List();
+
+    /// <summary>The items an undo may look for (macOS: only the program's own moves, without asking Finder); by default <see cref="List"/>.</summary>
+    IReadOnlyList<TrashItem> ListForRestore() => List();
 
     /// <summary>Moves the item back to <see cref="TrashItem.OriginalPath"/>; <see cref="IOException"/> when something is there now.</summary>
     void Restore(TrashItem item);

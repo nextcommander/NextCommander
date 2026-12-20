@@ -15,6 +15,20 @@ public partial class MainWindowViewModel
 
     private Task AirDropSelectionAsync() => SendWithAirDropAsync(LocalSelection(ActivePanel));
 
+    /// <summary>
+    /// The sidebar's AirDrop row: the active panel's selected local files to AirDrop (user's report, 20 December 2026:
+    /// Finder's AirDrop window opened instead); without a selection it says how to send.
+    /// </summary>
+    internal Task AirDropRowAsync()
+    {
+        var selected = ActivePanel.GetSelectedEntries();
+        if (selected.Count == 0)
+        {
+            return _dialogs.ShowMessageAsync("Send with AirDrop", "Select the files to send with AirDrop, or drop them onto AirDrop in the sidebar.");
+        }
+        return SendWithAirDropAsync(LocalSelection(ActivePanel));
+    }
+
     /// <summary>Hands the local files to AirDrop; says why when it cannot.</summary>
     public async Task SendWithAirDropAsync(IReadOnlyList<string> paths)
     {

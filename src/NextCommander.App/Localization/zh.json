@@ -4940,6 +4940,7 @@
   "MainWindow.SelectPhotosFirst": "请先选择照片（JPEG、HEIC、PNG、WebP、TIFF 或相机 RAW 文件）。",
   "MainWindow.SelectPicturesFirstJPEGPNG": "请先选择图片（JPEG、PNG、WebP、HEIC、RAW、GIF 或 BMP）。",
   "MainWindow.SelectPicturesOrPDFsOf": "请选择这台电脑上的图片或 PDF。",
+  "MainWindow.SelectTheFilesToSendAirDrop": "选择要用隔空投送发送的文件，或将它们拖放到边栏中的隔空投送上。",
   "MainWindow.SelectThese": "选择这些",
   "MainWindow.SelectedItems": "已选择 {0} 项",
   "MainWindow.SessionContinue": "继续",
@@ -6380,5 +6381,7 @@
   "PersonalData.PdfUnreadable": "清理后无法读取该 PDF；已保持原样。",
   "PersonalData.Summary": "已清理：{0} 个文件。无需删除：{1} 个文件。",
   "PersonalData.Title": "删除个人数据",
-  "PersonalData.TooLarge": "文件太大。"
+  "PersonalData.TooLarge": "文件太大。",
+  "Trash.IsThereNow": "{0} 现在已存在。",
+  "Trash.WhereThisItemCameFrom": "不知道此项目来自何处（访达只为自己移动的项目记录位置）：请改为将它拷贝出来。"
 }

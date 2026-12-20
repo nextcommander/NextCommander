@@ -13,7 +13,7 @@ internal sealed class MacPlatformService : PlatformServiceBase, IPlatformService
     /// <summary>The mount points and the MTP devices by name (libmtp searches only when the USB devices changed).</summary>
     protected override string DriveSignature() => base.DriveSignature() + "\nmtp:" + string.Join('|', _portableDevices.GetDevices().Select(d => d.Name));
 
-    /// <summary>Moves into ~/.Trash (no Finder "Put Back" metadata; avoids Automation permission prompts).</summary>
+    /// <summary>Moves into ~/.Trash (no Finder "Put Back" metadata, avoids Automation permission prompts); the place is kept by <see cref="Trash.MacTrashOrigins"/>.</summary>
     public override Task MoveToTrashAsync(string nativePath, CancellationToken cancellationToken) => MoveToTrashReturningPathAsync(nativePath, cancellationToken);
 
     /// <summary>Moves into ~/.Trash; the item's path there (the gallery brings it back from it).</summary>
@@ -35,6 +35,8 @@ internal sealed class MacPlatformService : PlatformServiceBase, IPlatformService
         {
             File.Move(nativePath, target);
         }
+        // its place, for Restore and Ctrl+Z (macOS keeps it only for Finder's own moves)
+        Trash.MacTrashOrigins.Add(target, Path.TrimEndingDirectorySeparator(nativePath));
         return target;
     }, cancellationToken);
 

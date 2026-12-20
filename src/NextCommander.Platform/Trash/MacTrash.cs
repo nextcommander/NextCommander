@@ -3,8 +3,9 @@ using System.Diagnostics;
 namespace NextCommander.Platform.Trash;
 
 /// <summary>
-/// The macOS Trash: <c>~/.Trash</c>. Finder keeps the original places ("Put Back") in its own private data, so items can be
-/// copied out or deleted here but not put back. Listing <c>~/.Trash</c> needs Full Disk Access; without it Finder lists the
+/// The macOS Trash: <c>~/.Trash</c>. An item is put back where it came from when its place is known: the program records
+/// its own moves (<see cref="MacTrashOrigins"/>), and Finder's ".DS_Store" of the Trash holds the places of Finder's
+/// moves (<see cref="DsStore"/>; readable with Full Disk Access only). Listing <c>~/.Trash</c> needs Full Disk Access; without it Finder lists the
 /// Trash (user's request, 19 December 2026; the Automation permission, asked once by macOS), with the items of other
 /// disks' Trashes too: an item whose path is known is read, entered and deleted without that permission.
 /// </summary>
@@ -17,7 +18,7 @@ public sealed class MacTrash(string folder) : ITrashStore
 
     public string Name => "Trash";
 
-    public bool CanRestore => false;
+    public bool CanRestore => true;
 
     public IReadOnlyList<TrashItem> List()
     {
@@ -38,6 +39,16 @@ public sealed class MacTrash(string folder) : ITrashStore
                     PrivacyPermissionException.MacAutomation, ex);
             }
         }
+        return Items(entries);
+    }
+
+    /// <summary>The items the program put into the Trash and still there (no listing: no Finder, no Full Disk Access).</summary>
+    public IReadOnlyList<TrashItem> ListForRestore() => Items([.. MacTrashOrigins.All().Select(e => e.Trashed)]);
+
+    private List<TrashItem> Items(IReadOnlyList<string> entries)
+    {
+        var recorded = MacTrashOrigins.All().GroupBy(e => e.Trashed, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
+        var putBack = new Dictionary<string, IReadOnlyDictionary<string, (string? Folder, string? Name)>>(StringComparer.Ordinal);
         // Finder's list holds the Trashes of other disks too: the same name twice gets an id of its own
         var ids = new HashSet<string>(StringComparer.Ordinal);
         return entries
@@ -51,9 +62,46 @@ public sealed class MacTrash(string folder) : ITrashStore
                     id = $"{name} ({n})";
                 }
                 var isDirectory = Directory.Exists(e) && !File.GetAttributes(e).HasFlag(FileAttributes.ReparsePoint);
-                return new TrashItem(id, name, null, File.GetLastWriteTime(e), TrashFiles.SizeOf(e), isDirectory, e);
+                if (recorded.TryGetValue(e, out var own))
+                {
+                    return new TrashItem(id, name, own.Original, own.DeletedUtc.ToLocalTime(), TrashFiles.SizeOf(e), isDirectory, e);
+                }
+                var original = FinderPlaceOf(e, putBack);
+                return new TrashItem(id, name, original, File.GetLastWriteTime(e), TrashFiles.SizeOf(e), isDirectory, e);
             })
             .ToList();
+    }
+
+    /// <summary>The place Finder recorded for an item it moved (its Trash's .DS_Store), when that file can be read.</summary>
+    private static string? FinderPlaceOf(string item, Dictionary<string, IReadOnlyDictionary<string, (string? Folder, string? Name)>> cache)
+    {
+        var trash = Path.GetDirectoryName(item);
+        if (trash is null)
+        {
+            return null;
+        }
+        if (!cache.TryGetValue(trash, out var records))
+        {
+            try
+            {
+                var file = Path.Combine(trash, ".DS_Store");
+                records = File.Exists(file) ? DsStore.PutBack(File.ReadAllBytes(file)) : new Dictionary<string, (string?, string?)>();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                records = new Dictionary<string, (string?, string?)>(); // no Full Disk Access
+            }
+            cache[trash] = records;
+        }
+        var name = Path.GetFileName(item);
+        return records.TryGetValue(name, out var record) ? DsStore.OriginalPath(VolumeRootOf(trash), record, name) : null;
+    }
+
+    /// <summary>"/" for ~/.Trash, "/Volumes/Name/" for a disk's .Trashes/&lt;uid&gt;.</summary>
+    internal static string VolumeRootOf(string trash)
+    {
+        var parts = trash.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2 && parts[0] == "Volumes" ? $"/Volumes/{parts[1]}/" : "/";
     }
 
     /// <summary>Tests: the paths Finder would give, in place of asking it.</summary>
@@ -114,10 +162,33 @@ public sealed class MacTrash(string folder) : ITrashStore
         "return out",
     ];
 
-    public void Restore(TrashItem item) =>
-        throw new NotSupportedException("macOS does not tell other applications where an item in the Trash came from: copy it out instead.");
+    public void Restore(TrashItem item)
+    {
+        if (item.OriginalPath is not { } original)
+        {
+            throw new NotSupportedException("Where this item came from is not known (Finder keeps it only for its own moves): copy it out instead.");
+        }
+        if (Path.Exists(original))
+        {
+            throw new IOException($"{original} is there now.");
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(original)!);
+        if (Directory.Exists(item.ContentPath) && new DirectoryInfo(item.ContentPath).LinkTarget is null)
+        {
+            Directory.Move(item.ContentPath, original);
+        }
+        else
+        {
+            File.Move(item.ContentPath, original);
+        }
+        MacTrashOrigins.Remove(item.ContentPath);
+    }
 
-    public void Delete(TrashItem item) => TrashFiles.DeleteTree(item.ContentPath);
+    public void Delete(TrashItem item)
+    {
+        TrashFiles.DeleteTree(item.ContentPath);
+        MacTrashOrigins.Remove(item.ContentPath);
+    }
 
     public void Empty()
     {
