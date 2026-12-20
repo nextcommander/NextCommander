@@ -86,6 +86,8 @@ Tümünü seç, Num +, Num - ve Num * varsayılan olarak yalnızca dosyaları al
 | Ctrl+Z | Son dosya işlemini geri al (kopyalama, taşıma, yeniden adlandırma, yeni klasör, Geri Dönüşüm Kutusu'na) |
 | Ctrl+Alt+Z | Açıklama düzenle... |
 | Ctrl+M | Çoklu yeniden adlandırma... |
+| Ctrl+Shift+V | Pano geçmişi... |
+| Ctrl+Shift+O | Hızlı aç... |
 | Ctrl+C / Ctrl+X / Ctrl+V | Panoya kopyala / Panoya kes / Panodan yapıştır |
 | Alt+F4 | Çık |
 
@@ -121,6 +123,9 @@ Tümünü seç, Num +, Num - ve Num * varsayılan olarak yalnızca dosyaları al
 | Ctrl+F8 | Ağaç panelini göster / gizle |
 | Alt+F10 | Klasör ağacı penceresi... |
 | Ctrl+Q | Hızlı görünüm paneli |
+| F11 | Galeri |
+| Ctrl+Alt+1 … Ctrl+Alt+6 | Panel düzenleri: iki, tek, üst üste, dört, Hızlı görünümle, klasör ağacıyla |
+| Cmd+Y (macOS) | Hızlı Bakış |
 | Ctrl+Shift+D | Koyu tema <-> sistem renkleri |
 
 ## Arama ve araçlar

@@ -222,6 +222,9 @@ Bir parolayla, özel anahtar dosyasıyla (kendi parolası olabilir) ya da **SSH 
 Windows OpenSSH agent'ı, PuTTY'nin Pageant'ı ya da Linux ve macOS'ta `SSH_AUTH_SOCK` agent'ı. Anahtarlar agent'ta
 kalır, girişi o imzalar. Bir **atlama sunucusuyla** (`user@bastion:22`) bağlantı o SSH sunucusu üzerinden geçer;
 aynı anahtar dosyası, agent ya da parolayla giriş yapar ve anahtarı bir sunucununki gibi onaylanır.
+macOS ve Linux'ta *Yapılandırma > Seçenekler > Kopyala ve sil > Büyük dosyaların yalnızca değişen kısımlarını SSH
+üzerinden gönder (rsync)*, karşı tarafta yerine yazılan 8 MB veya daha büyük bir dosyanın yalnızca değişen kısımlarını
+gönderir (iki bilgisayarda da rsync gerekir).
 
 ### SCP
 SFTP alt sistemi olmayan SSH sunucuları içindir. Giriş (parola ya da anahtar dosyası) SFTP ile aynıdır. Klasörler
@@ -240,7 +243,7 @@ Kullanıcı adı olmadan bağlantı anonimdir. Sunucu izin veriyorsa kopyalarken
 
 ### SMB
 Kullanıcı `DOMAIN\user` ya da yalnızca `user`'dır; konuk girişi için boş bırakın. Kök, makinenin
-paylaşımlarını listeler.
+paylaşımlarını listeler. *Dosya > Önceki sürümler...* sunucunun bir dosyadan tuttuğu anlık görüntüleri listeler.
 
 ### NFS
 Bir Unix veya Linux sunucusunun ya da bir NAS'ın NFSv3 paylaşımları, bağlamadan açılır. Sunucunun
@@ -509,6 +512,17 @@ Zaman aşımı ve eşzamanlı bağlantı sayısının yanı sıra, bir bağlant�
 
 **Sabitlenmiş** bir sunucu anahtarı ya da sertifika (`SHA256:...`) bağlantı için güvenilen tek anahtardır: başkası
 sorulmadan reddedilir.
+
+## SSH anahtarları
+
+*Bağlantı > SSH anahtarları...* `.ssh` klasörünüzdeki anahtarları gösterir:
+
+- **Anahtarlar:** her anahtarın türü, boyutu, parmak izi ve parola ifadesi olup olmadığı. *Yeni anahtar* (Ed25519,
+  RSA 4096 ya da ECDSA), *Açık anahtarı kopyala*, *Panelde göster*, *Parola ifadesini değiştir*, *Sil* (çöp
+  kutusuna) ve *Bir sunucuya kur...*: açık anahtar, kayıtlı bir SFTP ya da SCP bağlantısıyla sunucunun
+  `authorized_keys` dosyasına eklenir; bağlantı sonra bu anahtarı kullanabilir (ve kayıtlı parolasını unutabilir).
+- **Bilinen sunucular:** anahtarı kabul edilmiş sunucular, `known_hosts`'tan ve NextCommander'ın kendi listesinden;
+  arama, bir sunucuyu denetleme, bir kaydı silme.
 
 ## Güvenlik
 

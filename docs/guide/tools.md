@@ -22,6 +22,16 @@
 - [Selection pools](#selection-pools)
 - [Built-in terminal](#built-in-terminal)
 - [File index](#file-index)
+- [PDF tools](#pdf-tools)
+- [Gallery (F11)](#gallery-f11)
+- [Music tags](#music-tags)
+- [Backup jobs](#backup-jobs)
+- [Previous versions](#previous-versions)
+- [Remove personal data](#remove-personal-data)
+- [Encryption and vaults](#encryption-and-vaults)
+- [Text in pictures](#text-in-pictures)
+- [Compare archives](#compare-archives)
+- [Extra programs](#extra-programs)
 
 ## Lister (F3)
 
@@ -151,6 +161,10 @@ Deleting for good, copying through Windows Explorer and operations done again wi
 undone. While a text box has the focus (command line, quick filter), Ctrl+Z undoes typing as usual. Editing a comment
 moved from Ctrl+Z to Ctrl+Alt+Z, copying the folder path from Ctrl+Shift+P to Ctrl+Alt+P.
 
+*Edit > Undo history...* lists every step that can be undone, the newest first, with its time and files. Choosing an
+older step and *Undo to here* (Enter) undoes it and every step after it, the newest first; it stops at a step that
+cannot be undone, and *Stop* in the strip above the command line stops between steps.
+
 ## Editor (F4)
 
 F4 opens the built-in text editor; Shift+F4 creates a new file.
@@ -214,7 +228,14 @@ F4 opens the built-in text editor; Shift+F4 creates a new file.
     were searched).
   - **Feed to panel** shows all results in a panel, where you can copy, move or delete them like normal files.
 - **Saved searches:** save a search and run it again later.
-- With the [file index](#file-index) on, name searches answer almost at once.
+- With the [file index](#file-index) on, name searches answer almost at once. *Use the system's content index* asks
+  Windows Search, Spotlight, Baloo or LocalSearch for the text instead of reading every file (only whole words and
+  word starts, and only what the system indexes).
+- **Search on the server** (Advanced, on by default): on an SFTP or SCP connection the search runs as one `find` /
+  `grep` on the server, so only the matches come over the network; the server's matching lines are shown when it
+  ends. A server without these programs is searched the usual way.
+- **Text in pictures (OCR):** also finds text in pictures and scanned PDFs, read on this computer (see
+  [Text in pictures](#text-in-pictures)).
 - **Describe the search (AI)**, while the AI features are on (Configuration > Operation > AI): type the search in
   words ("PDFs over 100 MB changed in the last 7 days") and press *Fill in*. Only the description and today's date
   are sent (shown first, to send or to cancel; no folder names); the answer fills in the form, the folders to search
@@ -242,6 +263,16 @@ Renames many files at once. The list shows the old and new names live as you typ
 - Names that would clash, already exist or are invalid are marked and skipped.
 - A `/` in the new name moves the file into that subfolder.
 - **Undo** reverts the last renaming. Settings can be saved and loaded.
+- **Smart presets ▾:** ready rules for common cases: photos by their date taken (`2026-12-20 093015.jpg`, or the day
+  with a counter), songs by their tags (`01 Artist - Title`), documents by their title, and tidying names (spaces,
+  separators, case). Tags and titles are read in the background; the preview shows *reading...* meanwhile. Fields can
+  also be typed: `[ExifDate:yyyy-MM-dd]`, `[Artist]`, `[Title]`, `[Album]`, `[Track:2]`, `[DocTitle]`. A file without
+  the value is not renamed.
+- **Same names:** what happens when several files get the same name: marked (not renamed), numbered ` (2)`, or a
+  counter for each name (`_001`). *Tidy spaces* removes repeated and outer spaces.
+- **Regular expressions:** while *Regular expressions* is on, the preview colors each match and its groups, the legend
+  says which group is which, *Patterns ▾* inserts common ones (a date, a number, a word ...) and `${1:000}` in the
+  replacement pads group 1 to three digits.
 - **Describe the rule (AI)**, while the AI features are on (Configuration > Operation > AI): type the rule in words
   ("date first, spaces to underscores, add a counter") and press *Fill in*. The text that would be sent (your rule and
   the first 20 names with their dates) is shown first, to send or to cancel; the answer fills in the options above,
@@ -465,6 +496,9 @@ panels while it stays open; its ✕, its tab's × or Esc closes it. **Go to file
   the AI takes for build output or caches are marked, one copy of every group always stays, and a window lists those
   folders with the reasons. Nothing is deleted until you delete it.
 - Then **Move to trash**, **Delete permanently**, **Move to folder**, or **Feed to panel**.
+- **Similar pictures** (a way to compare, next to content and names): finds photos that look alike (resized, saved
+  again, a burst of shots, small edits) instead of identical files; *Smart mark* then keeps the picture with the most
+  pixels and the least compression.
 
 ## Folder sizes
 
@@ -496,6 +530,10 @@ panel is next to it, *Folder...* scans another folder (chosen in the folder tree
   relative to it, sizes, file counts, dates) are sent (shown first, to send or to cancel). The folders the AI takes for
   build output, caches, temporary files, logs or downloaded packages are listed under the action bar with the reason
   and highlighted in the map; a click selects one. Deleting stays yours (*Move to trash*, asked first).
+
+**In the file list:** with *Configuration > Options > Display > Show folder sizes*, folders show their total size in
+the Size column: at once from the [file index](#file-index), and with *Also calculate folders the index does not
+cover* the others are added up in the background. The status line and sorting by size use them.
 
 ## Disk cleanup
 
@@ -633,7 +671,13 @@ cleanings.
 - **Associations:** choose which program, or Lister or the editor, opens a file type with Enter.
   Shift+Enter (*Open with...*) offers a list of programs.
 - **Background transfer manager...** (*Commands*): running and waiting jobs with their speed and time left;
-  pause, stop after the current file, or cancel.
+  pause, stop after the current file, or cancel. *Higher / Lower priority* (in the F2 queue window ▲ / ▼, Ctrl+↑ /
+  Ctrl+↓) move a waiting job. Jobs on different disks or servers run side by side (*Configuration > Options > Copy
+  and delete > Queued jobs at the same time*, 2 by default); jobs on the same disk wait for each other.
+- **Who is using it?** (*Files*): the programs holding the selected file open (Windows' Restart Manager, `lsof` on
+  macOS, `/proc` on Linux), with *End the program*.
+- **Create link...** (*Files*): a symbolic link (absolute or relative), a hard link or, on Windows, a junction to the
+  item under the cursor, in the other panel's folder.
 - **System information...** (*Commands*): the program's version, the operating system, computer, user, CPU
   cores, memory, uptime, the settings folder (copy or open it) and every drive with how full it is. **Copy details**
   (Ctrl+C) copies all of it as text for a problem report.
@@ -768,3 +812,111 @@ one, splits them, rotates pages or deletes pages.
 - A password-protected PDF asks for its password (again when it is wrong); a file whose password is not given is left
   out. Rotated, split and trimmed files keep their password; a merged file has none.
 - A file changed in place is replaced and the original goes to the Recycle Bin; Ctrl+Z brings it back.
+- **Convert to PDF...** (first in *Tools > PDF tools*): Word, Excel, PowerPoint, OpenDocument, RTF and text files
+  become PDFs through LibreOffice (installed through [Extra programs](#extra-programs) when it is missing), into a folder
+  or next to each file; an existing PDF is skipped, written over or given a new name. Ctrl+Z removes the PDFs made.
+
+## Gallery (F11)
+
+*Show > Display > Gallery* (F11) shows the pictures, videos and PDFs of the active panel over the whole screen, from
+the file under the cursor (only the marked ones when several are marked).
+
+- ← / → or the wheel: previous / next; Home / End: first / last; the strip below shows the neighbors.
+- **1 … 7** toggles the tag at that position (the chips at the bottom), **0** clears the tags, **M** marks the file in
+  the panel. **Delete** moves it to the trash (a file on a server is deleted after a question); Ctrl+Z brings it back.
+- **R** / Shift+R turns a picture a quarter (a JPEG only through its orientation value, without saving the picture
+  again), **F** switches between fitting the screen and real pixels, **I** shows the photo's data (camera, date, place).
+- **Space** plays a video, PgUp / PgDn turn a PDF's pages.
+- **C** compares the picture with the next one (or the two marked ones) side by side; zoom with Ctrl+wheel, both move
+  together.
+- Similar pictures taken in a row are grouped (a line in the strip), blurry ones have an orange ≈. **G** keeps the
+  sharpest of the group and moves the others to the trash after asking; **B** goes to the next blurry picture,
+  Shift+B marks every blurry one in the panel; **S** puts similar pictures next to each other.
+- Esc closes it; the panel's cursor is on the last picture shown.
+
+## Music tags
+
+*Tools > Edit music tags...* (and the file list's right click menu) edits the tags of MP3, FLAC, Ogg, Opus, M4A, WAV,
+AIFF, WMA, APE and WavPack files: title, artist, album, album artist, year, track and disc numbers, genre, comment and
+the cover.
+
+- The songs are on the left; the form on the right edits the chosen ones together (a field they differ in shows
+  *(different values)* and stays as it is unless you type).
+- *Number the tracks* numbers them in the list's order; *Fill from the file name...* takes the fields from the names
+  with a pattern such as `[Track] - [Artist] - [Title]` (a preview shows each song); *Title case* capitalizes words.
+- The cover: *Set...* a picture, *Remove*, *Save as...*.
+- Nothing is written before *Save* (Ctrl+S); Ctrl+Z in the panel puts the old tags back. Songs on servers are written
+  through a local copy.
+- Old tags written in another code page (Turkish letters shown as `Ý` or `Ä°`) are read right and saved right.
+
+## Backup jobs
+
+*Tools > Backups...* keeps named backup jobs: a source folder and a target folder of any place (a local folder, a
+disk, a server, a cloud drive).
+
+- **Mirror** makes the target equal to the source (also deleting what is gone); **Backup** only adds and updates.
+  Files are compared by time and size, or by content.
+- Folders and files can be left out by patterns.
+- **Keep replaced and deleted files** in `.nc-versions/<date>` in the target for the days you choose.
+- A schedule (hourly, daily at a time, weekly on a day) runs the job by itself; a time missed while the program was
+  closed runs at the next start. *Also run while NextCommander is closed* lets the system run it (launchd, systemd,
+  Task Scheduler); saved passwords are used, nothing is asked.
+- *Run now* (F5), *Edit...* (Enter), *History* (the last 20 runs, with the ones while closed) and *Delete*.
+
+## Previous versions
+
+*Files > Previous versions...* (and the file list's right click menu) lists the earlier copies of the file or folder
+under the cursor in the panel, the newest first, as "Versions: name": F3 views one, compare it with the current file,
+or F5 copies it back.
+
+- **macOS:** Time Machine's backups (the backup disk connected), and the local snapshots of the startup disk: after a
+  question macOS asks for an administrator's password, then the file is copied out of each snapshot (a folder up to
+  2 GB).
+- **Windows:** the shadow copies (System Protection, restore points).
+- **Linux:** Snapper (Btrfs), ZFS and Timeshift snapshots.
+- **SMB shares:** the snapshots the server keeps (Windows' "Previous Versions", Samba's shadow copies).
+
+## Remove personal data
+
+*Files > Remove personal data...* (and the file list's right click menu) cleans the selected files, or every such file
+of the selected folders, before sharing them. Choose *Only the location* or *All personal data*:
+
+- **Photos** (JPEG, PNG, WebP): the GPS place, or all of the camera's data, comments and text but the orientation;
+  HEIC, AVIF, TIFF and camera RAW through exiftool.
+- **Office and OpenDocument files:** author, last editor, company, manager, comment and revision authors, custom
+  properties, also in embedded documents.
+- **PDFs:** the author, creator and other fields of the document's data (the title stays); through qpdf when they are
+  in compressed parts.
+
+The originals go to the Recycle Bin and Ctrl+Z brings them back. Files on servers are cleaned through a local copy.
+exiftool and qpdf can be installed through [Extra programs](#extra-programs).
+
+## Encryption and vaults
+
+*Files > Encryption*:
+
+- **Encrypt...** / **Decrypt...** the selected files with [age](https://age-encryption.org) (your own key, made the
+  first time and kept in the system's password store, or other people's public keys) or with gpg and a password.
+  *Copy my public key* puts yours on the clipboard to give to others.
+- **New encrypted vault...** makes a vault in Cryptomator's format in the current folder; Enter on a vault folder asks
+  its password and opens it in the panel, where files are encrypted as they are copied in. *Lock vaults* closes every
+  open vault.
+
+## Text in pictures
+
+*Files > Text in the picture* reads the text of the picture or scanned PDF under the cursor on this computer (macOS'
+Vision, Windows' own OCR, or Tesseract) and shows it in the Lister, where it can be copied; the Lister's right click
+menu has it too. *Find files* can search this text (*Text in pictures (OCR)*).
+
+## Compare archives
+
+*Files > Archive > Compare archives...* opens [Synchronize directories](#synchronize-directories) on two archives (two
+marked archives, an archive under the cursor in each panel, or one archive against the other panel's folder), compared
+by content. Zip, 7z and RAR files are compared by the checksums they store, without unpacking. Archives are read-only
+there: actions toward them are not offered.
+
+## Extra programs
+
+*Tools > Extra programs...* lists the programs some features use (7-Zip, VLC, FFmpeg, Tesseract, Git, rclone,
+LibreOffice, exiftool, qpdf, age, gpg ...), whether each is found, and installs a missing one with the system's
+package manager (winget, apt, dnf, zypper, pacman or Homebrew).
