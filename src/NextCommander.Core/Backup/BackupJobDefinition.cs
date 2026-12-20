@@ -63,6 +63,9 @@ public sealed class BackupRunRecord
     /// <summary>The run was started by the schedule (not by the user).</summary>
     public bool Scheduled { get; set; }
 
+    /// <summary>The run was made by the system task while the program was closed (<see cref="BackupClosedRuns"/>).</summary>
+    public bool WhileClosed { get; set; }
+
     /// <summary>Files copied to the target.</summary>
     public int Copied { get; set; }
 
@@ -132,6 +135,12 @@ public sealed class BackupJobDefinition
 
     /// <summary>Replaced and deleted target files are kept this many days in the versions folder; 0: they are not kept.</summary>
     public int KeepVersionsDays { get; set; } = 30;
+
+    /// <summary>
+    /// A scheduled job also runs while the program is closed, through the system task <c>--backup</c> (user's request,
+    /// 20 December 2026).
+    /// </summary>
+    public bool RunWhileClosed { get; set; }
 
     /// <summary>When the job was made (local time): a scheduled time before it is not made up for.</summary>
     public DateTime? Created { get; set; }
@@ -265,6 +274,6 @@ public sealed class BackupJobDefinition
     public BackupJobDefinition Clone() => new()
     {
         Name = Name, Source = Source, Target = Target, Mode = Mode, ByContent = ByContent, Exclude = Exclude, Schedule = Schedule,
-        At = At, Day = Day, KeepVersionsDays = KeepVersionsDays, Created = Created, LastRun = LastRun, History = [.. History],
+        At = At, Day = Day, KeepVersionsDays = KeepVersionsDays, RunWhileClosed = RunWhileClosed, Created = Created, LastRun = LastRun, History = [.. History],
     };
 }

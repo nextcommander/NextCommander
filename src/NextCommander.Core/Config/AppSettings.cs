@@ -390,6 +390,9 @@ public sealed class AppSettings
     /// <summary>Backup jobs (Tools > Backups): folders mirrored or backed up on a schedule or by hand, with their history.</summary>
     public List<Backup.BackupJobDefinition> BackupJobs { get; set; } = [];
 
+    /// <summary>The backup jobs' system task (runs while the program is closed): the task in place, runs not told yet.</summary>
+    public Backup.BackupTaskState BackupTask { get; set; } = new();
+
     /// <summary>Show the tab strip even with a single tab.</summary>
     public bool AlwaysShowTabs { get; set; } = true;
 
