@@ -92,6 +92,9 @@ public interface IDialogService
     /// <summary>The SSH tunnels window (non-modal, one at a time).</summary>
     void ShowSshTunnels(AppSettings settings, TunnelService tunnels, Action save);
 
+    /// <summary>The SSH key manager (non-modal, one at a time): the keys of ~/.ssh and the trusted hosts.</summary>
+    void ShowSshKeys(Views.Connections.SshKeysRequest request);
+
     /// <summary>The network tools window (ping, port scan, Wake-on-LAN), the host filled in when known.</summary>
     void ShowNetworkTools(Views.Tools.NetworkToolsRequest request);
 

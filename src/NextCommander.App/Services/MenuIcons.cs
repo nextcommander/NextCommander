@@ -419,6 +419,7 @@ public static class MenuIcons
         ["nc_LinkConnect"] = new("MiMonitor", Blue, "OvArrowRight", Green),
         ["nc_LinkShare"] = new("MiMonitor", Teal, "OvArrowLeft", Green),
         ["nc_SshTunnels"] = new("MiNetwork", Purple, "OvArrowRight", Green),
+        ["nc_SshKeys"] = new("MiKey", Purple),
         ["nc_NetworkTools"] = new("MiGlobe", Teal),
 
         // the connection manager's own menus

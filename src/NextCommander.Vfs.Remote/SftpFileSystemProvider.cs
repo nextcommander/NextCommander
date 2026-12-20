@@ -8,7 +8,7 @@ using Renci.SshNet.Sftp;
 namespace NextCommander.Vfs.Remote;
 
 /// <summary>SFTP (SSH) file system: <c>sftp://user@host:port/path</c>. Password or private key login, host key check.</summary>
-public sealed class SftpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<SftpClient>(hooks), IPermissionSupport, IDeltaTransfer
+public sealed partial class SftpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<SftpClient>(hooks), IPermissionSupport, IDeltaTransfer
 {
     private readonly Rsync.SshDelta _delta = new();
 

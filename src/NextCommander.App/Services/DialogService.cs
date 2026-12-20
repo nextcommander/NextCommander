@@ -559,6 +559,27 @@ public sealed class DialogService : IDialogService
         }
     }
 
+    private Views.Connections.SshKeysWindow? _sshKeys;
+
+    public void ShowSshKeys(Views.Connections.SshKeysRequest request)
+    {
+        if (_sshKeys is { } open)
+        {
+            open.Activate();
+            return;
+        }
+        _sshKeys = new Views.Connections.SshKeysWindow(request);
+        _sshKeys.Closed += (_, _) => _sshKeys = null;
+        if (Owner is { } owner)
+        {
+            _sshKeys.Show(owner);
+        }
+        else
+        {
+            _sshKeys.Show();
+        }
+    }
+
     public void ShowSshTunnels(AppSettings settings, TunnelService tunnels, Action save)
     {
         if (_tunnels is { } open)
