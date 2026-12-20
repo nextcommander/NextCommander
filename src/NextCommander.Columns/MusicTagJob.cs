@@ -28,6 +28,9 @@ public sealed class MusicTagJob : FileJob
         _edits = edits;
     }
 
+    /// <summary>The changes this job writes (the session restore keeps them).</summary>
+    public IReadOnlyList<MusicTagEdit> Edits => _edits;
+
     /// <summary>The songs changed, with their tags before.</summary>
     public IReadOnlyList<MusicTagDone> Done
     {

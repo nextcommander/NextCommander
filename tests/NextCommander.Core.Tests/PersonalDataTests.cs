@@ -173,7 +173,7 @@ public sealed class PersonalDataTests : IDisposable
     }
 
     /// <summary>A property set stream (MS-OLEPS) of one section with VT_LPSTR values.</summary>
-    private static byte[] PropertySet(Guid format, params (uint Id, string Text)[] values)
+    internal static byte[] PropertySet(Guid format, params (uint Id, string Text)[] values)
     {
         var body = new MemoryStream();
         var offsets = new List<int>();

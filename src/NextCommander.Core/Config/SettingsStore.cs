@@ -61,6 +61,10 @@ public sealed class SettingsStore
     /// </summary>
     public T WithFileLock<T>(Func<T> body, TimeSpan? wait = null)
     {
+        if (t_holding > 0)
+        {
+            return body(); // a save inside a locked read, change and save: this thread holds the lock already
+        }
         var until = DateTime.UtcNow + (wait ?? TimeSpan.FromSeconds(20));
         FileStream? lockFile = null;
         while (lockFile is null)
@@ -80,15 +84,24 @@ public sealed class SettingsStore
                 break; // cannot lock: go on as before rather than not at all
             }
         }
+        t_holding++;
         try
         {
             return body();
         }
         finally
         {
+            t_holding--;
             lockFile?.Dispose();
         }
     }
+
+    /// <summary>How deep this thread is inside <see cref="WithFileLock"/> (the lock file cannot be opened twice).</summary>
+    [ThreadStatic]
+    private static int t_holding;
+
+    /// <summary>How long a save of the program waits for a system task's read, change and save.</summary>
+    private static readonly TimeSpan s_saveWait = TimeSpan.FromSeconds(2);
 
     public static string ResolveDirectory()
     {
@@ -579,7 +592,17 @@ public sealed class SettingsStore
         || text.Contains("\"ColorScheme\": \"OfficeDarkGray\"", StringComparison.Ordinal)
         || text.Contains("\"ColorScheme\": \"OfficeBlack\"", StringComparison.Ordinal);
 
-    public void Save(AppSettings settings)
+    /// <summary>
+    /// Writes the settings through a temp file, under the settings lock (since 20 December 2026: a system task merging
+    /// its runs meanwhile is waited for, up to two seconds).
+    /// </summary>
+    public void Save(AppSettings settings) => WithFileLock(() =>
+    {
+        SaveNow(settings);
+        return 0;
+    }, s_saveWait);
+
+    private void SaveNow(AppSettings settings)
     {
         System.IO.Directory.CreateDirectory(Directory);
         var temp = FilePath + ".tmp";

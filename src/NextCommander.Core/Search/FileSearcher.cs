@@ -281,8 +281,16 @@ public sealed class FileSearcher
         var prefix = rootPath.EndsWith('/') ? rootPath : rootPath + "/";
         var any = false;
         Progress.CurrentDirectory = root.ToDisplayString();
+        var decided = new System.Collections.Concurrent.ConcurrentDictionary<string, VfsPath>(StringComparer.Ordinal);
         var report = new SyncProgress<RemoteSearchReport>(r =>
         {
+            foreach (var (path, hit) in r.Hits ?? new Dictionary<string, ContentHit>())
+            {
+                if (decided.TryGetValue(path, out var found))
+                {
+                    Hits[found] = hit; // the line the server's grep found (shown when the search ends)
+                }
+            }
             Progress.ServerDenied += r.Denied;
             if (r.Error is { } error)
             {
@@ -306,6 +314,7 @@ public sealed class FileSearcher
                     Progress.AddScanned();
                     if (MatchesWithoutContent(entry))
                     {
+                        decided[entry.Path.Path] = entry.Path;
                         Report(entry, found);
                     }
                 }

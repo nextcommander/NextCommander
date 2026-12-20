@@ -33,6 +33,9 @@ public sealed class BackupJob : FileJob
         Started = started;
     }
 
+    /// <summary>The name of the backup job this run belongs to.</summary>
+    public string DefinitionName => _definition.Name;
+
     /// <summary>The run's start (local time; the versions folder is named after it).</summary>
     public DateTime Started { get; }
 

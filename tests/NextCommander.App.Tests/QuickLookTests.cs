@@ -62,6 +62,24 @@ public sealed class QuickLookTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task The_other_panel_is_followed_when_it_becomes_the_active_one()
+    {
+        File.WriteAllText(_fx.R("r.txt"), "R");
+        var (_, vm) = await _fx.OpenAsync();
+        var look = new FakeQuickLook();
+        vm.QuickLook = look;
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "a.txt");
+        await vm.Right.NavigateAsync(VfsPath.Local(_fx.R()), "r.txt");
+
+        await vm.ExecuteAsync("nc_QuickLook");
+        Assert.Equal([_fx.L("a.txt")], Assert.Single(look.Shown).Paths);
+
+        await vm.ExecuteAsync("nc_FocusSide right");
+        await UiFixture.SettleAsync();
+        Assert.Equal([_fx.R("r.txt")], look.Updates[^1].Paths);
+    }
+
+    [AvaloniaFact]
     public async Task The_marked_items_are_shown_and_the_cursor_moves_among_them()
     {
         var (_, vm) = await _fx.OpenAsync();

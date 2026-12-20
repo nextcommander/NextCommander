@@ -489,8 +489,9 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
   (a change number once a second from `Platform/ClipboardChanges`: Windows' sequence number, macOS' changeCount;
   Linux compares the formats and text every 2 s), concealed copies left out (`ClipboardPrivacy`), setting
   `ClipboardWatchOthers`. Left: tried on Windows only; on Wayland the clipboard may be readable only while the window
-  has the focus (then a copy made meanwhile is seen at the next look while focused); cut files of other programs are
-  kept as copied (a paste copies them).
+  has the focus (then a copy made meanwhile is seen at the next look while focused); files cut in other programs are pasted as
+  a move since 20 December 2026 (`FileClipboard.CutByOtherProgramAsync`: Explorer's Preferred DropEffect, GNOME's
+  x-special/gnome-copied-files, KDE's application/x-kde-cutselection; macOS has no cut of files), not tried on Linux.
 - Quick open without the program's own file index falls back to the system's index under the home folder (2,000 at most).
 - PDF tools: done 20 December 2026 (user's request): the page picker (`Views/Dialogs/PdfPagesDialog`: thumbnails of the
   first chosen PDF, clicks / Shift ranges / Ctrl+A, the box "1-3, 7" kept in step, the turn chosen in it) for split /
@@ -503,8 +504,9 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
   `DescribeJob` / `RebuildJobAsync`: pack, delete, secure delete, permissions, attributes, downloads, multi-rename (the
   renames not done), checksums, encode, split / combine, test archives, PDF, convert to PDF, encryption, pictures;
   passwords asked again, deleting for good confirmed once); copies to SFTP / FTP / SMB continue (`IResumableWrites`)
-  and a target already whole is not copied again. Left: Synchronize, backups, music tags and tool installs are not
-  kept; the picture tool's description / date shift (not kept in its options) are lost; resuming on real servers not
+  and a target already whole is not copied again. Music tags, tool installs and backups (run again
+  through their definition) are kept, and the picture tool's description / date shift too, since 20 December 2026;
+  Synchronize runs outside the queue, from its own window, and is not kept; resuming on real servers not
   tried (`tests/servers` with FM_TEST_*).
 - [x] Three tests written on a Mac failed on Windows (20 December 2026): `RenameRegexTests` showed a real bug, the
   multi-rename's regex without case did not match "img" to "IMG" under a Turkish culture (ı): `RenameRegex.OptionsFor`
@@ -522,17 +524,17 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
 - Multi-rename: the "Leading number → three digits" preset keeps each file's own number since 20 December 2026 (`${1:000}` pads a group with zeros in the replacement).
 - Undo history: only tried headless; copy steps list files, moved folders and the folders a copy made; a multi-step undo shows its progress in the strip with Stop since 20 December 2026 (it stops after the operation underway).
 - Convert to PDF: a real conversion runs in the tests with LibreOffice installed (20 December 2026), Windows / Linux untried; a PDF written over on a server is kept as a local copy and written back by undo, and the dialog's choices are settings (`ConvertToPdfTarget` / `ConvertToPdfExisting`), both since 20 December 2026.
-- Quick Look: the real panel not tried in a real window (the NSApp controller methods, arrow keys / Space / Esc in the panel, Cmd+Y while the panel is key); following covers only the panel it was opened from.
-- Compare archives: the CRC shortcut not tried with 7z; the compare window refuses saving to a read-only side and says why (since 20 December 2026); archive vs folder always reads the bytes.
-- Large folders (100,000 files, 20 December 2026): Debug Ctrl+R 2.1 → 0.67 s (the rows of unchanged entries kept). Release: navigation until shown 2.1 → 0.75 s (Finder's / KDE's tags read in the background after the rows are shown, `PanelViewModel.StartTagColors`: they were 1.55 s of it), listing 0.4 s, sorts 0.07-0.15 s, quick filter 0.06-0.1 s, Ctrl+R 0.54 s and a watched new file 0.77 s (both mostly the listing itself, read again whole), 681 bytes per row. A watched local change is patched by the changed names (`INamedChangesWatch`, `PanelViewModel.PatchFromWatchAsync`; more than 500 names or an overflow reads the folder again), and a tagged row keeps the color of the folder's last read tags while they are read again (since 20 December 2026; not measured again). Left: a tag changed in Finder shows after the next listing, not at a re-sort.
+- Quick Look: the real panel not tried in a real window (the NSApp controller methods, arrow keys / Space / Esc in the panel, Cmd+Y while the panel is key); it follows the active panel, also after Tab to the other one (since 20 December 2026).
+- Compare archives: the CRC shortcut not tried with 7z; the compare window refuses saving to a read-only side and says why (since 20 December 2026); an archive entry against a file of this computer reads only the local file, for its CRC (since 20 December 2026).
+- Large folders (100,000 files, 20 December 2026): Debug Ctrl+R 2.1 → 0.67 s (the rows of unchanged entries kept). Release: navigation until shown 2.1 → 0.75 s (Finder's / KDE's tags read in the background after the rows are shown, `PanelViewModel.StartTagColors`: they were 1.55 s of it), listing 0.4 s, sorts 0.07-0.15 s, quick filter 0.06-0.1 s, Ctrl+R 0.54 s and a watched new file 0.77 s (both mostly the listing itself, read again whole), 681 bytes per row. A watched local change is patched by the changed names (`INamedChangesWatch`, `PanelViewModel.PatchFromWatchAsync`; more than 500 names or an overflow reads the folder again), and a tagged row keeps the color of the folder's last read tags while they are read again (since 20 December 2026; not measured again). A tag changed in Finder shows at once: the attribute change raises the watcher's Changed (checked on macOS 20 December 2026) and the patched entry's tags are read again.
 - Backup jobs: not tried in a real window, against a remote target or with a real schedule; with versions off, the version folders made before go after 30 days (`BackupPlanner.LeftoverVersionDays`, 20 December 2026).
 - Folder sizes: a deep change by another program can show an old size up to 10 min; folders the index excludes are not counted; not tried in a real window or on Windows / Linux.
-- SSH key manager: App tests not run; Install not tried against a real server; not tried on Windows; Use the key forgets the saved password by a switch (on by default) and Change passphrase is off for a .ppk with a tip naming PuTTYgen (since 20 December 2026).
+- SSH key manager: Install not tried against a real server; not tried on Windows; Use the key forgets the saved password by a switch (on by default) and Change passphrase is off for a .ppk with a tip naming PuTTYgen (since 20 December 2026).
 - Tests of this batch not run after the user stopped them (20 December 2026): the panel / sort / filter / tag tests after the tag cache, the large-folder benchmark's "after" numbers.
 - Folder notes: not looked at in a real window (the strip, the grip, links and relative pictures in the HtmlPanel); long lines of a text note wrap (since 20 December 2026); new notes in any writable place (written through its provider since 20 December 2026); fold state and height shared by all panels on purpose; .md and .markdown are Markdown, README.markdown is found too.
-- Rename presets: MP4 / Ogg tags untested; PDF XMP titles only in uncompressed metadata; old .doc / .xls / .ppt only the first-line fallback; a non-seekable remote file copied whole to read its tags; the preview made again once, not step by step.
+- Rename presets: MP4 / Ogg tags untested; PDF XMP titles also in Flate-compressed metadata streams and old .doc / .xls / .ppt titles from their summary information (`PropertySets`) since 20 December 2026; a non-seekable remote file copied whole to read its tags; the preview made again once, not step by step.
 - Job queue: devices not tried with real external / network disks or on Windows / Linux; pack, pictures, convert to PDF, secure delete, attributes, permissions, encode, checksums, encryption, personal data, PDF, backups and split / combine name their places, other jobs run alone; the F2 window raises / lowers a waiting job (▲ / ▼, Ctrl+↑ / Ctrl+↓) (since 20 December 2026); the default is now 2 jobs at a time.
-- Remote search: not tried against a real server, GNU find only against expected strings, BusyBox not at all; grep finds UTF-8 only; no match lines for files grep decided; the server's own errors are shown as it wrote them.
+- Remote search: not tried against a real server, GNU find only against expected strings, BusyBox not at all; grep finds UTF-8 only (UTF-16 files are not found on the server); GNU grep gives the line of each match it decided (written to the error output, shown when the search ends, since 20 December 2026), other greps none; the server's own errors are shown as it wrote them.
 - Gallery: not tried in a real window (full screen on macOS, VLC video, PDFs, wheel, strip clicks); the undo through the trash store on Windows / Linux untested; files of servers are deleted after a question with a local copy for Ctrl+Z (up to 2 GB) and turned through a temp copy, archives refused as read-only; a JPEG without an orientation value gets a small EXIF segment holding one (since 20 December 2026).
 - Git badges: not looked at in a real window (badge size over Finder icons, the chip in both themes and the macOS look); the Linux repository watcher only for repositories of up to 1,500 folders (inotify watches each); tool tips in the brief / thumbnail views too (since 20 December 2026).
 
@@ -1154,9 +1156,9 @@ Design rules (to keep with the project's rules):
 
 ## Music tags, gallery compare, settings changes, command palette (user's request, 20 December 2026): what is left
 - Settings changes: passwords / AI keys / plugin secrets typed in the window are never listed or recorded (on purpose); the nav row shows how many settings differ from the default (20 December 2026); not looked at in a real window.
-- Command palette: the Assign button and the hint strip not tried in a real window; the threshold is a setting (History page, `ShortcutHintAfter`, since 20 December 2026); commands with a parameter are never counted.
+- Command palette: the Assign button and the hint strip not tried in a real window; the threshold is a setting (History page, `ShortcutHintAfter`, since 20 December 2026); commands with a parameter are never counted (a shortcut is assigned to a command's name, so counting `nc_PanelLayout two` apart needs a decision first).
 - Gallery bursts: runs are neighbors in the gallery's order (S gathers similar pictures together first, 20 December 2026; the measurements are kept on the disk in picturequality.bin since then); after R the picture is measured again (20 December 2026); not tried in a real window (group line, scroll sync, title buttons).
-- Music tags: writing m4a / ogg / opus / aiff / wma / ape / wv is not tested (only MP3, FLAC, WAV); upload back only tested with a fake provider; undoing a multi-artist field writes "A; B" back split on "; "; not opened in a real window.
+- Music tags: writing m4a / ogg / opus / aiff / wma / ape / wv is not tested (only MP3, FLAC, WAV); upload back only tested with a fake provider; an undo writes back the exact artists / album artists / genres it read (`MusicTagValues.Lists`, since 20 December 2026); not opened in a real window.
 - `MusicTagsLookTests` never showed its window before 20 December 2026 (the hook hands it over unshown), so it read no texts; it shows it now and found the song count untranslated (fixed).
 
 ## Sidebar, gallery grouping, personal data (user's request, 20 December 2026): what is left
@@ -1170,7 +1172,7 @@ Design rules (to keep with the project's rules):
 - Share > More on macOS: the message now says why it failed; the user's case is still to be seen.
 
 ## iCloud Drive as in Finder (user's request, 20 December 2026): what is left
-- Not tried with a real iCloud Drive (the Mac it was written on has none): the containers' names for third-party apps are guessed from the id's last part and the installed apps; Finder reads `NSUbiquitousContainerName` from the app.
+- Not tried with a real iCloud Drive (the Mac it was written on has none): a third-party container takes the `NSUbiquitousContainerName` its installed app declares (XML read directly, binary through plutil; since 20 December 2026), else its id's last part.
 - The download ring's share is read from the bytes on the disk (st_blocks); whether iCloud fills the file in place while it downloads is not known (no iCloud Drive here): otherwise the ring only turns.
 
 ## User's report (20 December 2026): Trash, Share, AirDrop, Macintosh HD: what is left
@@ -1181,4 +1183,4 @@ Design rules (to keep with the project's rules):
 ## Backups while the program is closed (user's request, 20 December 2026): what is left
 - A real `--backup` run started by launchd / systemd / schtasks has not been tried (fakes only).
 - Remote and cloud targets while closed not tried against real servers; the plugins are loaded by the task only when a job uses a place of theirs (20 December 2026, not tried with a real rclone / Docker); with a master password remote jobs fail while closed, saying so (the password cannot be asked).
-- Two task processes saving settings.json at the same moment: their read, merge and save are serialized by `SettingsStore.WithFileLock` (settings.lock) since 20 December 2026; the program's own saves do not take the lock.
+- Two task processes saving settings.json at the same moment: their read, merge and save are serialized by `SettingsStore.WithFileLock` (settings.lock) since 20 December 2026; the program's own saves take it too, waiting up to 2 s (since 20 December 2026).

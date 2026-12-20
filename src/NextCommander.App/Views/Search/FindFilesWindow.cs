@@ -688,6 +688,7 @@ public sealed partial class FindFilesWindow : Window
         }
         _flushTimer.Stop();
         Flush();
+        FillLateHits(searcher);
         if (options.Duplicates != DuplicateMode.None && !cancelled)
         {
             await ShowDuplicatesAsync(options.Duplicates, cts.Token);
@@ -746,6 +747,20 @@ public sealed partial class FindFilesWindow : Window
             .SelectMany(p => p.Split(['*', '?'], StringSplitOptions.RemoveEmptyEntries))
             .Where(p => p.Length > 0 && p != ".")
             .Distinct(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>
+    /// The lines a server's grep found, known only when its search ended: the rows shown without one get them.
+    /// </summary>
+    private void FillLateHits(FileSearcher searcher)
+    {
+        for (var i = 0; i < Results.Count; i++)
+        {
+            if (Results[i] is { Entry: { } entry, Hit.Length: 0 } && searcher.Hits.TryGetValue(entry.Path, out var hit) && hit.Display.Length > 0)
+            {
+                Results[i] = new SearchResultItem(entry, hit);
+            }
+        }
     }
 
     private void Flush()

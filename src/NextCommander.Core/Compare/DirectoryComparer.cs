@@ -209,7 +209,7 @@ public sealed class DirectoryComparer(ProviderRegistry registry, SyncOptions opt
     /// </summary>
     public async Task<bool> SameTextAsync(VfsEntry left, VfsEntry right, CancellationToken ct)
     {
-        if (SameByStoredCrc(left, right) == true)
+        if (SameByStoredCrc(left, right) == true || await SameByOneCrcAsync(left, right, ct).ConfigureAwait(false) == true)
         {
             return true; // the same bytes: the same text whatever the options
         }
@@ -282,6 +282,40 @@ public sealed class DirectoryComparer(ProviderRegistry registry, SyncOptions opt
             ? left.Size == right.Size && a == b
             : null;
 
+    /// <summary>
+    /// An archive entry with a stored CRC-32 against a file of this computer: only the local file is read, for its CRC
+    /// (the entry is not unpacked; 20 December 2026). Null when the pair is not such a one.
+    /// </summary>
+    public static async Task<bool?> SameByOneCrcAsync(VfsEntry left, VfsEntry right, CancellationToken ct)
+    {
+        if (left.IsDirectory || right.IsDirectory || (left.Crc32 is null) == (right.Crc32 is null))
+        {
+            return null;
+        }
+        var (stored, other) = left.Crc32 is not null ? (left, right) : (right, left);
+        if (!other.Path.IsLocal || stored.Size != other.Size)
+        {
+            return null;
+        }
+        try
+        {
+            using var hasher = new Tools.Checksums.Crc32Hasher();
+            await using var stream = new FileStream(other.Path.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
+                128 * 1024, useAsync: true);
+            var buffer = new byte[128 * 1024];
+            int n;
+            while ((n = await stream.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+            {
+                hasher.Append(buffer.AsSpan(0, n));
+            }
+            return hasher.Value == stored.Crc32;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Byte comparison of two files (any providers); archive entries with stored CRCs on both sides are not read.</summary>
     public async Task<bool> SameContentAsync(VfsEntry left, VfsEntry right, CancellationToken ct)
     {
@@ -292,6 +326,10 @@ public sealed class DirectoryComparer(ProviderRegistry registry, SyncOptions opt
         if (SameByStoredCrc(left, right) is { } byCrc)
         {
             return byCrc;
+        }
+        if (await SameByOneCrcAsync(left, right, ct).ConfigureAwait(false) is { } byOneCrc)
+        {
+            return byOneCrc;
         }
         await using var a = await registry.Resolve(left.Path).OpenReadAsync(left.Path, ct).ConfigureAwait(false);
         await using var b = await registry.Resolve(right.Path).OpenReadAsync(right.Path, ct).ConfigureAwait(false);

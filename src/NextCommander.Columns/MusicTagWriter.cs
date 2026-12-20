@@ -61,6 +61,12 @@ public sealed record MusicTagValues
     /// <summary>Every picture of the tags, in their order.</summary>
     public IReadOnlyList<MusicPicture> Pictures { get; init; } = [];
 
+    /// <summary>
+    /// The artists, album artists and genres as the tags hold them, one value each (the texts above join them with
+    /// "; "), so an undo writes back exactly these, also a value that holds "; " itself.
+    /// </summary>
+    public IReadOnlyDictionary<MusicTagField, string[]> Lists { get; init; } = new Dictionary<MusicTagField, string[]>();
+
     /// <summary>The cover: the front cover, else the first picture (null: none).</summary>
     public MusicPicture? Cover => Pictures.FirstOrDefault(p => p.Type == MusicPicture.FrontCover) ?? (Pictures.Count > 0 ? Pictures[0] : null);
 
@@ -105,6 +111,10 @@ public enum MusicTagField
 public sealed class MusicTagChange
 {
     private readonly Dictionary<MusicTagField, string> _fields = [];
+    private readonly Dictionary<MusicTagField, string[]> _lists = [];
+
+    /// <summary>The exact values of a list field an undo writes back (null: the field's text split at "; ").</summary>
+    public string[]? ListOf(MusicTagField field) => _lists.GetValueOrDefault(field);
 
     /// <summary>The pictures to write instead of the ones there (null: unchanged; empty: removed).</summary>
     public IReadOnlyList<MusicPicture>? Pictures { get; init; }
@@ -119,6 +129,7 @@ public sealed class MusicTagChange
     {
         var copy = new MusicTagChange(this);
         copy._fields[field] = text.Trim();
+        copy._lists.Remove(field);
         return copy;
     }
 
@@ -131,6 +142,10 @@ public sealed class MusicTagChange
         foreach (var field in _fields.Keys)
         {
             back._fields[field] = before.Text(field);
+            if (before.Lists.TryGetValue(field, out var list))
+            {
+                back._lists[field] = list;
+            }
         }
         return back;
     }
@@ -154,6 +169,7 @@ public sealed class MusicTagChange
     private MusicTagChange(MusicTagChange other)
     {
         _fields = new Dictionary<MusicTagField, string>(other._fields);
+        _lists = new Dictionary<MusicTagField, string[]>(other._lists);
         Pictures = other.Pictures;
     }
 
@@ -308,6 +324,12 @@ public static class MusicTagWriter
         Comment = tag.Comment ?? string.Empty,
         Pictures = [.. (tag.Pictures ?? []).Where(p => p?.Data is not null).Select(p =>
             new MusicPicture(p.Data.Data, p.MimeType ?? "image/jpeg", (int)p.Type, p.Description ?? string.Empty))],
+        Lists = new Dictionary<MusicTagField, string[]>
+        {
+            [MusicTagField.Artist] = [.. tag.Performers ?? []],
+            [MusicTagField.AlbumArtist] = [.. tag.AlbumArtists ?? []],
+            [MusicTagField.Genre] = [.. tag.Genres ?? []],
+        },
     };
 
     private static void Apply(TagLib.Tag tag, MusicTagChange change)
@@ -321,13 +343,13 @@ public static class MusicTagWriter
                     tag.Title = Nullable(text);
                     break;
                 case MusicTagField.Artist:
-                    tag.Performers = List(text);
+                    tag.Performers = change.ListOf(field) ?? List(text);
                     break;
                 case MusicTagField.Album:
                     tag.Album = Nullable(text);
                     break;
                 case MusicTagField.AlbumArtist:
-                    tag.AlbumArtists = List(text);
+                    tag.AlbumArtists = change.ListOf(field) ?? List(text);
                     break;
                 case MusicTagField.Year:
                     tag.Year = number;
@@ -342,7 +364,7 @@ public static class MusicTagWriter
                     tag.Disc = number;
                     break;
                 case MusicTagField.Genre:
-                    tag.Genres = List(text);
+                    tag.Genres = change.ListOf(field) ?? List(text);
                     break;
                 case MusicTagField.Comment:
                     tag.Comment = Nullable(text);

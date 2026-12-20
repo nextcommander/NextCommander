@@ -1402,6 +1402,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             FollowDiskUsage();
         }
+        if (e.PropertyName == nameof(PanelViewModel.IsActive) && sender is PanelViewModel { IsActive: true } activated)
+        {
+            FollowQuickLook(activated); // Tab to the other panel: Quick Look shows its cursor's item
+        }
     }
 
     /// <summary>Folder sizes show the folder of the panel next to them: another folder there is scanned anew.</summary>

@@ -96,7 +96,77 @@ public static partial class DocumentTitle
         {
             return xmp;
         }
+        if (CompressedXmpTitle(bytes) is { } packed)
+        {
+            return packed;
+        }
         return pdf.PageCount > 0 ? FirstLine(pdf.PageText(0).Split('\n')) : null;
+    }
+
+    /// <summary>The biggest metadata stream unpacked.</summary>
+    private const int MaxXmpBytes = 1024 * 1024;
+
+    /// <summary>
+    /// The dc:title of an XMP packet in a Flate-compressed metadata stream (a stream whose dictionary says /Type /Metadata
+    /// or /Subtype /XML; stream dictionaries are never inside object streams, so a scan finds them).
+    /// </summary>
+    internal static string? CompressedXmpTitle(byte[] bytes)
+    {
+        var span = bytes.AsSpan();
+        var from = 0;
+        for (var tries = 0; tries < 64; tries++)
+        {
+            var at = span[from..].IndexOf("/Metadata"u8);
+            var xml = span[from..].IndexOf("/XML"u8);
+            if (at < 0 && xml < 0)
+            {
+                return null;
+            }
+            at = from + (at < 0 ? xml : xml < 0 ? at : Math.Min(at, xml));
+            from = at + 4;
+            // the dictionary around it: back to its "<<", on to the "stream" keyword after its ">>"
+            var open = span[..at].LastIndexOf("<<"u8);
+            var keyword = span[at..].IndexOf("stream"u8);
+            if (open < 0 || keyword < 0 || keyword > 4096)
+            {
+                continue;
+            }
+            var dictionary = span[open..(at + keyword)];
+            if (dictionary.IndexOf("/FlateDecode"u8) < 0 || (dictionary.IndexOf("/Type"u8) < 0 && dictionary.IndexOf("/Subtype"u8) < 0))
+            {
+                continue;
+            }
+            var start = at + keyword + "stream".Length;
+            if (start < span.Length && span[start] == '\r')
+            {
+                start++;
+            }
+            if (start < span.Length && span[start] == '\n')
+            {
+                start++;
+            }
+            var end = span[start..].IndexOf("endstream"u8);
+            if (end < 0)
+            {
+                continue;
+            }
+            try
+            {
+                using var packed = new MemoryStream(bytes, start, end, writable: false);
+                using var inflate = new System.IO.Compression.ZLibStream(packed, System.IO.Compression.CompressionMode.Decompress);
+                var plain = new byte[MaxXmpBytes];
+                var read = inflate.ReadAtLeast(plain, plain.Length, throwOnEndOfStream: false);
+                if (XmpTitle(plain[..read]) is { } title)
+                {
+                    return title;
+                }
+            }
+            catch (InvalidDataException)
+            {
+            }
+            from = start + end;
+        }
+        return null;
     }
 
     /// <summary>The dc:title of an XMP packet stored as plain text in a PDF (metadata streams are rarely compressed).</summary>
@@ -138,6 +208,11 @@ public static partial class DocumentTitle
             }
             stream.Position = 0;
         }
+        else if (LegacyTitle(stream) is { } legacy)
+        {
+            return legacy;
+        }
+        stream.Position = 0;
         var html = OfficeHtml.ToHtml(extension, stream);
         var heading = Heading().Match(html);
         if (heading.Success && FirstLine(DocumentText.FromHtml(heading.Value)) is { } head)
@@ -145,6 +220,18 @@ public static partial class DocumentTitle
             return head;
         }
         return FirstLine(DocumentText.FromHtml(html));
+    }
+
+    /// <summary>An old binary Office file's title from its summary information (read in place, not copied whole).</summary>
+    private static string? LegacyTitle(Stream stream)
+    {
+        stream.Position = 0;
+        var compound = CompoundFile.Open(stream.Length, (offset, buffer) =>
+        {
+            stream.Position = offset;
+            return stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+        });
+        return PropertySets.Title(compound);
     }
 
     private static string? PlainText(Stream stream, string extension)

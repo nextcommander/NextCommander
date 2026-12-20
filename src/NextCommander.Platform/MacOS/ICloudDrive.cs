@@ -1,3 +1,6 @@
+using System.Text;
+using System.Xml.Linq;
+
 namespace NextCommander.Platform.MacOS;
 
 /// <summary>
@@ -160,6 +163,10 @@ public static class ICloudDrive
 
     private static AppFolder Describe(string container, string documents, IReadOnlyList<string> apps)
     {
+        if (!s_known.ContainsKey(container) && DeclaredName(container, apps) is { } declared)
+        {
+            return new AppFolder(container, documents, declared.Name, declared.App);
+        }
         var name = s_known.TryGetValue(container, out var known) ? known : LastPart(container);
         var app = apps.FirstOrDefault(a => Path.GetFileNameWithoutExtension(a).Equals(name, StringComparison.OrdinalIgnoreCase));
         if (app is not null && !s_known.ContainsKey(container))
@@ -167,6 +174,113 @@ public static class ICloudDrive
             name = Path.GetFileNameWithoutExtension(app); // the application's own spelling: "obsidian" → "Obsidian"
         }
         return new AppFolder(container, documents, name, app);
+    }
+
+    /// <summary>What the installed apps declare, by container (null: none does), kept while the app list is the same.</summary>
+    private static readonly Dictionary<string, (string Name, string App)?> s_declared = new(StringComparer.OrdinalIgnoreCase);
+
+    private static IReadOnlyList<string>? s_declaredFor;
+
+    /// <summary>
+    /// The name an installed app gives its container, as Finder shows it: NSUbiquitousContainers → the container's id
+    /// ("iCloud~md~obsidian" is "iCloud.md.obsidian") → NSUbiquitousContainerName in the app's Info.plist (20 December
+    /// 2026). Only the apps whose Info.plist holds the id are parsed.
+    /// </summary>
+    private static (string Name, string App)? DeclaredName(string container, IReadOnlyList<string> apps)
+    {
+        lock (s_declared)
+        {
+            if (!ReferenceEquals(s_declaredFor, apps))
+            {
+                s_declared.Clear();
+                s_declaredFor = apps;
+            }
+            if (s_declared.TryGetValue(container, out var kept))
+            {
+                return kept;
+            }
+            var id = container.Replace('~', '.');
+            var needle = Encoding.UTF8.GetBytes(id);
+            (string Name, string App)? found = null;
+            foreach (var app in apps)
+            {
+                var plist = Path.Combine(app, "Contents", "Info.plist");
+                try
+                {
+                    if (!File.Exists(plist) || new FileInfo(plist).Length > 1024 * 1024)
+                    {
+                        continue;
+                    }
+                    var bytes = File.ReadAllBytes(plist);
+                    if (bytes.AsSpan().IndexOf(needle) >= 0 && ContainerName(bytes, plist, id) is { Length: > 0 } name)
+                    {
+                        found = (name, app);
+                        break;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+            s_declared[container] = found;
+            return found;
+        }
+    }
+
+    /// <summary>NSUbiquitousContainers[id].NSUbiquitousContainerName of an Info.plist (XML read here, binary through plutil).</summary>
+    internal static string? ContainerName(byte[] bytes, string plist, string id)
+    {
+        try
+        {
+            if (bytes.AsSpan().StartsWith("bplist"u8))
+            {
+                return OperatingSystem.IsMacOS() ? ContainerNameFromJson(PlistAsJson(plist), id) : null;
+            }
+            var root = XDocument.Parse(Encoding.UTF8.GetString(bytes)).Root?.Element("dict");
+            var containers = ValueOf(root, "NSUbiquitousContainers");
+            var value = ValueOf(ValueOf(containers, id), "NSUbiquitousContainerName");
+            return value?.Name.LocalName == "string" ? value.Value.Trim() : null;
+        }
+        catch (Exception ex) when (ex is System.Xml.XmlException or System.Text.Json.JsonException or IOException or InvalidOperationException
+            or System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The element after &lt;key&gt;name&lt;/key&gt; in a plist dict.</summary>
+    private static XElement? ValueOf(XElement? dict, string name) =>
+        dict?.Elements().SkipWhile(e => !(e.Name.LocalName == "key" && e.Value == name)).Skip(1).FirstOrDefault();
+
+    private static string? ContainerNameFromJson(string? json, string id)
+    {
+        if (json is null)
+        {
+            return null;
+        }
+        using var document = System.Text.Json.JsonDocument.Parse(json);
+        return document.RootElement.TryGetProperty("NSUbiquitousContainers", out var containers)
+            && containers.TryGetProperty(id, out var container)
+            && container.TryGetProperty("NSUbiquitousContainerName", out var name) && name.ValueKind == System.Text.Json.JsonValueKind.String
+                ? name.GetString()?.Trim()
+                : null;
+    }
+
+    private static string? PlistAsJson(string plist)
+    {
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/usr/bin/plutil", ["-convert", "json", "-o", "-", plist])
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        });
+        if (process is null)
+        {
+            return null;
+        }
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit(5000);
+        return process.ExitCode == 0 ? output : null;
     }
 
     /// <summary>"iCloud~md~obsidian" → "obsidian", "com~apple~Pages" → "Pages".</summary>
