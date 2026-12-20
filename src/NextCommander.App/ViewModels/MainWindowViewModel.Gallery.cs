@@ -58,8 +58,24 @@ public partial class MainWindowViewModel
                 }
                 return await UndoHistory.RunStepAsync(step, CancellationToken.None);
             },
+            CombineUndo = CombineGalleryUndo,
             Closed = (last, changed) => _ = GalleryClosedAsync(panel, last, changed),
         });
+    }
+
+    /// <summary>
+    /// The steps of files the gallery moved to the trash together ("Keep the best of this group") as one step of the
+    /// main window's history too: taken off its top (where <see cref="TrashFromGalleryAsync"/> put them) and pushed as one.
+    /// </summary>
+    private UndoStep CombineGalleryUndo(IReadOnlyList<UndoStep> steps)
+    {
+        var combined = FileUndo.ForTrashedFiles(steps);
+        for (var i = steps.Count - 1; i >= 0 && ReferenceEquals(Undo.Next, steps[i]); i--)
+        {
+            Undo.Pop();
+        }
+        Undo.Push(combined);
+        return combined;
     }
 
     private static FileItemViewModel? ItemOf(PanelViewModel panel, VfsEntry entry) =>

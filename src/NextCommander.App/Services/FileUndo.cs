@@ -443,6 +443,32 @@ public static class FileUndo
     }
 
     /// <summary>
+    /// Several files moved to the recycle bin one by one (<see cref="ForTrashedFile"/>) as one step (the gallery's
+    /// "Keep the best of this group"): undone the last first.
+    /// </summary>
+    public static UndoStep ForTrashedFiles(IReadOnlyList<UndoStep> steps)
+    {
+        var files = steps.SelectMany(s => s.Files).ToList();
+        var first = files.Count > 0 ? Path.GetFileName(files[0]) : string.Empty;
+        return new UndoStep($"Delete of {Items(files.Count, first)} to the recycle bin", async ct =>
+        {
+            var done = 0;
+            var problems = new List<string>();
+            foreach (var step in Enumerable.Reverse(steps))
+            {
+                var result = await UndoHistory.RunStepAsync(step, ct).ConfigureAwait(false);
+                done += result.Done;
+                problems.AddRange(result.Problems);
+            }
+            return new UndoResult(done, problems);
+        })
+        {
+            Plan = [N(files.Count, "1 item comes back from the Recycle Bin to where it was:", "{0} items come back from the Recycle Bin to where they were:"), .. Names(files)],
+            Files = files,
+        };
+    }
+
+    /// <summary>
     /// Brings <paramref name="paths"/> back from the Recycle Bin: for each, its latest entry deleted after
     /// <paramref name="since"/> and before <paramref name="before"/>; returns how many came back.
     /// </summary>
