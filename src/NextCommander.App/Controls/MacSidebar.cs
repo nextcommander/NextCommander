@@ -193,7 +193,7 @@ public sealed class MacSidebar : Border
         if (Header("Locations"))
         {
             // as Finder's (user's request, 20 December 2026): iCloud Drive, the home folder, the disks, AirDrop, Trash, each
-            // with Finder's gray symbol; no used-space bars
+            // with Finder's gray symbol; the used-space bars kept
             var iCloud = ICloudDrivePath();
             if (iCloud is not null && Directory.Exists(iCloud))
             {
@@ -217,15 +217,16 @@ public sealed class MacSidebar : Border
                 var name = root == "/" && SystemDiskName() is { } disk ? disk : string.IsNullOrEmpty(drive.Label) ? drive.Name : drive.Label;
                 var ejectable = OperatingSystem.IsMacOS() && root.Length > 0 && Platform.MacOS.MacVolumes.CanEject(root);
                 Func<Task>? eject = ejectable ? () => _vm.EjectAsync(root) : null;
+                double? usage = drive.TotalSize > 0 && !ejectable ? 1 - ((double)drive.FreeSpace / drive.TotalSize) : null; // kept (user's request)
                 if (drive.Kind is DriveKind.Fixed or DriveKind.Removable or DriveKind.Optical or DriveKind.Network)
                 {
-                    Row(name, null, root == here, () => panel.ChangeDriveAsync(drive), eject: eject, noloc: true,
+                    Row(name, null, root == here, () => panel.ChangeDriveAsync(drive), usage: usage, eject: eject, noloc: true,
                         custom: StrokedGlyph(drive.Kind == DriveKind.Network ? NetworkDiskGlyph : DiskGlyph, muted: true));
                     continue;
                 }
                 // a phone or another cloud client's folder keeps its own picture
                 var icon = (root.Length > 0 && Directory.Exists(root) ? Icon(root) : null) ?? DriveIconConverter.IconFor(drive);
-                Row(name, icon, root == here, () => panel.ChangeDriveAsync(drive), eject: eject, noloc: true,
+                Row(name, icon, root == here, () => panel.ChangeDriveAsync(drive), usage: usage, eject: eject, noloc: true,
                     glyph: icon is null ? IconPacks.Glyph(DriveIconConverter.GlyphKey(drive.Kind)) : null);
             }
             if (File.Exists(AirDropApp + "/Contents/Info.plist") || Directory.Exists(AirDropApp))
