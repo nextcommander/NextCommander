@@ -75,5 +75,16 @@
   "Git.StillConflicted": "Aún en conflicto: {0}. Edítelos y prepárelos primero.",
   "Git.SwitchBranchDots": "Git: Cambiar de rama...",
   "Git.SwitchBranchTitle": "Git: Cambiar de rama",
-  "Git.Unstage": "Git: Quitar de preparados"
+  "Git.Unstage": "Git: Quitar de preparados",
+  "Git.ShowBadges": "Mostrar el estado de Git en los iconos de los archivos",
+  "Git.ShowBadgesHelp": "Un punto de color en el icono: cambiado, añadido, sin seguimiento, conflicto; una carpeta con cambios dentro lleva un punto pequeño.",
+  "Git.ShowBranch": "Mostrar la rama después de la ruta",
+  "Git.ShowBranchHelp": "La rama, un * cuando hay cambios y los commits por delante / por detrás de su upstream; un clic cambia de rama.",
+  "Git.BranchIs": "Rama: {0}",
+  "Git.NoBranchAt": "Sin rama: en el commit {0}",
+  "Git.UpstreamGone": "Upstream: {0} (ya no existe)",
+  "Git.UpstreamIs": "Upstream: {0}",
+  "Git.AheadBehind": "Commits por delante: {0}, por detrás: {1}",
+  "Git.NotCommittedYet": "Cambios sin confirmar todavía",
+  "Git.ClickToSwitch": "Haga clic para cambiar de rama."
 }

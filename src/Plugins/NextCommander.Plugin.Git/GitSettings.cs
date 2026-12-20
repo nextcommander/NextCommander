@@ -12,6 +12,8 @@ public sealed class GitSettings : IConfigurablePlugin
     internal const string ProgramKey = "program";
     internal const string RefreshKey = "refreshSeconds";
     internal const string CommitsKey = "commits";
+    internal const string BadgesKey = "showBadges";
+    internal const string BranchKey = "showBranch";
 
     public string SettingsTitle => "Git";
 
@@ -36,6 +38,16 @@ public sealed class GitSettings : IConfigurablePlugin
             Min = 10,
             Max = 10000,
         },
+        new(BadgesKey, PluginSettingKind.Toggle, "Show the Git state on the file icons")
+        {
+            Description = "A colored dot on the icon: changed, added, untracked, conflict; a folder with changes inside gets a small dot.",
+            Default = "true",
+        },
+        new(BranchKey, PluginSettingKind.Toggle, "Show the branch after the path")
+        {
+            Description = "The branch, a * when there are changes, and the commits ahead / behind its upstream; a click switches the branch.",
+            Default = "true",
+        },
     ];
 
     public string? Validate(IPluginSettingValues values) =>
@@ -46,5 +58,13 @@ public sealed class GitSettings : IConfigurablePlugin
         GitTool.ConfiguredPath = values.Get(ProgramKey);
         GitColumns.Fresh = TimeSpan.FromSeconds(Math.Clamp(values.GetNumber(RefreshKey), 1, 120));
         GitFileSystemProvider.CommitCount = (int)Math.Clamp(values.GetNumber(CommitsKey), 10, 10000);
+        var badges = values.GetBool(BadgesKey);
+        var branch = values.GetBool(BranchKey);
+        if (badges != GitColumns.ShowBadges || branch != GitColumns.ShowBranch)
+        {
+            GitColumns.ShowBadges = badges;
+            GitColumns.ShowBranch = branch;
+            GitColumns.RaiseSettingsChanged();
+        }
     }
 }

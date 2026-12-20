@@ -12,7 +12,7 @@ namespace NextCommander.App.Controls;
 /// hidden "!" (Icons > Show '!' on hidden/system). It replaces a Panel with a Path, an Image, a PathIcon (a template of
 /// its own) and a TextBlock, about a sixth of the controls of a row the grid makes when it shows a folder.
 /// </summary>
-public sealed class FileIconControl : Control
+public sealed partial class FileIconControl : Control
 {
     public static readonly StyledProperty<FileItemViewModel?> ItemProperty =
         AvaloniaProperty.Register<FileIconControl, FileItemViewModel?>(nameof(Item));
@@ -79,7 +79,7 @@ public sealed class FileIconControl : Control
     private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(FileItemViewModel.SystemIcon) or nameof(FileItemViewModel.HasSystemIcon) or nameof(FileItemViewModel.Icon)
-            or nameof(FileItemViewModel.IconBrush) or nameof(FileItemViewModel.IconStroke) or nameof(FileItemViewModel.Kind) or null or "")
+            or nameof(FileItemViewModel.IconBrush) or nameof(FileItemViewModel.IconStroke) or nameof(FileItemViewModel.Kind) or nameof(FileItemViewModel.Badge) or null or "")
         {
             InvalidateVisual();
         }
@@ -117,6 +117,7 @@ public sealed class FileIconControl : Control
             DrawUniform(context, linkGeometry, accent, null, new Rect(box.X, box.Bottom - LinkSize, LinkSize, LinkSize));
         }
         DrawCloudBadge(context, item, box, host, theme);
+        DrawPluginBadge(context, item, box, host, theme);
         if (item.ShowHiddenMark)
         {
             var brush = Resource(host, "FmMarkedBrush", theme) ?? Brushes.Red;
