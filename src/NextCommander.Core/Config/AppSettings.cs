@@ -1742,6 +1742,21 @@ public sealed class AppSettings
 
     /// <summary>The entries of the command palette used last, the latest first ("cmd:nc_Copy", "dir:...", "conn:...").</summary>
     public List<string> CommandPaletteRecent { get; set; } = [];
+
+    /// <summary>The commands the user ran: name → count and last time (<see cref="Commands.CommandUsage"/>; at most 200).</summary>
+    public Dictionary<string, Commands.CommandUse> CommandUsage
+    {
+        get => _commandUsage;
+        set => _commandUsage = new Dictionary<string, Commands.CommandUse>(value, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private Dictionary<string, Commands.CommandUse> _commandUsage = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A command run often without a shortcut is offered one (the palette's Assign a key, the strip).</summary>
+    public bool SuggestShortcuts { get; set; } = true;
+
+    /// <summary>Commands whose shortcut suggestion was answered with Not now.</summary>
+    public List<string> DismissedKeyHints { get; set; } = [];
 }
 
 /// <summary>Editor for a file type.</summary>

@@ -60,6 +60,12 @@ public sealed record PaletteItem(string Id, PaletteKind Kind, string Title, stri
     /// <summary>The command's name (Ctrl+C copies it, Ctrl+K changes its shortcut).</summary>
     public string? CommandName { get; init; }
 
+    /// <summary>How often the user ran the command (<see cref="AppSettings.CommandUsage"/>): ranks it higher.</summary>
+    public int UseCount { get; init; }
+
+    /// <summary>Run often without a shortcut: the row offers Assign a key...</summary>
+    public bool WantsKey { get; init; }
+
     /// <summary>A command or a macro (the commands scope).</summary>
     public bool IsCommand => Kind is PaletteKind.Command or PaletteKind.Macro;
 }
@@ -75,6 +81,9 @@ public sealed record PaletteMatch(PaletteItem Item, double Score, IReadOnlySet<i
 /// <summary>A line of the palette's list: a group's title (with "Show all" when it is cut) or an entry.</summary>
 public sealed record PaletteRow(string? Group, int Count, PaletteScope? More, PaletteMatch? Match)
 {
+    /// <summary>A group's title with a Clear button (the recently used).</summary>
+    public bool Clearable { get; init; }
+
     public static PaletteRow Header(string group, int count, PaletteScope? more) => new(group, count, more, null);
 
     public static PaletteRow Entry(PaletteMatch match) => new(null, 0, null, match);
@@ -91,13 +100,22 @@ public static class CommandPaletteSource
     /// <summary>How many recently used entries are kept (<see cref="AppSettings.CommandPaletteRecent"/>).</summary>
     public const int RecentCount = 8;
 
+    /// <summary>Commands not listed: the palette itself, the shortcut suggestion's own.</summary>
+    private static readonly HashSet<string> s_hidden = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "nc_CommandPalette", "nc_AssignShortcut", "nc_DismissShortcutHint",
+    };
+
+    /// <summary>How many often used commands are shown while nothing is typed.</summary>
+    public const int FrequentCount = 6;
+
     /// <summary>The entries the palette searches; <paramref name="categories"/>: command → its main menu.</summary>
     public static IReadOnlyList<PaletteItem> Items(MainWindowViewModel vm, IReadOnlyDictionary<string, string>? categories = null)
     {
         var items = new List<PaletteItem>();
         foreach (var command in vm.Commands.All.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase))
         {
-            if (string.Equals(command.Name, "nc_CommandPalette", StringComparison.OrdinalIgnoreCase))
+            if (s_hidden.Contains(command.Name))
             {
                 continue;
             }
@@ -114,6 +132,8 @@ public static class CommandPaletteSource
                 Category = category,
                 Steps = steps?.Select(s => vm.Commands.TryGet(s, out var step) && step is { Description.Length: > 0 } ? Localizer.T(step.Description) : s).ToList(),
                 CommandName = name,
+                UseCount = Core.Commands.CommandUsage.CountOf(vm.Settings.CommandUsage, name),
+                WantsKey = vm.WantsShortcut(name),
             });
         }
         foreach (var entry in vm.Settings.Hotlist.Where(h => !h.IsMenuOnly() && h.Path.Trim().Length > 0 && !h.Path.TrimStart().StartsWith("nc_", StringComparison.OrdinalIgnoreCase)))
@@ -207,13 +227,13 @@ public static class CommandPaletteSource
     {
         var (scope, text, _) = Parse(typed, chosen);
         var rows = new List<PaletteRow>();
-        void Push(string group, IReadOnlyList<PaletteMatch> matches, int cap = int.MaxValue, PaletteScope? more = null)
+        void Push(string group, IReadOnlyList<PaletteMatch> matches, int cap = int.MaxValue, PaletteScope? more = null, bool clearable = false)
         {
             if (matches.Count == 0)
             {
                 return;
             }
-            rows.Add(PaletteRow.Header(group, matches.Count, matches.Count > cap ? more : null));
+            rows.Add(PaletteRow.Header(group, matches.Count, matches.Count > cap ? more : null) with { Clearable = clearable });
             rows.AddRange(matches.Take(cap).Select(PaletteRow.Entry));
         }
         int RecentRank(PaletteItem item)
@@ -248,8 +268,11 @@ public static class CommandPaletteSource
             if (scope == PaletteScope.All)
             {
                 var recentItems = items.Where(i => RecentRank(i) != int.MaxValue).OrderBy(RecentRank).ToList();
-                Push(Localizer.T("Recent"), [.. recentItems.Select(PaletteMatch.Plain)]);
-                var rest = items.Where(i => RecentRank(i) == int.MaxValue).ToList();
+                Push(Localizer.T("Recently used"), [.. recentItems.Select(PaletteMatch.Plain)], clearable: true);
+                var frequent = items.Where(i => i.IsCommand && i.UseCount >= 2 && RecentRank(i) == int.MaxValue)
+                    .OrderByDescending(i => i.UseCount).ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).Take(FrequentCount).ToList();
+                Push(Localizer.T("Frequently used"), [.. frequent.Select(PaletteMatch.Plain)]);
+                var rest = items.Where(i => RecentRank(i) == int.MaxValue && !frequent.Contains(i)).ToList();
                 Push(Localizer.T("Commands"), [.. rest.Where(i => i.IsCommand).OrderBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).Select(PaletteMatch.Plain)], 6, PaletteScope.Commands);
                 Push(Localizer.T("Folders"), [.. rest.Where(i => i.Kind == PaletteKind.Folder).Select(PaletteMatch.Plain)], 4, PaletteScope.Folders);
                 Push(Localizer.T("Connections"), [.. rest.Where(i => i.Kind == PaletteKind.Connection).Select(PaletteMatch.Plain)], 4, PaletteScope.Connections);
@@ -341,8 +364,12 @@ public static class CommandPaletteSource
         {
             total += Math.Max(0, 25 - recentRank * 4);
         }
+        total += UsageBonus(item.UseCount);
         return new PaletteMatch(item, total, titleHits, detailHits);
     }
+
+    /// <summary>A little more for a command run often (a run 2, ten runs ~7, at most 12): it wins among equal matches.</summary>
+    public static double UsageBonus(int count) => count <= 0 ? 0 : Math.Min(12, 2 * Math.Log2(1 + count));
 
     /// <summary>
     /// How a folded word matches a text: as a part of it (more at the start of a word, most at the start of the text, longer

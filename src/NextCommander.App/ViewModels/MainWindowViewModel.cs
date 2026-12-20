@@ -1542,6 +1542,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterSavedSearchCommands(c);
         RegisterSplitCommands(c);
         RegisterMacroCommands(c);
+        RegisterCommandUsage(c);
         RegisterPoolCommands(c);
         RegisterRecentFileCommands(c);
         RegisterClipboardHistoryCommands(c);
@@ -2342,14 +2343,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>The commands and shortcuts window: categories, search (also by pressing keys), shortcuts, favorites, run.</summary>
     /// <summary>Commands and shortcuts, with a text already searched (the command palette's Ctrl+K: a command's name).</summary>
     public Task ShowCommandBrowserAsync(string? search = null) =>
-        _dialogs.ShowCommandBrowserAsync(new Views.Dialogs.CommandBrowserRequest(
+        _dialogs.ShowCommandBrowserAsync(CommandBrowserRequestFor(search));
+
+    private Views.Dialogs.CommandBrowserRequest CommandBrowserRequestFor(string? search) =>
+        new Views.Dialogs.CommandBrowserRequest(
             [.. Commands.All], Hotkeys, _settings, SaveSettings, command => ExecuteAsync(command),
             (command, description) =>
             {
                 _settings.ButtonBar.Add(new ButtonDefinition { Command = command, Tooltip = description });
                 ButtonBarsChanged?.Invoke(this, EventArgs.Empty);
                 SaveSettings();
-            }) { Search = search });
+            }) { Search = search };
 
     /// <summary>A directory's children changed through the tree (the views reload that branch).</summary>
     public event EventHandler<VfsPath>? TreeChanged;
