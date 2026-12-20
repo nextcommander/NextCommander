@@ -5569,6 +5569,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             return false;
         }
+        if (PanelViewModel.ICloudNameOf(entry.Path) is not null)
+        {
+            // iCloud Drive's applications' folders carry the applications' names: renaming would rename their Documents folder
+            await _dialogs.ShowMessageAsync("Rename", "An application's iCloud folder keeps the application's name.");
+            return false;
+        }
         newName = newName.Trim();
         if (newName.IndexOfAny(['/', '\\']) >= 0)
         {

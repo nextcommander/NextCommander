@@ -1019,6 +1019,7 @@
   "MainWindow.ImportSettings": "Ayarları içe aktar",
   "MainWindow.AlsoExportTheSavedPasswords": "Kayıtlı parolalar da aktarılsın mı? Ana parolanızla şifreli kalırlar.",
   "MainWindow.AlwaysKeepOnThisDevice": "Her zaman bu cihazda tut",
+  "MainWindow.AnApplicationSICloudFolder": "Bir uygulamanın iCloud klasörü uygulamanın adını taşır.",
   "MainWindow.AnyoneWhoKnowsThePassword": "Parolayı bilen herkes açabilir",
   "MainWindow.ApplyPatch": "Yama uygula",
   "MainWindow.ApplyThePatch": "Yamayı uygula",

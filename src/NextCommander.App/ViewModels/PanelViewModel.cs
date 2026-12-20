@@ -316,7 +316,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             if (string.IsNullOrEmpty(name))
             {
                 var p = ShownPath;
-                name = p is null ? "?" : p.IsRoot ? p.ToDisplayString() : DriveNameAt(p) ?? p.Name;
+                name = p is null ? "?" : p.IsRoot ? p.ToDisplayString() : DriveNameAt(p) ?? ICloudNameOf(p) ?? p.Name;
             }
             if (_settings.TabShowDriveLetter && CurrentPath is { IsLocal: true, IsRoot: false } local && OperatingSystem.IsWindows()
                 && Path.GetPathRoot(local.ToDisplayString()) is { Length: >= 2 } root && root[1] == ':')
@@ -1214,7 +1214,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         try
         {
             provider = _registry.Resolve(path);
-            list = SafeNames(path, await provider.ListAsync(path, cts.Token));
+            list = WithICloudAppFolders(path, SafeNames(path, await provider.ListAsync(path, cts.Token)));
         }
         catch (OperationCanceledException)
         {
@@ -1472,7 +1472,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         IReadOnlyList<VfsEntry> list;
         try
         {
-            list = SafeNames(path, await provider.ListAsync(path, CancellationToken.None));
+            list = WithICloudAppFolders(path, SafeNames(path, await provider.ListAsync(path, CancellationToken.None)));
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException)
         {
@@ -1687,6 +1687,15 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             return;
         }
         var current = CurrentPath;
+        if (AtICloudTop)
+        {
+            return; // iCloud Drive is the top, as in Finder
+        }
+        if (current is not null && ICloudUp(current, out var appName) is { } icloudUp)
+        {
+            await NavigateAsync(icloudUp, focusName: appName);
+            return;
+        }
         if (current?.Up(out var focusName) is { } up)
         {
             await NavigateAsync(up, focusName: focusName); // the archive root goes back to the folder holding the archive
@@ -1858,6 +1867,10 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     private static List<BreadcrumbSegment> BuildBreadcrumbs(VfsPath path)
     {
+        if (ICloudBreadcrumbs(path) is { } icloud)
+        {
+            return icloud;
+        }
         // Archive paths continue the chain of the folder holding the archive: C:\ › x › a.zip › dir.
         var chain = new List<VfsPath>();
         for (var p = path; p is not null; p = p.Up(out _))
@@ -2456,7 +2469,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var directorySuffix = !_settings.AppendDirectorySeparator || macLook ? string.Empty
             : CurrentPath is { IsLocal: true } && OperatingSystem.IsWindows() ? "\\" : "/";
         // Display > Show parent dir [..] also in root of drive (does nothing there)
-        if (CurrentPath?.Up(out _) is not null || isVirtual || (_settings.ShowParentInRoot && CurrentPath is not null))
+        if ((CurrentPath?.Up(out _) is not null && !AtICloudTop) || isVirtual || (_settings.ShowParentInRoot && CurrentPath is not null))
         {
             var parent = FileItemViewModel.CreateParent();
             parent.Brackets = brackets;

@@ -795,6 +795,18 @@ public sealed class MacToolbar : Border
             items.Add(PathItem(list, null, true, () => again ? _vm.ShowRecentFilesAsync() : Task.CompletedTask,
                 Services.MenuIcons.Create(again ? "nc_ShowRecentFiles" : "nc_SearchFor")));
         }
+        if (path.IsLocal && NextCommander.Platform.MacOS.ICloudDrive.Chain(path.Path) is { } icloud)
+        {
+            // in iCloud Drive, as Finder: its folders by their names up to "iCloud Drive", no Library above it
+            for (var i = icloud.Count - 1; i >= 0; i--)
+            {
+                var target = Core.Vfs.VfsPath.Local(icloud[i].Path);
+                var cursor = i + 1 < icloud.Count ? icloud[i + 1].Name : null;
+                items.Add(PathItem(icloud[i].Name, FolderIcon(target), items.Count == 0 && list is null,
+                    () => _panel?.NavigateAsync(target, cursor) ?? Task.CompletedTask));
+            }
+            return items;
+        }
         string? child = null;
         for (var dir = path; dir is not null; dir = dir.Parent)
         {
