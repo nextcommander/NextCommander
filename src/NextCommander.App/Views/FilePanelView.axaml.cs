@@ -49,6 +49,8 @@ public partial class FilePanelView : UserControl
         ("Copy share link...", null, "nc_CopyShareLink"),
         // macOS: the system's share services (AirDrop, Messages, Mail ...) for local files, as a submenu
         ("Share", null, "nc_Share"),
+        // macOS: the selected local files straight to the AirDrop window
+        ("Send with AirDrop", null, "nc_AirDrop"),
         // macOS: iCloud Drive and the other cloud clients (shown by what the selection is)
         (OperatingSystem.IsWindows() ? "Always keep on this device" : "Download now", null, "nc_CloudDownload"),
         (OperatingSystem.IsWindows() ? "Free up space" : "Remove download", null, "nc_CloudRemoveDownload"),
@@ -473,6 +475,10 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_Share")
             {
                 control.IsVisible = selected && ViewModels.MainWindowViewModel.ShareAvailable && SelectionIsLocal();
+            }
+            else if (control.Tag is "nc_AirDrop")
+            {
+                control.IsVisible = selected && ViewModels.MainWindowViewModel.AirDropAvailable && SelectionIsLocal();
             }
             else if (control.Tag is "nc_Gallery")
             {

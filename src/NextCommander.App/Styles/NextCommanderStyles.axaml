@@ -756,6 +756,11 @@
   <Style Selector="Border.macsb.on">
     <Setter Property="Background" Value="{DynamicResource NcMwStrokeBrush}" />
   </Style>
+  <!-- a drop going into the row (Controls/MacSidebar.Edit) -->
+  <Style Selector="Border.macsb.drop">
+    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+    <Setter Property="TextElement.Foreground" Value="White" />
+  </Style>
   <Style Selector="Button.mactb:disabled">
     <Setter Property="Opacity" Value="0.35" />
   </Style>

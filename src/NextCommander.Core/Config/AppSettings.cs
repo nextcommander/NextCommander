@@ -510,6 +510,12 @@ public sealed class AppSettings
     public List<string> MacSidebarCollapsed { get; set; } = [];
 
     /// <summary>
+    /// The macOS sidebar's items left out (user's request, 20 December 2026: as Finder's Settings > Sidebar), by
+    /// <see cref="MacSidebarItems"/> id; the network is left out at first, as in Finder.
+    /// </summary>
+    public List<string> MacSidebarHidden { get; set; } = [MacSidebarItems.Network];
+
+    /// <summary>
     /// The macOS look's toolbar shows the function keys F3 … F8 as icon and text, with their keys (user's choice, 12
     /// December 2026: option B of docs/plans/macos-fkeys-template.html); off: the copy / move / new folder / delete icons.
     /// </summary>

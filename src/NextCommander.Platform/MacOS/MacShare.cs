@@ -120,6 +120,47 @@ public static class MacShare
         return true;
     }
 
+    // the AirDrop service, retained while it shows its window (AppKit keeps no reference of its own)
+    private static IntPtr s_airDrop;
+
+    /// <summary>
+    /// Sends <paramref name="paths"/> with AirDrop (user's request, 20 December 2026): the system's AirDrop window with
+    /// the devices nearby, as Finder's Share > AirDrop; whether it took them.
+    /// </summary>
+    public static bool AirDrop(IReadOnlyList<string> paths)
+    {
+        if (!OperatingSystem.IsMacOS() || paths.Count == 0)
+        {
+            return false;
+        }
+        try
+        {
+            // NSSharingServiceNameSendViaAirDrop
+            var service = Send(Class("NSSharingService"), Sel("sharingServiceNamed:"), NSString("com.apple.share.AirDrop.send"));
+            if (service == IntPtr.Zero)
+            {
+                return false;
+            }
+            var items = Urls(paths);
+            if (((long)Send(service, Sel("canPerformWithItems:"), items) & 1) != 1)
+            {
+                return false;
+            }
+            Send(service, Sel("retain"));
+            if (s_airDrop != IntPtr.Zero)
+            {
+                Send(s_airDrop, Sel("release"));
+            }
+            s_airDrop = service;
+            Send(service, Sel("performWithItems:"), items);
+            return true;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or MarshalDirectiveException)
+        {
+            return false;
+        }
+    }
+
     private static IntPtr Urls(IReadOnlyList<string> paths)
     {
         var items = Send(Class("NSMutableArray"), Sel("array"));

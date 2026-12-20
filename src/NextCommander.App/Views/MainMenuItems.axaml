@@ -62,6 +62,7 @@
       <MenuItem x:Name="ShareMenu" Header="Share" Tag="nc_Share" IsVisible="{OnPlatform False, macOS=True, Windows=True}">
         <MenuItem Header="…" IsEnabled="False" />
       </MenuItem>
+      <MenuItem Header="Send with AirDrop" Command="{Binding RunCommandCommand}" CommandParameter="nc_AirDrop" IsVisible="{OnPlatform False, macOS=True}" />
       <MenuItem Header="Copy share link..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyShareLink" />
       <MenuItem Header="{OnPlatform 'Download now', Windows='Always keep on this device'}" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloudDownload" IsVisible="{OnPlatform False, macOS=True, Windows=True}" />
       <MenuItem Header="{OnPlatform 'Remove download', Windows='Free up space'}" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloudRemoveDownload" IsVisible="{OnPlatform False, macOS=True, Windows=True}" />
