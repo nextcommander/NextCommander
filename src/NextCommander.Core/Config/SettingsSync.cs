@@ -66,7 +66,7 @@ public static class SettingsSync
         nameof(AppSettings.SettingsSync), nameof(AppSettings.LeftTabs), nameof(AppSettings.RightTabs),
         nameof(AppSettings.LeftActiveTab), nameof(AppSettings.RightActiveTab), nameof(AppSettings.LeftSplitMode),
         nameof(AppSettings.LeftSecondTab), nameof(AppSettings.RightSplitMode), nameof(AppSettings.RightSecondTab),
-        nameof(AppSettings.LastUpdateCheck),
+        nameof(AppSettings.LastUpdateCheck), nameof(AppSettings.BackupJobs),
     ];
 
     /// <summary>The settings as they are compared and sent: what belongs to this computer reset.</summary>

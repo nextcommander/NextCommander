@@ -366,6 +366,9 @@ public sealed class AppSettings
     /// <summary>Rules carried out while the program runs (Tools > Rules): arriving files moved or copied, nightly synchronizations.</summary>
     public List<Automation.FileRule> Rules { get; set; } = [];
 
+    /// <summary>Backup jobs (Tools > Backups): folders mirrored or backed up on a schedule or by hand, with their history.</summary>
+    public List<Backup.BackupJobDefinition> BackupJobs { get; set; } = [];
+
     /// <summary>Show the tab strip even with a single tab.</summary>
     public bool AlwaysShowTabs { get; set; } = true;
 

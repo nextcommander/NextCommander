@@ -337,6 +337,7 @@
       <MenuItem Header="Multi-Rename Tool..." InputGesture="Ctrl+M" Command="{Binding RunCommandCommand}" CommandParameter="nc_MultiRenameFiles" />
       <MenuItem Header="Duplicate files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_FindDuplicates" />
       <MenuItem Header="Synchronize directories..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SyncDirs" />
+      <MenuItem Header="Backups..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Backups" />
       <MenuItem Header="Folder sizes..." Command="{Binding RunCommandCommand}" CommandParameter="nc_DiskUsage" />
       <MenuItem Header="Disk cleanup..." Command="{Binding RunCommandCommand}" CommandParameter="nc_DiskCleanup" />
       <Separator />

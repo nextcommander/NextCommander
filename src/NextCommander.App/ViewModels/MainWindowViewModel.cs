@@ -1535,6 +1535,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterMenuCommands(c);
         RegisterWorkspaceCommands(c);
         RegisterRuleCommands(c);
+        RegisterBackupCommands(c);
         RegisterTagCommands(c);
         RegisterSavedSearchCommands(c);
         RegisterSplitCommands(c);
@@ -3065,6 +3066,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         StartRules();
         ApplySemanticIndexing();
         ApplyCleanupSchedule();
+        ApplyBackupSchedule();
         ApplySettingsSync();
         SyncSettingsSoon(); // a change of the Configuration window goes to the other computers
         ApplyTagSettings();

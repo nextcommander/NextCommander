@@ -458,6 +458,8 @@ public static class MenuIcons
         ["nc_EmptyTrash"] = new("MiTrash", Red, "OvX", Red),
         ["nc_SysInfo"] = new("MiChip", Teal),
         ["nc_SyncDirs"] = new("MiSwap", Green),
+        ["nc_Backups"] = new("MiDrive", Blue, "OvArrowLeft", Green),
+        ["nc_RunBackup"] = new("MiDrive", Blue, "OvArrowLeft", Green),
         ["nc_ExecuteTerminal"] = new("MiTerminal", Gray),
         ["nc_InternalTerminalHere"] = new("MiTerminal", Gray),
         ["nc_ShowMainMenu"] = new("MiKeyboard", Gray),

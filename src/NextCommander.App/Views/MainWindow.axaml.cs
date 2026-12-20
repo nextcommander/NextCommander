@@ -404,6 +404,7 @@ public partial class MainWindow : Window
             WindowState = WindowState.Maximized;
         }
         WireMacLook();
+        WireBackups();
         UpdateButtonBars();
         UpdatePanelLayout();
         SetTreeVisible(_vm.ShowTreePane);
