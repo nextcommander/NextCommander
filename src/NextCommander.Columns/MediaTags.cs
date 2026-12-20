@@ -23,7 +23,9 @@ public static class MediaTags
     {
         try
         {
+            TagText.Install();
             using var file = TagLib.File.Create(new StreamAbstraction(name, stream), TagLib.ReadStyle.None);
+            TagText.Repair(file);
             var tag = file.Tag;
             if (tag is null)
             {

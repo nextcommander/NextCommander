@@ -19,7 +19,7 @@ public static class LibreOffice
         "odg", "otg", "fodt", "fods", "fodp", "sxw", "sxc", "sxi", "hwp", "key", "pages", "numbers", "cdr", "602", "abw", "lwp",
     };
 
-    /// <summary>Tests: the program instead of the installed one (null: looked for).</summary>
+    /// <summary>Tests: the program instead of the installed one (null: looked for; empty: not installed).</summary>
     public static string? ProgramOverride { get; set; }
 
     private static string? s_program;
@@ -33,7 +33,7 @@ public static class LibreOffice
         {
             if (ProgramOverride is { } program)
             {
-                return program;
+                return program.Length == 0 ? null : program;
             }
             if (!s_searched)
             {

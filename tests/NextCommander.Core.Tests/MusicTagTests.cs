@@ -178,6 +178,55 @@ public sealed class MusicTagTests : IDisposable
         Assert.Equal("Don't Stop Me Now", MusicTagHelpers.TitleCase("DON'T STOP ME NOW", english));
     }
 
+    [Theory]
+    [InlineData(1254)]
+    [InlineData(65001)]
+    public void Turkish_texts_written_in_a_code_page_or_utf8_but_marked_latin1_are_read_right(int codePage)
+    {
+        // user's report, 20 December 2026: the tags came as "Ýstanbul" / "Ä°stanbul"
+        Core.Text.EncodingDetector.EnsureCodePages();
+        var encoding = System.Text.Encoding.GetEncoding(codePage);
+        var path = Song("a.mp3", TestSongs.Mp3("Şarkı İstanbul'da", "Barış Manço", "Değmesin Yağlı Boya", "3", encoding));
+        var tags = MusicTagWriter.Read(path);
+        Assert.Equal("Şarkı İstanbul'da", tags.Title);
+        Assert.Equal("Barış Manço", tags.Artist);
+        Assert.Equal("Değmesin Yağlı Boya", tags.Album);
+
+        // a save writes the repaired frames as Unicode, the changed one too
+        MusicTagWriter.Write(path, Change((MusicTagField.Track, "4")));
+        var again = MusicTagWriter.Read(path);
+        Assert.Equal("Barış Manço", again.Artist);
+        Assert.Equal(4u, again.Track);
+        Assert.Equal("Barış Manço", MediaTags.Read(new MemoryStream(File.ReadAllBytes(path)), "a.mp3")!.Artist);
+    }
+
+    [Fact]
+    public void Real_latin1_texts_stay()
+    {
+        var path = Song("a.mp3", TestSongs.Mp3("Café Société", "Motörhead"));
+        var tags = MusicTagWriter.Read(path);
+        Assert.Equal("Café Société", tags.Title);
+        Assert.Equal("Motörhead", tags.Artist);
+    }
+
+    [Fact]
+    public void An_id3v1_tag_in_the_turkish_code_page_is_read_right()
+    {
+        Core.Text.EncodingDetector.EnsureCodePages();
+        static byte[] Field(string text, int length)
+        {
+            var bytes = new byte[length];
+            System.Text.Encoding.GetEncoding(1254).GetBytes(text).CopyTo(bytes, 0);
+            return bytes;
+        }
+        byte[] v1 = [.. "TAG"u8.ToArray(), .. Field("Gülpembe", 30), .. Field("Barış Manço", 30), .. Field("Sarı Çizmeli", 30), .. "1985"u8.ToArray(), .. new byte[30], 255];
+        var path = Song("b.mp3", [.. TestSongs.Mp3(), .. v1]);
+        var tags = MusicTagWriter.Read(path);
+        Assert.Equal("Gülpembe", tags.Title);
+        Assert.Equal("Barış Manço", tags.Artist);
+        Assert.Equal("Sarı Çizmeli", tags.Album);
+    }
+
     [Fact]
     public void Only_the_kinds_tagLib_writes_are_offered()
     {

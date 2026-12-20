@@ -137,7 +137,9 @@ public sealed class MediaColumns : IColumnProvider
         var values = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
         try
         {
+            TagText.Install();
             using var file = TagLib.File.Create(entry.Path.Path, TagLib.ReadStyle.Average);
+            TagText.Repair(file);
             var p = file.Properties;
             var t = file.Tag;
             if (p is not null && p.Duration > TimeSpan.Zero)
