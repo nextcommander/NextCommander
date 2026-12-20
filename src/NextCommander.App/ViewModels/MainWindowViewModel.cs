@@ -1557,6 +1557,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterScriptCommands(c);
         RegisterPatchCommands(c);
         RegisterMergeCommands(c);
+        RegisterFolderNoteCommands(c);
         c.Register("nc_SecureDelete", "Delete securely: the files are overwritten with random data, then deleted for good", _ => SecureDeleteAsync());
         c.Register("nc_Exit", "Exit", () => ExitRequested?.Invoke(this, EventArgs.Empty));
 
@@ -3097,7 +3098,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             tab.NotifyLayoutSettings();
             tab.RefreshWatcher();
             tab.ApplyFolderSizes();
+            tab.ApplyFolderNotes();
         }
+        OnPropertyChanged(nameof(ShowFolderNotes));
         OnPropertyChanged(nameof(VerticalPanels));
         OnPropertyChanged(nameof(IsDarkTheme));
         OnPropertyChanged(nameof(ShowCommandLine));
