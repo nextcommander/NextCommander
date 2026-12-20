@@ -32,5 +32,34 @@ public sealed class MacLocalSnapshotsTests
         Assert.Contains("/usr/sbin/chown -R 'alex' '/tmp/out/2026-12-20-093015'", script, StringComparison.Ordinal);
         Assert.Contains("/sbin/umount \"$m\"", script, StringComparison.Ordinal);
         Assert.Null(MacLocalSnapshots.Script("/Volumes/X/a.txt", [snapshot], "/tmp/out", "alex"));
+        // a folder: copied whole, only up to the limit
+        Assert.Contains("elif [ -d \"$m\"/'Users/alex/it'\\''s.txt' ] && [ \"$(/usr/bin/du -sk", script, StringComparison.Ordinal);
+        Assert.Contains("-le " + MacLocalSnapshots.FolderLimitKb + " ]", script, StringComparison.Ordinal);
+        Assert.Contains("/bin/cp -Rp \"$m\"/'Users/alex/it'\\''s.txt' '/tmp/out/2026-12-20-093015/it'\\''s.txt'", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Folder_copies_are_told_apart_by_their_files()
+    {
+        var root = Directory.CreateTempSubdirectory("nc-snap-").FullName;
+        try
+        {
+            var one = Path.Combine(root, "one");
+            var two = Path.Combine(root, "two");
+            Directory.CreateDirectory(Path.Combine(one, "sub"));
+            Directory.CreateDirectory(Path.Combine(two, "sub"));
+            File.WriteAllText(Path.Combine(one, "sub", "a.txt"), "abc");
+            File.WriteAllText(Path.Combine(two, "sub", "a.txt"), "abcd");
+            var time = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(Path.Combine(one, "sub", "a.txt"), time);
+            File.SetLastWriteTimeUtc(Path.Combine(two, "sub", "a.txt"), time);
+            Assert.Equal((time, 3L), MacLocalSnapshots.KeyOf(one));
+            Assert.NotEqual(MacLocalSnapshots.KeyOf(one), MacLocalSnapshots.KeyOf(two));
+            Assert.Null(MacLocalSnapshots.KeyOf(Path.Combine(root, "none")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 }

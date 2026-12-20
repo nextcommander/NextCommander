@@ -211,6 +211,14 @@ public sealed partial class SmbFileSystemProvider(RemoteHooks hooks) : RemotePro
     {
         var status = store.CreateFile(out var handle, out _, name, access | AccessMask.SYNCHRONIZE, attributes,
             ShareAccess.Read | ShareAccess.Write | ShareAccess.Delete, disposition, options | CreateOptions.FILE_SYNCHRONOUS_IO_NONALERT, null);
+        // a snapshot's path that the server does not take as a path: the same name with the snapshot's time as a TWrp create context (Windows)
+        if (status is NTStatus.STATUS_OBJECT_NAME_NOT_FOUND or NTStatus.STATUS_OBJECT_PATH_NOT_FOUND or NTStatus.STATUS_OBJECT_NAME_INVALID
+            && SmbSnapshots.SplitToken(name) is { } snapshot
+            && SmbTimeWarp.Open(store, snapshot.Name, snapshot.Time, access | AccessMask.SYNCHRONIZE, attributes, disposition,
+                options | CreateOptions.FILE_SYNCHRONOUS_IO_NONALERT) is { } warped)
+        {
+            (status, handle) = warped;
+        }
         Check(status, path);
         return handle;
     }

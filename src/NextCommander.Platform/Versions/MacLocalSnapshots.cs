@@ -10,13 +10,16 @@ public sealed record LocalSnapshot(string Name, DateTime Made);
 /// Time Machine's local snapshots on the startup disk (user's request, 20 December 2026): kept for a day even without a
 /// backup disk, listed by <c>tmutil listlocalsnapshots /</c> without rights, but opened only by root (mount_apfs -s).
 /// So one script run with the administrator's password mounts each snapshot read-only, copies the file out of it into
-/// a folder of this user (<see cref="Script"/>) and unmounts it again: nothing stays mounted, and the copies are plain
+/// a folder of this user (<see cref="Script"/>; a folder only up to <see cref="FolderLimitKb"/>) and unmounts it again: nothing stays mounted, and the copies are plain
 /// files the panel lists like any other version.
 /// </summary>
 public static class MacLocalSnapshots
 {
     /// <summary>The data volume the snapshots are of; /Users and the rest of the user's files are on it.</summary>
     public const string DataVolume = "/System/Volumes/Data";
+
+    /// <summary>A folder is copied out of a snapshot only up to this size (KB, by du), so a big one does not fill the disk.</summary>
+    public const long FolderLimitKb = 2L * 1024 * 1024;
 
     /// <summary>Tests: the output of <c>tmutil listlocalsnapshots /</c>.</summary>
     public static Func<CancellationToken, Task<string>>? ListOverride { get; set; }
@@ -98,18 +101,47 @@ public static class MacLocalSnapshots
         foreach (var snapshot in snapshots)
         {
             var copy = CopyOf(output, snapshot, full);
+            var source = "\"$m\"/" + Quote(relative);
+            var into = Quote(Path.GetDirectoryName(copy)!);
             script.Append("m=$(/usr/bin/mktemp -d /tmp/nc-snapshot.XXXXXX) && ")
                 .Append("if /sbin/mount_apfs -o rdonly,nobrowse -s ").Append(Quote(snapshot.Name)).Append(' ').Append(DataVolume).Append(" \"$m\"; then ")
-                .Append("if [ -f \"$m\"/").Append(Quote(relative)).Append(" ]; then ")
-                .Append("/bin/mkdir -p ").Append(Quote(Path.GetDirectoryName(copy)!)).Append(" && ")
-                .Append("/bin/cp -p \"$m\"/").Append(Quote(relative)).Append(' ').Append(Quote(copy)).Append(" && ")
-                .Append("/usr/sbin/chown -R ").Append(Quote(owner)).Append(' ').Append(Quote(Path.GetDirectoryName(copy)!)).Append("; fi; ")
+                .Append("if [ -f ").Append(source).Append(" ]; then ")
+                .Append("/bin/mkdir -p ").Append(into).Append(" && ")
+                .Append("/bin/cp -p ").Append(source).Append(' ').Append(Quote(copy)).Append(" && ")
+                .Append("/usr/sbin/chown -R ").Append(Quote(owner)).Append(' ').Append(into).Append("; ")
+                // a folder only up to FolderLimitKb
+                .Append("elif [ -d ").Append(source).Append(" ] && [ \"$(/usr/bin/du -sk ").Append(source).Append(" | /usr/bin/cut -f1)\" -le ").Append(FolderLimitKb).Append(" ]; then ")
+                .Append("/bin/mkdir -p ").Append(into).Append(" && ")
+                .Append("/bin/cp -Rp ").Append(source).Append(' ').Append(Quote(copy)).Append(" && ")
+                .Append("/usr/sbin/chown -R ").Append(Quote(owner)).Append(' ').Append(into).Append("; fi; ")
                 .Append("/sbin/umount \"$m\"; fi; /bin/rmdir \"$m\"\n");
         }
         return script.ToString();
     }
 
     private static string Quote(string text) => "'" + text.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+
+    /// <summary>What tells two versions apart: a file's time and size, a folder's time and the size of its files; null when it is not there.</summary>
+    public static (DateTime, long)? KeyOf(string path)
+    {
+        if (File.Exists(path))
+        {
+            return (File.GetLastWriteTimeUtc(path), new FileInfo(path).Length);
+        }
+        if (!Directory.Exists(path))
+        {
+            return null;
+        }
+        try
+        {
+            var files = new DirectoryInfo(path).EnumerateFiles("*", SearchOption.AllDirectories).ToList();
+            return (files.Count == 0 ? Directory.GetLastWriteTimeUtc(path) : files.Max(f => f.LastWriteTimeUtc), files.Sum(f => f.Length));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>The copies <see cref="Script"/> made, as versions (newest first, one per content).</summary>
     public static IReadOnlyList<FileVersion> Copies(string full, IEnumerable<LocalSnapshot> snapshots, string output)
@@ -119,7 +151,7 @@ public static class MacLocalSnapshots
         foreach (var snapshot in snapshots.OrderByDescending(s => s.Made))
         {
             var copy = CopyOf(output, snapshot, full);
-            if (File.Exists(copy) && seen.Add((File.GetLastWriteTimeUtc(copy), new FileInfo(copy).Length)))
+            if (KeyOf(copy) is { } key && seen.Add(key))
             {
                 versions.Add(new FileVersion(copy, snapshot.Made, "Local snapshot"));
             }
