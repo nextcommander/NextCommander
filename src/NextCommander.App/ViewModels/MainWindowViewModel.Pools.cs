@@ -215,6 +215,7 @@ public partial class MainWindowViewModel
             })
             {
                 Plan = [Core.Localization.Localizer.T($"{removed} items go back into the pool {pool}.")],
+                Files = [.. paths.Select(p => p.ToDisplayString())],
             });
         }
         await RefreshPoolPanelsAsync();

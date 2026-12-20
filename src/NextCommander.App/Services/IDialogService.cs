@@ -207,6 +207,9 @@ public interface IDialogService
     /// <summary>Add to pool: the pool chosen, or a new one's name; null when cancelled.</summary>
     Task<Views.Dialogs.AddToPoolAnswer?> ChooseAddToPoolAsync(Views.Dialogs.AddToPoolRequest request);
 
+    /// <summary>The undo history: the operation to undo to (it and every newer one); null when closed.</summary>
+    Task<UndoStep?> ShowUndoHistoryAsync(Views.Dialogs.UndoHistoryRequest request);
+
     /// <summary>Commands and shortcuts (nc_CommandBrowser): browse, search, run, change shortcuts, add to the button bar.</summary>
     Task ShowCommandBrowserAsync(Views.Dialogs.CommandBrowserRequest request);
 

@@ -94,6 +94,7 @@
       <MenuItem Header="Show list file in panel..." Command="{Binding RunCommandCommand}" CommandParameter="LOADLIST" />
       <Separator />
       <MenuItem Header="Undo" InputGesture="Ctrl+Z" Command="{Binding RunCommandCommand}" CommandParameter="nc_Undo" />
+      <MenuItem Header="Undo history..." Command="{Binding RunCommandCommand}" CommandParameter="nc_UndoHistory" />
     </MenuItem>
     <MenuItem Header="_Mark">
       <MenuItem Header="Select group..." InputGesture="Add" Command="{Binding RunCommandCommand}" CommandParameter="nc_SpreadSelection" />

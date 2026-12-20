@@ -53,6 +53,15 @@ public sealed class UndoTests : IDisposable
         Assert.True(Directory.Exists(_fx.L("made", "deeper")));
         Assert.Equal(4, vm.Undo.Count);
 
+        // the undo history lists each step's files, the newest first
+        var steps = vm.Undo.Steps;
+        Assert.Equal(2, steps[0].Files.Count); // made, made/deeper
+        Assert.Equal([_fx.L("second.txt")], steps[1].Files);
+        Assert.Equal([_fx.R("b.log")], steps[2].Files);
+        Assert.Contains(_fx.R("a.txt"), steps[3].Files);
+        Assert.Contains(_fx.R("sub", "inner.txt"), steps[3].Files);
+        Assert.All(steps, s => Assert.True(DateTime.Now - s.Time < TimeSpan.FromMinutes(5)));
+
         // undone one by one, the latest first, each after asking
         _fx.Dialogs.ConfirmAnswer = false;
         await vm.ExecuteAsync("nc_Undo");
@@ -92,6 +101,106 @@ public sealed class UndoTests : IDisposable
         Assert.Equal(0, vm.Undo.Count);
         Assert.DoesNotContain(_fx.Dialogs.Messages, m => m.Contains(':', StringComparison.Ordinal)); // no problems
         vm.Dispose();
+    }
+
+    private static UndoStep Step(string title, List<string> ran, params string[] problems) =>
+        new(title, _ =>
+        {
+            ran.Add(title);
+            return Task.FromResult(new UndoResult(problems.Length == 0 ? 1 : 0, problems));
+        });
+
+    [Fact]
+    public async Task Undo_to_here_undoes_the_newer_steps_and_the_chosen_one_newest_first()
+    {
+        var ran = new List<string>();
+        var history = new UndoHistory();
+        foreach (var title in new[] { "one", "two", "three", "four" })
+        {
+            history.Push(Step(title, ran));
+        }
+        Assert.Equal(["four", "three", "two", "one"], history.Steps.Select(s => s.Title));
+        var two = history.Steps[2];
+
+        var batch = await history.UndoThroughAsync(two);
+
+        Assert.Equal(["four", "three", "two"], ran);
+        Assert.Equal(["four", "three", "two"], batch.Undone.Select(s => s.Title));
+        Assert.Null(batch.Failed);
+        Assert.Equal(["one"], history.Steps.Select(s => s.Title));
+    }
+
+    [Fact]
+    public async Task Undo_to_here_stops_at_the_first_step_that_fails()
+    {
+        var ran = new List<string>();
+        var history = new UndoHistory();
+        history.Push(Step("one", ran));
+        history.Push(Step("two", ran));
+        history.Push(Step("three", ran, "a.txt: in use"));
+        history.Push(Step("four", ran));
+        history.Push(new UndoStep("five", _ => throw new IOException("disk gone")));
+        var one = history.Steps[^1];
+
+        // an exception counts as a problem: it stops at once, the step taken off as Ctrl+Z takes it
+        var first = await history.UndoThroughAsync(one);
+        Assert.Empty(first.Undone);
+        Assert.Equal("five", first.Failed!.Title);
+        Assert.Equal(["disk gone"], first.Problems);
+        Assert.Empty(ran);
+        Assert.Equal(4, history.Count);
+
+        var second = await history.UndoThroughAsync(one);
+        Assert.Equal(["four", "three"], ran);
+        Assert.Equal(["four"], second.Undone.Select(s => s.Title));
+        Assert.Equal("three", second.Failed!.Title);
+        Assert.Equal(["a.txt: in use"], second.Problems);
+        Assert.Equal(["two", "one"], history.Steps.Select(s => s.Title)); // the older ones stay
+
+        // a step no longer in the history: nothing happens
+        var none = await history.UndoThroughAsync(new UndoStep("gone", _ => throw new InvalidOperationException()));
+        Assert.Empty(none.Undone);
+        Assert.Null(none.Failed);
+        Assert.Equal(2, history.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task The_undo_history_command_undoes_to_the_chosen_step_and_tells_where_it_stopped()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        await vm.ExecuteAsync("nc_UndoHistory");
+        Assert.Contains("There is nothing to undo.", _fx.Dialogs.Messages);
+        Assert.Null(_fx.Dialogs.LastUndoHistory);
+
+        var ran = new List<string>();
+        vm.Undo.Push(Step("one", ran));
+        vm.Undo.Push(Step("two", ran, "b.txt: not in the recycle bin any more."));
+        vm.Undo.Push(Step("three", ran));
+        vm.Undo.Push(Step("four", ran));
+
+        // closed: nothing undone
+        await vm.ExecuteAsync("nc_UndoHistory");
+        Assert.Equal(["four", "three", "two", "one"], _fx.Dialogs.LastUndoHistory!.Steps.Select(s => s.Title));
+        Assert.Empty(ran);
+        Assert.Equal(4, vm.Undo.Count);
+
+        // to "one": four and three undone, two fails and stops it, one stays
+        _fx.Dialogs.UndoHistoryHandler = request => request.Steps[^1];
+        var messages = _fx.Dialogs.Messages.Count;
+        await vm.ExecuteAsync("nc_UndoHistory");
+        Assert.Equal(["four", "three", "two"], ran);
+        Assert.Equal(["one"], vm.Undo.Steps.Select(s => s.Title));
+        var message = Assert.Single(_fx.Dialogs.Messages.Skip(messages));
+        Assert.Contains("Undo stopped at: two", message);
+        Assert.Contains("2 newer operations were undone before it.", message);
+        Assert.Contains("b.txt: not in the recycle bin any more.", message);
+
+        // to the last one: no message
+        messages = _fx.Dialogs.Messages.Count;
+        await vm.ExecuteAsync("nc_UndoHistory");
+        Assert.Equal(["four", "three", "two", "one"], ran);
+        Assert.Equal(0, vm.Undo.Count);
+        Assert.Equal(messages, _fx.Dialogs.Messages.Count);
     }
 }
 

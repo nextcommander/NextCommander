@@ -212,6 +212,17 @@ internal sealed class FakeDialogs : IDialogService
         return Task.FromResult(AddToPoolHandler(request));
     }
 
+    /// <summary>ShowUndoHistoryAsync: the last request, and the answer (default: closed).</summary>
+    public NextCommander.App.Views.Dialogs.UndoHistoryRequest? LastUndoHistory { get; private set; }
+
+    public Func<NextCommander.App.Views.Dialogs.UndoHistoryRequest, NextCommander.App.Services.UndoStep?> UndoHistoryHandler { get; set; } = _ => null;
+
+    public Task<NextCommander.App.Services.UndoStep?> ShowUndoHistoryAsync(NextCommander.App.Views.Dialogs.UndoHistoryRequest request)
+    {
+        LastUndoHistory = request;
+        return Task.FromResult(UndoHistoryHandler(request));
+    }
+
     public Task ShowAiAnswerAsync(string title, NextCommander.Core.Ai.AiAnswer answer)
     {
         AiAnswers.Add(answer);

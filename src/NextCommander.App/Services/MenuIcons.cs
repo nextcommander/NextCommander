@@ -487,6 +487,7 @@ public static class MenuIcons
         ["nc_ToggleAssistant"] = new("MiStar", Purple),
         ["nc_AskAssistant"] = new("MiStar", Purple),
         ["nc_Undo"] = new("MiHistory", Blue, "OvArrowLeft", Orange),
+        ["nc_UndoHistory"] = new("MiHistory", Blue, "OvSearch", Orange),
         ["nc_AddButton"] = new("FmBarCommands", Blue, "OvPlus", Green),
         ["nc_CheckForUpdates"] = new("MiRefresh", Blue, "OvArrowDown", Green),
         ["nc_ExportSettings"] = new("MiSave", Blue, "OvArrowRight", Green),
