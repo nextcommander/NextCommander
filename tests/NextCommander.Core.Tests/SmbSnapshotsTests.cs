@@ -40,4 +40,22 @@ public sealed class SmbSnapshotsTests
         Assert.True(SmbSnapshots.IsSnapshotPath("/docs/@GMT-2026.12.01-10.00.00/a/b.txt"));
         Assert.False(SmbSnapshots.IsSnapshotPath("/docs/a/b.txt"));
     }
+
+    [Fact]
+    public void A_name_in_a_snapshot_gives_the_time_for_a_twrp_context()
+    {
+        var (time, name) = SmbSnapshots.SplitToken(@"@GMT-2026.12.01-10.00.00\a\b.txt")!.Value;
+        Assert.Equal(new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc), time);
+        Assert.Equal(@"a\b.txt", name);
+        Assert.Equal(string.Empty, SmbSnapshots.SplitToken("@GMT-2026.12.01-10.00.00")!.Value.Name); // the share's root then
+        Assert.Null(SmbSnapshots.SplitToken(@"a\b.txt"));
+        Assert.Equal(time.ToFileTimeUtc(), BitConverter.ToInt64(SmbSnapshots.TimeWarpData(time)));
+    }
+
+    [Fact]
+    public void SMBLibrary_still_has_what_the_twrp_request_goes_through()
+    {
+        // a private send of the file store and an internal wait of the client: an SMBLibrary update may rename them
+        Assert.True(SmbTimeWarp.Usable);
+    }
 }

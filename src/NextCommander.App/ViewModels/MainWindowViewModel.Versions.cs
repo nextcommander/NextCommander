@@ -33,10 +33,7 @@ public partial class MainWindowViewModel
             return;
         }
         var (versions, problem) = await PreviousVersions.FindAsync(entry.Path.Path, CancellationToken.None);
-        if (!entry.IsDirectory)
-        {
-            versions = await WithLocalSnapshotsAsync(entry, versions);
-        }
+        versions = await WithLocalSnapshotsAsync(entry, versions);
         if (versions.Count == 0)
         {
             var none = string.Format(System.Globalization.CultureInfo.CurrentCulture, "No earlier versions of {0} were found.", entry.Name);
@@ -103,10 +100,11 @@ public partial class MainWindowViewModel
         {
             return found;
         }
-        var seen = found.Where(v => File.Exists(v.Path)).Select(v => (File.GetLastWriteTimeUtc(v.Path), new FileInfo(v.Path).Length)).ToHashSet();
-        var current = File.Exists(entry.Path.Path) ? (File.GetLastWriteTimeUtc(entry.Path.Path), new FileInfo(entry.Path.Path).Length) : default;
-        var added = MacLocalSnapshots.Copies(entry.Path.Path, snapshots, output)
-            .Where(v => (File.GetLastWriteTimeUtc(v.Path), new FileInfo(v.Path).Length) is var key && key != current && seen.Add(key));
+        var (seen, current) = await Task.Run(() => (found.Select(v => MacLocalSnapshots.KeyOf(v.Path)).OfType<(DateTime, long)>().ToHashSet(),
+            MacLocalSnapshots.KeyOf(entry.Path.Path)));
+        var copies = await Task.Run(() => MacLocalSnapshots.Copies(entry.Path.Path, snapshots, output)
+            .Where(v => MacLocalSnapshots.KeyOf(v.Path) is { } key && key != current && seen.Add(key)).ToList());
+        var added = copies;
         return [.. found.Concat(added).OrderByDescending(v => v.Kept)];
     }
 

@@ -1,15 +1,18 @@
 using System.Globalization;
+using System.Reflection;
 using System.Text;
 using NextCommander.Core.Vfs;
 using SMBLibrary;
+using SMBLibrary.Client;
+using SMBLibrary.SMB2;
 
 namespace NextCommander.Vfs.Remote;
 
 /// <summary>
 /// The snapshots of an SMB share (user's request, 20 December 2026): FSCTL_SRV_ENUMERATE_SNAPSHOTS on the share's root
 /// lists their "@GMT-yyyy.MM.dd-HH.mm.ss" tokens; a file of a snapshot is read at "/share/@GMT-…/folder/file" (the
-/// token as the first part of the path, which Samba's shadow_copy2 and Windows servers take), so it opens, views and
-/// copies like any file of the share.
+/// token as the first part of the path, which Samba's shadow_copy2 takes; a server refusing it as a path gets the same
+/// name with a TWrp create context, <see cref="SmbTimeWarp"/>), so it opens, views and copies like any file of the share.
 /// </summary>
 public static class SmbSnapshots
 {
@@ -54,11 +57,75 @@ public static class SmbSnapshots
         return parts.Length < 2 ? null : "/" + parts[0] + "/" + Token(utc) + "/" + string.Join('/', parts[1..]);
     }
 
+    /// <summary>A share-relative name starting with a token ("@GMT-…\a\b.txt") → its time and the name below it ("a\b.txt"); null for other names.</summary>
+    public static (DateTime Time, string Name)? SplitToken(string name)
+    {
+        var end = name.IndexOf('\\', StringComparison.Ordinal);
+        var token = end < 0 ? name : name[..end];
+        return token.StartsWith("@GMT-", StringComparison.Ordinal) && TimeOf(token) is { } time
+            ? (time, end < 0 ? string.Empty : name[(end + 1)..])
+            : null;
+    }
+
+    /// <summary>The data of a TWrp create context: the snapshot's time as a FILETIME (MS-SMB2 2.2.13.2.7).</summary>
+    public static byte[] TimeWarpData(DateTime utc) => BitConverter.GetBytes(utc.ToUniversalTime().ToFileTimeUtc());
+
     /// <summary>A path inside a snapshot (its second part is a token).</summary>
     public static bool IsSnapshotPath(string path)
     {
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         return parts.Length >= 2 && TimeOf(parts[1]) is not null;
+    }
+}
+
+/// <summary>
+/// Opening a file of a snapshot the way Windows servers want it (user's request, 20 December 2026): an SMB2 CREATE with a
+/// "TWrp" create context holding the snapshot's time. SMBLibrary's client sends no create contexts, so the request is
+/// built here and sent through the file store's own (private) send and the client's (internal) wait; when those are not
+/// found (another SMBLibrary), null, and the path token alone is used. <c>SmbTimeWarpTests</c> fails when they are renamed.
+/// </summary>
+public static class SmbTimeWarp
+{
+    private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    internal static readonly MethodInfo? Send = typeof(SMB2FileStore).GetMethod("TrySendCommand", Hidden, [typeof(SMB2Command)]);
+    internal static readonly FieldInfo? ClientField = typeof(SMB2FileStore).GetField("m_client", Hidden);
+    internal static readonly MethodInfo? Wait = typeof(SMB2Client).GetMethod("WaitForCommand", Hidden, [typeof(ulong)]);
+
+    public static bool Usable => Send is not null && ClientField is not null && Wait is not null;
+
+    public static (NTStatus Status, object Handle)? Open(ISMBFileStore store, string name, DateTime utc, AccessMask access, SMBLibrary.FileAttributes attributes,
+        CreateDisposition disposition, CreateOptions options)
+    {
+        if (!Usable || store is not SMB2FileStore smb2 || ClientField!.GetValue(smb2) is not SMB2Client client)
+        {
+            return null;
+        }
+        var request = new CreateRequest
+        {
+            ImpersonationLevel = ImpersonationLevel.Impersonation,
+            DesiredAccess = access,
+            FileAttributes = attributes,
+            ShareAccess = ShareAccess.Read | ShareAccess.Write | ShareAccess.Delete,
+            CreateDisposition = disposition,
+            CreateOptions = options,
+            Name = name,
+            CreateContexts = [new CreateContext { Name = "TWrp", Data = SmbSnapshots.TimeWarpData(utc) }],
+        };
+        try
+        {
+            Send!.Invoke(smb2, [request]);
+            return Wait!.Invoke(client, [request.MessageID]) switch
+            {
+                CreateResponse { Header.Status: NTStatus.STATUS_SUCCESS } response => (NTStatus.STATUS_SUCCESS, response.FileId),
+                SMB2Command answer => (answer.Header.Status, (object)null!),
+                _ => (NTStatus.STATUS_INVALID_SMB, null!),
+            };
+        }
+        catch (TargetInvocationException)
+        {
+            return null;
+        }
     }
 }
 

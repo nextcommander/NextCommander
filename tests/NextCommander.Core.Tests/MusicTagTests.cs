@@ -40,6 +40,9 @@ public sealed class MusicTagTests : IDisposable
     [InlineData("a.ogg")]
     [InlineData("a.opus")]
     [InlineData("a.m4a")]
+    [InlineData("a.wv")]
+    [InlineData("a.ape")]
+    [InlineData("a.wma")]
     public void Every_field_and_the_cover_are_written_and_read_back(string name)
     {
         var data = Path.GetExtension(name) switch
@@ -50,6 +53,9 @@ public sealed class MusicTagTests : IDisposable
             ".ogg" => TestSongs.OggVorbis(),
             ".opus" => TestSongs.Opus(),
             ".m4a" => TestSongs.M4a(),
+            ".wv" => TestSongs.WavPack(),
+            ".ape" => TestSongs.MonkeysAudio(),
+            ".wma" => TestSongs.Wma(),
             _ => TestSongs.Wav(),
         };
         if (data is null)

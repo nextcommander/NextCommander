@@ -203,6 +203,51 @@ public static class TestSongs
         return crc;
     }
 
+    /// <summary>A WavPack file: one block header (16-bit mono, 44.1 kHz, 1,000 samples) without audio, without tags.</summary>
+    public static byte[] WavPack()
+    {
+        var block = new byte[32];
+        "wvpk"u8.CopyTo(block);
+        BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan(4), 24); // the block's size after these 8 bytes
+        BinaryPrimitives.WriteUInt16LittleEndian(block.AsSpan(8), 0x410); // version
+        BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan(12), 1000); // total samples
+        BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan(16), 0); // block index
+        BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan(20), 1000); // block samples
+        BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan(24), 1u | 4u | (9u << 23)); // 2 bytes a sample, mono, 44.1 kHz
+        return block;
+    }
+
+    /// <summary>A Monkey's Audio file: the descriptor and header of version 3.99 (16-bit mono, 44.1 kHz), without audio or tags.</summary>
+    public static byte[] MonkeysAudio()
+    {
+        var file = new byte[52 + 24];
+        "MAC "u8.CopyTo(file);
+        BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(4), 3990);
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(8), 52); // descriptor bytes
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(12), 24); // header bytes
+        var header = file.AsSpan(52);
+        BinaryPrimitives.WriteUInt16LittleEndian(header, 2000); // compression level
+        BinaryPrimitives.WriteUInt32LittleEndian(header[4..], 73728); // blocks a frame
+        BinaryPrimitives.WriteUInt32LittleEndian(header[8..], 1000); // blocks of the last frame
+        BinaryPrimitives.WriteUInt32LittleEndian(header[12..], 1); // frames
+        BinaryPrimitives.WriteUInt16LittleEndian(header[16..], 16); // bits a sample
+        BinaryPrimitives.WriteUInt16LittleEndian(header[18..], 1); // channels
+        BinaryPrimitives.WriteUInt32LittleEndian(header[20..], 44100);
+        return file;
+    }
+
+    /// <summary>A Windows Media Audio (ASF) file: a header object with a header extension and an empty data object, without tags.</summary>
+    public static byte[] Wma()
+    {
+        static byte[] Object(string guid, byte[] body) =>
+            [.. new Guid(guid).ToByteArray(), .. BitConverter.GetBytes((ulong)(24 + body.Length)), .. body];
+        var extension = Object("5FBF03B5-A92E-11CF-8EE3-00C00C205365",
+            [.. new Guid("ABD3D211-A9BA-11CF-8EE6-00C00C205365").ToByteArray(), .. BitConverter.GetBytes((ushort)6), .. BitConverter.GetBytes(0)]);
+        var header = Object("75B22630-668E-11CF-A6D9-00AA0062CE6C", [.. BitConverter.GetBytes(1), 1, 2, .. extension]);
+        var data = Object("75B22636-668E-11CF-A6D9-00AA0062CE6C", [.. Guid.Empty.ToByteArray(), .. BitConverter.GetBytes(0UL), 1, 1]);
+        return [.. header, .. data];
+    }
+
     /// <summary>An AAC .m4a made by macOS's afconvert from <see cref="Wav"/>; null where afconvert is not there.</summary>
     public static byte[]? M4a()
     {
