@@ -84,6 +84,9 @@ public sealed class PersonalDataJob : FileJob, IFileMakingJob
         }
     }
 
+    /// <summary>Cleans one file in place (the job for other places cleans its local copies with it).</summary>
+    internal void CleanOne(string source) => Clean(source);
+
     private void Clean(string source)
     {
         var kind = PersonalData.KindOf(Path.GetExtension(source).TrimStart('.'));

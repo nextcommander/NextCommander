@@ -81,7 +81,26 @@ public static partial class PersonalData
             copy.LastWriteTime = entry.LastWriteTime;
             using var from = entry.Open();
             using var to = copy.Open();
-            if (CleanerOf(kind, name) is { } clean)
+            if (EmbeddedKindOf(kind, name, entry.Length) is { } inner)
+            {
+                // an Office document embedded in this one (a chart's workbook, a pasted document) has its own people
+                using var whole = new MemoryStream();
+                from.CopyTo(whole);
+                whole.Position = 0;
+                using var cleaned = new MemoryStream();
+                bool innerChanged;
+                try
+                {
+                    innerChanged = CleanPackage(whole, cleaned, inner);
+                }
+                catch (InvalidDataException)
+                {
+                    innerChanged = false; // not a package after all: copied as it is
+                }
+                changed |= innerChanged;
+                (innerChanged ? cleaned : whole).WriteTo(to);
+            }
+            else if (CleanerOf(kind, name) is { } clean)
             {
                 using var reader = new StreamReader(from, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
                 var text = reader.ReadToEnd();
@@ -98,6 +117,25 @@ public static partial class PersonalData
         return changed;
     }
 
+    /// <summary>Embedded packages larger than this are copied as they are (they are read into memory).</summary>
+    internal const long MaxEmbeddedBytes = 64L * 1024 * 1024;
+
+    /// <summary>The kind of an embedded Office / OpenDocument package at <paramref name="part"/>, or null.</summary>
+    private static PersonalDataKind? EmbeddedKindOf(PersonalDataKind kind, string part, long length)
+    {
+        if (length > MaxEmbeddedBytes)
+        {
+            return null;
+        }
+        // OpenDocument keeps its objects as folders of the same package ("Object 1/meta.xml"), cleaned as parts
+        if (kind == PersonalDataKind.OpenDocument || !part.Contains("/embeddings/", StringComparison.Ordinal))
+        {
+            return null;
+        }
+        var inner = KindOf(Path.GetExtension(part));
+        return inner is PersonalDataKind.Office or PersonalDataKind.OpenDocument ? inner : null;
+    }
+
     /// <summary>The cleaning of a package part, or null for parts left as they are.</summary>
     private static Func<string, string>? CleanerOf(PersonalDataKind kind, string part)
     {
@@ -107,6 +145,10 @@ public static partial class PersonalData
         }
         if (kind == PersonalDataKind.OpenDocument)
         {
+            if (part.StartsWith("Object ", StringComparison.Ordinal) && part.IndexOf('/', StringComparison.Ordinal) is > 0 and var slash)
+            {
+                part = part[(slash + 1)..]; // an embedded object's own content / meta
+            }
             return part switch
             {
                 "meta.xml" => CleanOpenDocumentMeta,
@@ -118,6 +160,7 @@ public static partial class PersonalData
         {
             "docProps/core.xml" => CleanCoreProperties,
             "docProps/app.xml" => CleanAppProperties,
+            "docProps/custom.xml" => CleanCustomProperties,
             _ when part.StartsWith("word/", StringComparison.Ordinal) => CleanWordAuthors,
             _ when part.StartsWith("xl/comments", StringComparison.Ordinal) => CleanSheetCommentAuthors,
             _ when part.StartsWith("xl/persons/", StringComparison.Ordinal) || part is "ppt/authors.xml" || part.StartsWith("word/people", StringComparison.Ordinal) => CleanPeople,
@@ -136,6 +179,11 @@ public static partial class PersonalData
 
     /// <summary>docProps/app.xml: the company and the manager emptied.</summary>
     internal static string CleanAppProperties(string xml) => EmptyElement(EmptyElement(xml, "Company"), "Manager");
+
+    /// <summary>docProps/custom.xml: every custom property taken out (they are free text: names, clients, numbers).</summary>
+    internal static string CleanCustomProperties(string xml) =>
+        Regex.Replace(xml, @"<(?:[\w.-]+:)?property\b[^>]*?(?:/>|>[\s\S]*?</(?:[\w.-]+:)?property>)", string.Empty,
+            RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
 
     /// <summary>Word's parts: the authors and initials of comments and tracked changes.</summary>
     internal static string CleanWordAuthors(string xml) => CleanPeople(xml);
@@ -157,7 +205,7 @@ public static partial class PersonalData
 
     /// <summary>OpenDocument's meta.xml: the first and last author and who printed it.</summary>
     internal static string CleanOpenDocumentMeta(string xml) =>
-        EmptyElement(EmptyElement(EmptyElement(xml, "initial-creator"), "creator"), "printed-by");
+        EmptyElement(EmptyElement(EmptyElement(EmptyElement(xml, "initial-creator"), "creator"), "printed-by"), "user-defined");
 
     /// <summary>OpenDocument's content: the authors of comments and tracked changes.</summary>
     internal static string CleanOpenDocumentContent(string xml) => CreatorElement().Replace(xml, "${1}" + Anonymous + "${2}");

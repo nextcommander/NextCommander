@@ -28,6 +28,8 @@ public partial class MainWindowViewModel
         Vertical = VerticalPanels,
         LeftSplit = LayoutSplitOf(LeftSide.Split),
         RightSplit = LayoutSplitOf(RightSide.Split),
+        LeftSplitPercent = LeftSide.SplitPercent,
+        RightSplitPercent = RightSide.SplitPercent,
         QuickView = QuickViewSide is not null,
         TreePane = ShowTreePane,
     };
@@ -38,6 +40,8 @@ public partial class MainWindowViewModel
         var now = CurrentPanelLayout();
         return now.SinglePanel == layout.SinglePanel && (layout.SinglePanel || Math.Abs(now.LeftPercent - layout.LeftPercent) < 0.5)
             && now.Vertical == layout.Vertical && now.LeftSplit == layout.LeftSplit && now.RightSplit == layout.RightSplit
+            && (now.LeftSplit == LayoutSplit.None || Math.Abs(now.LeftSplitPercent - layout.LeftSplitPercent) < 0.5)
+            && (now.RightSplit == LayoutSplit.None || Math.Abs(now.RightSplitPercent - layout.RightSplitPercent) < 0.5)
             && now.QuickView == layout.QuickView && now.TreePane == layout.TreePane;
     }
 
@@ -52,6 +56,7 @@ public partial class MainWindowViewModel
         VerticalPanels = layout.Vertical;
         await LeftSide.SplitAsync(SideSplitOf(layout.LeftSplit));
         await RightSide.SplitAsync(SideSplitOf(layout.RightSplit));
+        (LeftSide.SplitPercent, RightSide.SplitPercent) = (layout.LeftSplitPercent, layout.RightSplitPercent);
         if (layout.QuickView != (QuickViewSide is not null))
         {
             ToggleQuickView();

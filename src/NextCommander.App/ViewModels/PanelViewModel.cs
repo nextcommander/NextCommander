@@ -1507,10 +1507,11 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var (cursorName, marked, cursorIndex) = Keep();
         List<VfsEntry> fresh = [.. list];
         var reuseRows = false;
-        if (fromWatch && _readError is null && _entries.Count > 0)
+        if (_readError is null && _entries.Count > 0)
         {
-            // a watched change: the unchanged entries keep their objects and rows, an unchanged folder is not rebuilt
-            // (memory audit, 4 December 2026: a busy folder of 50,000 files made every row again every 2 s)
+            // the unchanged entries keep their objects and rows (memory audit, 4 December 2026: a busy folder of 50,000
+            // files made every row again every 2 s; Ctrl+R too since 20 December 2026: 2.1 s for 100,000 files); a
+            // watched change to an unchanged folder rebuilds nothing, Ctrl+R still lays the rows out again
             var before = new Dictionary<string, VfsEntry>(_entries.Count, StringComparer.Ordinal);
             foreach (var entry in _entries)
             {
@@ -1528,7 +1529,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                     unchanged = false;
                 }
             }
-            if (unchanged)
+            if (unchanged && fromWatch)
             {
                 _changeRefresh = false;
                 UpdateFreeSpace();

@@ -216,6 +216,7 @@ public sealed class SessionRestoreTests : IDisposable
             new NextCommander.Vfs.Archive.TestArchivesJob(registry, [VfsPath.Local(_fx.L("a.txt"))]),
             new NextCommander.Core.Documents.PdfJob(NextCommander.Core.Documents.PdfOperation.Rotate, [_fx.L("doc.pdf")], null) { Pages = "2", QuarterTurns = 2 },
             NextCommander.Core.Rename.MultiRenameJob.Restored(registry, [(VfsPath.Local(_fx.L("a.txt")), VfsPath.Local(_fx.L("renamed.txt")))]),
+            new NextCommander.Core.Documents.PersonalDataJob([_fx.L("doc.pdf")], NextCommander.Core.Documents.PersonalDataScope.Everything, null),
         ];
         foreach (var job in jobs)
         {
@@ -229,5 +230,8 @@ public sealed class SessionRestoreTests : IDisposable
         }
         var pdf = (NextCommander.Core.Documents.PdfJob)(await vm.RebuildJobAsync(ViewModels.MainWindowViewModel.DescribeJob(jobs[8])!))!.Value.Job;
         Assert.Equal(("2", 2), (pdf.Pages, pdf.QuarterTurns));
+        var personal = (NextCommander.Core.Documents.PersonalDataJob)(await vm.RebuildJobAsync(ViewModels.MainWindowViewModel.DescribeJob(jobs[^1])!))!.Value.Job;
+        Assert.Equal(NextCommander.Core.Documents.PersonalDataScope.Everything, personal.Scope);
+        Assert.Equal([_fx.L("doc.pdf")], personal.Sources);
     }
 }

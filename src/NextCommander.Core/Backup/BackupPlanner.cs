@@ -173,27 +173,23 @@ public static class BackupPlanner
         return new BackupPlan { Steps = steps, Removals = removals, VersionsFolder = keep ? VersionsFolderOf(target, started) : null };
     }
 
+    /// <summary>How long version folders made before stay once versions are turned off (they were never pruned before).</summary>
+    public const int LeftoverVersionDays = 30;
+
     /// <summary>
     /// The version folders (their names) older than <paramref name="keepDays"/> days at <paramref name="now"/>; with 0
-    /// days none (versions off: the folders made before are left alone). Names that are not a run's stamp are never listed.
+    /// days (versions off) the folders made before go after <see cref="LeftoverVersionDays"/>. Names that are not a run's
+    /// stamp are never listed.
     /// </summary>
     public static IReadOnlyList<string> ExpiredVersions(IEnumerable<string> names, int keepDays, DateTime now)
     {
-        if (keepDays <= 0)
-        {
-            return [];
-        }
-        var limit = now.AddDays(-keepDays);
+        var limit = now.AddDays(-(keepDays > 0 ? keepDays : LeftoverVersionDays));
         return [.. names.Where(n => DateTime.TryParseExact(n, BackupJobDefinition.VersionStampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) && at < limit)];
     }
 
-    /// <summary>Deletes the version folders of <paramref name="target"/> older than the job's days; how many went.</summary>
+    /// <summary>Deletes the version folders of <paramref name="target"/> older than the job's days (versions off: <see cref="LeftoverVersionDays"/>); how many went.</summary>
     public static async Task<int> PruneAsync(ProviderRegistry registry, VfsPath target, int keepDays, DateTime now, CancellationToken cancellationToken = default)
     {
-        if (keepDays <= 0)
-        {
-            return 0;
-        }
         var folder = target.Combine(BackupJobDefinition.VersionsFolder);
         var provider = registry.Resolve(folder);
         if (await provider.GetEntryAsync(folder, cancellationToken).ConfigureAwait(false) is not { IsDirectory: true })

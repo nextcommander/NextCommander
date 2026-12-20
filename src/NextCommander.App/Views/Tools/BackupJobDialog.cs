@@ -70,7 +70,7 @@ public sealed class BackupJobDialog : Window
         ]);
         _whenRow = when;
         var keep = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        keep.Children.AddRange([_keepDays, new TextBlock { Text = "days (0: replaced and deleted files are not kept)", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.75 }]);
+        keep.Children.AddRange([_keepDays, new TextBlock { Text = "days (0: replaced and deleted files are not kept; versions kept before go after 30 days)", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.75 }]);
 
         var form = new StackPanel { Margin = new Thickness(20, 16) };
         form.Children.AddRange([

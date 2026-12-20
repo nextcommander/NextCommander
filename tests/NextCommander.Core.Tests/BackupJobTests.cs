@@ -136,7 +136,8 @@ public sealed class BackupJobTests : IDisposable
         Write(Source, "a.txt", "a", s_old);
 
         Assert.Equal(["2026-11-01 020000"], BackupPlanner.ExpiredVersions(["2026-11-01 020000", "2026-12-15 020000", "notes"], 30, s_now));
-        Assert.Empty(BackupPlanner.ExpiredVersions(["2026-11-01 020000"], 0, s_now)); // versions off: left alone
+        // versions off: the folders made before go after 30 days, newer ones stay
+        Assert.Equal(["2026-11-01 020000"], BackupPlanner.ExpiredVersions(["2026-11-01 020000", "2026-12-15 020000"], 0, s_now));
 
         var job = await RunAsync(Job(BackupMode.Backup, keepDays: 30));
         Assert.Equal(1, job.Pruned);
