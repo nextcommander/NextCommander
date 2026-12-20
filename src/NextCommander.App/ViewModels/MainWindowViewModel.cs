@@ -513,7 +513,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         "nc_CopyToClipboard", "nc_CutToClipboard", "nc_ConvertToPdf", "nc_PdfMerge", "nc_PdfSplit", "nc_PdfRotate", "nc_PdfDeletePages", "nc_Encrypt", "nc_Decrypt", "nc_SetAttrib", "nc_PackFiles", "nc_UnpackFiles", "nc_TestArchive", "nc_CompareArchives", "nc_CompareFilesByContent",
         "nc_AssociateWith", "nc_MultiRenameFiles", "nc_EditComment", "nc_PrintFile", "nc_SplitFile", "nc_CombineFiles", "nc_UUEncode", "nc_UUDecode",
         "nc_CRCcreate", "nc_CRCcheck", "nc_CopyNamesToClip", "nc_CopyFullNamesToClip", "nc_CopyDetailsToClip", "nc_CopyFullDetailsToClip",
-        "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_QuickLook", "nc_CloudDownload", "nc_CloudRemoveDownload", "nc_PreviousVersions", "nc_PictureText", "nc_WhoUsesFile", "nc_CreateLink",
+        "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_AirDrop", "nc_QuickLook", "nc_CloudDownload", "nc_CloudRemoveDownload", "nc_PreviousVersions", "nc_PictureText", "nc_WhoUsesFile", "nc_CreateLink",
         "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool", "nc_PhotoMap", "nc_EditMusicTags",
     };
 
@@ -1775,6 +1775,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_CopyFullNamesToClip", "Copy full paths to clipboard", _ => CopyTextToClipboardAsync(ClipText.FullNames));
         c.Register("nc_CopyShareLink", "Copy a share link of the selected files (S3, Azure, cloud drives)", _ => CopyShareLinkAsync());
         c.Register("nc_Share", "Share the selected files through the system's share menu (AirDrop, Messages, Mail ... on macOS; Windows' share window)", _ => ShareAsync());
+        c.Register("nc_AirDrop", "Send the selected files with AirDrop (macOS)", _ => AirDropSelectionAsync());
         c.Register("nc_CloudDownload", "Download the selected files from iCloud Drive or another cloud (macOS)", _ => CloudFilesAsync(download: true));
         c.Register("nc_CloudRemoveDownload", "Remove the downloaded copies of the selected files, keeping them in the cloud (macOS)", _ => CloudFilesAsync(download: false));
         c.Register("nc_CreateLink", "Create a symbolic link, hard link or junction to the file or folder under the cursor", _ => CreateLinkAsync());

@@ -2333,7 +2333,10 @@ public sealed partial class SettingsView : UserControl
                     Bool(layout, screen, "Icon in the menu bar", "The favorites, the recent files and Quick open from the menu bar, also while the window is hidden.",
                         s => s.MacMenuBarIcon, (s, v) => s.MacMenuBarIcon = v),
                     Bool(layout, screen, "Space opens Quick Look", "Space in the file list shows the selected files in the system's Quick Look panel, as in Finder, instead of marking (Insert still marks).",
-                        s => s.SpaceOpensQuickLook, (s, v) => s.SpaceOpensQuickLook = v)]
+                        s => s.SpaceOpensQuickLook, (s, v) => s.SpaceOpensQuickLook = v),
+                    // the sidebar's items, as Finder's Settings > Sidebar (user's request, 20 December 2026)
+                    .. MacSidebarItems.All.Select(i => Bool(layout, "Sidebar", i.Name, null,
+                        s => MacSidebarItems.Shows(s, i.Id), (s, v) => MacSidebarItems.Set(s, i.Id, v)))]
                 : []),
             Bool(layout, screen, "Show button bar", null, s => s.ShowButtonBar, (s, v) => s.ShowButtonBar = v),
             Bool(layout, screen, "Show button bar 2 (vertical)", null, s => s.ShowVerticalButtonBar, (s, v) => s.ShowVerticalButtonBar = v),
