@@ -24,7 +24,12 @@ public static class RenameRegex
     /// <summary>The time a pattern may take on one name.</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(1);
 
-    public static RegexOptions OptionsFor(bool caseSensitive) => caseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase;
+    /// <summary>
+    /// The pattern's options: without case, by the invariant culture (under Turkish "img" did not match "IMG": the lower
+    /// case of I is ı there; found on a Turkish Windows, 20 December 2026).
+    /// </summary>
+    public static RegexOptions OptionsFor(bool caseSensitive) =>
+        caseSensitive ? RegexOptions.CultureInvariant : RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
     /// <summary>The regex of <paramref name="options"/>, or null when the search is not a regex.</summary>
     /// <exception cref="ArgumentException">Invalid pattern.</exception>

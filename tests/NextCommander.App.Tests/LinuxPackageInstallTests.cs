@@ -73,22 +73,25 @@ public sealed class LinuxPackageInstallTests : IDisposable
     [Fact]
     public void Commands_by_the_tools_there()
     {
+        // the command takes the full path; on another system than Linux "/tmp" is written its way (C:\tmp)
+        var debFile = Path.GetFullPath("/tmp/hello_2.10-3_amd64.deb");
+        var rpmFile = Path.GetFullPath("/tmp/a.rpm");
         LinuxPackageInstaller.Tools = new FakeTools("apt-get", "dpkg", "pkexec", "env");
-        var deb = LinuxPackageInstaller.InstallCommand("/tmp/hello_2.10-3_amd64.deb")!.Value;
+        var deb = LinuxPackageInstaller.InstallCommand(debFile)!.Value;
         Assert.Equal("/usr/bin/pkexec", deb.Program);
-        Assert.Equal(["/usr/bin/env", "DEBIAN_FRONTEND=noninteractive", "/usr/bin/apt-get", "install", "-y", "/tmp/hello_2.10-3_amd64.deb"], deb.Arguments);
-        Assert.Null(LinuxPackageInstaller.InstallCommand("/tmp/a.rpm")); // no rpm tool
+        Assert.Equal(["/usr/bin/env", "DEBIAN_FRONTEND=noninteractive", "/usr/bin/apt-get", "install", "-y", debFile], deb.Arguments);
+        Assert.Null(LinuxPackageInstaller.InstallCommand(rpmFile)); // no rpm tool
 
         LinuxPackageInstaller.Tools = new FakeTools("zypper", "rpm", "pkexec");
-        Assert.Equal(["/usr/bin/zypper", "--non-interactive", "install", "--allow-unsigned-rpm", "/tmp/a.rpm"], LinuxPackageInstaller.InstallCommand("/tmp/a.rpm")!.Value.Arguments);
+        Assert.Equal(["/usr/bin/zypper", "--non-interactive", "install", "--allow-unsigned-rpm", rpmFile], LinuxPackageInstaller.InstallCommand(rpmFile)!.Value.Arguments);
 
         LinuxPackageInstaller.Tools = new FakeTools("dnf", "rpm") { IsRoot = true }; // root: no pkexec needed
-        var rpm = LinuxPackageInstaller.InstallCommand("/tmp/a.rpm")!.Value;
+        var rpm = LinuxPackageInstaller.InstallCommand(rpmFile)!.Value;
         Assert.Equal("/usr/bin/dnf", rpm.Program);
-        Assert.Equal(["install", "-y", "/tmp/a.rpm"], rpm.Arguments);
+        Assert.Equal(["install", "-y", rpmFile], rpm.Arguments);
 
         LinuxPackageInstaller.Tools = new FakeTools("dnf"); // not root and no pkexec
-        Assert.Null(LinuxPackageInstaller.InstallCommand("/tmp/a.rpm"));
+        Assert.Null(LinuxPackageInstaller.InstallCommand(rpmFile));
 
         Assert.Equal("hello", LinuxPackageInstaller.NameFromFile("/x/hello_2.10-3_amd64.deb"));
         Assert.Equal("google-chrome-stable", LinuxPackageInstaller.NameFromFile("/x/google-chrome-stable-131.0-1.x86_64.rpm"));

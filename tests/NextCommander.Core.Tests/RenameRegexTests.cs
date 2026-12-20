@@ -108,4 +108,20 @@ public sealed class RenameRegexTests
         Assert.All(RenamePatterns.All, p => Assert.Contains(p.Id, ids));
         Assert.Equal(RenamePatterns.All.Count, RenamePatterns.All.Select(p => p.Id).Distinct().Count());
     }
+    [Fact]
+    public void Patterns_without_case_work_the_same_under_a_turkish_culture()
+    {
+        // found on a Turkish Windows (20 December 2026): there the lower case of I is ı, so "img" did not match "IMG"
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+            var options = RenamePatterns.All.Single(p => p.Id == "photo").ApplyTo(new MultiRenameOptions());
+            Assert.Equal(["photo 0042.jpg", "photo 7.jpg"], MultiRename.Plan([E("img-0042.jpg"), E("pxl_7.jpg")], options).Select(p => p.NewName));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+        }
+    }
 }
