@@ -105,10 +105,38 @@ public sealed partial class GalleryView
         }
         _quality[CacheKey(entry)] = quality;
         _measured++;
+        if (_measured % SaveEvery == 0)
+        {
+            _ = Task.Run(PictureQualityReader.Save); // a long measuring is not lost when the program ends meanwhile
+        }
         RefreshStripLater();
         if (Current is { } current && CacheKey(current) == CacheKey(entry))
         {
             UpdateInfo();
+        }
+    }
+
+    /// <summary>Measurements written to the disk after this many (and when the gallery closes).</summary>
+    private const int SaveEvery = 200;
+
+    /// <summary>A picture changed (turned): measured again, its group and the strip with it.</summary>
+    private async Task MeasureAgainAsync(VfsEntry entry)
+    {
+        _quality.Remove(CacheKey(entry));
+        RefreshStripLater();
+        try
+        {
+            var quality = await Task.Run(() => PictureQualityReader.ReadAsync(_request.Registry, entry, _cts.Token)).ConfigureAwait(true);
+            if (!_closed)
+            {
+                _quality[CacheKey(entry)] = quality;
+                RecomputeRuns();
+                RefreshStripLater();
+                UpdateInfo();
+            }
+        }
+        catch (OperationCanceledException)
+        {
         }
     }
 

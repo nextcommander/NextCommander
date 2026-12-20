@@ -2461,6 +2461,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var sorted = visible;
 
         var options = DisplayOptions.From(_settings);
+        _tagColorsPending = false;
         var colorize = BuildColorizer();
         var isVirtual = _virtualNames is not null;
 
@@ -2530,6 +2531,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                 }
             }
         }
+        StartTagColors(items);
         StartColumnLoad();
         StartThumbnailCaptions();
         StartPluginState();
@@ -2601,23 +2603,35 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                 labels.TryAdd(tag.Name, new ImmutableSolidColorBrush(color));
             }
         }
-        return entry =>
+        _tagLabels = labels;
+        _tagTypeColorizer = byType;
+        if (tags.Source is not null)
         {
-            foreach (var tag in TagsOfEntry(tags, entry))
+            // the files keep their tags (Finder's, KDE's): one system call each, so they are read in the background
+            // after the rows are shown (StartTagColors); a tag read before colors the row at once
+            _tagColorsPending = true;
+            return entry => CachedTagsOf(tags, entry) is { } known && TagBrush(known, labels) is { } brush ? brush : byType(entry);
+        }
+        return entry => TagBrush(TagsOfEntry(tags, entry), labels) ?? byType(entry);
+    }
+
+    /// <summary>The brush of the first tag that has a color: the label's, else Finder's color of a Finder tag.</summary>
+    private static IBrush? TagBrush(IReadOnlyList<string> tags, Dictionary<string, IBrush> labels)
+    {
+        foreach (var tag in tags)
+        {
+            if (labels.TryGetValue(tag, out var brush))
             {
-                if (labels.TryGetValue(tag, out var brush))
-                {
-                    return brush;
-                }
-                // a Finder tag the program has no tag of: Finder's color
-                if (NextCommander.Vfs.Local.FinderTags.SeenColors.TryGetValue(tag, out var finder) && finder is > 0 and < 8
-                    && Color.TryParse(Core.Tags.FinderTagList.Colors[finder], out var finderColor))
-                {
-                    return new ImmutableSolidColorBrush(finderColor);
-                }
+                return brush;
             }
-            return byType(entry);
-        };
+            // a Finder tag the program has no tag of: Finder's color
+            if (NextCommander.Vfs.Local.FinderTags.SeenColors.TryGetValue(tag, out var finder) && finder is > 0 and < 8
+                && Color.TryParse(Core.Tags.FinderTagList.Colors[finder], out var finderColor))
+            {
+                return new ImmutableSolidColorBrush(finderColor);
+            }
+        }
+        return null;
     }
 
     private Func<VfsEntry, IBrush?> BuildTypeColorizer()

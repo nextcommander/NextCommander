@@ -264,6 +264,8 @@ public sealed class GalleryTests : IDisposable
         Assert.Equal(before.Length, new FileInfo(_fx.L("photo.jpg")).Length); // only the value changed
         await WaitUntilAsync(() => gallery.ShownImage is Bitmap { PixelSize.Width: 20 });
         Assert.Equal(new Avalonia.PixelSize(20, 40), Assert.IsAssignableFrom<Bitmap>(gallery.ShownImage).PixelSize);
+        await gallery.MeasuredAgain; // the turned picture measured again (its hash and sharpness follow the turn)
+        Assert.NotNull(gallery.SharpnessOf(gallery.Current!));
 
         gallery.HandleKey(Key.R, KeyModifiers.Shift);
         await DoneAsync(gallery);

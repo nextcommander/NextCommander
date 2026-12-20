@@ -27,6 +27,11 @@ public sealed partial class SettingsView
     /// <summary>The navigation row of the Changed settings view.</summary>
     private Border? _changesNav;
 
+    /// <summary>The settings that differ from the default (found page by page at the start, then kept as they change).</summary>
+    private readonly HashSet<SettingItem> _changedItems = [];
+
+    private TextBlock? _changesCount;
+
     /// <summary>Whether the Changed settings view is shown (tests).</summary>
     public bool IsShowingChanges => _showChanges && string.IsNullOrEmpty(_search.Text);
 
@@ -87,6 +92,7 @@ public sealed partial class SettingsView
     {
         _unapplied.Add(item);
         MarkDirty();
+        NoteChanged(item);
         if (_items.Any(i => i.Page == item.Page && IsChanged(i)))
         {
             _changedPages.Add(item.Page);
@@ -192,7 +198,12 @@ public sealed partial class SettingsView
     private Border ChangesNavRow()
     {
         var text = new TextBlock { Text = "Changed settings", FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center };
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(12, 0, 8, 0) };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(12, 0, 8, 0) };
+        _changesCount = new TextBlock { FontSize = 12, Opacity = 0.65, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0) };
+        _changesCount.Classes.Add("noloc"); // a number
+        Grid.SetColumn(_changesCount, 2);
+        grid.Children.Add(_changesCount);
+        UpdateChangesCount();
         var icon = DialogLook.Glyph("MiHistory", 16);
         icon.Margin = new Thickness(0, 0, 12, 0);
         grid.Children.Add(icon);
@@ -218,6 +229,31 @@ public sealed partial class SettingsView
         };
         _changesNav = row;
         return row;
+    }
+
+    /// <summary>Whether <paramref name="item"/> differs from the default now (one item measured: the count stays right as it is edited).</summary>
+    private void NoteChanged(SettingItem item)
+    {
+        if (IsChanged(item))
+        {
+            _changedItems.Add(item);
+        }
+        else
+        {
+            _changedItems.Remove(item);
+        }
+        UpdateChangesCount();
+    }
+
+    /// <summary>The count beside Changed settings (tests read it).</summary>
+    internal int ChangedCount => _changedItems.Count;
+
+    private void UpdateChangesCount()
+    {
+        if (_changesCount is { } count)
+        {
+            count.Text = _changedItems.Count == 0 ? string.Empty : _changedItems.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        }
     }
 
     private void UpdateChangesNav()

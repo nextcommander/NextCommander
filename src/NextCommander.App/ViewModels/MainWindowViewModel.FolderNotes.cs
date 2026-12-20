@@ -7,7 +7,7 @@ namespace NextCommander.App.ViewModels;
 
 /// <summary>
 /// Folder notes (<see cref="Core.Config.AppSettings.ShowFolderNotes"/>): nc_ToggleFolderNotes shows / hides the strip
-/// under every panel's list, nc_NewFolderNote makes notes.md in the active local folder and opens it in the editor; the
+/// under every panel's list, nc_NewFolderNote makes notes.md in the active folder (any writable place) and opens it in the editor; the
 /// strip's Edit and its links come here (<see cref="EditFolderNoteAsync"/>, <see cref="OpenFolderNoteLinkAsync"/>).
 /// </summary>
 public partial class MainWindowViewModel
@@ -50,7 +50,7 @@ public partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// nc_NewFolderNote: the active folder's note opens in the editor; a local folder without one gets notes.md with
+    /// nc_NewFolderNote: the active folder's note opens in the editor; a folder without one gets notes.md (through its provider, any place but read-only ones) with
     /// the folder's name as its title first, and the notes are shown.
     /// </summary>
     public async Task NewFolderNoteAsync()
@@ -69,18 +69,22 @@ public partial class MainWindowViewModel
             await EditEntryAsync(existing);
             return;
         }
-        if (!folder.IsLocal)
+        if (ReadOnlyPlaces.ReasonFor(_registry, folder) is { } reason)
         {
-            await _dialogs.ShowMessageAsync("New folder note", "Folder notes can be made in local folders only.");
+            await _dialogs.ShowMessageAsync("New folder note", reason);
             return;
         }
-        var file = Path.Combine(folder.Path, FolderNotes.NewNoteName);
+        // any place the panel can write to: written through its provider (a server, a cloud drive, a phone)
+        var path = folder.Combine(FolderNotes.NewNoteName);
+        var provider = _registry.Resolve(path);
         try
         {
-            var title = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder.Path));
-            await File.WriteAllTextAsync(file, "# " + (string.IsNullOrEmpty(title) ? folder.Path : title) + "\n\n");
+            var title = folder.IsLocal ? Path.GetFileName(Path.TrimEndingDirectorySeparator(folder.Path)) : folder.Name;
+            var text = "# " + (string.IsNullOrEmpty(title) ? folder.ToDisplayString() : title) + "\n\n";
+            await using var stream = await provider.OpenWriteAsync(path, overwrite: false, CancellationToken.None);
+            await stream.WriteAsync(new System.Text.UTF8Encoding(false).GetBytes(text));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             await _dialogs.ShowMessageAsync("New folder note", ex.Message);
             return;
@@ -90,8 +94,9 @@ public partial class MainWindowViewModel
             SetShowFolderNotes(true);
         }
         await panel.RefreshAsync();
-        var info = new FileInfo(file);
-        await EditEntryAsync(new VfsEntry { Name = info.Name, Path = VfsPath.Local(file), Size = info.Length, LastWriteTime = info.LastWriteTime });
+        var made = await provider.GetEntryAsync(path, CancellationToken.None)
+            ?? new VfsEntry { Name = FolderNotes.NewNoteName, Path = path, LastWriteTime = DateTime.Now };
+        await EditEntryAsync(made);
     }
 
     /// <summary>

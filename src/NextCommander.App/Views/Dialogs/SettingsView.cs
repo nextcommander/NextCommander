@@ -358,6 +358,7 @@ public sealed partial class SettingsView : UserControl
         if (item is not null)
         {
             _unapplied.Add(item);
+            NoteChanged(item);
         }
         UpdateUnapplied();
     }
@@ -588,10 +589,15 @@ public sealed partial class SettingsView : UserControl
         {
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                if (_items.Any(i => i.Page == page && IsChanged(i)))
+                foreach (var item in _items.Where(i => i.Page == page))
                 {
-                    _changedPages.Add(page);
+                    if (IsChanged(item))
+                    {
+                        _changedItems.Add(item);
+                        _changedPages.Add(page);
+                    }
                 }
+                UpdateChangesCount();
                 if (_navItems.TryGetValue(page, out var nav))
                 {
                     nav.Dot.IsVisible = _changedPages.Contains(page);
