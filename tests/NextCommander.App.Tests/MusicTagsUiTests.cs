@@ -43,7 +43,7 @@ public sealed class MusicTagsUiTests : IDisposable
         window.Select(0, 1);
         Assert.Equal("Queen", window.FieldText(MusicTagField.Artist));
         Assert.Equal(string.Empty, window.FieldText(MusicTagField.Title));
-        Assert.Equal("(different values)", window.FieldPlaceholder(MusicTagField.Title));
+        Assert.Equal("Mixed — leave empty to keep", window.FieldPlaceholder(MusicTagField.Title));
 
         window.SetField(MusicTagField.Album, "Innuendo (Remastered)");
         window.SetField(MusicTagField.Title, "x");
@@ -52,6 +52,39 @@ public sealed class MusicTagsUiTests : IDisposable
         Assert.Equal("Headlong", window.RowText(1).Title);
         Assert.Equal("Innuendo (Remastered)", window.RowText(1).Album);
         Assert.True(window.HasChanges);
+        Assert.True(window.FieldChanged(MusicTagField.Album));
+        Assert.False(window.FieldChanged(MusicTagField.Title));
+        Assert.Equal("Unsaved changes in 2 songs", window.StatusText);
+    }
+
+    [AvaloniaFact]
+    public async Task Swap_album_artist_genre_chips_and_revert()
+    {
+        File.WriteAllBytes(_fx.L("a.mp3"), TestSongs.Mp3("Queen", "Innuendo", "Innuendo", "1"));
+        File.WriteAllBytes(_fx.L("b.mp3"), TestSongs.Mp3("Headlong", "Queen", "Innuendo", "2"));
+        var (_, window) = await OpenAsync("a.mp3", "b.mp3");
+        window.Select(0);
+        window.SwapTitleAndArtist();
+        Assert.Equal(("Innuendo", "Queen"), (window.RowText(0).Title, window.RowText(0).Artist));
+        Assert.True(window.FieldChanged(MusicTagField.Title));
+
+        window.Select(0, 1);
+        window.UseArtistAsAlbumArtist();
+        Assert.Equal("Queen", window.FieldText(MusicTagField.AlbumArtist));
+        Assert.Contains("Rock", window.GenreChips);
+        window.SetGenre("Rock");
+        Assert.Equal("Rock", window.FieldText(MusicTagField.Genre));
+
+        window.NumberTracks();
+        Assert.Equal("2 tracks were numbered.", window.ToastText);
+        window.SetField(MusicTagField.Year, "19a1");
+        Assert.Equal("191", window.FieldText(MusicTagField.Year));
+
+        window.Revert();
+        Assert.False(window.HasChanges);
+        Assert.Equal(("Queen", "Innuendo"), (window.RowText(0).Title, window.RowText(0).Artist));
+        Assert.Equal(string.Empty, window.FieldText(MusicTagField.Genre));
+        Assert.Equal("The changes were reverted.", window.ToastText);
     }
 
     [AvaloniaFact]
