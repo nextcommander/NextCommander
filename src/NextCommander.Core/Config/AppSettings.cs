@@ -1011,6 +1011,9 @@ public sealed class AppSettings
     /// <summary>The page of the Configuration window shown last (it opens there again).</summary>
     public string? SettingsLastPage { get; set; }
 
+    /// <summary>Settings changed with Apply / OK in the configuration, the latest first (Changed settings > Recently changed; 30 at most).</summary>
+    public List<SettingChangeRecord> RecentSettingChanges { get; set; } = [];
+
     // ---- Packer > 7-Zip ----
     /// <summary>7z compression level 0..9; -1 = the level chosen in the pack dialog.</summary>
     public int SevenZipLevel { get; set; } = -1;
