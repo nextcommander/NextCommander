@@ -238,7 +238,7 @@ public sealed class MenuTests : IDisposable
         Assert.Equal(["_Files", "_Edit", "_Mark", "_Commands", "Co_nnection", "_Show", "C_onfiguration", "_Tools", "_Start", "_Help"], top);
         // related options in submenus; navigation and tabs (formerly under "Other") on the menu itself
         Assert.Equal(["Display", "Tree", "Panels", "File filter", "Sort", "Group by", "What is shown", "Navigation", "Tabs",
-            "Workspaces", "Quick view panel", "Quick Look", "Reread source", "Forget this folder's view", "Sidebar", "Customize toolbar..."], Headers(w, "_Show")); // Quick Look: macOS only; Sidebar, Customize toolbar: shown in the macOS look only
+            "Workspaces", "Quick view panel", "Quick Look", "Reread source", "Forget this folder's view", "Sidebar", "Customize toolbar...", "Folder notes", "New folder note"], Headers(w, "_Show")); // Quick Look: macOS only; Sidebar, Customize toolbar: shown in the macOS look only
         Assert.Equal(["Brief", "Full", "Comments", "Thumbnails view", "Custom columns mode", "Custom view modes", "Choose column set..."], Headers(w, "Display"));
         Assert.Equal(["Name", "Extension", "Time", "Size", "Unsorted", "Reversed order"], Headers(w, "Sort"));
         // filled when it opens: no groups, then the columns the panel shows (Kind always: the former "Type")

@@ -139,6 +139,7 @@ public partial class FilePanelView : UserControl
     {
         InitializeComponent();
         WatchMacLook();
+        InitializeFolderNotes();
 
         foreach (var list in new Control[] { Brief, Thumbs, Detail })
         {
@@ -354,6 +355,7 @@ public partial class FilePanelView : UserControl
             _vm.PropertyChanged += OnVmPropertyChanged;
             _vm.Navigated += OnVmNavigated;
             _vm.ColumnsChanged += OnColumnsChanged;
+            UpdateFolderNote();
             MarkCurrentDrive(); // another tab: its drive
             UpdateFavoriteButton();
             ApplyViewModeBackground();
@@ -719,6 +721,10 @@ public partial class FilePanelView : UserControl
         if (e.PropertyName == nameof(PanelViewModel.CurrentPath))
         {
             UpdateFavoriteButton(); // the star of the path row
+        }
+        if (e.PropertyName is nameof(PanelViewModel.FolderNote) or nameof(PanelViewModel.ShowFolderNote))
+        {
+            UpdateFolderNote();
         }
         if (e.PropertyName == nameof(PanelViewModel.IsActive) && _vm.IsActive && !IsKeyboardFocusWithin)
         {

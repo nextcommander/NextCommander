@@ -306,6 +306,8 @@
       <MenuItem Header="Forget this folder's view" Command="{Binding RunCommandCommand}" CommandParameter="nc_ForgetFolderView" />
       <MenuItem Header="Sidebar" IsVisible="{Binding IsMacLook}" ToggleType="CheckBox" IsChecked="{Binding ShowMacSidebar, Mode=OneWay}" Command="{Binding RunCommandCommand}" CommandParameter="nc_ToggleSidebar" />
       <MenuItem Header="Customize toolbar..." IsVisible="{Binding IsMacLook}" Command="{Binding RunCommandCommand}" CommandParameter="nc_CustomizeToolbar" />
+      <MenuItem Header="Folder notes" ToggleType="CheckBox" IsChecked="{Binding ShowFolderNotes, Mode=OneWay}" Command="{Binding RunCommandCommand}" CommandParameter="nc_ToggleFolderNotes" />
+      <MenuItem Header="New folder note" Command="{Binding RunCommandCommand}" CommandParameter="nc_NewFolderNote" />
     </MenuItem>
     <MenuItem Header="C_onfiguration">
       <!-- grouped by type (user's request, 19 November 2026): main settings, look, button bars, commands and lists,

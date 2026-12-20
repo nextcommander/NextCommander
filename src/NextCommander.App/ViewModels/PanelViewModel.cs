@@ -1322,6 +1322,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             ResetWatcher(provider, path);
         }
         StartFolderSizes();
+        StartFolderNote();
         RecordVisit(path);
         Navigated?.Invoke(this, path);
         return true;
@@ -1476,6 +1477,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             _entries = [];
             _readError = ex.Message;
             RebuildItems(null, null);
+            StartFolderNote();
             return;
         }
         catch (Exception ex) when (ex is IOException)
@@ -1536,6 +1538,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         _readError = null;
         RebuildItems(cursorName, marked, cursorIndex, reuseRows);
         StartFolderSizes();
+        StartFolderNote();
         UpdateFreeSpace();
     }
 
@@ -1971,6 +1974,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         _readError = null;
         SetVirtualEntries(list);
         RebuildItems(null, null);
+        StartFolderNote();
     }
 
     private void SetVirtualEntries(IReadOnlyList<VfsEntry> list)
@@ -3599,5 +3603,6 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         _watcher?.Dispose();
         _loadCts?.Dispose();
         StopFolderSizes();
+        StopFolderNote();
     }
 }

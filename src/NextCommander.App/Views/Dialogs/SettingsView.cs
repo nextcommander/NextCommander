@@ -2397,6 +2397,8 @@ public sealed partial class SettingsView : UserControl
                 s => s.ShowFolderSizes, (s, v) => s.ShowFolderSizes = v),
             Bool(display, "Folder sizes", "Also calculate folders the index does not cover", "Added up in the background while the folder is shown.",
                 s => s.ShowFolderSizesCalculate, (s, v) => s.ShowFolderSizesCalculate = v, indent: true),
+            Bool(display, "Folder notes", "Show folder notes", "A folder's README.md, README, readme.txt or notes.md is shown under its file list.",
+                s => s.ShowFolderNotes, (s, v) => s.ShowFolderNotes = v),
 
             FileChoice(icons, "Icon pack", "Icon pack",
                 "The icons of the menus and button bars; when the operating system's icons are not used, also those of the drive buttons and the file list.",
