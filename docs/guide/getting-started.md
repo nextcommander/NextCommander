@@ -301,6 +301,12 @@ their order:
 
 *Commands > Background transfer manager...* lists every running job.
 
+Jobs not finished when NextCommander closes (or stops without closing) are offered again at the next start: copies
+and moves, packing, deleting, checksums, splitting, PDF and picture jobs, encryption and the others. A copy goes on
+where it stopped, also on SFTP, FTP and SMB servers; a file already copied whole is not copied again. Passwords are
+never kept: a protected archive, PDF or encryption asks for its password again, and deleting for good asks once before
+it is queued again.
+
 ### The Edit menu
 
 The Edit menu collects the everyday file commands in one place, with their keys: View, Edit, New file,

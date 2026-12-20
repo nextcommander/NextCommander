@@ -94,6 +94,9 @@ public sealed class PackJob : FileJob
     /// <summary>The archive written.</summary>
     public VfsPath Target => _target;
 
+    /// <summary>The options (the session restore keeps them, without the password).</summary>
+    public PackOptions Options => _options;
+
     /// <summary>The items packed.</summary>
     public IReadOnlyList<VfsEntry> Sources => _sources;
 
@@ -893,6 +896,9 @@ public sealed class TestArchivesJob : FileJob
 
     /// <summary>Number of files read without errors.</summary>
     public int TestedFiles { get; private set; }
+
+    /// <summary>The archives (the session restore keeps them).</summary>
+    public IReadOnlyList<VfsPath> Roots => _roots;
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {

@@ -78,16 +78,20 @@ public partial class MainWindowViewModel
         }
         var text = jobs == 0
             ? L.T("NextCommander did not close properly last time. Open its tabs again?")
-            : Format("NextCommander did not close properly last time. Open its tabs again and queue the {0} unfinished copies again?", jobs);
+            : Format("NextCommander did not close properly last time. Open its tabs again and queue the {0} unfinished jobs again?", jobs);
         Notice = new NoticeMessage(text, L.T("Restore"), "nc_RestoreSession") { SecondText = L.T("Dismiss"), SecondCommand = "nc_DismissSession" };
     }
 
     /// <summary>The session now.</summary>
     internal SessionSnapshot CaptureSession()
     {
-        var jobs = _jobs.ActiveJobs.Concat(_jobs.QueuedJobs).Distinct().OfType<CopyMoveJob>() // a queued job is active too
+        // a queued job is active too; every kind is kept (user's request, 20 December 2026), copies and moves as before
+        var jobs = _jobs.ActiveJobs.Concat(_jobs.QueuedJobs).Distinct()
             .Where(j => j.State is JobState.Pending or JobState.Running or JobState.Paused)
-            .Select(j => new SessionJob { Sources = [.. j.Sources.Select(s => s.Path.ToString())], Target = j.TargetDirectory.ToString(), Move = j.IsMove, Priority = j.Priority })
+            .Select(j => j is CopyMoveJob copy
+                ? new SessionJob { Sources = [.. copy.Sources.Select(s => s.Path.ToString())], Target = copy.TargetDirectory.ToString(), Move = copy.IsMove, Priority = copy.Priority }
+                : DescribeJob(j))
+            .OfType<SessionJob>()
             .ToList();
         return new SessionSnapshot
         {
@@ -136,8 +140,29 @@ public partial class MainWindowViewModel
             RightSide.RestoreSplit((SideSplit)crashed.RightSplit, crashed.RightSecond);
         }
         var queued = 0;
+        // deleting for good again is asked once for all such jobs
+        var forGood = crashed.Jobs.Where(DeletesForGood).ToList();
+        if (forGood.Count > 0 && !await _dialogs.ConfirmAsync("Restore the session",
+            Format("Delete for good again? {0}", string.Join(", ", forGood.Select(j => j.Title ?? j.Kind))), "Delete"))
+        {
+            crashed.Jobs.RemoveAll(forGood.Contains);
+        }
+        var left = new List<string>();
         foreach (var saved in crashed.Jobs)
         {
+            if (saved.Kind is not null)
+            {
+                if (await RebuildJobAsync(saved) is { } rebuilt)
+                {
+                    await RunJobAsync(rebuilt.Job, queue: true, source: null, rebuilt.Sources);
+                    queued++;
+                }
+                else
+                {
+                    left.Add(saved.Title ?? saved.Kind);
+                }
+                continue;
+            }
             if (!VfsPath.TryParse(saved.Target, out var target) || target is null)
             {
                 continue;
@@ -163,6 +188,7 @@ public partial class MainWindowViewModel
             }
             if (sources.Count == 0)
             {
+                left.Add(saved.Move ? L.T("Move") : L.T("Copy"));
                 continue;
             }
             // a copy cut off by the crash goes on where it stopped
@@ -178,8 +204,9 @@ public partial class MainWindowViewModel
         if (crashed.Jobs.Count > 0 && queued < crashed.Jobs.Count)
         {
             await _dialogs.ShowMessageAsync("Restore the session", queued == 0
-                ? "The unfinished copies were not queued again: their files are no longer there."
-                : Format("{0} of the {1} unfinished copies were queued again; the files of the others are no longer there.", queued, crashed.Jobs.Count));
+                ? L.T("The unfinished jobs were not queued again: their files are no longer there (or a password was not given).") + "\n" + string.Join("\n", left)
+                : Format("{0} of the {1} unfinished jobs were queued again; the files of the others are no longer there (or a password was not given):", queued, crashed.Jobs.Count)
+                    + "\n" + string.Join("\n", left));
         }
         SaveSession();
     }

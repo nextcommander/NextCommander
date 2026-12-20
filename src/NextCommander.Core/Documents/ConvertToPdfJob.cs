@@ -64,6 +64,15 @@ public sealed class ConvertToPdfJob : FileJob, IFileMakingJob
     /// <summary>Local PDFs written over that went to the Recycle Bin.</summary>
     public List<string> Trashed { get; } = [];
 
+    /// <summary>The documents, the folder, the choice for taken names and the program (the session restore keeps them).</summary>
+    public IReadOnlyList<VfsEntry> Sources => _sources;
+
+    public VfsPath? Folder => _folder;
+
+    public PdfExisting Existing => _existing;
+
+    public string Program => _program;
+
     /// <summary>PDFs written over for good (no Recycle Bin, or another place).</summary>
     public List<string> Overwritten { get; } = [];
 

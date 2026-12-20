@@ -25,6 +25,13 @@ public sealed class SplitJob : FileJob
 
     public int Parts { get; private set; }
 
+    /// <summary>The file, the part size and the folder (the session restore keeps them).</summary>
+    public VfsEntry File => _file;
+
+    public long PartSize => _partSize;
+
+    public VfsPath TargetDirectory => _targetDirectory;
+
     /// <summary>"1440k", "100M", "4.7G", "650 MB" or plain bytes.</summary>
     public static long ParseSize(string text) => Search.SearchInputParser.ParseSize(text)
         ?? throw new FormatException("Enter a part size.");
@@ -91,6 +98,11 @@ public sealed class CombineJob : FileJob
     }
 
     public VfsPath? Result { get; private set; }
+
+    /// <summary>The first part and the folder (the session restore keeps them).</summary>
+    public VfsEntry FirstPart => _firstPart;
+
+    public VfsPath TargetDirectory => _targetDirectory;
 
     /// <summary>True when name.crc existed and matched.</summary>
     public bool Verified { get; private set; }

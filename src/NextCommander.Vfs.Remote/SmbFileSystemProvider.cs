@@ -459,9 +459,9 @@ public sealed partial class SmbFileSystemProvider(RemoteHooks hooks) : RemotePro
     }
 
     /// <summary>A file on a share read or written in pieces of at most the server's read / write size.</summary>
-    private sealed class SmbFileStream(ISMBFileStore store, object handle, int chunk, bool writing, string path) : Stream
+    private sealed class SmbFileStream(ISMBFileStore store, object handle, int chunk, bool writing, string path, long start = 0) : Stream
     {
-        private long _position;
+        private long _position = start;
         private bool _closed;
 
         public override bool CanRead => !writing;

@@ -29,6 +29,13 @@ public sealed class MultiRenameJob : FileJob
     /// <summary>Renames that succeeded (from → to), in order.</summary>
     public List<(VfsPath From, VfsPath To)> Done { get; } = [];
 
+    /// <summary>The renames planned (the session restore keeps them).</summary>
+    public IReadOnlyList<(VfsPath From, VfsPath To)> Moves => _moves;
+
+    /// <summary>The session restore: the renames not done yet, again.</summary>
+    public static MultiRenameJob Restored(ProviderRegistry registry, IReadOnlyList<(VfsPath From, VfsPath To)> moves) =>
+        new(registry, moves, "Multi-Rename");
+
     /// <summary>A job that reverses <see cref="Done"/>.</summary>
     public MultiRenameJob CreateUndo() =>
         new(_registry, Done.AsEnumerable().Reverse().Select(d => (d.To, d.From)).ToList(), "Undo rename");

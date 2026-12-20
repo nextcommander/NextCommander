@@ -157,6 +157,13 @@ public sealed class EncodeJob : FileJob
 
     public List<VfsPath> Created { get; } = [];
 
+    /// <summary>The files, the folder and the encoding (the session restore keeps them).</summary>
+    public IReadOnlyList<VfsEntry> Files => _files;
+
+    public VfsPath TargetDirectory => _target;
+
+    public TransferEncoding? EncodingChoice => _encoding;
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         Progress.SetTotals(_files.Sum(f => f.Size), _files.Count);
