@@ -514,7 +514,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         "nc_AssociateWith", "nc_MultiRenameFiles", "nc_EditComment", "nc_PrintFile", "nc_SplitFile", "nc_CombineFiles", "nc_UUEncode", "nc_UUDecode",
         "nc_CRCcreate", "nc_CRCcheck", "nc_CopyNamesToClip", "nc_CopyFullNamesToClip", "nc_CopyDetailsToClip", "nc_CopyFullDetailsToClip",
         "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_QuickLook", "nc_CloudDownload", "nc_CloudRemoveDownload", "nc_PreviousVersions", "nc_PictureText", "nc_WhoUsesFile", "nc_CreateLink",
-        "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool", "nc_PhotoMap",
+        "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool", "nc_PhotoMap", "nc_EditMusicTags",
     };
 
     /// <summary>Whether the active panel has files or folders selected (marked ones, or the one under the cursor that is not [..]).</summary>
@@ -1538,10 +1538,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterWorkspaceCommands(c);
         RegisterRuleCommands(c);
         RegisterBackupCommands(c);
+        RegisterMusicTagCommands(c);
         RegisterTagCommands(c);
         RegisterSavedSearchCommands(c);
         RegisterSplitCommands(c);
         RegisterMacroCommands(c);
+        RegisterCommandUsage(c);
         RegisterPoolCommands(c);
         RegisterRecentFileCommands(c);
         RegisterClipboardHistoryCommands(c);
@@ -2342,14 +2344,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>The commands and shortcuts window: categories, search (also by pressing keys), shortcuts, favorites, run.</summary>
     /// <summary>Commands and shortcuts, with a text already searched (the command palette's Ctrl+K: a command's name).</summary>
     public Task ShowCommandBrowserAsync(string? search = null) =>
-        _dialogs.ShowCommandBrowserAsync(new Views.Dialogs.CommandBrowserRequest(
+        _dialogs.ShowCommandBrowserAsync(CommandBrowserRequestFor(search));
+
+    private Views.Dialogs.CommandBrowserRequest CommandBrowserRequestFor(string? search) =>
+        new Views.Dialogs.CommandBrowserRequest(
             [.. Commands.All], Hotkeys, _settings, SaveSettings, command => ExecuteAsync(command),
             (command, description) =>
             {
                 _settings.ButtonBar.Add(new ButtonDefinition { Command = command, Tooltip = description });
                 ButtonBarsChanged?.Invoke(this, EventArgs.Empty);
                 SaveSettings();
-            }) { Search = search });
+            }) { Search = search };
 
     /// <summary>A directory's children changed through the tree (the views reload that branch).</summary>
     public event EventHandler<VfsPath>? TreeChanged;
@@ -5714,6 +5719,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             Core.Rename.MultiRenameJob rename => Services.FileUndo.ForMultiRename(rename),
             Services.Pictures.PictureJob pictures => Services.FileUndo.ForPictures(_registry, pictures, _platform.TrashStore, _platform.IsAvailable ? _platform : null),
             IFileMakingJob made => Services.FileUndo.ForMadeFiles(_registry, made, TrashOverride is null ? _platform.TrashStore : null, TrashService),
+            NextCommander.Columns.MusicTagJob music => MusicTagUndo(music),
             _ => null,
         });
     }

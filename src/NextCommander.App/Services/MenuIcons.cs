@@ -407,6 +407,7 @@ public static class MenuIcons
         ["nc_WelcomeTour"] = new("MiKeyboard", Blue, "OvPlay", Green),
         ["nc_PictureTool"] = new("FmImageIcon", Teal, "OvArrowRight", Blue),
         ["nc_PhotoMap"] = new("MiLocation", Red),
+        ["nc_EditMusicTags"] = new("FmAudioIcon", Purple, "OvPencil", Orange),
         ["nc_Gallery"] = new("FmImageIcon", Blue),
         ["nc_About"] = new("MiInfo", Blue),
         ["nc_SwitchHidSys"] = new("FmBarHidden", Gray),
@@ -510,7 +511,7 @@ public static class MenuIcons
         ["nc_CheckForUpdates"] = new("MiRefresh", Blue, "OvArrowDown", Green),
         ["nc_ExportSettings"] = new("MiSave", Blue, "OvArrowRight", Green),
         ["nc_ImportSettings"] = new("MiFolderOpen", Yellow, "OvArrowDown", Green),
-        ["nc_ExternalTools"] = new("MiDownload", Blue, "OvPlus", Green),
+        ["nc_ExternalTools"] = new("MiHammer", Blue, "OvPlus", Green), // MiDownload does not exist (the item had no icon)
         ["nc_RestoreSettings"] = new("MiHistory", Blue, "OvArrowLeft", Green),
         ["nc_SyncSettingsHere"] = new("MiRefresh", Blue, "OvPlus", Green),
         ["nc_SyncSettingsNow"] = new("MiRefresh", Blue),

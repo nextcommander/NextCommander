@@ -1127,3 +1127,10 @@ Design rules (to keep with the project's rules):
 - Every feature is an `nc_` command (menu icon, a key in every language file); settings in `AppSettings` with a
   Configuration page; no JSON for the user.
 - The use (cost) of a request is visible; without a connection the program works as before.
+
+## Music tags, gallery compare, settings changes, command palette (user's request, 20 December 2026): what is left
+- Settings changes: passwords / AI keys / plugin secrets typed in the window are never listed or recorded; the nav row has no count; not looked at in a real window.
+- Command palette: the Assign button and the hint strip not tried in a real window; the threshold (10) is not a setting; commands with a parameter are never counted.
+- Gallery bursts: only neighbors in the gallery's order are grouped; measurements are kept in memory only; after R the hash / sharpness are not measured again; not tried in a real window (group line, scroll sync, title buttons).
+- Music tags: writing m4a / ogg / opus / aiff / wma / ape / wv is not tested (only MP3, FLAC, WAV); upload back only tested with a fake provider; undoing a multi-artist field writes "A; B" back split on "; "; not opened in a real window.
+- The new App tests (`MusicTagsUiTests`, `GalleryBurstsTests`) and the full suites were not run before the release (tests stopped at the user's request).

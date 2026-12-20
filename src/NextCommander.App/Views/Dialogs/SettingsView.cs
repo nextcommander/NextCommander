@@ -142,7 +142,7 @@ public sealed partial class SettingsView : UserControl
         _search.TextChanged += (_, _) => ShowItems();
         HookAiSearch();
         var navTop = new StackPanel { Margin = new Thickness(12, 16, 12, 10) };
-        navTop.Children.AddRange([brand, _search]);
+        navTop.Children.AddRange([brand, _search, ChangesNavRow()]);
         BuildNav();
         var pageCount = new TextBlock { Text = $"{_navItems.Count} pages", FontSize = 12, Opacity = 0.55, Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center };
         // as tall as the footer of the page: their top lines meet in one line
@@ -158,7 +158,7 @@ public sealed partial class SettingsView : UserControl
         ToolTip.SetTip(_reset, "Sets every setting of this page back to its default (until Apply / OK nothing is written).");
         _reset[!Button.ForegroundProperty] = Resource("SystemControlHighlightAccentBrush");
         _reset.Cursor = new Cursor(StandardCursorType.Hand);
-        _reset.Click += (_, _) => ResetPage();
+        _reset.Click += (_, _) => AskResetPage();
         var page = new StackPanel { MaxWidth = 940, Margin = new Thickness(40, 28, 40, 48) };
         page.Children.AddRange([_breadcrumb, _title, _meta, _rows]);
         _scroll.Content = page;
@@ -307,6 +307,7 @@ public sealed partial class SettingsView : UserControl
     public void SelectPage(string page)
     {
         _page = page;
+        _showChanges = false;
         _settings.SettingsLastPage = page; // the configuration opens there again (not a setting: no Apply needed)
         if (!string.IsNullOrEmpty(_search.Text))
         {
@@ -342,6 +343,7 @@ public sealed partial class SettingsView : UserControl
     /// <summary>Writes every setting from the working copy to the live settings.</summary>
     public void Apply()
     {
+        RecordChanges();
         foreach (var item in _items)
         {
             item.Copy(_work, _settings);
@@ -529,12 +531,12 @@ public sealed partial class SettingsView : UserControl
         var row = new Border { Child = content, Height = child ? 34 : 36, CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 1), Cursor = new Cursor(StandardCursorType.Hand), Tag = page };
         row.PointerEntered += (_, _) =>
         {
-            if (page != _page || !string.IsNullOrEmpty(_search.Text))
+            if (page != _page || !string.IsNullOrEmpty(_search.Text) || _showChanges)
             {
                 row.Background = HoverBrush;
             }
         };
-        row.PointerExited += (_, _) => row.Background = page == _page && string.IsNullOrEmpty(_search.Text) ? SelectedBrush : Brushes.Transparent;
+        row.PointerExited += (_, _) => row.Background = page == _page && string.IsNullOrEmpty(_search.Text) && !_showChanges ? SelectedBrush : Brushes.Transparent;
         row.PointerPressed += (_, e) =>
         {
             if (e.GetCurrentPoint(row).Properties.IsLeftButtonPressed)
@@ -562,7 +564,7 @@ public sealed partial class SettingsView : UserControl
         var searching = !string.IsNullOrEmpty(_search.Text);
         foreach (var (page, (row, dot)) in _navItems)
         {
-            var selected = page == _page && !searching;
+            var selected = page == _page && !searching && !_showChanges;
             row.Background = selected ? SelectedBrush : Brushes.Transparent;
             if (row.Child is Panel content && content.Children.OfType<Border>().FirstOrDefault(b => Equals(b.Tag, "bar")) is { } bar)
             {
@@ -576,6 +578,7 @@ public sealed partial class SettingsView : UserControl
             kids.IsVisible = true;
         }
         UpdateChevrons();
+        UpdateChangesNav();
     }
 
     /// <summary>The pages with settings changed from the default, one page at a time in the background.</summary>
@@ -607,6 +610,11 @@ public sealed partial class SettingsView : UserControl
             || Fold(Core.Localization.Localizer.T(s)).Contains(query, StringComparison.Ordinal));
         bool HasPage(string page) => page.Split('/').Any(Has);
         var searching = query.Length > 0;
+        if (_showChanges && !searching)
+        {
+            ShowChangesView();
+            return;
+        }
         var aiResults = searching && ShowsAiResults;
         var visible = aiResults ? _aiPicked!
             : searching ? _items.Where(i => Has(i.Label) || Has(i.Description) || HasPage(i.Page) || Has(i.Group)).ToList()
@@ -838,7 +846,7 @@ public sealed partial class SettingsView : UserControl
 
         var name = new TextBlock { Text = item.Label, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         var nameLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        nameLine.Children.AddRange([name, mark]);
+        nameLine.Children.AddRange([name, mark, ResetButton(item, mark)]);
         var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         label.Children.Add(nameLine);
         if (item.Description is { } description)
@@ -2911,6 +2919,9 @@ public sealed partial class SettingsView : UserControl
             Bool(history, "History", "Leave out folders only passed through", "Folders left again within a second without doing anything are not kept.",
                 s => s.HistoryThinning, (s, v) => s.HistoryThinning = v),
             Bool(history, "History", "Save the folder history on exit", null, s => s.SaveFolderHistoryOnExit, (s, v) => s.SaveFolderHistoryOnExit = v),
+            Bool(history, "Command palette", "Suggest shortcuts for commands run often",
+                "A command run 10 times or more without a shortcut gets Assign a key... in the command palette and, once, a note above the command line.",
+                s => s.SuggestShortcuts, (s, v) => s.SuggestShortcuts = v),
             Bool(history, "Frequently used folders", "Save the frequently used folders on exit", null, s => s.SaveFrequentOnExit, (s, v) => s.SaveFrequentOnExit = v),
             Number(history, "Frequently used folders", "Folders kept", null, 10, 5000, s => s.FrequentMaxSaved, (s, v) => s.FrequentMaxSaved = (int)v, 10),
             Number(history, "Frequently used folders", "Folders shown (Alt+Shift+Down)", null, 5, 500, s => s.FrequentMaxShown, (s, v) => s.FrequentMaxShown = (int)v, 5),

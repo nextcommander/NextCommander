@@ -65,7 +65,7 @@ public static class PictureFingerprints
     }
 
     /// <summary>The brightness of each pixel (transparent parts as white, as a viewer shows them on a light page).</summary>
-    private static byte[] Gray(SKBitmap bitmap)
+    internal static byte[] Gray(SKBitmap bitmap)
     {
         var gray = new byte[bitmap.Width * bitmap.Height];
         var pixels = bitmap.Pixels; // unpremultiplied SKColor

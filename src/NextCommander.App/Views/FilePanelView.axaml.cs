@@ -59,6 +59,8 @@ public partial class FilePanelView : UserControl
         ("Who is using it?", null, "nc_WhoUsesFile"),
         // offline OCR of the selected pictures / PDFs
         ("Text in the picture", null, "nc_PictureText"),
+        // the selected songs' tags (shown while the selection holds songs TagLib# writes)
+        ("Edit music tags...", null, "nc_EditMusicTags"),
         // documents to convert to PDF (LibreOffice), the selected local PDFs: merge, split, rotate, delete pages (a submenu)
         ("PDF tools", null, PdfToolsTag),
         // age / GnuPG: shown by what the selection is
@@ -504,6 +506,10 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_PictureText")
             {
                 control.IsVisible = selected && _vm is { } readFrom && ViewModels.MainWindowViewModel.PictureTextAvailable(readFrom);
+            }
+            else if (control.Tag is "nc_EditMusicTags")
+            {
+                control.IsVisible = selected && _vm is { } songsOf && ViewModels.MainWindowViewModel.MusicTagsAvailable(songsOf);
             }
             else if (control.Tag is "nc_Encrypt")
             {
