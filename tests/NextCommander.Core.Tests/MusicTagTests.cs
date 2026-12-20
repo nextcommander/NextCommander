@@ -36,14 +36,26 @@ public sealed class MusicTagTests : IDisposable
     [InlineData("a.mp3")]
     [InlineData("a.flac")]
     [InlineData("a.wav")]
+    [InlineData("a.aiff")]
+    [InlineData("a.ogg")]
+    [InlineData("a.opus")]
+    [InlineData("a.m4a")]
     public void Every_field_and_the_cover_are_written_and_read_back(string name)
     {
         var data = Path.GetExtension(name) switch
         {
             ".mp3" => TestSongs.Mp3(),
             ".flac" => TestSongs.Flac(),
+            ".aiff" => TestSongs.Aiff(),
+            ".ogg" => TestSongs.OggVorbis(),
+            ".opus" => TestSongs.Opus(),
+            ".m4a" => TestSongs.M4a(),
             _ => TestSongs.Wav(),
         };
+        if (data is null)
+        {
+            return; // no afconvert here (macOS only)
+        }
         var path = Song(name, data);
         var cover = MusicPicture.Cover(TestSongs.Png(), "cover.png");
         var before = MusicTagWriter.Write(path, Change(

@@ -36,6 +36,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private const int MaxHistory = 60;
 
     private readonly ProviderRegistry _registry;
+
+    /// <summary>The providers this panel reads through.</summary>
+    internal ProviderRegistry Registry => _registry;
     private readonly IPlatformService _platform;
     private readonly IFileIconService _icons;
     private readonly AppSettings _settings;
