@@ -821,6 +821,12 @@ public sealed class AppSettings
     /// <summary>How many entries Edit > Clipboard history keeps (0: none).</summary>
     public int ClipboardHistoryLength { get; set; } = 20;
 
+    /// <summary>
+    /// The clipboard history also takes what other programs copy (files and text), watched while the program runs;
+    /// copies marked as concealed (password managers) are left out (user's request, 20 December 2026).
+    /// </summary>
+    public bool ClipboardWatchOthers { get; set; } = true;
+
     /// <summary>What the program put on the clipboard (files copied / cut, names and paths), the latest first.</summary>
     public List<ClipboardHistoryEntry> ClipboardHistory { get; set; } = [];
 

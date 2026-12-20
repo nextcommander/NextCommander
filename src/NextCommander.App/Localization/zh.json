@@ -2233,6 +2233,8 @@
   "Settings.Display.ShowFolderSizes": "显示文件夹大小",
   "Settings.Display.ShowFolderSizes.Description": "本地文件夹在“大小”列中显示其总大小，在程序的文件索引（操作 > 文件索引）覆盖的位置取自该索引。",
   "Settings.History.ClipboardHistory.Description": "复制或剪切的文件以及复制的名称或路径，列在“编辑 > 剪贴板历史”中（Ctrl+Shift+V）。0：不保留。",
+  "Settings.History.ClipboardWatchOthers": "也保留其他程序复制的内容",
+  "Settings.History.ClipboardWatchOthers.Description": "NextCommander 运行时，任何程序中复制的文件和文本都会被加入。密码管理器标记为隐藏的复制内容永远不会保留。",
   "Settings.History.RecentFiles.Description": "最近打开的文件（回车、双击、打开方式）列在 文件 > 最近打开的文件 中。0：不保留。",
   "Settings.History.SuggestShortcutsForCommandsRun": "为经常运行的命令建议快捷键",
   "Settings.History.SuggestShortcutsForCommandsRun.Description": "未设快捷键且运行 10 次或以上的命令，会在命令面板中显示“指定按键...”，并在命令行上方显示一次提示。",

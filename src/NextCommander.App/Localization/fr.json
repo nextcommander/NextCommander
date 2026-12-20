@@ -2233,6 +2233,8 @@
   "Settings.Display.ShowFolderSizes": "Afficher la taille des dossiers",
   "Settings.Display.ShowFolderSizes.Description": "Les dossiers locaux affichent leur taille totale dans la colonne Taille, depuis l'index de fichiers du programme (Fonctionnement > Index de fichiers) là où il les couvre.",
   "Settings.History.ClipboardHistory.Description": "Fichiers copiés ou coupés et noms ou chemins copiés, listés dans Édition > Historique du presse-papiers (Ctrl+Maj+V). 0 : aucun.",
+  "Settings.History.ClipboardWatchOthers": "Garder aussi ce que copient les autres programmes",
+  "Settings.History.ClipboardWatchOthers.Description": "Les fichiers et textes copiés dans n'importe quel programme sont ajoutés tant que NextCommander tourne. Les copies qu'un gestionnaire de mots de passe marque comme masquées ne sont jamais gardées.",
   "Settings.History.RecentFiles.Description": "Les derniers fichiers ouverts (Entrée, double clic, Ouvrir avec) listés dans Fichiers > Fichiers récents. 0 : aucun conservé.",
   "Settings.History.SuggestShortcutsForCommandsRun": "Suggérer des raccourcis pour les commandes souvent exécutées",
   "Settings.History.SuggestShortcutsForCommandsRun.Description": "Une commande exécutée 10 fois ou plus sans raccourci affiche Attribuer une touche... dans la palette de commandes et, une fois, une note au-dessus de la ligne de commande.",

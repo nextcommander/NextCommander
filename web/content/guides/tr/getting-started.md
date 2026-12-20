@@ -322,6 +322,12 @@ Liste dosyasını panelde göster....
 Ctrl+C, Ctrl+X ve Ctrl+V dosyaları kopyalar, keser ve yapıştırır ve sisteminizin dosya yöneticisiyle birlikte çalışır.
 Pano bir web adresi tutuyorsa Ctrl+V onu indirmeyi önerir.
 
+*Düzen > Pano geçmişi* (Ctrl+Shift+V) kopyalananları en yenisi başta olmak üzere listeler: kopyalanan ya da kesilen
+dosyalar ve metinler. Dosyaları seçmek onları etkin panele yapıştırır; bir metni seçmek onu yeniden panoya koyar.
+NextCommander çalışırken diğer programların kopyaladıkları da saklanır; yalnızca bir parola yöneticisinin gizli olarak
+işaretlediği kopyalar saklanmaz (*Yapılandırma > Seçenekler > Geçmiş*: kayıt sayısı ve diğer programların kopyaları için
+bir anahtar).
+
 ## Sağ tık
 
 - **Windows'ta**, yerel dosyaların bağlam menüsü Windows Gezgini'nin kendi menüsüdür; "Birlikte aç", "Gönder",

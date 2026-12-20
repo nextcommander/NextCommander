@@ -28,11 +28,37 @@ public partial class MainWindowViewModel
     public IReadOnlyList<ClipboardHistoryEntry> ClipboardHistoryEntries =>
         [.. _settings.ClipboardHistory.Take(Math.Max(0, _settings.ClipboardHistoryLength))];
 
-    private void RecordClipboardFiles(IEnumerable<string> paths, bool cut) =>
+    private void RecordClipboardFiles(IEnumerable<string> paths, bool cut)
+    {
         ClipboardHistory.Add(_settings.ClipboardHistory, ClipboardHistoryEntry.ForFiles(paths, cut, DateTime.UtcNow), _settings.ClipboardHistoryLength);
+        _clipboardWatcher?.OwnChange();
+    }
 
-    private void RecordClipboardText(string text) =>
+    private void RecordClipboardText(string text)
+    {
         ClipboardHistory.Add(_settings.ClipboardHistory, ClipboardHistoryEntry.ForText(text, DateTime.UtcNow), _settings.ClipboardHistoryLength);
+        _clipboardWatcher?.OwnChange();
+    }
+
+    private ClipboardWatcher? _clipboardWatcher;
+
+    /// <summary>The clipboard watcher while it runs (tests look once with <see cref="ClipboardWatcher.CheckAsync"/>).</summary>
+    internal ClipboardWatcher? ClipboardWatcher => _clipboardWatcher;
+
+    /// <summary>
+    /// Starts watching what other programs copy (user's request, 20 December 2026; the window calls it once the
+    /// clipboard is set). <paramref name="counter"/>: the change number (tests); the timer runs only in the real program.
+    /// </summary>
+    public void StartClipboardWatch(Func<long?>? counter = null, bool timer = true)
+    {
+        _clipboardWatcher?.Dispose();
+        _clipboardWatcher = new ClipboardWatcher(() => Clipboard, () => _settings.ClipboardWatchOthers && _settings.ClipboardHistoryLength > 0,
+            entry => ClipboardHistory.Add(_settings.ClipboardHistory, entry, _settings.ClipboardHistoryLength), counter);
+        if (timer)
+        {
+            _clipboardWatcher.Start();
+        }
+    }
 
     /// <summary>nc_ClipboardHistory: the list; Enter pastes files / copies a text, the actions copy without pasting or clear the list.</summary>
     public async Task ShowClipboardHistoryAsync()
