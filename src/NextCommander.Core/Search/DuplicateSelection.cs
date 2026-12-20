@@ -15,13 +15,17 @@ public enum DuplicateKeep
     LongestPath,
     /// <summary>The one in the earliest of the searched folders (their order).</summary>
     FirstFolder,
+    /// <summary>The picture with the most pixels, then the largest file, then the oldest (similar pictures).</summary>
+    BestPicture,
 }
 
 /// <summary>Marking rules for duplicate groups: every rule leaves at least one file of each group unmarked.</summary>
 public static class DuplicateSelection
 {
     /// <summary>All files of each group except the one to keep.</summary>
-    public static IReadOnlyList<VfsEntry> AllBut(IEnumerable<IReadOnlyList<VfsEntry>> groups, DuplicateKeep keep, IReadOnlyList<VfsPath>? folders = null)
+    /// <remarks><paramref name="pixels"/> gives a picture's size in pixels for <see cref="DuplicateKeep.BestPicture"/> (0: unknown).</remarks>
+    public static IReadOnlyList<VfsEntry> AllBut(IEnumerable<IReadOnlyList<VfsEntry>> groups, DuplicateKeep keep, IReadOnlyList<VfsPath>? folders = null,
+        Func<VfsEntry, long>? pixels = null)
     {
         var marked = new List<VfsEntry>();
         foreach (var group in groups)
@@ -37,6 +41,7 @@ public static class DuplicateSelection
                 DuplicateKeep.ShortestPath => group.MinBy(e => e.Path.ToDisplayString().Length)!,
                 DuplicateKeep.LongestPath => group.MaxBy(e => e.Path.ToDisplayString().Length)!,
                 DuplicateKeep.FirstFolder => group.MinBy(e => FolderIndex(e, folders ?? []))!,
+                DuplicateKeep.BestPicture => group.OrderByDescending(e => pixels?.Invoke(e) ?? 0).ThenByDescending(e => e.Size).ThenBy(e => e.LastWriteTime).First(),
                 _ => group[0],
             };
             marked.AddRange(group.Where(e => !ReferenceEquals(e, kept)));
@@ -70,8 +75,11 @@ public static class DuplicateSelection
     /// <summary>The bytes freed by removing the marked files.</summary>
     public static long Size(IEnumerable<VfsEntry> marked) => marked.Sum(e => e.Size);
 
-    /// <summary>Space the duplicates take beyond one copy of each group.</summary>
-    public static long Wasted(IEnumerable<IReadOnlyList<VfsEntry>> groups) => groups.Sum(g => g.Count > 1 ? g[0].Size * (g.Count - 1) : 0);
+    /// <summary>Space the duplicates take beyond the largest file of each group (copies: beyond one copy).</summary>
+    public static long Wasted(IEnumerable<IReadOnlyList<VfsEntry>> groups) => groups.Sum(Extra);
+
+    /// <summary>The space a group takes beyond its largest file.</summary>
+    public static long Extra(IReadOnlyList<VfsEntry> group) => group.Count > 1 ? group.Sum(e => e.Size) - group.Max(e => e.Size) : 0;
 
     private static int FolderIndex(VfsEntry entry, IReadOnlyList<VfsPath> folders)
     {

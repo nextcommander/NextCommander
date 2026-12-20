@@ -14,8 +14,17 @@ public abstract class PlatformServiceBase : IPlatformService
     public IReadOnlyList<DriveItem> GetDrives()
     {
         var system = GetSystemDrives();
-        return [.. system, .. WithoutMtpTwins(AdbDrives(), system)];
+        return [.. system, .. WithoutMtpTwins(AdbDrives(), system), .. IosDrives()];
     }
+
+    /// <summary>The iPhones and iPads (libimobiledevice), shared by every platform service of the process.</summary>
+    private static readonly Lazy<NextCommander.Platform.Ios.IIosDeviceSource> s_iosDevices = new(NextCommander.Platform.Ios.IosDeviceSource.ForSystem);
+
+    public virtual NextCommander.Platform.Ios.IIosDeviceSource IosDevices => s_iosDevices.Value;
+
+    /// <summary>The iPhones and iPads as drives <c>ios://udid/</c> (none without libimobiledevice or an Apple device on USB).</summary>
+    private IEnumerable<DriveItem> IosDrives() => IosDevices.GetDevices()
+        .Select(d => new DriveItem(d.Name, NextCommander.Platform.Ios.IosFileSystemProvider.DeviceRoot(d.Udid).ToString(), null, 0, 0, DriveKind.Phone, true));
 
     /// <inheritdoc />
     public virtual IReadOnlyList<DriveItem>? GetDriveLetters() => null;
@@ -83,7 +92,8 @@ public abstract class PlatformServiceBase : IPlatformService
 
     /// <summary>The drive signature with the ADB devices (a phone allowed or unplugged changes it).</summary>
     public IDisposable WatchDrives(Action changed) =>
-        new DriveWatcher(() => DriveSignature() + "\nadb:" + string.Join(',', Adb.GetDevices().Select(d => d.Serial + "=" + d.State)), changed);
+        new DriveWatcher(() => DriveSignature() + "\nadb:" + string.Join(',', Adb.GetDevices().Select(d => d.Serial + "=" + d.State))
+            + "\nios:" + string.Join(',', IosDevices.GetDevices().Select(d => d.Udid)), changed);
 
     public virtual NextCommander.Platform.Mtp.IMtpDeviceSource PortableDevices => NextCommander.Platform.Mtp.NoMtpDevices.Instance;
 

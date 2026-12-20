@@ -492,6 +492,9 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
 ## Improvements of 20 December 2026: what is left
 - The Services item "Open in NextCommander" and the Dock menu are not tried in a real session yet (macOS may need `/System/Library/CoreServices/pbs -update` once, and the item can be off in System Settings > Keyboard > Services).
 - A resumed copy is only for local targets; remote targets are asked about as before.
+- Cryptomator vaults are not yet opened in the real Cryptomator (nor a vault of it opened here); a non-ASCII password's normalization is unconfirmed.
+- iPhone / iPad: not yet tried with a real device, nor on Linux / Windows; the bundled libraries need macOS 15+.
+- Multi-rename's "Leading number → 001" preset renumbers in list order (a regex cannot pad the old number).
 
 ## User's report (19 December 2026): the drive change did not open the other panel's folder
 - [x] The first change to a drive opens the other panel's folder when it is on that drive (since 16 December 2026), but

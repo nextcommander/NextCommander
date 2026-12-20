@@ -40,10 +40,11 @@ public sealed class PackDialog : Window
         ("TBZ", PackFormat.TarBz2, "Smaller, slower", "tar + bzip2: smaller than gzip, slower to pack."),
         ("TZST", PackFormat.TarZst, "Fast and small", "tar + Zstandard: fast packing with good compression."),
         ("ISO", PackFormat.Iso, "Disc image", "A CD / DVD image (ISO 9660 with long names): burned or mounted as a disc; no compression; files up to 4 GB."),
+        ("DMG", PackFormat.Dmg, "macOS disk image", "A disk image Finder opens as a drive; compressed, optionally encrypted with AES-256. Made by macOS' hdiutil."),
     ];
 
     /// <summary>Extensions the name may end in (swapped when the packer changes).</summary>
-    private static readonly string[] s_extensions = ["zip", "7z", "tar", "tar.gz", "tgz", "tar.bz2", "tbz", "tar.zst", "tzst", "iso", "exe", "sfx"];
+    private static readonly string[] s_extensions = ["zip", "7z", "tar", "tar.gz", "tgz", "tar.bz2", "tbz", "tar.zst", "tzst", "iso", "dmg", "exe", "sfx"];
 
     /// <summary>The words for a password's strength 0..4.</summary>
     private static readonly string[] s_strengths = ["Very weak", "Weak", "Fair", "Good", "Strong"];
@@ -138,6 +139,10 @@ public sealed class PackDialog : Window
 
         foreach (var (text, packFormat, hint, about) in s_builtIn)
         {
+            if (packFormat == PackFormat.Dmg && !DmgWriter.IsAvailable)
+            {
+                continue; // macOS only
+            }
             var available = packFormat != PackFormat.SevenZip || SevenZipCli.IsAvailable;
             _packers.Add(new Packer(text, packFormat, null, available ? hint : "Needs 7-Zip", about, available));
         }
@@ -558,7 +563,7 @@ public sealed class PackDialog : Window
 
     private bool HasLevel => Selected.Plugin is not null || Selected.Format is not (PackFormat.Tar or PackFormat.Iso);
 
-    private bool CanEncrypt => Selected.Plugin is { } p ? p.SupportsPassword : Selected.Format is PackFormat.Zip or PackFormat.SevenZip;
+    private bool CanEncrypt => Selected.Plugin is { } p ? p.SupportsPassword : Selected.Format is PackFormat.Zip or PackFormat.SevenZip or PackFormat.Dmg;
 
     private bool CanSplit => SevenZipChosen;
 

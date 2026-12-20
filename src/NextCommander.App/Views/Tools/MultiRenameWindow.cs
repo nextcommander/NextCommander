@@ -53,6 +53,9 @@ public sealed class RenameRow(RenamePlanItem item, int number = 0)
         _ => "NcFaintBrush",
     };
 
+    /// <summary>The current name cut into the regex's matches and groups (null while the search is not a regex).</summary>
+    public IReadOnlyList<RegexRun>? OldRuns { get; init; }
+
     /// <summary>Whether the row is shown with "Only changed": a new name or a problem.</summary>
     public bool Changed => Item.Changes || Item.Issue != RenameIssue.None;
 }
@@ -162,6 +165,7 @@ public sealed partial class MultiRenameWindow : Window
         _step.ValueChanged += (_, _) => Recompute();
         _digits.ValueChanged += (_, _) => Recompute();
         _onlyChanged.IsCheckedChanged += (_, _) => ShowRows();
+        _list.SelectionChanged += (_, _) => ShowLegend(_regexShown);
         _presets.SelectionChanged += (_, _) =>
         {
             if (_presets.SelectedItem is string name && _context.Settings.RenamePresets.TryGetValue(name, out var preset))
@@ -250,8 +254,9 @@ public sealed partial class MultiRenameWindow : Window
             Columns("*,132",
                 Nc.Field("Name", Nc.Combo(_nameMask, null, PlaceholderButton(_nameMask, "Insert placeholder into name"))),
                 Nc.Field("Extension", Nc.Combo(_extMask, null, PlaceholderButton(_extMask, "Insert placeholder into extension")))));
+        _searchBox = Nc.Combo(_search, null, PatternsButton());
         var find = Nc.Card(_findError, "Find & replace",
-            Columns("*,*", Nc.Field("Find", Nc.Combo(_search, null)), Nc.Field("Replace with", Nc.Combo(_replace, null))),
+            Columns("*,*", Nc.Field("Find", _searchBox, null, _groupLegend), Nc.Field("Replace with", Nc.Combo(_replace, null, ReplaceHelpButton()))),
             Chips(_regex, _caseSensitive, _firstOnly, _includeExt));
         var letterCase = Nc.Card("Letter case", _caseBox);
         var dates = Nc.Card(_dateSample, "Dates [YMD] [hms]", _dateBox);
@@ -380,7 +385,7 @@ public sealed partial class MultiRenameWindow : Window
         Grid.SetColumn(status, 4);
         grid.Children.AddRange([
             Cell(row.Number.ToString(System.Globalization.CultureInfo.CurrentCulture), "NcFaintBrush", 0, right: true),
-            Cell(row.OldName, "NcMutedBrush", 1),
+            OldNameCell(Cell(row.OldName, "NcMutedBrush", 1), row),
             Cell("→", "NcFaintBrush", 2),
             newName,
             status,
@@ -523,25 +528,19 @@ public sealed partial class MultiRenameWindow : Window
         {
             return;
         }
-        try
+        var options = Options;
+        if (!CheckPattern(options, out var regex))
         {
-            Plan = MultiRename.Plan(_entries, Options, _existing);
-        }
-        catch (ArgumentException ex)
-        {
-            _status.Text = "Regex error: " + ex.Message;
-            _findError.Text = Core.Localization.Localizer.T("Regex is not valid");
+            // the names unchanged while the pattern cannot be read; nothing can be renamed
+            Plan = [.. _entries.Select(e => new RenamePlanItem(e, e.Name, RenameIssue.None))];
+            FillRows(null, options);
+            ShowCounts();
+            _status.Text = "Regex error: " + _patternError;
             _run.IsEnabled = false;
             return;
         }
-        _findError.Text = null;
-        Rows.Clear();
-        var number = 1;
-        foreach (var item in Plan)
-        {
-            Rows.Add(new RenameRow(item, number++));
-        }
-        ShowRows();
+        Plan = MultiRename.Plan(_entries, options, _existing);
+        FillRows(regex, options);
         ShowCounts();
         _maskSample.Text = Plan.Count > 0 ? "→ " + Plan[0].NewName : string.Empty;
         var o = Options;

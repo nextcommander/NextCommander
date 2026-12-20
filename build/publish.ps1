@@ -422,6 +422,15 @@ switch -Wildcard ($Rid) {
                 if ($LASTEXITCODE -ne 0) { throw "bundle_libmtp.py failed" }
             }
             else { Write-Warning "libmtp not bundled: the app uses Homebrew's (brew install libmtp) when there is one" }
+            # libimobiledevice (LGPL) for iPhones and iPads (ios://): the same way, with libplist, libusbmuxd,
+            # libimobiledevice-glue, libtatsu, libtasn1 and OpenSSL. Not needed to build: a failure only warns (the app
+            # then uses Homebrew's, brew install libimobiledevice, else it has no iOS devices).
+            $iosBottles = Join-Path $root "artifacts/tools/libimobiledevice-bottles-$arch"
+            if (Get-HomebrewBottles 'libimobiledevice' $arch $iosBottles) {
+                & $python[0] @($python | Select-Object -Skip 1) "$PSScriptRoot/macos/bundle_libmtp.py" --bottles $iosBottles --out $macOS --root libimobiledevice-1.0.6.dylib
+                if ($LASTEXITCODE -ne 0) { Write-Warning "libimobiledevice not bundled: bundle_libmtp.py failed" }
+            }
+            else { Write-Warning "libimobiledevice not bundled: the app uses Homebrew's (brew install libimobiledevice) when there is one" }
         }
         # UTF-8 without BOM (Windows PowerShell 5.1 reads and writes the ANSI code page by default)
         [IO.File]::WriteAllText("$app/Contents/Info.plist", [IO.File]::ReadAllText("$PSScriptRoot/macos/Info.plist", [Text.Encoding]::UTF8).Replace('$VERSION', $numericVersion).Replace("`r`n", "`n"), (New-Object System.Text.UTF8Encoding $false))

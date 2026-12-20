@@ -58,6 +58,9 @@
         <MenuItem Header="Encrypt..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Encrypt" />
         <MenuItem Header="Decrypt..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Decrypt" />
         <MenuItem Header="Copy my public key" Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyMyPublicKey" />
+        <Separator />
+        <MenuItem Header="New encrypted vault..." Command="{Binding RunCommandCommand}" CommandParameter="nc_NewVault" />
+        <MenuItem Header="Lock vaults" Command="{Binding RunCommandCommand}" CommandParameter="nc_LockVaults" />
       </MenuItem>
       <Separator />
       <MenuItem x:Name="RecentFilesMenu" Header="Recent files" Tag="nc_OpenRecentFile">

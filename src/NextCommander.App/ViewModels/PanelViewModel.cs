@@ -1572,6 +1572,12 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             }
             return;
         }
+        if (MainWindowViewModel.IsVaultFolder(entry))
+        {
+            // an encrypted vault opens decrypted (Ctrl+PgDn still enters the folder as it is)
+            await NavigateAsync(Core.Vault.CryptomatorFileSystemProvider.RootOf(entry.Path));
+            return;
+        }
         if (entry.IsDirectory)
         {
             await NavigateAsync(entry.Path);
