@@ -397,6 +397,52 @@ public static class FileUndo
     }
 
     /// <summary>
+    /// One local file the gallery moved to the trash (user's request, 20 December 2026): moved back from
+    /// <paramref name="placedAt"/>, the path the trash gave it (macOS), else put back from the trash store. Null where
+    /// neither can give it back.
+    /// </summary>
+    public static UndoStep? ForTrashedFile(VfsPath path, string? placedAt, ITrashStore? store, DateTime since)
+    {
+        if (placedAt is null && store is not { CanRestore: true })
+        {
+            return null;
+        }
+        var shown = path.ToDisplayString();
+        return new UndoStep($"Delete of {Items(1, path.Name)} to the recycle bin", ct => Task.Run(() =>
+        {
+            var problems = new List<string>();
+            if (placedAt is null)
+            {
+                return new UndoResult(RestoreFromTrash(store!, [path], since, DateTime.MaxValue, problems, ct), problems);
+            }
+            try
+            {
+                if (Directory.Exists(placedAt))
+                {
+                    Directory.Move(placedAt, path.Path);
+                }
+                else if (File.Exists(placedAt))
+                {
+                    File.Move(placedAt, path.Path);
+                }
+                else
+                {
+                    problems.Add($"{shown}: not in the recycle bin any more.");
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                problems.Add($"{shown}: {ex.Message}");
+            }
+            return new UndoResult(problems.Count == 0 ? 1 : 0, problems);
+        }, ct))
+        {
+            Plan = [N(1, "1 item comes back from the Recycle Bin to where it was:", "{0} items come back from the Recycle Bin to where they were:"), .. Names([shown])],
+            Files = [shown],
+        };
+    }
+
+    /// <summary>
     /// Brings <paramref name="paths"/> back from the Recycle Bin: for each, its latest entry deleted after
     /// <paramref name="since"/> and before <paramref name="before"/>; returns how many came back.
     /// </summary>

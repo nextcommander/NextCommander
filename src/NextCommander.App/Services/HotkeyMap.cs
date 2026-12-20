@@ -67,6 +67,7 @@ public sealed class HotkeyMap
         ["Ctrl+Shift+D"] = "nc_SwitchDarkmode",
 
         // Navigation
+        ["F11"] = "nc_Gallery", // the gallery over the whole screen (user's request, 20 December 2026)
         ["F10"] = "nc_ShowMainMenu", // the menu from the keyboard (accessibility, 7 December 2026)
         ["Alt+F1"] = "nc_LeftOpenDrives",
         ["Alt+F2"] = "nc_RightOpenDrives",

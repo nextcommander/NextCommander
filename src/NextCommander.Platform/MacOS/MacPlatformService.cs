@@ -1,6 +1,6 @@
 namespace NextCommander.Platform.MacOS;
 
-internal sealed class MacPlatformService : PlatformServiceBase, IPlatformService
+internal sealed class MacPlatformService : PlatformServiceBase, IPlatformService, NextCommander.Core.Vfs.ITrashPlacement
 {
     public override bool IsAvailable => true;
 
@@ -14,7 +14,10 @@ internal sealed class MacPlatformService : PlatformServiceBase, IPlatformService
     protected override string DriveSignature() => base.DriveSignature() + "\nmtp:" + string.Join('|', _portableDevices.GetDevices().Select(d => d.Name));
 
     /// <summary>Moves into ~/.Trash (no Finder "Put Back" metadata; avoids Automation permission prompts).</summary>
-    public override Task MoveToTrashAsync(string nativePath, CancellationToken cancellationToken) => Task.Run(() =>
+    public override Task MoveToTrashAsync(string nativePath, CancellationToken cancellationToken) => MoveToTrashReturningPathAsync(nativePath, cancellationToken);
+
+    /// <summary>Moves into ~/.Trash; the item's path there (the gallery brings it back from it).</summary>
+    public Task<string?> MoveToTrashReturningPathAsync(string nativePath, CancellationToken cancellationToken) => Task.Run<string?>(() =>
     {
         var trash = Path.Combine(HomeDirectory, ".Trash");
         Directory.CreateDirectory(trash);
@@ -32,6 +35,7 @@ internal sealed class MacPlatformService : PlatformServiceBase, IPlatformService
         {
             File.Move(nativePath, target);
         }
+        return target;
     }, cancellationToken);
 
     protected override IReadOnlyList<DriveItem> GetSystemDrives()
