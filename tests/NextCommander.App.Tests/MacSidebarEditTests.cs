@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using NextCommander.App.Controls;
 using NextCommander.App.Services;
@@ -20,6 +22,19 @@ public sealed class MacSidebarEditTests : IDisposable
         _fx.Dispose();
     }
 
+    /// <summary>A trash in a folder of the test, so nothing goes to the user's real one.</summary>
+    private sealed class FolderTrash(string folder) : ITrashService
+    {
+        public bool IsAvailable => true;
+
+        public Task MoveToTrashAsync(string nativePath, CancellationToken cancellationToken)
+        {
+            Directory.CreateDirectory(folder);
+            File.Move(nativePath, Path.Combine(folder, Guid.NewGuid().ToString("N") + "-" + Path.GetFileName(nativePath)));
+            return Task.CompletedTask;
+        }
+    }
+
     [AvaloniaFact]
     public async Task Items_are_left_out_favorites_are_put_in_order_and_drops_are_told_apart()
     {
@@ -40,6 +55,16 @@ public sealed class MacSidebarEditTests : IDisposable
         MacSidebarItems.Set(vm.Settings, MacSidebarItems.Network, true);
         sidebar.Rebuild();
         Assert.Contains("Network", sidebar.RowTexts);
+
+        // items of this computer dropped on the Trash go into it at once, as in Finder
+        Assert.Equal(MacSidebar.DropKind.Trash, sidebar.DropKindAt("Trash", 0.5, allFolders: false));
+        Assert.Equal(MacSidebar.DropKind.None, sidebar.DropKindAt("Trash", 0.5, allFolders: false, anyLocal: false));
+        vm.TrashOverride = new FolderTrash(Path.Combine(_fx.Root, "trash"));
+        var dropped = await vm.ActivePanel.GetEntryAsync(VfsPath.Local(_fx.L("side", "a.txt")));
+        await vm.MoveDroppedToTrashAsync([dropped!], vm.Left);
+        await SettleAsync();
+        Assert.False(File.Exists(_fx.L("side", "a.txt")));
+        Assert.Single(Directory.GetFiles(Path.Combine(_fx.Root, "trash"), "*a.txt"));
 
         // Remove from Sidebar leaves an item out
         Assert.Contains("Remove from Sidebar", sidebar.MenuTexts("Trash"));
@@ -68,6 +93,24 @@ public sealed class MacSidebarEditTests : IDisposable
         Assert.Equal(MacSidebar.DropKind.AirDrop, sidebar.DropKindAt("AirDrop", 0.5, allFolders: false));
         Assert.Equal(MacSidebar.DropKind.None, sidebar.DropKindAt("AirDrop", 0.5, allFolders: false, anyLocal: false));
         Assert.Equal(MacSidebar.DropKind.None, sidebar.DropKindAt("Network", 0.5, allFolders: true));
+
+        // a real drag with the mouse puts it back and opens nothing (the opening handler runs before the drag's own:
+        // a drag in the real window took the panel to the dragged folder, 20 December 2026)
+        var before = vm.ActivePanel.CurrentPath;
+        var beta = sidebar.RowOf("Beta")!;
+        var alpha = sidebar.RowOf("Alpha")!;
+        var from = beta.TranslatePoint(new Avalonia.Point(40, beta.Bounds.Height / 2), w)!.Value;
+        var to = alpha.TranslatePoint(new Avalonia.Point(40, alpha.Bounds.Height - 3), w)!.Value;
+        w.MouseDown(from, Avalonia.Input.MouseButton.Left);
+        for (var i = 1; i <= 6; i++)
+        {
+            w.MouseMove(new Avalonia.Point(from.X, from.Y + (to.Y - from.Y) * i / 6), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+        }
+        w.MouseUp(to, Avalonia.Input.MouseButton.Left);
+        await SettleAsync();
+        rows = sidebar.RowTexts.ToList();
+        Assert.True(rows.IndexOf("Alpha") < rows.IndexOf("Beta"));
+        Assert.Equal(before, vm.ActivePanel.CurrentPath);
 
         sidebar.RemoveRow(sidebar.InfoOf("Alpha")!);
         await SettleAsync();

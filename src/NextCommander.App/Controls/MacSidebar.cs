@@ -270,7 +270,7 @@ public sealed partial class MacSidebar : Border
             {
                 Row("Trash", null, panel.CurrentPath?.Scheme == Platform.Trash.TrashFileSystemProvider.TrashScheme,
                     () => panel.ChangeDriveAsync(DriveItem.TrashEntry), custom: StrokedGlyph(TrashGlyph, muted: true),
-                    info: new RowInfo(MacSidebarItems.Trash));
+                    info: new RowInfo(MacSidebarItems.Trash, IsTrash: true));
             }
         }
         if (Shows(MacSidebarItems.Remotes))
@@ -559,7 +559,7 @@ public sealed partial class MacSidebar : Border
         row.Classes.Set("on", selected);
         row.PointerReleased += async (_, e) =>
         {
-            if (e.InitialPressMouseButton == MouseButton.Left && !TakeDragged())
+            if (e.InitialPressMouseButton == MouseButton.Left && !EndsDrag(row))
             {
                 await OpenAsync(open);
             }

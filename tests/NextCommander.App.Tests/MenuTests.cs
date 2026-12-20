@@ -35,7 +35,7 @@ public sealed class MenuTests : IDisposable
         Assert.Equal(["Properties...", "Calculate occupied space...", "Permissions...", "Who is using it?", "Previous versions...",
             "Change attributes...", "Create link...", "Associations", "Edit comment...", "Suggest comments (AI)...",
             "Archive", "Disk image", "Compare",
-            "Encryption", "Checksum", "Split / combine", "Encode / decode", "Text in the picture",
+            "Encryption", "Checksum", "Split / combine", "Encode / decode", "Text in the picture", "Remove personal data...",
             "Share", "Send with AirDrop", "Copy share link...", "Download now", "Remove download",
             "Print", "Recent files", "Exit"], Headers(w, "_Files"));
         Assert.Equal("View", Headers(w, "_Edit")[0]); // the F key commands in their own menu after Files

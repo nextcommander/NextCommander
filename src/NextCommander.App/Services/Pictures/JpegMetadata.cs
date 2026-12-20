@@ -64,7 +64,14 @@ public static class JpegMetadata
     }
 
     /// <summary><paramref name="jpeg"/> without its EXIF and XMP APP1 segments (everything else byte for byte).</summary>
-    public static byte[] WithoutPhotoData(byte[] jpeg)
+    public static byte[] WithoutPhotoData(byte[] jpeg) => WithoutPhotoData(jpeg, everything: false);
+
+    /// <summary>
+    /// <paramref name="jpeg"/> without its EXIF and XMP segments; with <paramref name="everything"/> also without every
+    /// other APP1 segment (extended XMP), its IPTC / Photoshop segment (APP13) and its comments (COM): the personal data
+    /// cleaning (user's request, 20 December 2026). The color profile (APP2) and the picture stay.
+    /// </summary>
+    public static byte[] WithoutPhotoData(byte[] jpeg, bool everything)
     {
         if (!IsJpeg(jpeg))
         {
@@ -92,7 +99,8 @@ public static class JpegMetadata
                 break;
             }
             var segment = jpeg[at..(at + 2 + length)];
-            if (!(marker == App1 && (IsExif(segment) || IsXmp(segment))))
+            var drop = everything ? marker is App1 or 0xED or 0xFE : marker == App1 && (IsExif(segment) || IsXmp(segment));
+            if (!drop)
             {
                 result.Write(segment);
             }

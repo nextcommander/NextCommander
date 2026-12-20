@@ -239,4 +239,33 @@ public sealed class GalleryBurstsTests : IDisposable
         await DoneAsync(gallery);
         Assert.False(gallery.Comparing);
     }
+
+    [AvaloniaFact]
+    public async Task S_puts_similar_pictures_together_and_back_and_the_measurements_are_kept_on_the_disk()
+    {
+        Scene(_fx.L("b5.png"), 1, 400, 300, blur: 0); // the first scene again, after another one
+        var (_, _, gallery) = await OpenAtAsync("b1.png");
+        Assert.Equal(["b1.png", "b2.png", "b3.png", "b4.png", "b5.png", "c.png"], gallery.Items.Select(e => e.Name));
+        Assert.Equal([new PictureRun(0, 3)], gallery.Bursts);
+
+        gallery.HandleKey(Key.S, KeyModifiers.None);
+        await DoneAsync(gallery);
+        Assert.True(gallery.GroupsAlike);
+        Assert.Equal(["b1.png", "b2.png", "b3.png", "b5.png", "b4.png", "c.png"], gallery.Items.Select(e => e.Name));
+        Assert.Equal([new PictureRun(0, 4)], gallery.Bursts);
+        Assert.Equal("b1.png", gallery.Current?.Name); // the shown picture stays
+
+        gallery.HandleKey(Key.S, KeyModifiers.None);
+        await DoneAsync(gallery);
+        Assert.False(gallery.GroupsAlike);
+        Assert.Equal(["b1.png", "b2.png", "b3.png", "b4.png", "b5.png", "c.png"], gallery.Items.Select(e => e.Name));
+
+        // closing the gallery writes what was measured into the settings folder; the next run reads it
+        gallery.HandleKey(Key.Escape, KeyModifiers.None);
+        var file = Path.Combine(_fx.Root, "settings", PictureQualityCache.FileName);
+        await WaitUntilAsync(() => File.Exists(file));
+        var kept = PictureQualityCache.Load(file);
+        var b1 = new FileInfo(_fx.L("b1.png"));
+        Assert.NotNull(kept.Get(VfsPath.Local(b1.FullName).ToString(), b1.Length, b1.LastWriteTime));
+    }
 }

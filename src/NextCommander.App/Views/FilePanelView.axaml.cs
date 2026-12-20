@@ -61,6 +61,8 @@ public partial class FilePanelView : UserControl
         ("Who is using it?", null, "nc_WhoUsesFile"),
         // offline OCR of the selected pictures / PDFs
         ("Text in the picture", null, "nc_PictureText"),
+        // photos, Office / OpenDocument files, PDFs of this computer (and local folders): their people and places
+        ("Remove personal data...", null, "nc_RemovePersonalData"),
         // the selected songs' tags (shown while the selection holds songs TagLib# writes)
         ("Edit music tags...", null, "nc_EditMusicTags"),
         // documents to convert to PDF (LibreOffice), the selected local PDFs: merge, split, rotate, delete pages (a submenu)
@@ -512,6 +514,10 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_PictureText")
             {
                 control.IsVisible = selected && _vm is { } readFrom && ViewModels.MainWindowViewModel.PictureTextAvailable(readFrom);
+            }
+            else if (control.Tag is "nc_RemovePersonalData")
+            {
+                control.IsVisible = selected && _vm is { } cleanFrom && ViewModels.MainWindowViewModel.PersonalDataAvailable(cleanFrom);
             }
             else if (control.Tag is "nc_EditMusicTags")
             {
