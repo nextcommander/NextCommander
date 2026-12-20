@@ -6005,6 +6005,7 @@
   "AddToPoolDialog.SearchOrName": "Suchen oder einen neuen Pool benennen…",
   "AddToPoolDialog.StartEmptyPool": "Einen leeren Pool anlegen und diese Elemente hinzufügen",
   "AddToPoolDialog.YourPools": "Ihre Pools",
+  "MacSidebar.Recents": "Zuletzt benutzt",
   "MacSidebar.Remotes": "Verbindungen",
   "InstallPackageWindow.Architecture": "Architektur",
   "InstallPackageWindow.InstallPuts": "Installieren bringt {0} mit seinen Abhängigkeiten auf diesen Computer; das System fragt nach Ihrem Passwort.",

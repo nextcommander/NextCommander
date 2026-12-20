@@ -6005,6 +6005,7 @@
   "AddToPoolDialog.SearchOrName": "Ara ya da yeni havuza ad ver…",
   "AddToPoolDialog.StartEmptyPool": "Boş bir havuz başlat ve bu öğeleri ekle",
   "AddToPoolDialog.YourPools": "Havuzlarınız",
+  "MacSidebar.Recents": "Son Kullanılanlar",
   "MacSidebar.Remotes": "Uzak bağlantılar",
   "InstallPackageWindow.Architecture": "Mimari",
   "InstallPackageWindow.InstallPuts": "Kur, {0} paketini bağımlılıklarıyla birlikte bu bilgisayara kurar; sistem parolanızı sorar.",

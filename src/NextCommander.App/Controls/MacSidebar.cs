@@ -158,7 +158,8 @@ public sealed class MacSidebar : Border
         }
 
         // Finder's Recents: the recently opened files in the panel (user's request, 12 December 2026), above the groups
-        Row("Recent", null, panel.VirtualTitle == MainWindowViewModel.RecentFilesTitle, _vm.ShowRecentFilesAsync, custom: StrokedGlyph(RecentGlyph));
+        // named "Recents" as in Finder (user's request, 20 December 2026: the sidebar as Finder's)
+        Row("Recents", null, panel.VirtualTitle == MainWindowViewModel.RecentFilesTitle, _vm.ShowRecentFilesAsync, custom: StrokedGlyph(RecentGlyph));
         if (OperatingSystem.IsMacOS() || _vm.SharedFilesOverride is not null)
         {
             // Finder's Shared below it (user's request, 13 December 2026)
@@ -191,21 +192,48 @@ public sealed class MacSidebar : Border
 
         if (Header("Locations"))
         {
+            // as Finder's (user's request, 20 December 2026): iCloud Drive, the home folder, the disks, AirDrop, Trash, each
+            // with Finder's gray symbol; no used-space bars
+            var iCloud = ICloudDrivePath();
+            if (iCloud is not null && Directory.Exists(iCloud))
+            {
+                Row("iCloud Drive", null, here is not null && IsAtOrUnder(here, iCloud), () => panel.NavigateAsync(VfsPath.Local(iCloud)),
+                    custom: StrokedGlyph(CloudGlyph, muted: true), noloc: true);
+            }
+            var home = KnownFolders.Home;
+            if (Directory.Exists(home))
+            {
+                Row(Services.MacUser.NameOf(home), null, home.TrimEnd('/') == here, () => panel.NavigateAsync(VfsPath.Local(home)),
+                    custom: StrokedGlyph(HomeGlyph, muted: true), noloc: true); // the account's full name, as Finder
+            }
             foreach (var drive in _vm.Left.Drives.Where(d => d.Kind is DriveKind.Fixed or DriveKind.Removable or DriveKind.Network or DriveKind.Optical
                          or DriveKind.Phone or DriveKind.CloudFolder or DriveKind.Other))
             {
                 var root = drive.RootPath.Length > 1 ? drive.RootPath.TrimEnd('/') : drive.RootPath;
+                if (iCloud is not null && root == iCloud.TrimEnd('/'))
+                {
+                    continue; // shown above
+                }
                 var name = root == "/" && SystemDiskName() is { } disk ? disk : string.IsNullOrEmpty(drive.Label) ? drive.Name : drive.Label;
                 var ejectable = OperatingSystem.IsMacOS() && root.Length > 0 && Platform.MacOS.MacVolumes.CanEject(root);
+                Func<Task>? eject = ejectable ? () => _vm.EjectAsync(root) : null;
+                if (drive.Kind is DriveKind.Fixed or DriveKind.Removable or DriveKind.Optical or DriveKind.Network)
+                {
+                    Row(name, null, root == here, () => panel.ChangeDriveAsync(drive), eject: eject, noloc: true,
+                        custom: StrokedGlyph(drive.Kind == DriveKind.Network ? NetworkDiskGlyph : DiskGlyph, muted: true));
+                    continue;
+                }
+                // a phone or another cloud client's folder keeps its own picture
                 var icon = (root.Length > 0 && Directory.Exists(root) ? Icon(root) : null) ?? DriveIconConverter.IconFor(drive);
-                Row(name, icon, root == here, () => panel.ChangeDriveAsync(drive),
-                    usage: drive.TotalSize > 0 && !ejectable ? 1 - ((double)drive.FreeSpace / drive.TotalSize) : null,
-                    eject: ejectable ? () => _vm.EjectAsync(root) : null, noloc: true,
+                Row(name, icon, root == here, () => panel.ChangeDriveAsync(drive), eject: eject, noloc: true,
                     glyph: icon is null ? IconPacks.Glyph(DriveIconConverter.GlyphKey(drive.Kind)) : null);
             }
-            Row("Network", Named("NSNetwork"), panel.CurrentPath?.Scheme == NetworkFileSystemProviderScheme, () => panel.ChangeDriveAsync(DriveItem.NetworkEntry));
-            Row("Trash", Named("NSTrashEmpty"), panel.CurrentPath?.Scheme == Platform.Trash.TrashFileSystemProvider.TrashScheme,
-                () => panel.ChangeDriveAsync(DriveItem.TrashEntry));
+            if (File.Exists(AirDropApp + "/Contents/Info.plist") || Directory.Exists(AirDropApp))
+            {
+                Row("AirDrop", null, false, OpenAirDropAsync, custom: StrokedGlyph(AirDropGlyph, muted: true), noloc: true);
+            }
+            Row("Trash", null, panel.CurrentPath?.Scheme == Platform.Trash.TrashFileSystemProvider.TrashScheme,
+                () => panel.ChangeDriveAsync(DriveItem.TrashEntry), custom: StrokedGlyph(TrashGlyph, muted: true));
         }
         Remotes();
         Tags(panel);
@@ -245,8 +273,6 @@ public sealed class MacSidebar : Border
         }
     }
 
-    private static string NetworkFileSystemProviderScheme => new Uri(DriveItem.NetworkEntry.RootPath).Scheme;
-
     private static string? s_systemDiskName;
 
     /// <summary>The system disk's name as Finder shows it ("Macintosh HD"): the link in /Volumes that leads to "/".</summary>
@@ -269,12 +295,10 @@ public sealed class MacSidebar : Border
 
     private static IEnumerable<(string Name, string Path, string Symbol)> UserFolders()
     {
-        var home = KnownFolders.Home;
         yield return ("Applications", "/Applications", ApplicationsGlyph);
         yield return ("Desktop", KnownFolders.Desktop, DesktopGlyph);
         yield return ("Documents", KnownFolders.Documents, DocumentsGlyph);
         yield return ("Downloads", KnownFolders.Downloads, DownloadsGlyph);
-        yield return (Services.MacUser.NameOf(home), home, HomeGlyph); // the account's full name, as Finder
     }
 
     // Finder's sidebar symbols (16 × 16, stroked): the App Store's A of Applications, SF Symbols' menubar.dock.rectangle,
@@ -285,23 +309,50 @@ public sealed class MacSidebar : Border
     private const string DownloadsGlyph = "M14.5,8 A6.5,6.5 0 1 1 1.5,8 A6.5,6.5 0 1 1 14.5,8 Z M8,4.5 V11 M5.3,8.4 L8,11.1 L10.7,8.4";
     private const string HomeGlyph = "M1.5,7.8 L8,2.2 L14.5,7.8 M3.5,6.3 V13.5 H12.5 V6.3 M6.5,13.5 V10 H9.5 V13.5";
 
+    // Finder's gray Locations symbols (16 × 16, stroked): icloud, internaldrive, a network disk, airdrop and trash
+    private const string CloudGlyph = "M4.6,12.5 H11.8 A2.9,2.9 0 0 0 12.2,6.7 A4.2,4.2 0 0 0 4.2,7.4 A2.55,2.55 0 0 0 4.6,12.5 Z";
+    private const string DiskGlyph = "M3,4 H13 A1.5,1.5 0 0 1 14.5,5.5 V10.5 A1.5,1.5 0 0 1 13,12 H3 A1.5,1.5 0 0 1 1.5,10.5 V5.5 A1.5,1.5 0 0 1 3,4 Z M1.5,8.6 H14.5 M3.8,10.3 H4.4 M5.6,10.3 H6.2";
+    private const string NetworkDiskGlyph = "M3,2.5 H13 A1.5,1.5 0 0 1 14.5,4 V7.5 A1.5,1.5 0 0 1 13,9 H3 A1.5,1.5 0 0 1 1.5,7.5 V4 A1.5,1.5 0 0 1 3,2.5 Z M8,9 V12 M2.5,13.5 H13.5 M8,12 V13.5";
+    private const string AirDropGlyph = "M9.2,8 A1.2,1.2 0 1 1 6.8,8 A1.2,1.2 0 1 1 9.2,8 Z M5.5,10.5 A3.5,3.5 0 1 1 10.5,10.5 M3.4,12.6 A6.5,6.5 0 1 1 12.6,12.6";
+    private const string TrashGlyph = "M2.5,4 H13.5 M6,4 V2.5 H10 V4 M3.8,4 L4.6,14 H11.4 L12.2,4 M6.5,6.5 V11.5 M9.5,6.5 V11.5";
+
+    /// <summary>Finder's AirDrop window, opened by the AirDrop row.</summary>
+    private const string AirDropApp = "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app";
+
+    /// <summary>iCloud Drive's folder ("~/Library/Mobile Documents/com~apple~CloudDocs"), null outside macOS.</summary>
+    internal static string? ICloudDrivePath() => OperatingSystem.IsMacOS()
+        ? Path.Combine(KnownFolders.Home, "Library", "Mobile Documents", "com~apple~CloudDocs")
+        : null;
+
+    private static bool IsAtOrUnder(string path, string folder) =>
+        path == folder.TrimEnd('/') || path.StartsWith(folder.TrimEnd('/') + "/", StringComparison.Ordinal);
+
+    /// <summary>Tests: what the AirDrop row opens instead of Finder's window.</summary>
+    internal static Func<Task>? AirDropOverride { get; set; }
+
+    private static Task OpenAirDropAsync()
+    {
+        if (AirDropOverride is { } fake)
+        {
+            return fake();
+        }
+        try
+        {
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("open", ["-a", AirDropApp]) { UseShellExecute = false });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Serilog.Log.Warning(ex, "AirDrop could not be opened");
+        }
+        return Task.CompletedTask;
+    }
+
     private IImage? Icon(string path)
     {
         if (!_icons.TryGetValue(path, out var icon))
         {
             icon = OperatingSystem.IsMacOS() ? SystemFolderIcons.MacIcon(path, 32) : null;
             _icons[path] = icon;
-        }
-        return icon;
-    }
-
-    private IImage? Named(string name)
-    {
-        var key = "named:" + name;
-        if (!_icons.TryGetValue(key, out var icon))
-        {
-            icon = OperatingSystem.IsMacOS() ? SystemFolderIcons.MacNamedIcon(name, 32) : null;
-            _icons[key] = icon;
         }
         return icon;
     }
@@ -472,8 +523,8 @@ public sealed class MacSidebar : Border
         return control;
     }
 
-    /// <summary>A stroked glyph in the accent color, as Finder draws its sidebar symbols.</summary>
-    private static Avalonia.Controls.Shapes.Path StrokedGlyph(string data)
+    /// <summary>A stroked symbol: the accent color (Favorites), or Finder's gray of Locations (<paramref name="muted"/>).</summary>
+    private static Avalonia.Controls.Shapes.Path StrokedGlyph(string data, bool muted = false)
     {
         var path = new Avalonia.Controls.Shapes.Path
         {
@@ -484,7 +535,7 @@ public sealed class MacSidebar : Border
             StrokeLineCap = PenLineCap.Round,
             StrokeJoin = PenLineJoin.Round,
         };
-        path[!Avalonia.Controls.Shapes.Shape.StrokeProperty] = path.GetResourceObservable("SystemControlHighlightAccentBrush").ToBinding();
+        path[!Avalonia.Controls.Shapes.Shape.StrokeProperty] = path.GetResourceObservable(muted ? "SystemControlForegroundBaseMediumBrush" : "SystemControlHighlightAccentBrush").ToBinding();
         return path;
     }
 

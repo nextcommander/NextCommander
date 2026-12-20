@@ -6005,6 +6005,7 @@
   "AddToPoolDialog.SearchOrName": "搜索或为新选择池命名…",
   "AddToPoolDialog.StartEmptyPool": "新建空选择池并添加这些项目",
   "AddToPoolDialog.YourPools": "你的选择池",
+  "MacSidebar.Recents": "最近使用",
   "MacSidebar.Remotes": "远程连接",
   "InstallPackageWindow.Architecture": "架构",
   "InstallPackageWindow.InstallPuts": "安装会将 {0} 及其依赖项装到此计算机上；系统会要求输入密码。",

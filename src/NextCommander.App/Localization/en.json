@@ -6005,6 +6005,7 @@
   "AddToPoolDialog.SearchOrName": "Search or name a new pool…",
   "AddToPoolDialog.StartEmptyPool": "Start an empty pool and add these items",
   "AddToPoolDialog.YourPools": "Your pools",
+  "MacSidebar.Recents": "Recents",
   "MacSidebar.Remotes": "Remotes",
   "InstallPackageWindow.Architecture": "Architecture",
   "InstallPackageWindow.InstallPuts": "Install puts {0} on this computer with its dependencies; the system asks for your password.",
