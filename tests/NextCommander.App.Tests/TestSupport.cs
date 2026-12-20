@@ -365,6 +365,17 @@ internal sealed class FakeDialogs : IDialogService
         return Task.FromResult(ConvertToPdfHandler is { } handler ? handler(request) : new Views.Dialogs.ConvertToPdfChoice(request.Target, request.Existing));
     }
 
+    /// <summary>The PDF page picker: the request shown; the handler answers (default: cancelled).</summary>
+    public Views.Dialogs.PdfPagesRequest? LastPdfPages { get; private set; }
+
+    public Func<Views.Dialogs.PdfPagesRequest, Views.Dialogs.PdfPagesChoice?>? PdfPagesHandler { get; set; }
+
+    public Task<Views.Dialogs.PdfPagesChoice?> ChoosePdfPagesAsync(Views.Dialogs.PdfPagesRequest request)
+    {
+        LastPdfPages = request;
+        return Task.FromResult(PdfPagesHandler?.Invoke(request));
+    }
+
     /// <summary>The answer of the Windows permissions window (null: closed).</summary>
     public Func<VfsEntry, FilePermissions, PermissionChange?>? AclPermissionsHandler { get; set; }
 

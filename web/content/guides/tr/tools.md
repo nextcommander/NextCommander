@@ -751,3 +751,17 @@ neredeyse anında yanıtlanır. Varsayılan olarak açıktır (*Yapılandırma >
   düğmesi vardır.
 - *Dosya bul* bunu **Dosya indeksini kullan** seçeneğiyle kullanır. Everything (Windows), plocate (Linux) veya
   Spotlight (macOS) varsa Dosya bul bunları da kullanabilir.
+
+## PDF araçları
+
+*Araçlar > PDF araçları* (ve bu bilgisayardaki PDF'ler seçiliyken dosya listesinin menüsü) seçili PDF'leri tek dosyada
+birleştirir, böler, sayfalarını döndürür ya da siler.
+
+- Bölme, döndürme ve sayfa silme sayfaları küçük resimler olarak gösterir: bir sayfayı seçmek için tıklayın, bir aralık
+  için Shift+tık, tümü için Ctrl+A. **Sayfalar** kutusu (örneğin `1-3, 7`) ile küçük resimler birbirini izler;
+  sayfaları yazabilirsiniz de. Bölme her aralık için bir dosya oluşturur (boş: her sayfa için bir dosya); döndürmek
+  için dönüşü sayfaların üstünden seçin, sayfalar dönmüş olarak gösterilir.
+- Birden fazla PDF seçiliyse aynı sayfalar hepsine uygulanır (ilki gösterilir).
+- Parolalı bir PDF parolasını sorar (yanlışsa yeniden sorar); parolası girilmeyen dosya atlanır. Döndürülen, bölünen
+  ve sayfası silinen dosyalar parolalarını korur; birleştirilen dosyanın parolası olmaz.
+- Yerinde değiştirilen dosyanın yerini yenisi alır, orijinali Geri Dönüşüm Kutusu'na gider; Ctrl+Z onu geri getirir.

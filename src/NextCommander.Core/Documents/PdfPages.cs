@@ -59,6 +59,27 @@ public static class PdfPages
     public static IReadOnlyList<int> Parse(string? text, int pageCount, out string? error) =>
         [.. ParseGroups(text, pageCount, out error).SelectMany(g => g).Distinct().Order()];
 
+    /// <summary>
+    /// The text for chosen 0-based pages as people write it ("1-3, 5, 8"): pages that follow each other as one range
+    /// (the page picker's box; a split makes one file of each range).
+    /// </summary>
+    public static string Text(IEnumerable<int> pages)
+    {
+        var sorted = pages.Distinct().Order().ToList();
+        var parts = new List<string>();
+        for (var i = 0; i < sorted.Count;)
+        {
+            var end = i;
+            while (end + 1 < sorted.Count && sorted[end + 1] == sorted[end] + 1)
+            {
+                end++;
+            }
+            parts.Add(end == i ? Describe([sorted[i]]) : Describe([sorted[i], sorted[end]]));
+            i = end + 1;
+        }
+        return string.Join(", ", parts);
+    }
+
     /// <summary>"3" or "2-5" for a list of 1-based pages that follow each other (a split file's name).</summary>
     public static string Describe(IReadOnlyList<int> pages) =>
         pages.Count == 1 ? $"{pages[0] + 1}" : $"{pages[0] + 1}-{pages[^1] + 1}";

@@ -1,7 +1,9 @@
+using System.Globalization;
 using NextCommander.App.Services;
 using NextCommander.App.Views.Dialogs;
 using NextCommander.Core.Commands;
 using NextCommander.Core.Documents;
+using NextCommander.Core.Localization;
 using NextCommander.Core.Vfs;
 
 using Nc = NextCommander.App.Services.Design.Nc;
@@ -49,12 +51,17 @@ public partial class MainWindowViewModel
 
     public async Task PdfMergeAsync()
     {
-        if (await SelectedPdfsAsync("Merge PDF files", atLeast: 2) is not { } pdfs || ActivePanel.CurrentPath is not { IsLocal: true } folder)
+        if (await SelectedPdfsAsync("Merge PDF files", atLeast: 2) is not { } selected || ActivePanel.CurrentPath is not { IsLocal: true } folder
+            || await UnlockPdfsAsync("Merge PDF files", selected) is not { } unlocked || unlocked.Pdfs.Count < 2)
         {
             return;
         }
+        var pdfs = unlocked.Pdfs;
         var suggested = Path.GetFileNameWithoutExtension(pdfs[0].Name) + " (merged).pdf";
-        var name = await _dialogs.PromptAsync("Merge PDF files", $"{pdfs.Count} files, in the panel's order, into:", suggested, selectBaseName: true,
+        var message = unlocked.Passwords.Count > 0
+            ? $"{pdfs.Count} files, in the panel's order, into (the merged file has no password):"
+            : $"{pdfs.Count} files, in the panel's order, into:";
+        var name = await _dialogs.PromptAsync("Merge PDF files", message, suggested, selectBaseName: true,
             new PromptOptions(Icon: Nc.Icons.File, ConfirmText: "Merge", Validate: NameProblem));
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -66,62 +73,136 @@ public partial class MainWindowViewModel
             name += ".pdf";
         }
         var output = PdfJob.FreeName(Path.Combine(folder.Path, name));
-        await RunPdfJobAsync(new PdfJob(PdfOperation.Merge, [.. pdfs.Select(p => p.Path.Path)], TrashService) { Output = output }, pdfs, Path.GetFileName(output));
+        await RunPdfJobAsync(new PdfJob(PdfOperation.Merge, [.. pdfs.Select(p => p.Path.Path)], TrashService) { Output = output, Passwords = unlocked.Passwords },
+            pdfs, Path.GetFileName(output));
     }
 
-    public async Task PdfSplitAsync()
+    public Task PdfSplitAsync() => PdfPagesJobAsync(PdfPagesMode.Split, "Split PDF files", PdfOperation.Split);
+
+    public Task PdfRotateAsync() => PdfPagesJobAsync(PdfPagesMode.Rotate, "Rotate PDF pages", PdfOperation.Rotate);
+
+    public Task PdfDeletePagesAsync() => PdfPagesJobAsync(PdfPagesMode.Delete, "Delete PDF pages", PdfOperation.DeletePages);
+
+    /// <summary>
+    /// Split / rotate / delete pages: the protected files unlocked, the pages chosen in the page picker (user's request,
+    /// 20 December 2026: thumbnails instead of typing "1-3, 7"), then the job.
+    /// </summary>
+    private async Task PdfPagesJobAsync(PdfPagesMode mode, string title, PdfOperation operation)
     {
-        if (await SelectedPdfsAsync("Split PDF files") is not { } pdfs)
+        if (await SelectedPdfsAsync(title) is not { } selected || await UnlockPdfsAsync(title, selected) is not { } unlocked)
         {
             return;
         }
-        var pages = await _dialogs.PromptAsync("Split PDF files", "A file for each part (e.g. 1-3, 5, 8-). Empty: a file for each page.", string.Empty, false,
-            new PromptOptions(Icon: Nc.Icons.File, ConfirmText: "Split", Validate: PagesProblem));
-        if (pages is null)
+        var pdfs = unlocked.Pdfs;
+        var choice = await ChoosePdfPagesAsync(mode, title, pdfs, unlocked.Passwords);
+        if (choice is null)
         {
             return;
         }
-        await RunPdfJobAsync(new PdfJob(PdfOperation.Split, [.. pdfs.Select(p => p.Path.Path)], TrashService) { Pages = pages }, pdfs, null);
+        await RunPdfJobAsync(new PdfJob(operation, [.. pdfs.Select(p => p.Path.Path)], TrashService)
+        {
+            Pages = choice.Pages,
+            QuarterTurns = mode == PdfPagesMode.Rotate ? choice.QuarterTurns : 1,
+            Passwords = unlocked.Passwords,
+        }, pdfs, null);
     }
 
-    public async Task PdfRotateAsync()
+    /// <summary>The page picker over the first PDF (opened with its password while the picker is shown).</summary>
+    private async Task<PdfPagesChoice?> ChoosePdfPagesAsync(PdfPagesMode mode, string title, IReadOnlyList<VfsEntry> pdfs, IReadOnlyDictionary<string, string> passwords)
     {
-        if (await SelectedPdfsAsync("Rotate PDF pages") is not { } pdfs)
+        var first = pdfs[0].Path.Path;
+        PdfDocument document;
+        try
         {
-            return;
+            document = await Task.Run(() => PdfDocument.Open(File.ReadAllBytes(first), passwords.GetValueOrDefault(first)));
         }
-        var turn = await _dialogs.ShowQuickListAsync("Rotate PDF pages",
-        [
-            new QuickListItem("90° clockwise", null, 1),
-            new QuickListItem("180°", null, 2),
-            new QuickListItem("90° counterclockwise", null, -1),
-        ]);
-        if (turn?.Item.Value is not int quarterTurns)
+        catch (IOException ex)
         {
-            return;
+            await _dialogs.ShowMessageAsync(title, ex.Message);
+            return null;
         }
-        var pages = await _dialogs.PromptAsync("Rotate PDF pages", "Pages to rotate (e.g. 1-3, 5, 8-). Empty: every page.", string.Empty, false,
-            new PromptOptions(Icon: Nc.Icons.Reset, ConfirmText: "Rotate", Validate: PagesProblem));
-        if (pages is null)
+        using (document)
         {
-            return;
+            Task<Avalonia.Media.Imaging.Bitmap?> Render(int page, int width) => Task.Run<Avalonia.Media.Imaging.Bitmap?>(() =>
+            {
+                try
+                {
+                    var (pageWidth, pageHeight) = document.PageSize(page);
+                    var (w, h) = Views.Lister.PdfView.PagePixels(width, pageWidth, pageHeight);
+                    return Views.Lister.PdfView.ToBitmap(document.Render(page, w, h), w, h);
+                }
+                catch (ObjectDisposedException)
+                {
+                    return null; // the picker was closed meanwhile
+                }
+            });
+            return await _dialogs.ChoosePdfPagesAsync(new PdfPagesRequest(mode, pdfs[0].Name, document.PageCount, Render, pdfs.Count));
         }
-        await RunPdfJobAsync(new PdfJob(PdfOperation.Rotate, [.. pdfs.Select(p => p.Path.Path)], TrashService) { Pages = pages, QuarterTurns = quarterTurns }, pdfs, null);
     }
 
-    public async Task PdfDeletePagesAsync()
+    /// <summary>
+    /// The passwords of the protected PDFs among <paramref name="pdfs"/>, asked one by one (again when wrong, three times
+    /// at most); a file whose password is not given is left out and said. Null when none is left. The passwords stay in
+    /// memory for the job only.
+    /// </summary>
+    private async Task<(IReadOnlyList<VfsEntry> Pdfs, IReadOnlyDictionary<string, string> Passwords)?> UnlockPdfsAsync(string title, IReadOnlyList<VfsEntry> pdfs)
     {
-        if (await SelectedPdfsAsync("Delete PDF pages") is not { } pdfs)
+        var passwords = new Dictionary<string, string>(StringComparer.Ordinal);
+        var kept = new List<VfsEntry>();
+        var left = new List<string>();
+        foreach (var pdf in pdfs)
         {
-            return;
+            string? password = null;
+            var open = false;
+            for (var attempt = 0; attempt <= 3; attempt++)
+            {
+                try
+                {
+                    var tried = password;
+                    using var _ = await Task.Run(() => PdfDocument.Open(File.ReadAllBytes(pdf.Path.Path), tried));
+                    open = true;
+                    break;
+                }
+                catch (PdfPasswordException ex) when (attempt < 3)
+                {
+#pragma warning disable CA1863 // the pattern is the translation of the running language
+                    password = await _dialogs.PromptPasswordAsync(title, ex.Wrong
+                        ? string.Format(CultureInfo.CurrentCulture, Localizer.T("The password of {0} is not right. Enter it again:"), pdf.Name)
+                        : string.Format(CultureInfo.CurrentCulture, Localizer.T("{0} is protected by a password. Its password:"), pdf.Name));
+#pragma warning restore CA1863
+                    if (string.IsNullOrEmpty(password))
+                    {
+                        break;
+                    }
+                }
+                catch (PdfPasswordException)
+                {
+                    break;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    open = true; // the job says what is wrong with it
+                    break;
+                }
+            }
+            if (open)
+            {
+                kept.Add(pdf);
+                if (password is not null)
+                {
+                    passwords[pdf.Path.Path] = password;
+                }
+            }
+            else
+            {
+                left.Add(pdf.Name);
+            }
         }
-        var pages = await _dialogs.PromptAsync("Delete PDF pages", "Pages to delete (e.g. 1-3, 5, 8-). The original goes to the Recycle Bin.", string.Empty, false,
-            new PromptOptions(Icon: Nc.Icons.Trash, ConfirmText: "Delete", Validate: text => text.Trim().Length == 0 ? "Name the pages to delete." : PagesProblem(text)));
-        if (string.IsNullOrWhiteSpace(pages))
+        if (left.Count > 0)
         {
-            return;
+            await _dialogs.ShowMessageAsync(title, Localizer.T("Left out (no password):") + "\n" + string.Join("\n", left));
         }
-        await RunPdfJobAsync(new PdfJob(PdfOperation.DeletePages, [.. pdfs.Select(p => p.Path.Path)], TrashService) { Pages = pages }, pdfs, null);
+        return kept.Count == 0 ? null : (kept, passwords);
     }
 
     /// <summary>The Recycle Bin the PDF tools and encryption use (tests put a folder of their own here).</summary>

@@ -153,6 +153,9 @@ public interface IDialogService
     /// <summary>Convert to PDF...: where the PDFs go and what to do with taken names (null: cancelled).</summary>
     Task<Views.Dialogs.ConvertToPdfChoice?> AskConvertToPdfAsync(Views.Dialogs.ConvertToPdfRequest request);
 
+    /// <summary>The PDF page picker: the pages chosen (and the turn) for split / rotate / delete pages; null: cancelled.</summary>
+    Task<Views.Dialogs.PdfPagesChoice?> ChoosePdfPagesAsync(Views.Dialogs.PdfPagesRequest request);
+
     /// <summary>The permissions of one Windows item: the change (null: none), or the folder above wanted instead.</summary>
     Task<(PermissionChange? Change, bool ParentWanted)> ShowAclPermissionsAsync(VfsEntry entry, FilePermissions current);
 

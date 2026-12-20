@@ -485,7 +485,12 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
   age 1.x and GnuPG 2.4 is still to be tried, also on Windows and Linux.
 - The clipboard history keeps what the program copied; what other programs copy is not watched.
 - Quick open without the program's own file index falls back to the system's index under the home folder (2,000 at most).
-- PDF tools: no page thumbnails to pick pages from yet (pages are typed as "1-3, 7"); password-protected PDFs were not tried.
+- PDF tools: done 20 December 2026 (user's request): the page picker (`Views/Dialogs/PdfPagesDialog`: thumbnails of the
+  first chosen PDF, clicks / Shift ranges / Ctrl+A, the box "1-3, 7" kept in step, the turn chosen in it) for split /
+  rotate / delete pages, and protected PDFs (the password asked by `MainWindowViewModel.UnlockPdfsAsync`, again when
+  wrong; `PdfJob.Passwords`; PDFium saves an edited copy with the original's security, so a protected split part is
+  the original with the other pages taken out; a merge has none). Left: the picker shows only the first of several
+  PDFs; the Gallery still refuses a protected PDF.
 - The session restore queues again only copies and moves (not packing, deleting or other jobs); a copy queued again
   starts from the beginning and asks about the files it had copied already.
 

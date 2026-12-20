@@ -64,14 +64,18 @@ public sealed class PdfToolsUiTests : IDisposable
         Assert.False(File.Exists(_fx.L("both.pdf")));
 
         await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "two.pdf");
-        _fx.Dialogs.NextPrompt = "1, 2-3";
+        _fx.Dialogs.PdfPagesHandler = request =>
+        {
+            Assert.Equal(Views.Dialogs.PdfPagesMode.Split, request.Mode);
+            Assert.Equal(("two.pdf", 3), (request.FileName, request.PageCount));
+            return new Views.Dialogs.PdfPagesChoice("1, 2-3", 0);
+        };
         await vm.ExecuteAsync("nc_PdfSplit");
         Assert.Equal(["B 1"], Texts(_fx.L("two - 1.pdf")));
         Assert.Equal(["B 2", "B 3"], Texts(_fx.L("two - 2-3.pdf")));
 
         await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "two.pdf");
-        _fx.Dialogs.QuickListHandler = rows => new QuickListResult(rows.Single(r => r.Text == "180°"), -1);
-        _fx.Dialogs.NextPrompt = "2";
+        _fx.Dialogs.PdfPagesHandler = _ => new Views.Dialogs.PdfPagesChoice("2", 2);
         await vm.ExecuteAsync("nc_PdfRotate");
         using (var document = PdfDocument.Open(File.ReadAllBytes(_fx.L("two.pdf"))))
         {
@@ -79,7 +83,7 @@ public sealed class PdfToolsUiTests : IDisposable
         }
 
         await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "two.pdf");
-        _fx.Dialogs.NextPrompt = "1-2";
+        _fx.Dialogs.PdfPagesHandler = _ => new Views.Dialogs.PdfPagesChoice("1-2", 0);
         await vm.ExecuteAsync("nc_PdfDeletePages");
         Assert.Equal(["B 3"], Texts(_fx.L("two.pdf")));
         Assert.Equal([_fx.L("both.pdf"), _fx.L("two.pdf"), _fx.L("two.pdf")], trash.Moved); // the undone merge, the two originals
@@ -103,5 +107,84 @@ public sealed class PdfToolsUiTests : IDisposable
         Assert.Contains(panel.MenuShown(), i => i.Text == "PDF tools" && i.Visible);
         await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "b.log"); // a.txt shows them since Convert to PDF
         Assert.Contains(panel.MenuShown(), i => i.Text == "PDF tools" && !i.Visible);
+    }
+    [AvaloniaFact]
+    public async Task The_page_picker_follows_clicks_and_the_box_and_draws_the_pages()
+    {
+        // user's request, 20 December 2026: pages chosen on thumbnails instead of typing "1-3, 7"
+        using var document = PdfDocument.Open(TestDocuments.Pdf(6, text: i => $"P {i + 1}"));
+        var drawn = new List<int>();
+        Task<Avalonia.Media.Imaging.Bitmap?> Render(int page, int width)
+        {
+            lock (drawn)
+            {
+                drawn.Add(page);
+            }
+            var (w, h) = Views.Lister.PdfView.PagePixels(width, 200, 100);
+            return Task.FromResult<Avalonia.Media.Imaging.Bitmap?>(Views.Lister.PdfView.ToBitmap(document.Render(page, w, h), w, h));
+        }
+        var dialog = new Views.Dialogs.PdfPagesDialog(new Views.Dialogs.PdfPagesRequest(Views.Dialogs.PdfPagesMode.Delete, "six.pdf", 6, Render));
+        dialog.Show();
+        await UiFixture.WaitUntilAsync(() => dialog.DrawnPages == 6);
+        Assert.Equal(6, drawn.Distinct().Count());
+
+        Assert.NotNull(dialog.Problem); // nothing chosen to delete
+        dialog.Click(1);
+        dialog.Click(3, shift: true);
+        dialog.Click(5);
+        Assert.Equal("2-4, 6", dialog.PagesText);
+        Assert.Null(dialog.Problem);
+        dialog.Click(2); // off again
+        Assert.Equal("2, 4, 6", dialog.PagesText);
+        if (Environment.GetEnvironmentVariable("FM_SCREENSHOT_DIR") is { Length: > 0 } shots)
+        {
+            Directory.CreateDirectory(shots);
+            await UiFixture.SettleAsync(2);
+            Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(dialog)!.SavePng(Path.Combine(shots, "pdf-pages.png"));
+        }
+
+        dialog.PagesText = "1-6";
+        Assert.Equal([0, 1, 2, 3, 4, 5], dialog.Chosen);
+        Assert.Contains("without pages", dialog.Problem, StringComparison.Ordinal);
+        dialog.PagesText = "x";
+        Assert.NotNull(dialog.Problem);
+        dialog.PagesText = "3";
+        dialog.Accept();
+        Assert.Equal(new Views.Dialogs.PdfPagesChoice("3", 0), dialog.Result);
+
+        var rotate = new Views.Dialogs.PdfPagesDialog(new Views.Dialogs.PdfPagesRequest(Views.Dialogs.PdfPagesMode.Rotate, "six.pdf", 6, Render, Files: 2));
+        rotate.Show();
+        Assert.Null(rotate.Problem); // empty: every page
+        rotate.Turn(-1);
+        rotate.Click(0);
+        rotate.Accept();
+        Assert.Equal(new Views.Dialogs.PdfPagesChoice("1", -1), rotate.Result);
+    }
+
+    [AvaloniaFact]
+    public async Task A_protected_pdf_asks_its_password_again_when_wrong_and_stays_protected()
+    {
+        File.WriteAllBytes(_fx.L("secret.pdf"), TestDocuments.Pdf(3, password: "s3cret", text: i => $"S {i + 1}"));
+        var (_, vm) = await _fx.OpenAsync();
+        vm.TrashOverride = new FolderTrash(Path.Combine(_fx.Root, "trash"));
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "secret.pdf");
+        _fx.Dialogs.Passwords.Enqueue("wrong");
+        _fx.Dialogs.Passwords.Enqueue("s3cret");
+        _fx.Dialogs.PdfPagesHandler = request =>
+        {
+            Assert.Equal(3, request.PageCount); // opened with the password
+            return new Views.Dialogs.PdfPagesChoice("1", 0);
+        };
+        await vm.ExecuteAsync("nc_PdfDeletePages");
+        Assert.Throws<PdfPasswordException>(() => PdfDocument.Open(File.ReadAllBytes(_fx.L("secret.pdf"))).Dispose());
+        using (var document = PdfDocument.Open(File.ReadAllBytes(_fx.L("secret.pdf")), "s3cret"))
+        {
+            Assert.Equal(2, document.PageCount);
+        }
+
+        // no password: the file is left out and said
+        _fx.Dialogs.PdfPagesHandler = _ => throw new InvalidOperationException("the picker is not shown");
+        await vm.ExecuteAsync("nc_PdfDeletePages");
+        Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("secret.pdf", StringComparison.Ordinal));
     }
 }
