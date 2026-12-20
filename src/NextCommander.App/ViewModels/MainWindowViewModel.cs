@@ -508,7 +508,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public static readonly IReadOnlySet<string> SelectionCommands = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "nc_List", "nc_Edit", "nc_OpenWith", "nc_OpenArchive", "nc_Copy", "nc_RenMov", "nc_RenameOnly", "nc_Delete", "nc_DeletePermanent",
-        "nc_CopyToClipboard", "nc_CutToClipboard", "nc_PdfMerge", "nc_PdfSplit", "nc_PdfRotate", "nc_PdfDeletePages", "nc_Encrypt", "nc_Decrypt", "nc_SetAttrib", "nc_PackFiles", "nc_UnpackFiles", "nc_TestArchive", "nc_CompareFilesByContent",
+        "nc_CopyToClipboard", "nc_CutToClipboard", "nc_PdfMerge", "nc_PdfSplit", "nc_PdfRotate", "nc_PdfDeletePages", "nc_Encrypt", "nc_Decrypt", "nc_SetAttrib", "nc_PackFiles", "nc_UnpackFiles", "nc_TestArchive", "nc_CompareArchives", "nc_CompareFilesByContent",
         "nc_AssociateWith", "nc_MultiRenameFiles", "nc_EditComment", "nc_PrintFile", "nc_SplitFile", "nc_CombineFiles", "nc_UUEncode", "nc_UUDecode",
         "nc_CRCcreate", "nc_CRCcheck", "nc_CopyNamesToClip", "nc_CopyFullNamesToClip", "nc_CopyDetailsToClip", "nc_CopyFullDetailsToClip",
         "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_CloudDownload", "nc_CloudRemoveDownload", "nc_PreviousVersions", "nc_PictureText", "nc_WhoUsesFile", "nc_CreateLink",
@@ -1538,6 +1538,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterClipboardHistoryCommands(c);
         RegisterQuickOpenCommands(c);
         RegisterPdfCommands(c);
+        RegisterCompareArchiveCommands(c);
         RegisterEncryptionCommands(c);
         RegisterSessionCommands(c);
         RegisterVaultCommands(c);

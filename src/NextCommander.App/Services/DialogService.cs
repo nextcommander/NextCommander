@@ -289,11 +289,16 @@ public sealed class DialogService : IDialogService
         ShowTool(new Views.Tools.MultiRenameWindow(entries, context, refresh));
 
     /// <summary>Synchronize directories as a page (tab) of the main window.</summary>
-    public void ShowSyncDirs(VfsPath left, VfsPath right, ToolContext context)
+    public void ShowSyncDirs(VfsPath left, VfsPath right, ToolContext context, bool byContent = false)
     {
         if (RequireOwner() is Views.MainWindow main)
         {
-            main.ShowSync(new Views.Tools.SyncDirsView(left, right, context));
+            var view = new Views.Tools.SyncDirsView(left, right, context);
+            if (byContent)
+            {
+                view.CompareByContentOnce();
+            }
+            main.ShowSync(view);
         }
     }
 

@@ -11,6 +11,7 @@
         <MenuItem Header="Pack..." InputGesture="Alt+F5" Command="{Binding RunCommandCommand}" CommandParameter="nc_PackFiles" />
         <MenuItem Header="Unpack files..." InputGesture="Alt+F9" Command="{Binding RunCommandCommand}" CommandParameter="nc_UnpackFiles" />
         <MenuItem Header="Test archives" InputGesture="Alt+Shift+F9" Command="{Binding RunCommandCommand}" CommandParameter="nc_TestArchive" />
+        <MenuItem Header="Compare archives..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CompareArchives" />
         <Separator />
         <MenuItem Header="Mount disc image" Command="{Binding RunCommandCommand}" CommandParameter="nc_MountImage" />
         <MenuItem Header="Unmount disc image" Command="{Binding RunCommandCommand}" CommandParameter="nc_UnmountImage" />

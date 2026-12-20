@@ -37,8 +37,8 @@ public sealed class MenuTests : IDisposable
         Assert.Equal("View", Headers(w, "_Edit")[0]); // the F key commands in their own menu after Files
         // macOS: Install... and Eject after them (disk images, apps, external disks; 5 December 2026)
         Assert.Equal(OperatingSystem.IsMacOS()
-            ? ["Pack...", "Unpack files...", "Test archives", "Mount disc image", "Unmount disc image", "Install...", "Eject"]
-            : ["Pack...", "Unpack files...", "Test archives", "Mount disc image", "Unmount disc image"],
+            ? ["Pack...", "Unpack files...", "Test archives", "Compare archives...", "Mount disc image", "Unmount disc image", "Install...", "Eject"]
+            : ["Pack...", "Unpack files...", "Test archives", "Compare archives...", "Mount disc image", "Unmount disc image"],
             w.GetLogicalDescendants().OfType<MenuItem>().First(m => m.Header as string == "Archive").Items.OfType<MenuItem>().Where(m => m.IsVisible).Select(m => (string)m.Header!));
         Assert.Equal(["Create checksums (MD5/SHA)...", "Verify checksums"], Headers(w, "Checksum"));
         var mark = Headers(w, "_Mark");

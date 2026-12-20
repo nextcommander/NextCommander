@@ -456,7 +456,13 @@ internal sealed class FakeDialogs : IDialogService
 
     public void ShowMultiRename(IReadOnlyList<VfsEntry> entries, ToolContext context, Func<Task> refresh) => LastMultiRename = entries;
 
-    public void ShowSyncDirs(VfsPath left, VfsPath right, ToolContext context) => LastSync = (left, right);
+    public void ShowSyncDirs(VfsPath left, VfsPath right, ToolContext context, bool byContent = false)
+    {
+        LastSync = (left, right);
+        LastSyncByContent = byContent;
+    }
+
+    public bool LastSyncByContent { get; private set; }
 
     public void ShowCompare(VfsEntry left, VfsEntry right, ToolContext context) => LastCompare = (left, right);
 

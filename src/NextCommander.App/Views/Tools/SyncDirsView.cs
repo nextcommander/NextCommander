@@ -38,12 +38,33 @@ public sealed class SyncRow(SyncItem item) : INotifyPropertyChanged
     };
 
     /// <summary>The actions that fit the row, in the order a click goes through them.</summary>
-    public IReadOnlyList<SyncAction> Allowed => Item.Status switch
+    public IReadOnlyList<SyncAction> Allowed
     {
-        SyncStatus.Equal => [],
-        SyncStatus.LeftOnly => [SyncAction.CopyToRight, SyncAction.None, SyncAction.DeleteLeft],
-        SyncStatus.RightOnly => [SyncAction.CopyToLeft, SyncAction.None, SyncAction.DeleteRight],
-        _ => [SyncAction.CopyToRight, SyncAction.CopyToLeft, SyncAction.None],
+        get
+        {
+            IReadOnlyList<SyncAction> all = Item.Status switch
+            {
+                SyncStatus.Equal => [],
+                SyncStatus.LeftOnly => [SyncAction.CopyToRight, SyncAction.None, SyncAction.DeleteLeft],
+                SyncStatus.RightOnly => [SyncAction.CopyToLeft, SyncAction.None, SyncAction.DeleteRight],
+                _ => [SyncAction.CopyToRight, SyncAction.CopyToLeft, SyncAction.None],
+            };
+            return LeftReadOnly || RightReadOnly ? all.Where(Writes).ToList() : all;
+        }
+    }
+
+    /// <summary>The left side cannot be changed (an archive other than zip ...): no copy to it, no delete on it.</summary>
+    public bool LeftReadOnly { get; init; }
+
+    /// <summary>The right side cannot be changed.</summary>
+    public bool RightReadOnly { get; init; }
+
+    /// <summary>Whether the action only changes sides that can be changed.</summary>
+    public bool Writes(SyncAction action) => action switch
+    {
+        SyncAction.CopyToLeft or SyncAction.DeleteLeft => !LeftReadOnly,
+        SyncAction.CopyToRight or SyncAction.DeleteRight => !RightReadOnly,
+        _ => true,
     };
 
     public bool CanDo(SyncAction action) => action == SyncAction.None ? Item.Status != SyncStatus.Equal : Allowed.Contains(action);
@@ -567,7 +588,7 @@ public sealed partial class SyncDirsView : UserControl
     };
 
     private VfsPath? Resolve(string? text) =>
-        VfsPath.TryParse(text?.Trim().Trim('"'), out var p) ? _context.Registry.MapIntoContainers(p!) : null;
+        VfsPath.TryParse(text?.Trim().Trim('"'), out var p) ? ArchiveRootOrSelf(_context.Registry.MapIntoContainers(p!)) : null;
 
     public async Task CompareAsync()
     {
@@ -577,7 +598,7 @@ public sealed partial class SyncDirsView : UserControl
             return;
         }
         var options = ReadOptions();
-        _context.Settings.SyncOptions = options;
+        _context.Settings.SyncOptions = Stored(options);
         _cts?.Cancel();
         var cts = new CancellationTokenSource();
         _cts = cts;
@@ -587,7 +608,7 @@ public sealed partial class SyncDirsView : UserControl
         try
         {
             var items = await Task.Run(() => Comparer(options).CompareAsync(left, right, progress, cts.Token), cts.Token);
-            _all2 = items.Select(i => new SyncRow(i)).ToList();
+            _all2 = RowsOf(items, left, right);
         }
         catch (OperationCanceledException)
         {
@@ -616,7 +637,7 @@ public sealed partial class SyncDirsView : UserControl
             files.Count, files.Count(r => r.Item.Status == SyncStatus.Equal),
             files.Count(r => r.Item.Status is SyncStatus.LeftNewer or SyncStatus.RightNewer or SyncStatus.Different or SyncStatus.TypeMismatch),
             files.Count(r => r.Item.Status == SyncStatus.LeftOnly), files.Count(r => r.Item.Status == SyncStatus.RightOnly),
-            _all2.Count(r => r.Item.Action != SyncAction.None));
+            _all2.Count(r => r.Item.Action != SyncAction.None)) + ReadOnlyNote();
     }
 
     private static string Totals(IEnumerable<VfsEntry> entries)
@@ -1144,7 +1165,9 @@ public sealed partial class SyncDirsView : UserControl
         Render();
         if (rows.Count > 0 && changed < rows.Count)
         {
-            _status.Text = $"{changed} of {rows.Count} files changed; the action does not fit the rest";
+            _status.Text = ReadOnlyReasonOf(action) is { } reason
+                ? reason
+                : $"{changed} of {rows.Count} files changed; the action does not fit the rest";
         }
     }
 

@@ -310,7 +310,8 @@ public sealed partial class SyncDirsView
             _status.Text = ex.Message;
             return;
         }
-        row.SetAction(comparer.ActionFor(row.Item.Status));
+        var action = comparer.ActionFor(row.Item.Status);
+        row.SetAction(row.Writes(action) ? action : SyncAction.None);
         Render();
     }
 

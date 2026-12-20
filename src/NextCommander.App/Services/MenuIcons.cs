@@ -49,6 +49,7 @@ public static class MenuIcons
         ["nc_Eject"] = new("MiDrive", Gray, "OvEject", Blue),
         ["nc_InstallApp"] = new("FmArchiveIcon", Blue, "OvArrowDown", Green),
         ["nc_TestArchive"] = new("FmArchiveIcon", Purple, "OvCheck", Green),
+        ["nc_CompareArchives"] = new("MiCompare", Purple),
         ["nc_OpenArchive"] = new("FmArchiveIcon", Purple, "OvArrowRight", Blue),
         ["nc_CompareFilesByContent"] = new("MiCompare", Blue),
         ["nc_AssociateWith"] = new("MiGear", Gray),

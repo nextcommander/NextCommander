@@ -30,6 +30,8 @@ public partial class FilePanelView : UserControl
         ("Rename", "Shift+F6", "nc_RenameOnly"),
         ("Delete", "F8", "nc_Delete"),
         ("Pack...", "Alt+F5", "nc_PackFiles"),
+        // shown only while the selection holds archives
+        ("Compare archives...", null, "nc_CompareArchives"),
         // shown only on a disc image the system can mount (.iso)
         ("Mount disc image", null, "nc_MountImage"),
         ("Unmount disc image", null, "nc_UnmountImage"),
@@ -470,6 +472,11 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_WhoUsesFile")
             {
                 control.IsVisible = selected && _vm is { } usedFrom && ViewModels.MainWindowViewModel.FileUsersAvailable(usedFrom);
+            }
+            else if (control.Tag is "nc_CompareArchives")
+            {
+                control.IsVisible = selected && _vm is { } archivesOf
+                    && TopLevel.GetTopLevel(this)?.DataContext is ViewModels.MainWindowViewModel archivesVm && archivesVm.CompareArchivesAvailable(archivesOf);
             }
             else if (control.Tag is "nc_PictureText")
             {
