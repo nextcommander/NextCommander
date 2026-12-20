@@ -13,7 +13,7 @@ public static partial class PosixShell
     public static string Quote(string text) => "'" + text.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
 
     /// <summary>One line per entry: "d/size/mtime/type/name" (d = 1 for folders, links to folders too).</summary>
-    private const string StatFormat = "stat -c '%s/%Y/%F' -- \"$f\" 2>/dev/null || stat -f '%z/%m/%HT' -- \"$f\"";
+    internal const string StatFormat = "stat -c '%s/%Y/%F' -- \"$f\" 2>/dev/null || stat -f '%z/%m/%HT' -- \"$f\"";
 
     /// <summary>
     /// The command that lists a folder (hidden entries included). It fails only when the folder cannot be opened: an
