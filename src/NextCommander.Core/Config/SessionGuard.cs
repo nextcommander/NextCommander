@@ -12,6 +12,9 @@ public sealed class SessionJob
     public string Target { get; set; } = string.Empty;
 
     public bool Move { get; set; }
+
+    /// <summary>Its priority in the queue (kept when it is queued again).</summary>
+    public Operations.JobPriority Priority { get; set; } = Operations.JobPriority.Normal;
 }
 
 /// <summary>The session as it was a moment ago: the panels' tabs and split sides, the copies and moves not ended.</summary>
@@ -34,16 +37,23 @@ public sealed class SessionSnapshot
 
     public List<SessionJob> Jobs { get; set; } = [];
 
-    /// <summary>Worth offering again: tabs or unfinished jobs.</summary>
+    /// <summary>
+    /// Written by a clean exit that left copies or moves unfinished (<see cref="SessionGuard.End"/>): only these are
+    /// offered again (the tabs come back with the settings).
+    /// </summary>
+    public bool CleanExit { get; set; }
+
+    /// <summary>Worth offering again: tabs or unfinished jobs (after a clean exit only the jobs).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool HasSomething => Tabs.Left.Count + Tabs.Right.Count > 0 || Jobs.Count > 0;
+    public bool HasSomething => Jobs.Count > 0 || (!CleanExit && Tabs.Left.Count + Tabs.Right.Count > 0);
 }
 
 /// <summary>
 /// The crash session restore (user's request, 19 December 2026): while the program runs, <see cref="FileName"/> in the
-/// settings folder holds its process id and the session (saved again now and then); a clean exit deletes it. At the next
-/// start a file whose program is not running any more means the program ended without closing, and its session is
-/// offered again.
+/// settings folder holds its process id and the session (saved again now and then); a clean exit deletes it, or keeps only
+/// the copies and moves it left unfinished (<see cref="SessionSnapshot.CleanExit"/>; user's request, 20 December 2026).
+/// At the next start a file whose program is not running any more means the program ended without closing, and its
+/// session is offered again; a clean exit's file offers its jobs.
 /// </summary>
 public sealed class SessionGuard(string directory)
 {
@@ -74,7 +84,7 @@ public sealed class SessionGuard(string directory)
             {
                 previous = null; // unreadable (cut off by the crash): nothing to offer
             }
-            if (previous is not null && previous.ProcessId != processId && isRunning(previous.ProcessId))
+            if (previous is { CleanExit: false } && previous.ProcessId != processId && isRunning(previous.ProcessId))
             {
                 return null;
             }
@@ -114,11 +124,22 @@ public sealed class SessionGuard(string directory)
         }
     }
 
-    /// <summary>A clean exit: the file goes.</summary>
-    public void End()
+    /// <summary>
+    /// A clean exit: the file goes, or, when copies or moves were not finished (<paramref name="unfinished"/>), it keeps
+    /// only them, marked <see cref="SessionSnapshot.CleanExit"/>, to be offered at the next start.
+    /// </summary>
+    public void End(IReadOnlyList<SessionJob>? unfinished = null)
     {
         if (!Active)
         {
+            return;
+        }
+        if (unfinished is { Count: > 0 })
+        {
+            var kept = new SessionSnapshot { ProcessId = Environment.ProcessId, CleanExit = true, Jobs = [.. unfinished] };
+            _lastWritten = null;
+            Save(kept);
+            Active = false;
             return;
         }
         Active = false;

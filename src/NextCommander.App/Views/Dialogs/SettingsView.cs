@@ -2629,6 +2629,8 @@ public sealed partial class SettingsView : UserControl
             Bool(copy, "Deleting", "Confirm before deleting", null, s => s.ConfirmDelete, (s, v) => s.ConfirmDelete = v),
             Number(copy, "Deleting", "Delete securely: times a file is overwritten", "Edit > Delete securely... overwrites the files with random data before deleting them. Once is enough on a hard disk; on an SSD no number of passes is reliable.",
                 1, 7, s => s.SecureDeletePasses, (s, v) => s.SecureDeletePasses = (int)v, 1),
+            Number(copy, "Copying", "Queued jobs at the same time", "Jobs of the queue (F2 Queue) run side by side only when they use different disks or servers; a job on the same disk waits for the one before it. 1: one after another.",
+                1, 3, s => s.ParallelJobs, (s, v) => s.ParallelJobs = (int)v),
             Bool(copy, "Copying", "Verify after copying", "Default for the option in the Copy dialog.", s => s.VerifyCopy, (s, v) => s.VerifyCopy = v),
             Bool(copy, "Copying", "Copy symbolic links as links", "When off, the contents of the target file are copied.", s => s.CopyFileLinksAsLinks, (s, v) => s.CopyFileLinksAsLinks = v),
             Choice(copy, "Copying", "When a target file exists", "The answer chosen first in the Copy dialog (and used by drag and drop without the dialog).",

@@ -1056,6 +1056,12 @@ public sealed class AppSettings
     /// </summary>
     public bool DeltaCopyOverSsh { get; set; } = true;
 
+    /// <summary>
+    /// How many jobs of the queue run at the same time (1 to 3), each on devices no other running job uses (a job on the
+    /// same disk or server waits); 1: one after another.
+    /// </summary>
+    public int ParallelJobs { get; set; } = 2;
+
     /// <summary>Big file mode: buffer in KB.</summary>
     public int BigFileBufferKb { get; set; } = 10240;
 

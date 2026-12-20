@@ -60,6 +60,18 @@ public sealed class TransferManagerTests : IDisposable
         Assert.True(rows["a"].CanMoveDown);
         Assert.False(rows["c"].CanMoveDown);
 
+        // higher / lower priority: a waiting job's row says it, a running one keeps its place
+        Assert.False(rows["first"].CanRaise);
+        Assert.True(rows["b"].CanRaise);
+        view.ChangePriority(b, -1);
+        Assert.Equal(["first", "b", "a", "c"], Titles(view));
+        Assert.Contains("High priority", view.Rows[1], StringComparison.Ordinal);
+        Assert.Contains("⛁ ?", view.Rows[1], StringComparison.Ordinal); // a job without known places: its devices unknown
+        view.ChangePriority(b, 1);
+        Assert.Equal(["first", "a", "c", "b"], Titles(view)); // the last of its priority
+        view.Move(b, -1);
+        Assert.Equal(["first", "a", "b", "c"], Titles(view));
+
         view.RunNext(c); // priority: c runs after the running job
         Assert.Equal(["first", "c", "a", "b"], Titles(view));
         view.Move(a, 1);

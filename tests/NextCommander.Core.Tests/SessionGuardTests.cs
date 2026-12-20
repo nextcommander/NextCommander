@@ -63,4 +63,29 @@ public sealed class SessionGuardTests : IDisposable
         Assert.False(SessionGuard.IsRunning(int.MaxValue - 7));
         Assert.True(SessionGuard.IsRunning(Environment.ProcessId));
     }
+
+    [Fact]
+    public void A_clean_exit_with_unfinished_transfers_keeps_only_them_for_the_next_start()
+    {
+        var first = new SessionGuard(_dir.Root);
+        Assert.Null(first.Begin(100, _ => false));
+        first.Save(Snapshot(100, "/home"));
+        first.End([new SessionJob { Sources = ["/a/big.iso"], Target = "/d", Priority = NextCommander.Core.Operations.JobPriority.High }]);
+        Assert.True(File.Exists(first.FilePath));
+        Assert.False(first.Active);
+
+        // the next start (even with the process id in use again) offers the jobs, not the tabs
+        var second = new SessionGuard(_dir.Root);
+        var kept = second.Begin(200, _ => true);
+        Assert.NotNull(kept);
+        Assert.True(kept!.CleanExit);
+        Assert.Empty(kept.Tabs.Left);
+        Assert.Equal(["/a/big.iso"], kept.Jobs.Single().Sources);
+        Assert.Equal(NextCommander.Core.Operations.JobPriority.High, kept.Jobs[0].Priority);
+
+        // a clean exit with nothing left deletes the file
+        second.End([]);
+        Assert.False(File.Exists(second.FilePath));
+        Assert.Null(new SessionGuard(_dir.Root).Begin(300, _ => false));
+    }
 }
