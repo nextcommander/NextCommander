@@ -163,9 +163,18 @@ public sealed class SshKeysWindow : Window
         set => _tabs.SelectedIndex = value;
     }
 
-    public void SetSearch(string text) => _search.Text = text;
+    // TextChanged comes late (after the dispatcher's next turn): the list is drawn again at once here
+    public void SetSearch(string text)
+    {
+        _search.Text = text;
+        ShowHosts();
+    }
 
-    public void SetCheckHost(string text) => _check.Text = text;
+    public void SetCheckHost(string text)
+    {
+        _check.Text = text;
+        ShowHosts();
+    }
 
     /// <summary>Reads the folder and the trusted hosts again.</summary>
     public void Reload()
