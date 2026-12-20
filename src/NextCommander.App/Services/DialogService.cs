@@ -638,6 +638,13 @@ public sealed class DialogService : IDialogService
         return dialog.Result;
     }
 
+    public async Task<UndoStep?> ShowUndoHistoryAsync(Views.Dialogs.UndoHistoryRequest request)
+    {
+        var dialog = new Views.Dialogs.UndoHistoryDialog(request);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result;
+    }
+
     public async Task<string?> CaptureHotkeyAsync(string commandName)
     {
         var dialog = new HotkeyCaptureDialog(commandName);

@@ -1782,6 +1782,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_ToggleAssistant", "Assistant (AI)", _ => ToggleAssistantAsync());
         c.Register("nc_AskAssistant", "Ask the assistant (AI)", AskAssistantCommandAsync);
         c.Register("nc_Undo", "Undo the last file operation", _ => UndoAsync());
+        c.Register("nc_UndoHistory", "Show the file operations that can be undone and undo several at once", _ => UndoHistoryAsync());
     }
 
     /// <summary>Registers uc_* commands from the settings.</summary>
@@ -5727,15 +5728,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
         Undo.Pop();
-        UndoResult result;
-        try
-        {
-            result = await next.RunAsync(CancellationToken.None);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
-        {
-            result = new UndoResult(0, [ex.Message]);
-        }
+        var result = await UndoHistory.RunStepAsync(next, CancellationToken.None);
         Services.OperationLog.Single(_settings, Services.OperationLog.Kind.CopyMove, "Undo", next.Title, failed: result.Problems.Count > 0);
         await _registry.FlushAsync();
         await Task.WhenAll(Left.RefreshAsync(), Right.RefreshAsync());
