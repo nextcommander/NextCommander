@@ -92,4 +92,23 @@ public sealed class PersonalDataUiTests : IDisposable
         await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "a.txt");
         Assert.False(ViewModels.MainWindowViewModel.PersonalDataAvailable(vm.Left));
     }
+
+    [AvaloniaFact]
+    public async Task Folders_of_other_places_are_searched_for_files_to_clean()
+    {
+        var mem = new MemoryProvider();
+        var folder = mem.Add("/", "photos", isDirectory: true);
+        mem.Add("/photos", "a.jpg");
+        mem.Add("/photos", "notes.txt");
+        mem.Add("/photos", "trip", isDirectory: true);
+        mem.Add("/photos/trip", "b.heic");
+        mem.Add("/photos/trip", "plan.docx");
+        var single = mem.Add("/", "c.pdf");
+        var (_, vm) = await _fx.OpenAsync(mem);
+        var entries = new List<VfsEntry> { (await mem.GetEntryAsync(folder, CancellationToken.None))!, (await mem.GetEntryAsync(single, CancellationToken.None))! };
+
+        var found = await vm.RemotePersonalDataFilesAsync(entries, 100);
+        Assert.Equal(["/c.pdf", "/photos/a.jpg", "/photos/trip/b.heic", "/photos/trip/plan.docx"], found.Select(p => p.Path).Order(StringComparer.Ordinal));
+        Assert.Equal(2, (await vm.RemotePersonalDataFilesAsync(entries, 2)).Count); // the limit holds
+    }
 }

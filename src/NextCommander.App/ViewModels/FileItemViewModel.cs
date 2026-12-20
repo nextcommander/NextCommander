@@ -125,7 +125,7 @@ public sealed partial class FileItemViewModel : ObservableObject
         var extension = entry.Extension;
         Name = entry.IsDirectory || extension.Length == 0 ? shown : shown[..^(extension.Length + 1)];
         Extension = extension;
-        RuleBrush = ruleBrush;
+        _ruleBrush = ruleBrush;
     }
 
     public static FileItemViewModel CreateParent() => new(FileKind.Parent, "..");
@@ -250,8 +250,25 @@ public sealed partial class FileItemViewModel : ObservableObject
 
     public string AttrText => _attrText ??= Entry is { } entry ? FormatAttributes(entry) : string.Empty;
 
-    /// <summary>Color from "colors by file type" rules (null = default).</summary>
-    public IBrush? RuleBrush { get; }
+    /// <summary>
+    /// Color from "colors by file type" rules or a tag's color label (null = default); a tag read from the file in the
+    /// background sets it later.
+    /// </summary>
+    public IBrush? RuleBrush
+    {
+        get => _ruleBrush;
+        set
+        {
+            if (!ReferenceEquals(_ruleBrush, value))
+            {
+                _ruleBrush = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasRuleColor));
+            }
+        }
+    }
+
+    private IBrush? _ruleBrush;
 
     public bool HasRuleColor => RuleBrush is not null;
 

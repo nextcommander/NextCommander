@@ -33,11 +33,14 @@ public sealed class SettingsChangesTests : IDisposable
         window.SelectPage("Operation/Copy and delete");
         await SettleAsync(3);
         Assert.Empty(ResetButtons(window));
+        await SettleAsync(30); // the pages looked at in the background
+        var before = view.ChangedCount;
 
-        // a changed row gets its reset button; Changed settings lists it with its value and default
+        // a changed row gets its reset button; Changed settings lists it with its value and default (and counts it)
         Box(window, "Verify after copying").IsChecked = true;
         await SettleAsync();
         Assert.Single(ResetButtons(window));
+        Assert.Equal(before + 1, view.ChangedCount);
         view.ShowChanges();
         await SettleAsync(3);
         Assert.True(view.IsShowingChanges);
@@ -50,6 +53,7 @@ public sealed class SettingsChangesTests : IDisposable
         await SettleAsync();
         Assert.DoesNotContain(view.ChangedSettings, c => c.Label == "Verify after copying");
         Assert.False(settings.VerifyCopy);
+        Assert.Equal(before, view.ChangedCount);
 
         // changed on its page again and applied: recorded with the values before and after
         window.SelectPage("Operation/Copy and delete");

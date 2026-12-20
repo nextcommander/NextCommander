@@ -1,6 +1,7 @@
 using System.Globalization;
 using NextCommander.App.Services;
 using NextCommander.Core.Documents;
+using NextCommander.Core.Vfs;
 
 namespace NextCommander.App.ViewModels;
 
@@ -32,15 +33,67 @@ public partial class MainWindowViewModel
     /// other places are not searched.
     /// </summary>
     public static bool PersonalDataAvailable(PanelViewModel panel) =>
-        panel.GetSelectedEntries().Any(e => (e.IsDirectory ? e.Path.IsLocal : PersonalData.KindOf(e.Extension) != PersonalDataKind.None));
+        panel.GetSelectedEntries().Any(e => e.IsDirectory || PersonalData.KindOf(e.Extension) != PersonalDataKind.None);
+
+    /// <summary>The most folders of other places looked into (each is a request to the server).</summary>
+    public const int MaxPersonalDataFolders = 2_000;
+
+    /// <summary>
+    /// The files of other places to clean: the selected ones the cleaning knows, and those inside selected folders,
+    /// read through their providers (folders that cannot be read are left out).
+    /// </summary>
+    internal async Task<List<VfsPath>> RemotePersonalDataFilesAsync(IReadOnlyList<VfsEntry> selected, int limit)
+    {
+        var files = new List<VfsPath>();
+        var folders = new Queue<VfsPath>();
+        foreach (var entry in selected)
+        {
+            if (entry.IsDirectory)
+            {
+                folders.Enqueue(entry.Path);
+            }
+            else if (PersonalData.KindOf(entry.Extension) != PersonalDataKind.None)
+            {
+                files.Add(entry.Path);
+            }
+        }
+        var read = 0;
+        while (folders.Count > 0 && files.Count < limit && read++ < MaxPersonalDataFolders)
+        {
+            var folder = folders.Dequeue();
+            IReadOnlyList<VfsEntry> entries;
+            try
+            {
+                entries = await _registry.Resolve(folder).ListAsync(folder, CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                continue; // a folder that cannot be read: its files are left out
+            }
+            foreach (var entry in entries)
+            {
+                if (entry.IsDirectory)
+                {
+                    if (!entry.IsLink && entry.Name is not ("." or ".."))
+                    {
+                        folders.Enqueue(entry.Path);
+                    }
+                }
+                else if (PersonalData.KindOf(entry.Extension) != PersonalDataKind.None && files.Count < limit)
+                {
+                    files.Add(entry.Path);
+                }
+            }
+        }
+        return [.. files.Distinct()];
+    }
 
     private async Task RemovePersonalDataAsync()
     {
         var panel = ActivePanel;
         var selected = panel.GetSelectedEntries();
         var files = await Task.Run(() => PersonalDataFiles(selected.Where(e => e.Path.IsLocal).Select(e => (e.Path.Path, e.IsDirectory))));
-        var remote = selected.Where(e => !e.Path.IsLocal && !e.IsDirectory && PersonalData.KindOf(e.Extension) != PersonalDataKind.None)
-            .Select(e => e.Path).ToList();
+        var remote = await RemotePersonalDataFilesAsync(selected.Where(e => !e.Path.IsLocal).ToList(), MaxPersonalDataFiles - files.Count);
         const string title = "Remove personal data";
         if (files.Count + remote.Count == 0)
         {

@@ -557,6 +557,9 @@ public sealed partial class GalleryView : UserControl, IDisposable
 
     private static string CacheKey(VfsEntry entry) => entry.Path.ToString();
 
+    /// <summary>The measuring of the last turned picture (tests wait for it).</summary>
+    internal Task MeasuredAgain { get; private set; } = Task.CompletedTask;
+
     private Task<Decoded> Get(VfsEntry entry)
     {
         var key = CacheKey(entry);
@@ -985,6 +988,7 @@ public sealed partial class GalleryView : UserControl, IDisposable
         {
             var file = new FileInfo(entry.Path.Path);
             _items[index] = entry with { LastWriteTime = file.LastWriteTime, Size = file.Length };
+            MeasuredAgain = MeasureAgainAsync(_items[index]); // the hash and the sharpness of the turned picture
         }
         Show(_index);
         var showing = Working;

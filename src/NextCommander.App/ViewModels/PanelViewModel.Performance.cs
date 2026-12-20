@@ -1,3 +1,5 @@
+using Avalonia.Media;
+using Avalonia.Threading;
 using NextCommander.Core.Tags;
 using NextCommander.Core.Vfs;
 
@@ -31,5 +33,79 @@ public sealed partial class PanelViewModel
             _entryTags[entry] = tags.Count == 0 ? [] : tags;
         }
         return tags;
+    }
+
+    /// <summary>The tags of an entry when this listing read them already, else null (nothing is read here).</summary>
+    private IReadOnlyList<string>? CachedTagsOf(TagStore store, VfsEntry entry) =>
+        _entryTags is not null && _entryTagsFor is { } kept && ReferenceEquals(kept.Entries, _entries) && ReferenceEquals(kept.Store, store)
+        && kept.Version == store.Version && _entryTags.TryGetValue(entry, out var tags) ? tags : null;
+
+    /// <summary>Set by <see cref="BuildColorizer"/> when the tags live in the files and the rows were colored without them.</summary>
+    private bool _tagColorsPending;
+
+    private Dictionary<string, IBrush> _tagLabels = new(StringComparer.OrdinalIgnoreCase);
+
+    private Func<VfsEntry, IBrush?> _tagTypeColorizer = _ => null;
+
+    private CancellationTokenSource? _tagColorsCts;
+
+    /// <summary>The running background read of the tags (tests wait for it).</summary>
+    public Task TagColorsTask { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// The tags of the rows read in the background when they live in the files (Finder's, KDE's: a system call per file,
+    /// 1.5 s for 100,000 files on the UI thread before, 20 December 2026), then each row's color set from them.
+    /// </summary>
+    private void StartTagColors(IReadOnlyList<FileItemViewModel> items)
+    {
+        _tagColorsCts?.Cancel();
+        if (!_tagColorsPending || Tags is not { } store)
+        {
+            return;
+        }
+        _tagColorsPending = false;
+        var rows = items.Where(i => i.Entry is not null && !i.IsParent && !i.IsGroupHeader).ToList();
+        if (rows.Count == 0)
+        {
+            return;
+        }
+        var entries = _entries;
+        var version = store.Version;
+        var labels = _tagLabels;
+        var byType = _tagTypeColorizer;
+        var known = rows.Select(r => CachedTagsOf(store, r.Entry!)).ToList();
+        var cts = new CancellationTokenSource();
+        _tagColorsCts = cts;
+        TagColorsTask = Task.Run(async () =>
+        {
+            var read = new IReadOnlyList<string>[rows.Count];
+            for (var i = 0; i < rows.Count; i++)
+            {
+                if (cts.IsCancellationRequested)
+                {
+                    return;
+                }
+                read[i] = known[i] ?? store.TagsOf(rows[i].Entry!.Path);
+            }
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (cts.IsCancellationRequested || !ReferenceEquals(entries, _entries) || store.Version != version)
+                {
+                    return;
+                }
+                if (_entryTags is null || _entryTagsFor is not { } kept || !ReferenceEquals(kept.Entries, entries)
+                    || !ReferenceEquals(kept.Store, store) || kept.Version != version)
+                {
+                    _entryTags = new Dictionary<VfsEntry, IReadOnlyList<string>>(ReferenceEqualityComparer.Instance);
+                    _entryTagsFor = (entries, store, version);
+                }
+                for (var i = 0; i < rows.Count; i++)
+                {
+                    var tags = read[i].Count == 0 ? [] : read[i];
+                    _entryTags[rows[i].Entry!] = tags;
+                    rows[i].RuleBrush = TagBrush(tags, labels) ?? byType(rows[i].Entry!);
+                }
+            });
+        });
     }
 }
