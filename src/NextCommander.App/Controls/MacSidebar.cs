@@ -195,9 +195,12 @@ public sealed class MacSidebar : Border
             // as Finder's (user's request, 20 December 2026): iCloud Drive, the home folder, the disks, AirDrop, Trash, each
             // with Finder's gray symbol; the used-space bars kept
             var iCloud = ICloudDrivePath();
-            if (iCloud is not null && Directory.Exists(iCloud))
+            if (iCloud is not null)
             {
-                Row("iCloud Drive", null, here is not null && IsAtOrUnder(here, iCloud), () => panel.NavigateAsync(VfsPath.Local(iCloud)),
+                // always there, as in Finder (user's request, 20 December 2026); while iCloud Drive is not on this Mac
+                // (its folder missing) the row opens the system's iCloud settings
+                Row("iCloud Drive", null, here is not null && IsAtOrUnder(here, iCloud),
+                    () => Directory.Exists(iCloud) ? panel.NavigateAsync(VfsPath.Local(iCloud)) : OpenICloudSettingsAsync(),
                     custom: StrokedGlyph(CloudGlyph, muted: true), noloc: true);
             }
             var home = KnownFolders.Home;
@@ -331,19 +334,25 @@ public sealed class MacSidebar : Border
     /// <summary>Tests: what the AirDrop row opens instead of Finder's window.</summary>
     internal static Func<Task>? AirDropOverride { get; set; }
 
-    private static Task OpenAirDropAsync()
+    private static Task OpenAirDropAsync() => AirDropOverride is { } fake ? fake() : OpenAsync("-a", AirDropApp);
+
+    /// <summary>Tests: what the iCloud Drive row opens instead of the system's settings while the folder is missing.</summary>
+    internal static Func<Task>? ICloudSettingsOverride { get; set; }
+
+    /// <summary>System Settings at the Apple Account's iCloud page, where iCloud Drive is turned on.</summary>
+    private static Task OpenICloudSettingsAsync() => ICloudSettingsOverride is { } fake
+        ? fake()
+        : OpenAsync("x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings?iCloud");
+
+    private static Task OpenAsync(params string[] arguments)
     {
-        if (AirDropOverride is { } fake)
-        {
-            return fake();
-        }
         try
         {
-            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("open", ["-a", AirDropApp]) { UseShellExecute = false });
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("open", arguments) { UseShellExecute = false });
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            Serilog.Log.Warning(ex, "AirDrop could not be opened");
+            Serilog.Log.Warning(ex, "{Target} could not be opened", string.Join(' ', arguments));
         }
         return Task.CompletedTask;
     }
