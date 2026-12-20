@@ -497,12 +497,18 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
   wrong; `PdfJob.Passwords`; PDFium saves an edited copy with the original's security, so a protected split part is
   the original with the other pages taken out; a merge has none). Left: the picker shows only the first of several
   PDFs; the Gallery still refuses a protected PDF.
-- The session restore queues again only copies and moves (not packing, deleting or other jobs); a copy queued again
-  starts from the beginning and asks about the files it had copied already.
+- The session restore takes every job kind back since 20 December 2026 (user's request; `MainWindowViewModel.SessionJobs.cs`
+  `DescribeJob` / `RebuildJobAsync`: pack, delete, secure delete, permissions, attributes, downloads, multi-rename (the
+  renames not done), checksums, encode, split / combine, test archives, PDF, convert to PDF, encryption, pictures;
+  passwords asked again, deleting for good confirmed once); copies to SFTP / FTP / SMB continue (`IResumableWrites`)
+  and a target already whole is not copied again. Left: Synchronize, backups, music tags and tool installs are not
+  kept; the picture tool's description / date shift (not kept in its options) are lost; resuming on real servers not
+  tried (`tests/servers` with FM_TEST_*); the Windows failures of `RenameRegexTests` / `XdgTagsTests` /
+  `LinuxPackageInstallTests` (written on a Mac) seen meanwhile.
 
 ## Improvements of 20 December 2026: what is left
 - The Services item "Open in NextCommander" and the Dock menu are not tried in a real session yet (macOS may need `/System/Library/CoreServices/pbs -update` once, and the item can be off in System Settings > Keyboard > Services).
-- A resumed copy is only for local targets; remote targets are asked about as before.
+- A resumed copy goes to local targets and, since 20 December 2026, to SFTP / FTP / SMB (`IResumableWrites`).
 - Cryptomator vaults are not yet opened in the real Cryptomator (nor a vault of it opened here); a non-ASCII password's normalization is unconfirmed.
 - iPhone / iPad: not yet tried with a real device, nor on Linux / Windows; the bundled libraries need macOS 15+.
 - Delta copy over SSH: not tried on Linux or with rsync 3 as the local side, nor through jump hosts; pausing a job does not pause a running rsync; `tests/servers/sftp_server.py`'s fake exec shell may hang the rsync check (fix before `run-integration-tests.ps1`).

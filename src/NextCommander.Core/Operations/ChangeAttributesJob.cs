@@ -22,6 +22,11 @@ public sealed class ChangeAttributesJob : FileJob
 
     public int Changed { get; private set; }
 
+    /// <summary>The items and the change (the session restore keeps them).</summary>
+    public IReadOnlyList<VfsEntry> Entries => _entries;
+
+    public AttributeChange Change => _change;
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         var all = new List<VfsEntry>();

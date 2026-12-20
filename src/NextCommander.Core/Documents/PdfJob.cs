@@ -37,6 +37,9 @@ public sealed class PdfJob : FileJob, IFileMakingJob
 
     public PdfOperation Operation { get; }
 
+    /// <summary>The PDFs (the session restore keeps them; their passwords are asked again).</summary>
+    public IReadOnlyList<string> Sources => _sources;
+
     /// <summary>The pages (<see cref="PdfPages"/>) to split, turn or delete; empty: every page (split: one file a page).</summary>
     public string Pages { get; init; } = string.Empty;
 

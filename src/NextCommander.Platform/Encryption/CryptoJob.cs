@@ -20,6 +20,12 @@ public sealed class CryptoJob : FileJob, IFileMakingJob
 
     public bool Encrypting { get; private init; }
 
+    /// <summary>The files (the session restore keeps them).</summary>
+    public IReadOnlyList<string> Sources => _sources;
+
+    /// <summary>Encrypted with a password (asked again by the session restore; never kept).</summary>
+    public bool UsesPassword => Password is not null;
+
     public EncryptionMethod Method { get; private init; }
 
     public IReadOnlyList<string> Recipients { get; private init; } = [];

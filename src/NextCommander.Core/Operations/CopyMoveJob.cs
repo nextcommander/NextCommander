@@ -575,7 +575,7 @@ public sealed class CopyMoveJob : FileJob
                 return;
             }
 
-            if (_options.ResumePartial && await ResumableLengthAsync(sourceProvider, source, existing, ct).ConfigureAwait(false) is var partial && partial > 0)
+            if (_options.ResumePartial && await ResumableLengthAsync(sourceProvider, target, source, existing, ct).ConfigureAwait(false) is var partial && partial > 0)
             {
                 resumeFrom = partial;
                 break;
@@ -746,7 +746,9 @@ public sealed class CopyMoveJob : FileJob
                 }
                 var compatible = IsCompatibilityPath(source.Path) || IsCompatibilityPath(destination);
                 var big = !compatible && _options.BigFileThreshold > 0 && source.Size >= _options.BigFileThreshold && destination.IsLocal;
-                await using var output = resumeFrom > 0 ? OpenForResume(destination.Path, resumeFrom)
+                await using var output = resumeFrom > 0
+                    ? destination.IsLocal ? OpenForResume(destination.Path, resumeFrom)
+                        : await ((IResumableWrites)target).OpenWriteAfterAsync(destination, resumeFrom, ct).ConfigureAwait(false)
                     : big
                     ? new FileStream(destination.Path, overwrite ? FileMode.Create : FileMode.CreateNew, FileAccess.Write, FileShare.None, 1,
                         FileOptions.WriteThrough | FileOptions.SequentialScan)
@@ -939,10 +941,17 @@ public sealed class CopyMoveJob : FileJob
         }
     }
 
-    /// <summary>How much of a local target is there already, matching the source (its last megabyte compared at the same place); 0: not a copy cut off.</summary>
-    internal static async Task<long> ResumableLengthAsync(IFileSystemProvider sourceProvider, VfsEntry source, VfsEntry existing, CancellationToken ct)
+    /// <summary>
+    /// How much of a target is there already, matching the source (its last megabyte compared at the same place); 0: not
+    /// a copy cut off. A local target, or one on a server that can write on after a file's end (<see cref="IResumableWrites"/>;
+    /// user's request, 20 December 2026). A target already whole gives the source's length: nothing is written again
+    /// (the copy's ending, a move's delete included, still runs).
+    /// </summary>
+    internal static async Task<long> ResumableLengthAsync(IFileSystemProvider sourceProvider, IFileSystemProvider targetProvider, VfsEntry source,
+        VfsEntry existing, CancellationToken ct)
     {
-        if (!existing.Path.IsLocal || existing.IsDirectory || existing.IsLink || existing.Size <= 0 || existing.Size >= source.Size)
+        if ((!existing.Path.IsLocal && targetProvider is not IResumableWrites) || existing.IsDirectory || existing.IsLink
+            || existing.Size <= 0 || existing.Size > source.Size)
         {
             return 0;
         }
@@ -952,29 +961,25 @@ public sealed class CopyMoveJob : FileJob
         var want = new byte[tail];
         try
         {
-            await using (var target = new FileStream(existing.Path.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            if (existing.Path.IsLocal)
             {
+                await using var target = new FileStream(existing.Path.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
                 target.Seek(length - tail, SeekOrigin.Begin);
                 await target.ReadExactlyAsync(have, ct).ConfigureAwait(false);
             }
-            await using var input = await sourceProvider.OpenReadAsync(source.Path, ct).ConfigureAwait(false);
-            var position = length - tail;
-            if (input.CanSeek)
-            {
-                input.Seek(position, SeekOrigin.Begin);
-            }
             else
             {
-                var skip = new byte[64 * 1024];
-                while (position > 0)
+                await using var target = await targetProvider.OpenReadAsync(existing.Path, ct).ConfigureAwait(false);
+                if (!await SkipAsync(target, length - tail, ct).ConfigureAwait(false))
                 {
-                    var n = await input.ReadAsync(skip.AsMemory(0, (int)Math.Min(skip.Length, position)), ct).ConfigureAwait(false);
-                    if (n == 0)
-                    {
-                        return 0;
-                    }
-                    position -= n;
+                    return 0;
                 }
+                await target.ReadExactlyAsync(have, ct).ConfigureAwait(false);
+            }
+            await using var input = await sourceProvider.OpenReadAsync(source.Path, ct).ConfigureAwait(false);
+            if (!await SkipAsync(input, length - tail, ct).ConfigureAwait(false))
+            {
+                return 0;
             }
             await input.ReadExactlyAsync(want, ct).ConfigureAwait(false);
         }
@@ -983,6 +988,27 @@ public sealed class CopyMoveJob : FileJob
             return 0;
         }
         return have.AsSpan().SequenceEqual(want) ? length : 0;
+    }
+
+    /// <summary>Moves a stream <paramref name="position"/> bytes on (seeking, else reading past); false when it ends first.</summary>
+    private static async Task<bool> SkipAsync(Stream stream, long position, CancellationToken ct)
+    {
+        if (stream.CanSeek)
+        {
+            stream.Seek(position, SeekOrigin.Begin);
+            return true;
+        }
+        var skip = new byte[64 * 1024];
+        while (position > 0)
+        {
+            var n = await stream.ReadAsync(skip.AsMemory(0, (int)Math.Min(skip.Length, position)), ct).ConfigureAwait(false);
+            if (n == 0)
+            {
+                return false;
+            }
+            position -= n;
+        }
+        return true;
     }
 
     private static FileStream OpenForResume(string path, long length)

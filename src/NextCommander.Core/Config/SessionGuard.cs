@@ -3,9 +3,21 @@ using System.Text.Json;
 
 namespace NextCommander.Core.Config;
 
-/// <summary>A copy or move that had not ended when the session was saved.</summary>
+/// <summary>
+/// A job that had not ended when the session was saved: a copy or move (<see cref="Kind"/> null, the fields below), or
+/// since 20 December 2026 (user's request) any other kind with its inputs in <see cref="Data"/>; passwords are never kept.
+/// </summary>
 public sealed class SessionJob
 {
+    /// <summary>What the job does ("pack", "delete" ...); null: a copy or move.</summary>
+    public string? Kind { get; set; }
+
+    /// <summary>The job's title as shown (said when it cannot be queued again).</summary>
+    public string? Title { get; set; }
+
+    /// <summary>The inputs of a <see cref="Kind"/> job, written by the program's own record of that kind.</summary>
+    public JsonElement? Data { get; set; }
+
     /// <summary>The items copied or moved, as <c>VfsPath</c> texts.</summary>
     public List<string> Sources { get; set; } = [];
 

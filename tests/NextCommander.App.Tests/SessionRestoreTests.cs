@@ -55,7 +55,7 @@ public sealed class SessionRestoreTests : IDisposable
         vm.OfferSessionRestore();
         Assert.Equal("nc_RestoreSession", vm.Notice?.Command);
         Assert.Equal("nc_DismissSession", vm.Notice?.SecondCommand);
-        Assert.Contains("2 unfinished copies", vm.Notice!.Text, StringComparison.Ordinal);
+        Assert.Contains("2 unfinished jobs", vm.Notice!.Text, StringComparison.Ordinal);
         // the file is this program's now
         Assert.Contains($"\"ProcessId\": {Environment.ProcessId}", File.ReadAllText(SessionFile), StringComparison.Ordinal);
 
@@ -64,7 +64,7 @@ public sealed class SessionRestoreTests : IDisposable
         Assert.Null(vm.CrashedSession);
         Assert.Equal(2, vm.LeftSide.Tabs.Count);
         await UiFixture.WaitUntilAsync(() => File.Exists(_fx.R("a.txt")));
-        Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("1 of the 2 unfinished copies were queued again", StringComparison.Ordinal));
+        Assert.Contains(_fx.Dialogs.Messages, m => m.Contains("1 of the 2 unfinished jobs were queued again", StringComparison.Ordinal));
 
         // a clean exit leaves nothing to offer
         vm.EndSession();
@@ -131,5 +131,103 @@ public sealed class SessionRestoreTests : IDisposable
         await UiFixture.WaitUntilAsync(() => File.Exists(_fx.R("a.txt")) && vm.Jobs.ActiveJobs.Count == 0);
         vm.EndSession();
         Assert.False(File.Exists(SessionFile));
+    }
+    /// <summary>A Recycle Bin in a folder of the test.</summary>
+    private sealed class FolderTrash(string folder) : ITrashService
+    {
+        public bool IsAvailable => true;
+
+        public Task MoveToTrashAsync(string nativePath, CancellationToken cancellationToken)
+        {
+            Directory.CreateDirectory(folder);
+            File.Move(nativePath, Path.Combine(folder, Path.GetFileName(nativePath)));
+            return Task.CompletedTask;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Packing_and_deleting_come_back_too_and_passwords_are_asked_again()
+    {
+        // user's request, 20 December 2026: every job kind is kept, not only copies and moves
+        var (_, vm) = await _fx.OpenAsync();
+        var trash = Path.Combine(_fx.Root, "trash");
+        vm.TrashOverride = new FolderTrash(trash);
+        File.WriteAllText(_fx.L("pack-me.txt"), "packed");
+        File.WriteAllText(_fx.L("to-trash.txt"), "x");
+        File.WriteAllText(_fx.L("for-good.txt"), "x");
+        vm.StartSession(_settings, _ => false);
+
+        var local = new NextCommander.Vfs.Local.LocalFileSystemProvider();
+        var registry = new ProviderRegistry([local]);
+        async Task<VfsEntry> Entry(string name) => (await local.GetEntryAsync(VfsPath.Local(_fx.L(name)), CancellationToken.None))!;
+        vm.Jobs.PauseQueue();
+        var pack = new NextCommander.Vfs.Archive.PackJob(registry, [await Entry("pack-me.txt")], VfsPath.Local(_fx.R("secret.zip")),
+            new NextCommander.Vfs.Archive.PackOptions { Password = "s3cret-pw" });
+        var toTrash = new NextCommander.Core.Operations.DeleteJob(registry, [await Entry("to-trash.txt")], vm.TrashOverride);
+        var forGood = new NextCommander.Core.Operations.DeleteJob(registry, [await Entry("for-good.txt")], null);
+        foreach (var job in new NextCommander.Core.Operations.FileJob[] { pack, toTrash, forGood })
+        {
+            vm.Jobs.Enqueue(job);
+        }
+        vm.EndSession();
+        var written = File.ReadAllText(SessionFile);
+        Assert.Contains("\"pack\"", written, StringComparison.Ordinal);
+        Assert.Contains("\"delete\"", written, StringComparison.Ordinal);
+        Assert.DoesNotContain("s3cret-pw", written, StringComparison.Ordinal); // never kept
+        foreach (var job in new NextCommander.Core.Operations.FileJob[] { pack, toTrash, forGood })
+        {
+            vm.Jobs.Remove(job);
+        }
+        vm.Jobs.ResumeQueue();
+
+        vm.StartSession(_settings, _ => true);
+        Assert.Equal(3, vm.CrashedSession?.Jobs.Count);
+        _fx.Dialogs.Passwords.Enqueue("s3cret-pw");
+        _fx.Dialogs.ConfirmAnswer = true;
+        await vm.ExecuteAsync("nc_RestoreSession");
+        Assert.Contains(_fx.Dialogs.ConfirmMessages, m => m.Contains("Delete for good again?", StringComparison.Ordinal));
+        await UiFixture.WaitUntilAsync(() => File.Exists(_fx.R("secret.zip")) && !File.Exists(_fx.L("to-trash.txt")) && !File.Exists(_fx.L("for-good.txt"))
+            && vm.Jobs.ActiveJobs.Count == 0, 15000);
+        Assert.True(File.Exists(_fx.R("secret.zip")));
+        Assert.True(File.Exists(Path.Combine(trash, "to-trash.txt"))); // to the trash, as before
+        Assert.False(File.Exists(_fx.L("for-good.txt")));
+        Assert.Empty(_fx.Dialogs.Passwords);
+        vm.EndSession();
+    }
+    [AvaloniaFact]
+    public async Task Every_kept_kind_is_made_again_from_the_session_file()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        vm.TrashOverride = new FolderTrash(Path.Combine(_fx.Root, "trash"));
+        var local = new NextCommander.Vfs.Local.LocalFileSystemProvider();
+        var registry = new ProviderRegistry([local]);
+        var file = (await local.GetEntryAsync(VfsPath.Local(_fx.L("a.txt")), CancellationToken.None))!;
+        File.WriteAllBytes(_fx.L("doc.pdf"), NextCommander.Tests.Shared.TestDocuments.Pdf(2));
+        var target = VfsPath.Local(_fx.R());
+        NextCommander.Core.Operations.FileJob[] jobs =
+        [
+            new NextCommander.Core.Operations.SecureDeleteJob([file], 3),
+            new NextCommander.Core.Operations.PermissionsJob(registry, [file], new PermissionChange { Recursive = true, Set = UnixFileMode.UserRead }),
+            new NextCommander.Core.Operations.ChangeAttributesJob(registry, [file], new NextCommander.Core.Operations.AttributeChange(EntryAttributes.ReadOnly, 0, null, false)),
+            new NextCommander.Core.Operations.HttpDownloadJob(registry, [new Uri("https://example.com/a.zip")], target),
+            new NextCommander.Core.Tools.CreateChecksumsJob(registry, [file], NextCommander.Core.Tools.ChecksumKind.Sha256, null),
+            new NextCommander.Core.Tools.EncodeJob(registry, [file], target, null),
+            new NextCommander.Core.Tools.SplitJob(registry, file, 1024, target),
+            new NextCommander.Vfs.Archive.TestArchivesJob(registry, [VfsPath.Local(_fx.L("a.txt"))]),
+            new NextCommander.Core.Documents.PdfJob(NextCommander.Core.Documents.PdfOperation.Rotate, [_fx.L("doc.pdf")], null) { Pages = "2", QuarterTurns = 2 },
+            NextCommander.Core.Rename.MultiRenameJob.Restored(registry, [(VfsPath.Local(_fx.L("a.txt")), VfsPath.Local(_fx.L("renamed.txt")))]),
+        ];
+        foreach (var job in jobs)
+        {
+            var kept = ViewModels.MainWindowViewModel.DescribeJob(job);
+            Assert.NotNull(kept);
+            var json = JsonSerializer.Serialize(kept, SettingsStore.JsonOptions);
+            var read = JsonSerializer.Deserialize<SessionJob>(json, SettingsStore.JsonOptions)!;
+            var rebuilt = await vm.RebuildJobAsync(read);
+            Assert.True(rebuilt is not null, read.Kind);
+            Assert.Equal(job.GetType(), rebuilt!.Value.Job.GetType());
+        }
+        var pdf = (NextCommander.Core.Documents.PdfJob)(await vm.RebuildJobAsync(ViewModels.MainWindowViewModel.DescribeJob(jobs[8])!))!.Value.Job;
+        Assert.Equal(("2", 2), (pdf.Pages, pdf.QuarterTurns));
     }
 }

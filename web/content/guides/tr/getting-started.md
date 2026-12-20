@@ -310,6 +310,12 @@ planda çalıştırır:
 
 *Komutlar > Arka plan aktarım yöneticisi...* çalışan her işi listeler.
 
+NextCommander kapanırken (ya da kapanmadan durduğunda) bitmemiş işler bir sonraki açılışta yeniden önerilir:
+kopyalama ve taşıma, paketleme, silme, sağlama toplamları, bölme, PDF ve resim işleri, şifreleme ve diğerleri.
+Kopyalama kaldığı yerden devam eder, SFTP, FTP ve SMB sunucularında da; tamamı kopyalanmış bir dosya yeniden
+kopyalanmaz. Parolalar hiçbir zaman saklanmaz: parolalı bir arşiv, PDF ya da şifreleme parolasını yeniden sorar,
+kalıcı silme de yeniden kuyruğa alınmadan önce bir kez onay ister.
+
 ### Düzenle menüsü
 
 Düzenle menüsü günlük dosya komutlarını tuşlarıyla birlikte tek bir yerde toplar: Görüntüle, Düzenle, Yeni dosya,

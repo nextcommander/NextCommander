@@ -11,7 +11,7 @@ namespace NextCommander.Vfs.Remote;
 /// FTP and FTPS (explicit <c>ftps://</c>, implicit via the saved connection): passive / active mode, TLS certificate
 /// check with confirmation, MLSD listings when the server has them.
 /// </summary>
-public sealed class FtpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<AsyncFtpClient>(hooks)
+public sealed class FtpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<AsyncFtpClient>(hooks), IResumableWrites
 {
     /// <summary>How often a command is retried (Configuration > FTP).</summary>
     public int RetryAttempts { get; set; } = 1;
@@ -373,6 +373,18 @@ public sealed class FtpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBas
         }
         Changed(path);
         return await OpenStreamAsync(path, c => c.OpenWrite(path.Path, DataTypeOf(path.Name), checkIfFileExists: false, cancellationToken),
+            async c =>
+            {
+                await c.GetReply(cancellationToken).ConfigureAwait(false);
+                Changed(path);
+            }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>A cut-off copy goes on where it stopped (APPE: the server writes after the file's end; user's request, 20 December 2026).</summary>
+    public async Task<Stream> OpenWriteAfterAsync(VfsPath path, long length, CancellationToken cancellationToken)
+    {
+        Changed(path);
+        return await OpenStreamAsync(path, c => c.OpenAppend(path.Path, DataTypeOf(path.Name), checkIfFileExists: false, cancellationToken),
             async c =>
             {
                 await c.GetReply(cancellationToken).ConfigureAwait(false);
