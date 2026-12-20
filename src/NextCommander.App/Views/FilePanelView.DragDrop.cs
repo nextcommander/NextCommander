@@ -103,6 +103,10 @@ public partial class FilePanelView
                 Log.Information("Drag of {Count} item(s) started ({Backend}; formats: {Formats})", entries.Count,
                     Services.LinuxBackend.IsWayland ? "Wayland" : "X11", string.Join(", ", data.Formats.Select(f => f.Identifier)));
             }
+            if (OperatingSystem.IsMacOS())
+            {
+                NextCommander.Platform.MacOS.MacDragSource.AllowGenericOutside(); // VLC and other older Cocoa views take only a generic drag
+            }
             var result = await DragDrop.DoDragDropAsync(candidate.Press, data, DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
             if (OperatingSystem.IsLinux())
             {

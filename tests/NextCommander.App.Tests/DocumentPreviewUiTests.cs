@@ -236,11 +236,19 @@ public sealed class DocumentPreviewUiTests : IDisposable
         var (_, vm) = await _fx.OpenAsync();
         var doc = _fx.L("letter.doc");
         File.WriteAllBytes(doc, NextCommander.Tests.Shared.TestDocuments.Doc("Dear customer,\rThank you.\r"));
-        var window = _fx.Track(new ListerWindow(new ListerRequest([await EntryAsync(doc)], 0, vm.Tools)));
-        window.Show();
-        await WaitUntilAsync(() => window.View.Loading is { IsCompleted: true } && window.View.PreviewHtml is not null);
-        Assert.Equal(ListerMode.Preview, window.View.Mode);
-        Assert.Contains("<p>Dear customer,</p><p>Thank you.</p>", window.View.PreviewHtml, StringComparison.Ordinal);
+        NextCommander.Core.Documents.LibreOffice.ProgramOverride = string.Empty; // as without LibreOffice (it renders .doc when installed)
+        try
+        {
+            var window = _fx.Track(new ListerWindow(new ListerRequest([await EntryAsync(doc)], 0, vm.Tools)));
+            window.Show();
+            await WaitUntilAsync(() => window.View.Loading is { IsCompleted: true } && window.View.PreviewHtml is not null);
+            Assert.Equal(ListerMode.Preview, window.View.Mode);
+            Assert.Contains("<p>Dear customer,</p><p>Thank you.</p>", window.View.PreviewHtml, StringComparison.Ordinal);
+        }
+        finally
+        {
+            NextCommander.Core.Documents.LibreOffice.ProgramOverride = null;
+        }
     }
 
     [AvaloniaFact]

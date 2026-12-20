@@ -21,7 +21,8 @@ public sealed class MenuTweaksTests : IDisposable
         var panel = w.GetVisualDescendants().OfType<FilePanelView>().First(p => ReferenceEquals(p.DataContext, vm.Left));
 
         var shown = panel.MenuShown();
-        Assert.Equal(["Open", "Open in new tab", "Open with", "View", "Edit"], shown.Take(5).Select(i => i.Text));
+        Assert.Equal(OperatingSystem.IsMacOS() ? ["Open", "Open in new tab", "Open with", "View", "Quick Look", "Edit"] : ["Open", "Open in new tab", "Open with", "View", "Edit"],
+            shown.Take(OperatingSystem.IsMacOS() ? 6 : 5).Select(i => i.Text));
         Assert.Equal(["Open"], shown.Where(i => i.Bold).Select(i => i.Text));
 
         await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "Demo.dmg");

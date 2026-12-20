@@ -194,7 +194,9 @@ public static class MusicTagWriter
     {
         return Guard(() =>
         {
+            TagText.Install();
             using var file = TagLib.File.Create(path, TagLib.ReadStyle.None);
+            TagText.Repair(file);
             return ValuesOf(file.Tag);
         }, path);
     }
@@ -204,7 +206,9 @@ public static class MusicTagWriter
     {
         return Guard(() =>
         {
+            TagText.Install();
             using var file = TagLib.File.Create(new ReadOnlyAbstraction(name, stream), TagLib.ReadStyle.None);
+            TagText.Repair(file);
             return ValuesOf(file.Tag);
         }, name);
     }
@@ -218,7 +222,9 @@ public static class MusicTagWriter
         }
         return Guard(() =>
         {
+            TagText.Install();
             using var file = TagLib.File.Create(path, TagLib.ReadStyle.None);
+            TagText.Repair(file);
             var before = ValuesOf(file.Tag);
             if (change.IsEmpty)
             {

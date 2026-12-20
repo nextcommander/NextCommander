@@ -7,11 +7,12 @@ namespace NextCommander.Tests.Shared;
 public static class TestSongs
 {
     /// <summary>An MP3: an ID3v2.3 tag when any text is given (TIT2, TPE1, TALB, TRCK) and a few silent MPEG frames.</summary>
-    public static byte[] Mp3(string title = "", string artist = "", string album = "", string track = "")
+    public static byte[] Mp3(string title = "", string artist = "", string album = "", string track = "", Encoding? bytesOf = null)
     {
-        static byte[] Frame(string id, string text)
+        // marked ISO-8859-1; bytesOf: the encoding a careless tagger really wrote the bytes in
+        byte[] Frame(string id, string text)
         {
-            var body = new byte[] { 0 }.Concat(Encoding.Latin1.GetBytes(text)).ToArray(); // ISO-8859-1
+            var body = new byte[] { 0 }.Concat((bytesOf ?? Encoding.Latin1).GetBytes(text)).ToArray();
             var frame = new byte[10 + body.Length];
             Encoding.ASCII.GetBytes(id).CopyTo(frame, 0);
             BinaryPrimitives.WriteInt32BigEndian(frame.AsSpan(4), body.Length);
