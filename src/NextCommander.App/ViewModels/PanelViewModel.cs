@@ -2516,6 +2516,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
         StartColumnLoad();
         StartThumbnailCaptions();
+        StartPluginState();
 
         FileItemViewModel? cursor = null;
         if (focusName is not null)

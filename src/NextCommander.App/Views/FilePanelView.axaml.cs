@@ -315,6 +315,15 @@ public partial class FilePanelView : UserControl
             }
             lines.Add(comment);
         }
+        if (isName && item.Badge is { Tip: { Length: > 0 } badgeTip })
+        {
+            // a plugin's badge on the icon (Git's state of the file)
+            if (lines.Count == 0)
+            {
+                lines.Add(item.FullName);
+            }
+            lines.Add(badgeTip);
+        }
         return lines.Count == 0 ? null : string.Join('\n', lines);
     }
 

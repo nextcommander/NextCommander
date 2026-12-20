@@ -373,6 +373,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void Wire(PanelViewModel panel)
     {
         panel.ColumnValues = ColumnValues;
+        panel.PluginState = PluginState;
         panel.OpenHandler = OpenWithAssociationAsync;
         panel.ResolveNetworkTarget = ResolveNetworkTargetAsync;
         panel.AskDrivePassword = (drive, retry) => _dialogs.PromptPasswordAsync("Unlock",
@@ -3470,6 +3471,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         Views.Dialogs.SettingsView.ApplyPluginSettings(_settings, Plugins, (name, ex) => Serilog.Log.Warning(ex, "Plugin {Name}: its settings could not be applied", name),
             id => _remote?.Secrets is { } store && store.Contains(id) ? store.GetAsync(id) : Task.FromResult<string?>(null));
+        AttachPluginState(); // the plugins' badges and folder states (Git), now that they are loaded
     }
 
     private async Task StorePluginSecretsAsync(IReadOnlyList<KeyValuePair<string, string>> changes)

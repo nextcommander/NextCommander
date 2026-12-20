@@ -75,5 +75,16 @@
   "Git.StillConflicted": "Encore en conflit : {0}. Modifiez-les et indexez-les d'abord.",
   "Git.SwitchBranchDots": "Git : Changer de branche...",
   "Git.SwitchBranchTitle": "Git : Changer de branche",
-  "Git.Unstage": "Git : Désindexer"
+  "Git.Unstage": "Git : Désindexer",
+  "Git.ShowBadges": "Afficher l'état Git sur les icônes des fichiers",
+  "Git.ShowBadgesHelp": "Un point de couleur sur l'icône : modifié, ajouté, non suivi, conflit ; un dossier contenant des modifications reçoit un petit point.",
+  "Git.ShowBranch": "Afficher la branche après le chemin",
+  "Git.ShowBranchHelp": "La branche, un * s'il y a des modifications, et les commits en avance / en retard sur son amont ; un clic change de branche.",
+  "Git.BranchIs": "Branche : {0}",
+  "Git.NoBranchAt": "Aucune branche : au commit {0}",
+  "Git.UpstreamGone": "Amont : {0} (disparu)",
+  "Git.UpstreamIs": "Amont : {0}",
+  "Git.AheadBehind": "Commits en avance : {0}, en retard : {1}",
+  "Git.NotCommittedYet": "Modifications pas encore validées",
+  "Git.ClickToSwitch": "Cliquez pour changer de branche."
 }
