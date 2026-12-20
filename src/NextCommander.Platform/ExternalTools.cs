@@ -84,6 +84,12 @@ public static class ExternalTools
             WindowsPaths = [@"%ProgramFiles(x86)%\GnuPG\bin\gpg.exe", @"%ProgramFiles%\GnuPG\bin\gpg.exe"], MacPaths = ["/usr/local/MacGPG2/bin/gpg"],
             Winget = "GnuPG.GnuPG", Apt = ["gnupg"], Dnf = ["gnupg2"], Zypper = ["gpg2"], Pacman = ["gnupg"], Brew = "gnupg",
         },
+        new("libreoffice", "LibreOffice", "Converts documents to PDF; previews old Office files", ["soffice", "libreoffice"])
+        {
+            WindowsPaths = [@"%ProgramFiles%\LibreOffice\program\soffice.exe", @"%ProgramFiles(x86)%\LibreOffice\program\soffice.exe"],
+            MacPaths = ["/Applications/LibreOffice.app/Contents/MacOS/soffice"], Winget = "TheDocumentFoundation.LibreOffice",
+            Apt = ["libreoffice"], Dnf = ["libreoffice"], Zypper = ["libreoffice"], Pacman = ["libreoffice-fresh"], Brew = "libreoffice", BrewCask = true,
+        },
     ];
 
     /// <summary>Where the tool is, or null when it is not installed.</summary>

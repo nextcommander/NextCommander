@@ -144,6 +144,9 @@ public interface IDialogService
     /// <summary>Files > Copy share link: the window that makes and copies the links; the lifetime used (null: no links made).</summary>
     Task<TimeSpan?> ShowShareLinkDialogAsync(Views.Dialogs.ShareLinkRequest request);
 
+    /// <summary>Convert to PDF...: where the PDFs go and what to do with taken names (null: cancelled).</summary>
+    Task<Views.Dialogs.ConvertToPdfChoice?> AskConvertToPdfAsync(Views.Dialogs.ConvertToPdfRequest request);
+
     /// <summary>The permissions of one Windows item: the change (null: none), or the folder above wanted instead.</summary>
     Task<(PermissionChange? Change, bool ParentWanted)> ShowAclPermissionsAsync(VfsEntry entry, FilePermissions current);
 

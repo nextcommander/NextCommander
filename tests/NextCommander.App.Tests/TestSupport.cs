@@ -339,6 +339,17 @@ internal sealed class FakeDialogs : IDialogService
         return ShareLinkHandler?.Invoke(request) ?? Task.FromResult<TimeSpan?>(null);
     }
 
+    /// <summary>Convert to PDF...: the request shown; the handler answers (default: the request's own choices).</summary>
+    public Views.Dialogs.ConvertToPdfRequest? LastConvertToPdf { get; private set; }
+
+    public Func<Views.Dialogs.ConvertToPdfRequest, Views.Dialogs.ConvertToPdfChoice?>? ConvertToPdfHandler { get; set; }
+
+    public Task<Views.Dialogs.ConvertToPdfChoice?> AskConvertToPdfAsync(Views.Dialogs.ConvertToPdfRequest request)
+    {
+        LastConvertToPdf = request;
+        return Task.FromResult(ConvertToPdfHandler is { } handler ? handler(request) : new Views.Dialogs.ConvertToPdfChoice(request.Target, request.Existing));
+    }
+
     /// <summary>The answer of the Windows permissions window (null: closed).</summary>
     public Func<VfsEntry, FilePermissions, PermissionChange?>? AclPermissionsHandler { get; set; }
 

@@ -472,6 +472,7 @@ public static class MenuIcons
         ["nc_CommandBrowser"] = new("MiKeyboard", Gray),
         ["nc_CommandPalette"] = new("MiKeyboard", Purple, "OvSearch", Blue),
         ["nc_QuickOpen"] = new("MiDoc", Blue, "OvSearch", Orange),
+        ["nc_ConvertToPdf"] = new("MiDoc", Red, "OvArrowRight", Red),
         ["nc_PdfMerge"] = new("MiCombine", Red),
         ["nc_PdfSplit"] = new("MiSplit", Red),
         ["nc_PdfRotate"] = new("MiRefresh", Red),
