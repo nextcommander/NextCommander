@@ -28,7 +28,11 @@ public sealed record UndoStep(string Title, Func<CancellationToken, Task<UndoRes
 /// What "Undo to here" of the undo history did: the steps undone (the newest first), the step that failed (taken off the
 /// history as Ctrl+Z takes it, whatever comes of it; the older ones stay) and its problems.
 /// </summary>
-public sealed record UndoBatchResult(IReadOnlyList<UndoStep> Undone, UndoStep? Failed, IReadOnlyList<string> Problems);
+public sealed record UndoBatchResult(IReadOnlyList<UndoStep> Undone, UndoStep? Failed, IReadOnlyList<string> Problems)
+{
+    /// <summary>Stopped by the user before the target: the steps not undone stay on the list.</summary>
+    public bool Stopped { get; init; }
+}
 
 /// <summary>
 /// The file operations of the main window that can be undone, the latest last (nc_Undo, Ctrl+Z; the user's request,
@@ -95,17 +99,30 @@ public sealed class UndoHistory
     /// <summary>
     /// "Undo to here" (the undo history, user's request 20 December 2026): every step newer than <paramref name="target"/>
     /// and the target itself undone one by one, the newest first, as Ctrl+Z would; the first step with a problem stops it.
+    /// <paramref name="cancellation"/> stops it between two steps (the strip's Stop): the rest stay on the list.
     /// </summary>
-    public async Task<UndoBatchResult> UndoThroughAsync(UndoStep target, CancellationToken cancellation = default)
+    /// <param name="progress">Called before each step with the number of steps undone so far.</param>
+    public async Task<UndoBatchResult> UndoThroughAsync(UndoStep target, Action<int, UndoStep>? progress = null, CancellationToken cancellation = default)
     {
         var undone = new List<UndoStep>();
         if (!_steps.Contains(target))
         {
             return new UndoBatchResult(undone, null, []);
         }
-        while (Pop() is { } step)
+        while (true)
         {
-            var result = await RunStepAsync(step, cancellation);
+            if (cancellation.IsCancellationRequested)
+            {
+                // stopped between two steps (user's request, 20 December 2026): the rest stay on the list, Ctrl+Z still has them
+                return new UndoBatchResult(undone, null, []) { Stopped = true };
+            }
+            if (Pop() is not { } step)
+            {
+                break;
+            }
+            progress?.Invoke(undone.Count, step);
+            // the step underway is finished whole: one stopped halfway could not be offered again
+            var result = await RunStepAsync(step, CancellationToken.None);
             if (result.Problems.Count > 0)
             {
                 return new UndoBatchResult(undone, step, result.Problems);

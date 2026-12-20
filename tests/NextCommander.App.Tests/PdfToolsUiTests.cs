@@ -162,6 +162,46 @@ public sealed class PdfToolsUiTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task With_several_pdfs_the_picker_shows_the_pages_of_any_of_them()
+    {
+        // user's request, 20 December 2026: the picker showed only the first of several PDFs
+        using var three = PdfDocument.Open(TestDocuments.Pdf(3));
+        using var five = PdfDocument.Open(TestDocuments.Pdf(5));
+        Func<int, int, Task<Avalonia.Media.Imaging.Bitmap?>> RenderOf(PdfDocument document) => (page, width) =>
+        {
+            var (w, h) = Views.Lister.PdfView.PagePixels(width, 200, 100);
+            return Task.FromResult<Avalonia.Media.Imaging.Bitmap?>(Views.Lister.PdfView.ToBitmap(document.Render(page, w, h), w, h));
+        };
+        var opened = new List<int>();
+        var dialog = new Views.Dialogs.PdfPagesDialog(new Views.Dialogs.PdfPagesRequest(Views.Dialogs.PdfPagesMode.Rotate, "a.pdf", 3, RenderOf(three), Files: 2)
+        {
+            FileNames = ["a.pdf", "b.pdf"],
+            OpenFile = index =>
+            {
+                opened.Add(index);
+                return Task.FromResult<Views.Dialogs.PdfPagesFile?>(new(5, RenderOf(five)));
+            },
+        });
+        dialog.Show();
+        await UiFixture.WaitUntilAsync(() => dialog.DrawnPages == 3);
+        dialog.Click(1);
+        Assert.Equal("2", dialog.PagesText);
+
+        await dialog.ShowFileAsync(1);
+        Assert.Equal([1], opened);
+        Assert.Equal(1, dialog.ShownFile);
+        Assert.Equal(5, dialog.ShownPageCount);
+        await UiFixture.WaitUntilAsync(() => dialog.DrawnPages == 5);
+        Assert.Equal(5, dialog.DrawnPages);
+        Assert.Equal("2", dialog.PagesText); // the choice applies to both
+        Assert.Equal([1], dialog.Chosen);
+        dialog.Click(4);
+        Assert.Equal("2, 5", dialog.PagesText);
+        dialog.Accept();
+        Assert.Equal(new Views.Dialogs.PdfPagesChoice("2, 5", 1), dialog.Result);
+    }
+
+    [AvaloniaFact]
     public async Task A_protected_pdf_asks_its_password_again_when_wrong_and_stays_protected()
     {
         File.WriteAllBytes(_fx.L("secret.pdf"), TestDocuments.Pdf(3, password: "s3cret", text: i => $"S {i + 1}"));

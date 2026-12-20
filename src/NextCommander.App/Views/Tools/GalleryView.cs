@@ -41,6 +41,9 @@ public sealed record GalleryRequest(IReadOnlyList<VfsEntry> Items, int Start, Pr
     /// <summary>Runs an undo step <see cref="Trash"/> gave.</summary>
     public Func<UndoStep, Task<UndoResult>>? Undo { get; init; }
 
+    /// <summary>Asks the password of a protected PDF (its name; true: the one tried was wrong); null: not given.</summary>
+    public Func<string, bool, Task<string?>>? AskPassword { get; init; }
+
     /// <summary>Several <see cref="Trash"/> steps made into one (the main window's history keeps that one instead).</summary>
     public Func<IReadOnlyList<UndoStep>, UndoStep>? CombineUndo { get; init; }
 
@@ -111,6 +114,9 @@ public sealed partial class GalleryView : UserControl, IDisposable
     private Decoded? _shown;
     private Decoded? _actual;
     private PdfDocument? _pdf;
+
+    /// <summary>The passwords of protected PDFs given while the gallery is open, by path (asked once each).</summary>
+    private readonly Dictionary<string, string> _pdfPasswords = new(StringComparer.Ordinal);
     private int _pdfPage;
     private MediaView? _media;
     private string? _playing;
@@ -229,6 +235,9 @@ public sealed partial class GalleryView : UserControl, IDisposable
 
     /// <summary>The names of the tags shown for the item (its chips).</summary>
     public IReadOnlyList<string> ShownTags { get; private set; } = [];
+
+    /// <summary>The text shown instead of the item (null: the item is shown).</summary>
+    public string? PlaceholderText => _placeholder.IsVisible ? _placeholderText.Text : null;
 
     /// <summary>The page of the PDF shown (0 based).</summary>
     public int PdfPage => _pdfPage;
@@ -731,7 +740,11 @@ public sealed partial class GalleryView : UserControl, IDisposable
             {
                 data = await LimitedRead.ReadAllAsync(stream, MaxPdfBytes, entry.Name, _cts.Token).ConfigureAwait(true);
             }
-            document = await Task.Run(() => PdfDocument.Open(data), _cts.Token).ConfigureAwait(true);
+            document = await OpenPdfAsync(entry, data, version).ConfigureAwait(true);
+            if (document is null)
+            {
+                return;
+            }
         }
         catch (OperationCanceledException)
         {
@@ -753,6 +766,46 @@ public sealed partial class GalleryView : UserControl, IDisposable
         _pdf = document;
         _pdfPage = 0;
         await DrawPdfPageAsync(version).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Opens a PDF, asking its password when it is protected (user's request, 20 December 2026: the gallery refused
+    /// protected PDFs): three tries, the password kept while the gallery is open. Null: not given or another item shown.
+    /// </summary>
+    private async Task<PdfDocument?> OpenPdfAsync(VfsEntry entry, byte[] data, int version)
+    {
+        var key = entry.Path.ToString();
+        var password = _pdfPasswords.GetValueOrDefault(key);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                var tried = password;
+                var document = await Task.Run(() => PdfDocument.Open(data, tried), _cts.Token).ConfigureAwait(true);
+                if (tried is not null)
+                {
+                    _pdfPasswords[key] = tried;
+                }
+                return document;
+            }
+            catch (PdfPasswordException ex) when (attempt <= 3 && _request.AskPassword is { } ask && version == _version)
+            {
+                _pdfPasswords.Remove(key);
+                password = await ask(entry.Name, ex.Wrong).ConfigureAwait(true);
+                if (string.IsNullOrEmpty(password))
+                {
+                    if (version == _version)
+                    {
+                        ShowPlaceholder("🔒", Core.Localization.Localizer.T("The PDF is protected by a password."));
+                    }
+                    return null;
+                }
+                if (version != _version)
+                {
+                    return null;
+                }
+            }
+        }
     }
 
     private void TurnPdfPage(int delta)

@@ -29,6 +29,15 @@ public sealed class DriveIconConverter : IValueConverter
     /// <summary>Built-in glyph of a drive box entry: monitor (Computer), document (Documents), network or drive.</summary>
     public static FuncValueConverter<DriveKind, Geometry?> Glyph { get; } = new(kind => IconPacks.Glyph(GlyphKey(kind)));
 
+    /// <summary>
+    /// The built-in glyph of a drive entry: a padlock for a locked encrypted drive (BitLocker, LUKS; 20 December 2026),
+    /// else its kind's.
+    /// </summary>
+    public static FuncValueConverter<DriveItem?, Geometry?> ItemGlyph { get; } = new(drive => drive is null ? null : IconPacks.Glyph(GlyphKeyOf(drive)));
+
+    /// <summary>The glyph key of a drive entry (<see cref="ItemGlyph"/>).</summary>
+    public static string GlyphKeyOf(DriveItem drive) => drive.IsLocked ? "MiLock" : GlyphKey(drive.Kind);
+
     /// <summary>The resource key of the built-in glyph of a drive box entry (an icon pack can replace it).</summary>
     public static string GlyphKey(DriveKind kind) => kind switch
     {
@@ -71,9 +80,9 @@ public sealed class DriveIconConverter : IValueConverter
         {
             return folderIcon; // a user folder (home, documents, downloads ...): the icon the system gives it, on every system
         }
-        if (!IconSettings.SystemDriveIcons)
+        if (!IconSettings.SystemDriveIcons || (drive.IsLocked && !OperatingSystem.IsWindows()))
         {
-            return null;
+            return null; // a locked drive elsewhere than Windows (whose own icon has a padlock): the padlock glyph
         }
         if (drive.Kind == DriveKind.Trash)
         {

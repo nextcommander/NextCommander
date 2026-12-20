@@ -1,7 +1,9 @@
+using System.Globalization;
 using NextCommander.App.Services;
 using NextCommander.App.Views.Tools;
 using NextCommander.Core.Commands;
 using NextCommander.Core.Vfs;
+using L = NextCommander.Core.Localization.Localizer;
 
 namespace NextCommander.App.ViewModels;
 
@@ -50,6 +52,11 @@ public partial class MainWindowViewModel
                 }
             },
             Trash = TrashFromGalleryAsync,
+#pragma warning disable CA1863 // the pattern is the translation of the running language
+            AskPassword = (name, wrong) => _dialogs.PromptPasswordAsync("Gallery", wrong
+                ? string.Format(CultureInfo.CurrentCulture, L.T("The password of {0} is not right. Enter it again:"), name)
+                : string.Format(CultureInfo.CurrentCulture, L.T("{0} is protected by a password. Its password:"), name)),
+#pragma warning restore CA1863
             Undo = async step =>
             {
                 if (ReferenceEquals(Undo.Next, step))

@@ -213,6 +213,11 @@ public static partial class MultiRename
     private static string ReplaceText(string text, MultiRenameOptions options, Regex? regex)
     {
         var replacement = options.Replace ?? string.Empty;
+        if (regex is not null && s_padToken.IsMatch(replacement))
+        {
+            // ${1:000}: a group padded with zeros (20 December 2026: "1 intro" → "001 intro" keeps the file's own number)
+            return regex.Replace(text, m => ExpandCaseEscapes(m, Padded(m, replacement)), options.ReplaceFirstOnly ? 1 : -1);
+        }
         if (regex is not null)
         {
             return options.ReplaceFirstOnly ? regex.Replace(text, ConvertCaseEscapes(replacement), 1) : ApplyCaseEscapes(regex, text, replacement);
@@ -248,7 +253,29 @@ public static partial class MultiRename
         {
             return regex.Replace(text, replacement);
         }
-        return regex.Replace(text, m =>
+        return regex.Replace(text, m => ExpandCaseEscapes(m, replacement));
+    }
+
+    /// <summary>A group in the replacement padded with zeros to the zeros' width: <c>${1:000}</c>, <c>${name:00}</c>.</summary>
+    private static readonly Regex s_padToken = new(@"\$\{(\w+):(0+)\}", RegexOptions.CultureInvariant);
+
+    /// <summary>The replacement with its <see cref="s_padToken"/>s filled in from the match (a group that is not all digits as it is).</summary>
+    private static string Padded(Match match, string replacement) =>
+        s_padToken.Replace(replacement, token =>
+        {
+            var group = match.Groups[token.Groups[1].Value];
+            var value = group.Success ? group.Value : string.Empty;
+            var width = token.Groups[2].Length;
+            if (value.Length > 0 && value.Length < width && value.All(char.IsAsciiDigit))
+            {
+                value = value.PadLeft(width, '0');
+            }
+            return value.Replace("$", "$$", StringComparison.Ordinal); // the rest goes through Match.Result
+        });
+
+    /// <summary>One match's replacement with <c>\U...\E</c> / <c>\L...\E</c> applied.</summary>
+    private static string ExpandCaseEscapes(Match m, string replacement)
+    {
         {
             var expanded = m.Result(replacement.Replace("\\U", "\u0001", StringComparison.Ordinal).Replace("\\L", "\u0002", StringComparison.Ordinal).Replace("\\E", "\u0003", StringComparison.Ordinal));
             var sb = new StringBuilder();
@@ -272,7 +299,7 @@ public static partial class MultiRename
                 }
             }
             return sb.ToString();
-        });
+        }
     }
 
     private static string ConvertCaseEscapes(string replacement) =>

@@ -472,7 +472,8 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
 - Create link: Windows needs Developer Mode or administrator rights for symbolic links (junctions work without).
 - The job-ended notification: Windows' balloon through Shell_NotifyIcon (not a toast with the app's identity), Linux
   notify-send / gdbus.
-- Locked BitLocker (the shell's unlock-bde verb) and LUKS (udisksctl unlock) drives; the drive list shows no lock icon yet.
+- Locked BitLocker (the shell's unlock-bde verb) and LUKS (udisksctl unlock) drives; a locked drive is drawn with a padlock in
+  the drive lists since 20 December 2026 (`DriveIconConverter.ItemGlyph` / `GlyphKeyOf`; Windows' shell icon has its own).
 - NextCommander as the Linux file manager (org.freedesktop.FileManager1 through Tmds.DBus.Protocol, xdg-mime, Dolphin's
   service menu, a Nautilus script); the bus part has no automatic test (no session bus in the tests).
 - Extra programs: winget / apt-get / dnf / zypper / pacman / Homebrew package names may need corrections per release.
@@ -495,8 +496,9 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
   first chosen PDF, clicks / Shift ranges / Ctrl+A, the box "1-3, 7" kept in step, the turn chosen in it) for split /
   rotate / delete pages, and protected PDFs (the password asked by `MainWindowViewModel.UnlockPdfsAsync`, again when
   wrong; `PdfJob.Passwords`; PDFium saves an edited copy with the original's security, so a protected split part is
-  the original with the other pages taken out; a merge has none). Left: the picker shows only the first of several
-  PDFs; the Gallery still refuses a protected PDF.
+  the original with the other pages taken out; a merge has none). With several PDFs the picker's file box shows the
+  pages of any of them (`PdfPagesRequest.FileNames` / `OpenFile`), and the Gallery asks a protected PDF's password
+  (`GalleryRequest.AskPassword`, kept while it is open); both since 20 December 2026.
 - The session restore takes every job kind back since 20 December 2026 (user's request; `MainWindowViewModel.SessionJobs.cs`
   `DescribeJob` / `RebuildJobAsync`: pack, delete, secure delete, permissions, attributes, downloads, multi-rename (the
   renames not done), checksums, encode, split / combine, test archives, PDF, convert to PDF, encryption, pictures;
@@ -516,15 +518,15 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
 - A resumed copy goes to local targets and, since 20 December 2026, to SFTP / FTP / SMB (`IResumableWrites`).
 - Cryptomator vaults are not yet opened in the real Cryptomator (nor a vault of it opened here); a non-ASCII password's normalization is unconfirmed.
 - iPhone / iPad: not yet tried with a real device, nor on Linux / Windows; the bundled libraries need macOS 15+.
-- Delta copy over SSH: not tried on Linux or with rsync 3 as the local side, nor through jump hosts; pausing a job does not pause a running rsync; `tests/servers/sftp_server.py`'s fake exec shell may hang the rsync check (fix before `run-integration-tests.ps1`).
-- Multi-rename's "Leading number → 001" preset renumbers in list order (a regex cannot pad the old number).
-- Undo history: only tried headless; copy steps list files and moved folders, not folders a copy made; multi-step undo cannot be cancelled midway.
+- Delta copy over SSH: not tried on Linux or with rsync 3 as the local side, nor through jump hosts; pausing a job does not pause a running rsync; `tests/servers/sftp_server.py` answers exec requests with "not found" (127) since 20 December 2026, so the rsync check falls back at once.
+- Multi-rename: the "Leading number → three digits" preset keeps each file's own number since 20 December 2026 (`${1:000}` pads a group with zeros in the replacement).
+- Undo history: only tried headless; copy steps list files and moved folders, not folders a copy made; a multi-step undo shows its progress in the strip with Stop since 20 December 2026 (it stops after the operation underway).
 - Convert to PDF: a real conversion runs in the tests with LibreOffice installed (20 December 2026), Windows / Linux untried; a PDF written over on a server is not restored by undo; the dialog's choices kept for the session only.
 - Quick Look: the real panel not tried in a real window (the NSApp controller methods, arrow keys / Space / Esc in the panel, Cmd+Y while the panel is key); following covers only the panel it was opened from.
 - Compare archives: the CRC shortcut not tried with 7z; the compare window opened from a read-only archive side does not refuse saving itself; archive vs folder always reads the bytes.
 - Large folders: the "after" numbers and the panel tests after the tag cache not run yet; sort / filter still ~0.25-0.5 s on a rebuild; refresh 2.1 s (reuse unchanged rows); tags still read on the UI thread once per listing; a Release run; 789 bytes per row; a tag changed in Finder shows after the next listing, not at a re-sort.
 - Backup jobs: App tests not run; not tried in a real window, against a remote target or with a real schedule; runs only while the program is open (no system task); with versions off, earlier version folders are never pruned.
-- Folder sizes: overlaps the older `AutoDirectorySizes` (UI-thread dispatcher, one folder at a time) — fold or remove it; a deep change by another program can show an old size up to 10 min; folders the index excludes are not counted; not tried in a real window or on Windows / Linux.
+- Folder sizes: a deep change by another program can show an old size up to 10 min; folders the index excludes are not counted; not tried in a real window or on Windows / Linux.
 - SSH key manager: App tests not run; Install not tried against a real server; not tried on Windows; a saved password stays after Use the key; Change passphrase on a .ppk goes to ssh-keygen, which cannot read it.
 - Tests of this batch not run after the user stopped them (20 December 2026): the panel / sort / filter / tag tests after the tag cache, the large-folder benchmark's "after" numbers.
 - Folder notes: not looked at in a real window (the strip, the grip, links and relative pictures in the HtmlPanel); long lines of a text note scroll sideways; new notes only in local folders; fold state and height shared by all panels; only .md is Markdown.
@@ -1161,4 +1163,4 @@ Design rules (to keep with the project's rules):
 ## Backups while the program is closed (user's request, 20 December 2026): what is left
 - A real `--backup` run started by launchd / systemd / schtasks has not been tried (fakes only).
 - Remote and cloud targets while closed not tried against real servers; plugin places (rclone, Docker ...) are not loaded in the task, so such jobs fail while closed; with a master password remote jobs fail while closed.
-- Two task processes saving settings.json at the same moment can still race between the new read and the write.
+- Two task processes saving settings.json at the same moment: their read, merge and save are serialized by `SettingsStore.WithFileLock` (settings.lock) since 20 December 2026; the program's own saves do not take the lock.

@@ -103,7 +103,7 @@ public static class CommandPaletteSource
     /// <summary>Commands not listed: the palette itself, the shortcut suggestion's own.</summary>
     private static readonly HashSet<string> s_hidden = new(StringComparer.OrdinalIgnoreCase)
     {
-        "nc_CommandPalette", "nc_AssignShortcut", "nc_DismissShortcutHint",
+        "nc_CommandPalette", "nc_AssignShortcut", "nc_DismissShortcutHint", "nc_StopUndo",
     };
 
     /// <summary>How many often used commands are shown while nothing is typed.</summary>

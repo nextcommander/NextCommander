@@ -235,6 +235,7 @@ public sealed partial class MultiRenameWindow
             ("${name}", "a named group (?<name>…)"),
             ("$$", "a dollar sign"),
             (@"\U$1\E  \L$1\E", "the group in upper / lower case"),
+            ("${1:000}", "the group's number padded with zeros (7 → 007)"),
             ("[N] [E] [C] [YMD] [P] …", "the placeholders of the masks: Find & replace works on the masks' result"),
         ];
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12, RowSpacing = 4, MaxWidth = 460 };

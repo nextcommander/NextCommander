@@ -1,4 +1,6 @@
 using System.Globalization;
+using NextCommander.Core.Commands;
+using L = NextCommander.Core.Localization.Localizer;
 using NextCommander.App.Services;
 using NextCommander.App.Views.Dialogs;
 
@@ -22,7 +24,23 @@ public sealed partial class MainWindowViewModel
         {
             return;
         }
-        var batch = await Undo.UndoThroughAsync(target);
+        var count = Undo.Steps.TakeWhile(step => !ReferenceEquals(step, target)).Count() + 1;
+        using var stop = new CancellationTokenSource();
+        _undoStop = stop;
+        UndoBatchResult batch;
+        try
+        {
+            batch = await Undo.UndoThroughAsync(target, count > 1 ? (done, step) =>
+                Notice = new NoticeMessage(Format("Undoing {0} of {1}: {2}", done + 1, count, L.T(step.Title)), L.T("Stop"), "nc_StopUndo") : null, stop.Token);
+        }
+        finally
+        {
+            _undoStop = null;
+            if (Notice?.Command == "nc_StopUndo")
+            {
+                Notice = null;
+            }
+        }
         foreach (var step in batch.Undone)
         {
             OperationLog.Single(_settings, OperationLog.Kind.CopyMove, "Undo", step.Title, failed: false);
@@ -37,6 +55,22 @@ public sealed partial class MainWindowViewModel
         {
             await _dialogs.ShowMessageAsync("Undo", UndoStoppedMessage(batch));
         }
+        else if (batch.Stopped)
+        {
+            Notice = new NoticeMessage(Format("Undo stopped: {0} of {1} operations were undone; the others can still be undone.", batch.Undone.Count, count));
+        }
+    }
+
+    /// <summary>The running "Undo to here" (nc_StopUndo stops it after the operation underway).</summary>
+    private CancellationTokenSource? _undoStop;
+
+    private void RegisterUndoHistory(CommandRegistry c)
+    {
+        c.Register("nc_StopUndo", "Stop undoing several operations after the one underway", _ =>
+        {
+            _undoStop?.Cancel();
+            return Task.CompletedTask;
+        });
     }
 
 #pragma warning disable CA1863 // the pattern is the translation of the running language

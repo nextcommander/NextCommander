@@ -83,16 +83,20 @@ public static class CleanupWhileClosed
         {
             freed = 0;
         }
-        // read again: the file may have changed while cleaning (the program started and closed)
-        settings = store.TryRead() ?? settings;
-        settings.DiskCleanup.LastAutoClean = DateTime.Now;
-        settings.DiskCleanup.FreedWhileClosed += freed;
-        settings.DiskCleanup.AddRun(new CleanupRun(DateTime.Now, freed, CleanupRunKind.WhileClosed));
-        if (renewed is not null)
+        // read again: the file may have changed while cleaning (the program started and closed); the read and the save
+        // together, so the backups' task saving at the same moment loses nothing
+        return store.WithFileLock(() =>
         {
-            settings.DiskCleanup.TaskEnds = renewed;
-        }
-        return Save(store, settings);
+            var fresh = store.TryRead() ?? settings;
+            fresh.DiskCleanup.LastAutoClean = DateTime.Now;
+            fresh.DiskCleanup.FreedWhileClosed += freed;
+            fresh.DiskCleanup.AddRun(new CleanupRun(DateTime.Now, freed, CleanupRunKind.WhileClosed));
+            if (renewed is not null)
+            {
+                fresh.DiskCleanup.TaskEnds = renewed;
+            }
+            return Save(store, fresh);
+        });
     }
 
     private static int Save(SettingsStore store, AppSettings settings)

@@ -55,26 +55,30 @@ public static class BackupWhileClosed
         {
             return 0;
         }
-        // read again: the file may have changed meanwhile (the program started and closed); a damaged one is never overwritten
-        var fresh = store.TryRead();
-        if (fresh is null)
+        // read again: the file may have changed meanwhile (the program started and closed); a damaged one is never
+        // overwritten; the read and the save together, so the cleanup's task saving at the same moment loses nothing
+        return store.WithFileLock(() =>
         {
-            return 1;
-        }
-        BackupClosedRuns.Merge(fresh, runs);
-        if (renewed is not null)
-        {
-            fresh.BackupTask.TaskEnds = renewed;
-        }
-        try
-        {
-            store.Save(fresh);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return 1;
-        }
-        return 0;
+            var fresh = store.TryRead();
+            if (fresh is null)
+            {
+                return 1;
+            }
+            BackupClosedRuns.Merge(fresh, runs);
+            if (renewed is not null)
+            {
+                fresh.BackupTask.TaskEnds = renewed;
+            }
+            try
+            {
+                store.Save(fresh);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return 1;
+            }
+            return 0;
+        });
     }
 
     private static IReadOnlyList<(string Name, BackupRunRecord Record)> RunDue(AppSettings settings, SettingsStore store, ProviderRegistry? registry,

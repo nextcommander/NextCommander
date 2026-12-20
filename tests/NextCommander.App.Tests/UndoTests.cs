@@ -202,6 +202,47 @@ public sealed class UndoTests : IDisposable
         Assert.Equal(0, vm.Undo.Count);
         Assert.Equal(messages, _fx.Dialogs.Messages.Count);
     }
+
+    [AvaloniaFact]
+    public async Task Undo_to_here_shows_its_progress_and_stops_after_the_step_underway()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        var ran = new List<string>();
+        var notices = new List<string>();
+        vm.Undo.Push(Step("one", ran));
+        vm.Undo.Push(Step("two", ran));
+        vm.Undo.Push(new UndoStep("three", async _ =>
+        {
+            ran.Add("three");
+            notices.Add(vm.Notice?.Text ?? "");
+            Assert.Equal("nc_StopUndo", vm.Notice?.Command);
+            await vm.ExecuteAsync("nc_StopUndo"); // the strip's Stop while this step runs: it still finishes
+            return new UndoResult(1, []);
+        }));
+        vm.Undo.Push(Step("four", ran));
+
+        _fx.Dialogs.UndoHistoryHandler = request => request.Steps[^1];
+        await vm.ExecuteAsync("nc_UndoHistory");
+
+        Assert.Equal(["four", "three"], ran);
+        Assert.Equal(["Undoing 2 of 4: three"], notices);
+        Assert.Equal(["two", "one"], vm.Undo.Steps.Select(s => s.Title)); // Ctrl+Z still has them
+        Assert.Contains("2 of 4 operations were undone", vm.Notice?.Text);
+        Assert.Null(vm.Notice?.Command);
+    }
+
+    [Fact]
+    public async Task Undo_to_here_stopped_before_it_starts_undoes_nothing()
+    {
+        var ran = new List<string>();
+        var history = new UndoHistory();
+        history.Push(Step("one", ran));
+        history.Push(Step("two", ran));
+        var batch = await history.UndoThroughAsync(history.Steps[^1], cancellation: new CancellationToken(canceled: true));
+        Assert.True(batch.Stopped);
+        Assert.Empty(ran);
+        Assert.Equal(2, history.Count);
+    }
 }
 
 /// <summary>The undo of single operations, on files of its own (no window).</summary>
