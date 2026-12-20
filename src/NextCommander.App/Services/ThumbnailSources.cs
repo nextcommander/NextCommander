@@ -142,7 +142,15 @@ public sealed class ThumbnailSources
     // ---------------------------------------------------------------- Windows Explorer thumbnails
 
     /// <summary>The thumbnail Explorer shows for a file (its thumbnail handler), not its icon; null when there is none.</summary>
-    public static unsafe Bitmap? Shell(string path, int size)
+    public static Bitmap? Shell(string path, int size) => ShellImage(path, size, SiigbfThumbnailOnly | SiigbfBiggerSizeOk);
+
+    /// <summary>
+    /// The icon Explorer shows for a file or folder at about <paramref name="size"/> pixels (its jumbo icon for large
+    /// sizes; user's request, 20 December 2026: the thumbnail view's large icons); null when there is none.
+    /// </summary>
+    public static Bitmap? ShellIcon(string path, int size) => ShellImage(path, size, SiigbfIconOnly | SiigbfBiggerSizeOk);
+
+    private static unsafe Bitmap? ShellImage(string path, int size, int flags)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -161,7 +169,7 @@ public sealed class ThumbnailSources
             {
                 var getImage = (delegate* unmanaged[Stdcall]<IntPtr, NativeSize, int, IntPtr*, int>)(*(IntPtr**)factory)[3];
                 IntPtr bitmap;
-                if (getImage(factory, new NativeSize { Width = size, Height = size }, SiigbfThumbnailOnly | SiigbfBiggerSizeOk, &bitmap) != 0 || bitmap == IntPtr.Zero)
+                if (getImage(factory, new NativeSize { Width = size, Height = size }, flags, &bitmap) != 0 || bitmap == IntPtr.Zero)
                 {
                     return null;
                 }
@@ -246,6 +254,7 @@ public sealed class ThumbnailSources
     }
 
     private const int SiigbfBiggerSizeOk = 0x01;
+    private const int SiigbfIconOnly = 0x04;
     private const int SiigbfThumbnailOnly = 0x08;
 
     [StructLayout(LayoutKind.Sequential)]
