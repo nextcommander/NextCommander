@@ -26,7 +26,17 @@ public enum PdfPagesMode
 /// <param name="PageCount">Its pages.</param>
 /// <param name="Render">Draws a page (0-based) about the given pixels wide; null when it cannot be drawn.</param>
 /// <param name="Files">How many PDFs the choice applies to (the first is shown).</param>
-public sealed record PdfPagesRequest(PdfPagesMode Mode, string FileName, int PageCount, Func<int, int, Task<Bitmap?>> Render, int Files = 1);
+public sealed record PdfPagesRequest(PdfPagesMode Mode, string FileName, int PageCount, Func<int, int, Task<Bitmap?>> Render, int Files = 1)
+{
+    /// <summary>The names of every PDF the choice applies to, to look at another one's pages (null: only the first).</summary>
+    public IReadOnlyList<string>? FileNames { get; init; }
+
+    /// <summary>Opens the PDF at an index of <see cref="FileNames"/>: its pages and their drawing (null: it cannot be shown).</summary>
+    public Func<int, Task<PdfPagesFile?>>? OpenFile { get; init; }
+}
+
+/// <summary>One PDF's pages in the picker.</summary>
+public sealed record PdfPagesFile(int PageCount, Func<int, int, Task<Bitmap?>> Render);
 
 /// <summary>The pages chosen ("1-3, 7"; empty: every page) and, to rotate, the quarter turns clockwise.</summary>
 public sealed record PdfPagesChoice(string Pages, int QuarterTurns);
@@ -44,7 +54,12 @@ public sealed class PdfPagesDialog : DialogWindow
     private readonly PdfPagesRequest _request;
     private readonly HashSet<int> _chosen = [];
     private readonly List<(Border Tile, Image Image, Border Check)> _tiles = [];
-    private readonly bool[] _drawn;
+    private bool[] _drawn;
+    private int _pageCount;
+    private Func<int, int, Task<Bitmap?>> _render;
+    private int _generation;
+    private readonly WrapPanel _grid = new() { Orientation = Orientation.Horizontal };
+    private readonly ComboBox? _files;
     private readonly TextBox _box = new() { Classes = { "noloc" }, MinWidth = 260 };
     private readonly TextBlock _summary = new() { Classes = { "nc-hint" }, TextWrapping = TextWrapping.Wrap };
     private readonly ScrollViewer _scroll;
@@ -57,6 +72,8 @@ public sealed class PdfPagesDialog : DialogWindow
         : base(TitleOf(request.Mode), 720)
     {
         _request = request;
+        _pageCount = request.PageCount;
+        _render = request.Render;
         _drawn = new bool[request.PageCount];
         SetHeader(request.Mode == PdfPagesMode.Delete ? Nc.Icons.Trash : request.Mode == PdfPagesMode.Rotate ? Nc.Icons.Reset : Nc.Icons.File,
             TitleOf(request.Mode), MetaOf(request), request.Mode == PdfPagesMode.Delete ? DialogTone.Bad : DialogTone.Info, translateMeta: false);
@@ -70,6 +87,21 @@ public sealed class PdfPagesDialog : DialogWindow
                 option.IsCheckedChanged += (_, _) => ShowTurns();
             }
             Body.Children.Add(turns);
+        }
+
+        if (request.FileNames is { Count: > 1 } names && request.OpenFile is not null)
+        {
+            // several PDFs (user's request, 20 December 2026): the pages of any of them can be looked at; the choice
+            // applies to all of them
+            var filesRow = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
+            var filesLabel = new TextBlock { Text = "Shown", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+            DockPanel.SetDock(filesLabel, Dock.Left);
+            filesRow.Children.Add(filesLabel);
+            _files = new ComboBox { Classes = { "noloc" }, ItemsSource = names, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+            Avalonia.Automation.AutomationProperties.SetName(_files, "Shown");
+            _files.SelectionChanged += (_, _) => _ = ShowFileAsync(_files.SelectedIndex);
+            filesRow.Children.Add(_files);
+            Body.Children.Add(filesRow);
         }
 
         var row = new DockPanel();
@@ -87,12 +119,11 @@ public sealed class PdfPagesDialog : DialogWindow
         row.Children.Add(_box);
         Body.Children.Add(row);
 
-        var grid = new WrapPanel { Orientation = Orientation.Horizontal };
         for (var page = 0; page < request.PageCount; page++)
         {
-            grid.Children.Add(MakeTile(page));
+            _grid.Children.Add(MakeTile(page));
         }
-        _scroll = new ScrollViewer { Content = grid, Height = 430, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        _scroll = new ScrollViewer { Content = _grid, Height = 430, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         _scroll.ScrollChanged += (_, _) => DrawVisible();
         Body.Children.Add(_scroll);
         Body.Children.Add(_summary);
@@ -129,6 +160,54 @@ public sealed class PdfPagesDialog : DialogWindow
 
     /// <summary>The line under the pages: what will happen.</summary>
     public string SummaryText => _summary.Text ?? string.Empty;
+
+    /// <summary>The index of the PDF whose pages are shown (several PDFs).</summary>
+    public int ShownFile { get; private set; }
+
+    /// <summary>The pages of the PDF shown.</summary>
+    public int ShownPageCount => _pageCount;
+
+    /// <summary>Shows the pages of another of the PDFs (the file box, tests); the chosen pages stay.</summary>
+    public async Task ShowFileAsync(int index)
+    {
+        if (_request.OpenFile is null || index < 0 || index == ShownFile || _request.FileNames is not { } names || index >= names.Count)
+        {
+            return;
+        }
+        var generation = ++_generation;
+        var file = await _request.OpenFile(index);
+        if (generation != _generation)
+        {
+            return; // another file was chosen meanwhile
+        }
+        if (file is null)
+        {
+            if (_files is not null)
+            {
+                _files.SelectedIndex = ShownFile; // it cannot be shown: back to the one shown
+            }
+            return;
+        }
+        ShownFile = index;
+        if (_files is not null && _files.SelectedIndex != index)
+        {
+            _files.SelectedIndex = index;
+        }
+        _pageCount = file.PageCount;
+        _render = file.Render;
+        _drawn = new bool[file.PageCount];
+        _tiles.Clear();
+        _grid.Children.Clear();
+        for (var page = 0; page < file.PageCount; page++)
+        {
+            _grid.Children.Add(MakeTile(page));
+        }
+        _anchor = null;
+        _scroll.Offset = default;
+        FromBox(); // the box's pages read again against this file's pages
+        ShowTurns();
+        Dispatcher.UIThread.Post(DrawVisible, DispatcherPriority.Background);
+    }
 
     /// <summary>How many pages are drawn so far (tests).</summary>
     public int DrawnPages => _drawn.Count(d => d);
@@ -190,6 +269,11 @@ public sealed class PdfPagesDialog : DialogWindow
     private static string MetaOf(PdfPagesRequest request)
     {
         var pages = string.Format(System.Globalization.CultureInfo.CurrentCulture, Core.Localization.Localizer.T("{0} pages"), request.PageCount);
+        if (request.FileNames is { Count: > 1 } && request.OpenFile is not null)
+        {
+            // the file box names the one shown
+            return string.Format(System.Globalization.CultureInfo.CurrentCulture, Core.Localization.Localizer.T("the same pages of all {0} files"), request.Files);
+        }
         var more = request.Files > 1
             ? " · " + string.Format(System.Globalization.CultureInfo.CurrentCulture, Core.Localization.Localizer.T("the same pages of all {0} files"), request.Files)
             : string.Empty;
@@ -257,7 +341,7 @@ public sealed class PdfPagesDialog : DialogWindow
         var command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
         if (e.Key == Key.A && e.KeyModifiers == command && !_box.IsFocused)
         {
-            _chosen.UnionWith(Enumerable.Range(0, _request.PageCount));
+            _chosen.UnionWith(Enumerable.Range(0, _pageCount));
             ToBox();
             e.Handled = true;
         }
@@ -279,7 +363,7 @@ public sealed class PdfPagesDialog : DialogWindow
         {
             return;
         }
-        var pages = PdfPages.Parse(_box.Text, _request.PageCount, out var error);
+        var pages = PdfPages.Parse(_box.Text, _pageCount, out var error);
         if (error is null)
         {
             _chosen.Clear();
@@ -333,24 +417,24 @@ public sealed class PdfPagesDialog : DialogWindow
     private void Check()
     {
         var text = PagesText.Trim();
-        var groups = PdfPages.ParseGroups(text, _request.PageCount, out var error);
+        var groups = PdfPages.ParseGroups(text, _pageCount, out var error);
         var pages = groups.SelectMany(g => g).Distinct().Count();
         Problem = error;
         string summary;
         switch (_request.Mode)
         {
             case PdfPagesMode.Split:
-                summary = text.Length == 0 ? Count("A file for each of the {0} pages", _request.PageCount) : Count("{0} files, one for each range", groups.Count);
+                summary = text.Length == 0 ? Count("A file for each of the {0} pages", _pageCount) : Count("{0} files, one for each range", groups.Count);
                 break;
             case PdfPagesMode.Rotate:
-                summary = Count("{0} pages turned", text.Length == 0 ? _request.PageCount : pages);
+                summary = Count("{0} pages turned", text.Length == 0 ? _pageCount : pages);
                 break;
             default:
                 if (text.Length == 0)
                 {
                     Problem ??= Core.Localization.Localizer.T("Choose the pages to delete.");
                 }
-                else if (error is null && pages >= _request.PageCount)
+                else if (error is null && pages >= _pageCount)
                 {
                     Problem = Core.Localization.Localizer.T("A PDF cannot be left without pages.");
                 }
@@ -394,9 +478,10 @@ public sealed class PdfPagesDialog : DialogWindow
     private async Task DrawAsync(int page)
     {
         var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        var generation = _generation;
         try
         {
-            if (await _request.Render(page, (int)Math.Ceiling((TileWidth - 12) * scale)) is { } bitmap)
+            if (await _render(page, (int)Math.Ceiling((TileWidth - 12) * scale)) is { } bitmap && generation == _generation && page < _tiles.Count)
             {
                 _tiles[page].Image.Source = bitmap;
             }

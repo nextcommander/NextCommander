@@ -124,4 +124,14 @@ public sealed class RenameRegexTests
             System.Globalization.CultureInfo.CurrentCulture = culture;
         }
     }
+    [Fact]
+    public void A_group_is_padded_with_zeros_and_keeps_the_files_own_number()
+    {
+        // 20 December 2026: "Leading number → 001" kept the list's order instead of each file's number
+        var options = RenamePatterns.All.Single(p => p.Id == "number").ApplyTo(new MultiRenameOptions());
+        Assert.Equal(["007 b.mp3", "010 a.mp3", "1234 c.mp3"], MultiRename.Plan([E("7 b.mp3"), E("10-a.mp3"), E("1234_c.mp3")], options).Select(p => p.NewName));
+
+        var named = new MultiRenameOptions { Search = @"(?<n>\d+)$", Replace = "part ${n:00} \\Udone\\E", SearchIsRegex = true };
+        Assert.Equal("page part 05 DONE.txt", MultiRename.Plan([E("page 5.txt")], named).Single().NewName);
+    }
 }

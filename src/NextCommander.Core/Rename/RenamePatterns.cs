@@ -51,8 +51,8 @@ public static class RenamePatterns
         new("swap", "Artist - Title → Title - Artist", @"^(?<artist>.+?) - (?<title>.+)$", "${title} - ${artist}"),
         new("brackets", "Remove text in (parentheses) and [brackets]", @"\s*(?:\([^)]*\)|\[[^\]]*\])", string.Empty),
         new("spaces", "Spaces and underscores → one space", @"[\s_]+", " "),
-        // a replacement cannot pad a number with zeros: the counter numbers the files again in the list's order
-        new("number", "Leading number → counter 001, 002 …", @"^(\d+) \d+[\s._-]*", "$1 ") { NameMask = "[C] [N]", CounterDigits = 3 },
+        // the file's own number padded with zeros (${1:000}; before 20 December 2026 a counter in the list's order)
+        new("number", "Leading number → three digits (1 → 001)", @"^(\d+)[\s._-]*", "${1:000} "),
         new("copymark", "Remove copy marks like \" (2)\" at the end", @"\s*\(\d+\)$", string.Empty),
         new("camel", "camelCase → separate words", @"(?-i)(?<=\p{Ll})(?=\p{Lu})", " "),
     ];

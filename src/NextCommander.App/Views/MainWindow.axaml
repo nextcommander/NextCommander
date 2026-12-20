@@ -65,7 +65,7 @@
                 </StackPanel>
               </ToolTip.Tip>
               <Panel>
-                <PathIcon Classes="driveicon" Data="{Binding Kind, Converter={x:Static icons:DriveIconConverter.Glyph}}" IsVisible="{Binding Converter={x:Static icons:DriveIconConverter.Missing}}" />
+                <PathIcon Classes="driveicon" Data="{Binding Converter={x:Static icons:DriveIconConverter.ItemGlyph}}" IsVisible="{Binding Converter={x:Static icons:DriveIconConverter.Missing}}" />
                 <Image Classes="driveimage" Source="{Binding Converter={x:Static icons:DriveIconConverter.Instance}}" />
               </Panel>
             </Button>
@@ -84,7 +84,7 @@
             <Button Classes="drivebtn" Classes.special="{Binding IsSpecial}" Tag="{Binding}" Focusable="False" ToolTip.Tip="{Binding ToolTipText}">
               <StackPanel Orientation="Horizontal" Spacing="3">
                 <Panel>
-                  <PathIcon Classes="driveicon" Data="{Binding Kind, Converter={x:Static icons:DriveIconConverter.Glyph}}" IsVisible="{Binding Converter={x:Static icons:DriveIconConverter.Missing}}" />
+                  <PathIcon Classes="driveicon" Data="{Binding Converter={x:Static icons:DriveIconConverter.ItemGlyph}}" IsVisible="{Binding Converter={x:Static icons:DriveIconConverter.Missing}}" />
                   <Image Classes="driveimage" Source="{Binding Converter={x:Static icons:DriveIconConverter.Instance}}" />
                 </Panel>
                 <TextBlock Text="{Binding ShortName}" Classes="noloc" VerticalAlignment="Center" IsVisible="{Binding !IsSpecial}" />

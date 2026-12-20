@@ -195,7 +195,7 @@ public partial class FilePanelView
         {
             panel.Children.Add(new Image { Source = image, Width = 16, Height = 16 });
         }
-        else if (DriveIconConverter.Glyph.Convert(drive.Kind, typeof(Geometry), null, System.Globalization.CultureInfo.CurrentCulture) is Geometry glyph)
+        else if (DriveIconConverter.ItemGlyph.Convert(drive, typeof(Geometry), null, System.Globalization.CultureInfo.CurrentCulture) is Geometry glyph)
         {
             panel.Children.Add(new PathIcon { Data = glyph, Classes = { "driveicon" } });
         }

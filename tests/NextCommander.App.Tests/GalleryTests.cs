@@ -69,6 +69,49 @@ public sealed class GalleryTests : IDisposable
     private static int OrientationOf(string path) =>
         JpegMetadata.App1Segments(File.ReadAllBytes(path)).Select(JpegMetadata.OrientationOf).FirstOrDefault(o => o > 0);
 
+    [AvaloniaFact]
+    public async Task A_protected_pdf_asks_its_password_once_while_the_gallery_is_open()
+    {
+        // user's request, 20 December 2026: the gallery refused protected PDFs
+        File.WriteAllBytes(_fx.L("p5.pdf"), NextCommander.Tests.Shared.TestDocuments.Pdf(2, password: "s3cret", text: i => $"S {i + 1}"));
+        _fx.Dialogs.Passwords.Enqueue("wrong");
+        _fx.Dialogs.Passwords.Enqueue("s3cret");
+        var (w, vm) = await _fx.OpenAsync();
+        await vm.Left.RefreshAsync();
+        vm.Left.CursorItem = vm.Left.Items.Single(i => i.FullName == "p5.pdf");
+        await vm.ExecuteAsync("nc_Gallery");
+        await SettleAsync();
+        var gallery = Assert.IsType<GalleryView>(w.Gallery?.View);
+        await WaitUntilAsync(() => gallery.ShownImage is not null);
+        Assert.NotNull(gallery.ShownImage);
+        Assert.Empty(_fx.Dialogs.Passwords);
+
+        // away and back: not asked again
+        gallery.HandleKey(Key.Left, KeyModifiers.None);
+        await gallery.Working;
+        await WaitUntilAsync(() => gallery.Current?.Name == "p4.png" && gallery.ShownImage is not null);
+        gallery.HandleKey(Key.Right, KeyModifiers.None);
+        await WaitUntilAsync(() => gallery.Current?.Name == "p5.pdf" && gallery.ShownImage is not null && gallery.PlaceholderText is null);
+        Assert.Equal("p5.pdf", gallery.Current?.Name);
+        Assert.Null(gallery.PlaceholderText);
+        w.Gallery?.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task A_protected_pdf_without_its_password_shows_a_lock()
+    {
+        File.WriteAllBytes(_fx.L("p5.pdf"), NextCommander.Tests.Shared.TestDocuments.Pdf(1, password: "s3cret"));
+        var (w, vm) = await _fx.OpenAsync();
+        await vm.Left.RefreshAsync();
+        vm.Left.CursorItem = vm.Left.Items.Single(i => i.FullName == "p5.pdf");
+        await vm.ExecuteAsync("nc_Gallery");
+        await SettleAsync();
+        var gallery = Assert.IsType<GalleryView>(w.Gallery?.View);
+        await WaitUntilAsync(() => gallery.PlaceholderText?.Contains("password", StringComparison.Ordinal) == true);
+        Assert.Contains("protected by a password", gallery.PlaceholderText, StringComparison.Ordinal);
+        w.Gallery?.Close();
+    }
+
     private async Task<(Views.MainWindow Window, ViewModels.MainWindowViewModel Vm, GalleryView Gallery)> OpenAtAsync(string name)
     {
         var (w, vm) = await _fx.OpenAsync();

@@ -53,6 +53,43 @@ public sealed class SettingsStore
 
     public string FilePath => Path.Combine(Directory, "settings.json");
 
+    /// <summary>
+    /// Runs <paramref name="body"/> (a read, a change and a save) while no other process does the same: the system tasks
+    /// that run while the program is closed (disk cleanup, backups) read the settings again and save them, and two at
+    /// the same moment could lose one's change (20 December 2026). The lock is a file of the settings folder opened
+    /// alone, waited for up to <paramref name="wait"/> (then <paramref name="body"/> runs anyway).
+    /// </summary>
+    public T WithFileLock<T>(Func<T> body, TimeSpan? wait = null)
+    {
+        var until = DateTime.UtcNow + (wait ?? TimeSpan.FromSeconds(20));
+        FileStream? lockFile = null;
+        while (lockFile is null)
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(Directory);
+                lockFile = new FileStream(Path.Combine(Directory, "settings.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1,
+                    FileOptions.DeleteOnClose);
+            }
+            catch (IOException) when (DateTime.UtcNow < until)
+            {
+                Thread.Sleep(100); // another process holds it
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                break; // cannot lock: go on as before rather than not at all
+            }
+        }
+        try
+        {
+            return body();
+        }
+        finally
+        {
+            lockFile?.Dispose();
+        }
+    }
+
     public static string ResolveDirectory()
     {
         var exeDir = AppContext.BaseDirectory;

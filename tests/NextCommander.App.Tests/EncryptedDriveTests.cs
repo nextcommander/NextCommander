@@ -46,4 +46,14 @@ public sealed class EncryptedDriveTests : IDisposable
         await vm.Left.ChangeDriveAsync(locked);
         Assert.Equal(VfsPath.Local(_fx.R()), vm.Left.CurrentPath);
     }
+    [AvaloniaFact]
+    public void A_locked_drive_is_drawn_with_a_padlock_in_the_lists()
+    {
+        // 20 December 2026: the drive box, the drive buttons and the sidebar show which drives are locked
+        var locked = new DriveItem("E", "E:\\", null, 0, 0, DriveKind.Fixed, false) { IsLocked = true };
+        var open = locked with { IsLocked = false };
+        Assert.Equal("MiLock", NextCommander.App.Services.Icons.DriveIconConverter.GlyphKeyOf(locked));
+        Assert.Equal(NextCommander.App.Services.Icons.DriveIconConverter.GlyphKey(DriveKind.Fixed), NextCommander.App.Services.Icons.DriveIconConverter.GlyphKeyOf(open));
+        Assert.NotNull(NextCommander.App.Services.Icons.DriveIconConverter.ItemGlyph.Convert(locked, typeof(Avalonia.Media.Geometry), null, System.Globalization.CultureInfo.InvariantCulture));
+    }
 }

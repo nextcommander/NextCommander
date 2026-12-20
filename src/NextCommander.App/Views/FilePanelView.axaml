@@ -29,7 +29,7 @@
                   </StackPanel>
                 </ToolTip.Tip>
                 <Panel>
-                  <PathIcon Classes="driveicon" Data="{Binding Kind, Converter={x:Static icons:DriveIconConverter.Glyph}}" IsVisible="{Binding Converter={x:Static icons:DriveIconConverter.Missing}}" />
+                  <PathIcon Classes="driveicon" Data="{Binding Converter={x:Static icons:DriveIconConverter.ItemGlyph}}" IsVisible="{Binding Converter={x:Static icons:DriveIconConverter.Missing}}" />
                   <Image Classes="driveimage" Source="{Binding Converter={x:Static icons:DriveIconConverter.Instance}}" />
                 </Panel>
               </Button>
@@ -48,7 +48,7 @@
               <Button Classes="drivebtn" Classes.special="{Binding IsSpecial}" Tag="{Binding}" Focusable="False" ToolTip.Tip="{Binding ToolTipText}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <Panel VerticalAlignment="Center">
-                    <PathIcon Classes="driveicon" Data="{Binding Kind, Converter={x:Static icons:DriveIconConverter.Glyph}}" IsVisible="{Binding Converter={x:Static icons:DriveIconConverter.Missing}}" />
+                    <PathIcon Classes="driveicon" Data="{Binding Converter={x:Static icons:DriveIconConverter.ItemGlyph}}" IsVisible="{Binding Converter={x:Static icons:DriveIconConverter.Missing}}" />
                     <Image Classes="driveimage" Source="{Binding Converter={x:Static icons:DriveIconConverter.Instance}}" />
                   </Panel>
                   <TextBlock Text="{Binding ShortName}" Classes="noloc" VerticalAlignment="Center" IsVisible="{Binding !IsSpecial}" />
@@ -76,7 +76,7 @@
                   ToolTip.Tip="Change drive (Alt+F1 / Alt+F2)">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Panel VerticalAlignment="Center">
-                <PathIcon Classes="driveicon" Data="{Binding SelectedDrive.Kind, Converter={x:Static icons:DriveIconConverter.Glyph}, FallbackValue={x:Null}}"
+                <PathIcon Classes="driveicon" Data="{Binding SelectedDrive, Converter={x:Static icons:DriveIconConverter.ItemGlyph}, FallbackValue={x:Null}}"
                           IsVisible="{Binding SelectedDrive, Converter={x:Static icons:DriveIconConverter.Missing}}" />
                 <Image Width="16" Height="16" Source="{Binding SelectedDrive, Converter={x:Static icons:DriveIconConverter.Instance}}" />
               </Panel>

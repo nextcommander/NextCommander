@@ -107,36 +107,63 @@ public partial class MainWindowViewModel
         }, pdfs, null);
     }
 
-    /// <summary>The page picker over the first PDF (opened with its password while the picker is shown).</summary>
+    /// <summary>
+    /// The page picker over the first PDF; with several, the others' pages can be looked at too (each opened with its
+    /// password when first shown, all closed with the picker).
+    /// </summary>
     private async Task<PdfPagesChoice?> ChoosePdfPagesAsync(PdfPagesMode mode, string title, IReadOnlyList<VfsEntry> pdfs, IReadOnlyDictionary<string, string> passwords)
     {
-        var first = pdfs[0].Path.Path;
-        PdfDocument document;
-        try
+        var opened = new Dictionary<int, PdfDocument>();
+        async Task<PdfPagesFile?> OpenAsync(int index)
         {
-            document = await Task.Run(() => PdfDocument.Open(File.ReadAllBytes(first), passwords.GetValueOrDefault(first)));
-        }
-        catch (IOException ex)
-        {
-            await _dialogs.ShowMessageAsync(title, ex.Message);
-            return null;
-        }
-        using (document)
-        {
+            if (!opened.TryGetValue(index, out var document))
+            {
+                var path = pdfs[index].Path.Path;
+                try
+                {
+                    document = await Task.Run(() => PdfDocument.Open(File.ReadAllBytes(path), passwords.GetValueOrDefault(path)));
+                }
+                catch (IOException ex)
+                {
+                    await _dialogs.ShowMessageAsync(title, ex.Message);
+                    return null;
+                }
+                opened[index] = document;
+            }
+            var shown = document;
             Task<Avalonia.Media.Imaging.Bitmap?> Render(int page, int width) => Task.Run<Avalonia.Media.Imaging.Bitmap?>(() =>
             {
                 try
                 {
-                    var (pageWidth, pageHeight) = document.PageSize(page);
+                    var (pageWidth, pageHeight) = shown.PageSize(page);
                     var (w, h) = Views.Lister.PdfView.PagePixels(width, pageWidth, pageHeight);
-                    return Views.Lister.PdfView.ToBitmap(document.Render(page, w, h), w, h);
+                    return Views.Lister.PdfView.ToBitmap(shown.Render(page, w, h), w, h);
                 }
                 catch (ObjectDisposedException)
                 {
                     return null; // the picker was closed meanwhile
                 }
             });
-            return await _dialogs.ChoosePdfPagesAsync(new PdfPagesRequest(mode, pdfs[0].Name, document.PageCount, Render, pdfs.Count));
+            return new PdfPagesFile(document.PageCount, Render);
+        }
+        try
+        {
+            if (await OpenAsync(0) is not { } first)
+            {
+                return null;
+            }
+            return await _dialogs.ChoosePdfPagesAsync(new PdfPagesRequest(mode, pdfs[0].Name, first.PageCount, first.Render, pdfs.Count)
+            {
+                FileNames = pdfs.Count > 1 ? [.. pdfs.Select(p => p.Name)] : null,
+                OpenFile = pdfs.Count > 1 ? OpenAsync : null,
+            });
+        }
+        finally
+        {
+            foreach (var document in opened.Values)
+            {
+                document.Dispose();
+            }
         }
     }
 

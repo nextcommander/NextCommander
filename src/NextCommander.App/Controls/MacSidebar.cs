@@ -252,7 +252,7 @@ public sealed partial class MacSidebar : Border
                 // a phone or another cloud client's folder keeps its own picture
                 var icon = (root.Length > 0 && Directory.Exists(root) ? Icon(root) : null) ?? DriveIconConverter.IconFor(drive);
                 Row(name, icon, root == here, () => panel.ChangeDriveAsync(drive), usage: usage, eject: eject, noloc: true,
-                    glyph: icon is null ? IconPacks.Glyph(DriveIconConverter.GlyphKey(drive.Kind)) : null, info: driveInfo);
+                    glyph: icon is null ? IconPacks.Glyph(DriveIconConverter.GlyphKeyOf(drive)) : null, info: driveInfo);
             }
             if (Shows(MacSidebarItems.AirDrop) && (Directory.Exists(AirDropApp) || AirDropOverride is not null))
             {
