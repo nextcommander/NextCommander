@@ -351,6 +351,7 @@
     <!-- Tools (user's request, 24 November 2026): the tool windows, then rules, macros and scripts -->
     <MenuItem Header="_Tools">
       <MenuItem Header="Multi-Rename Tool..." InputGesture="Ctrl+M" Command="{Binding RunCommandCommand}" CommandParameter="nc_MultiRenameFiles" />
+      <MenuItem Header="Edit music tags..." Command="{Binding RunCommandCommand}" CommandParameter="nc_EditMusicTags" />
       <MenuItem Header="Duplicate files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_FindDuplicates" />
       <MenuItem Header="Synchronize directories..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SyncDirs" />
       <MenuItem Header="Backups..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Backups" />

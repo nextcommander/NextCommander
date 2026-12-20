@@ -407,6 +407,7 @@ public static class MenuIcons
         ["nc_WelcomeTour"] = new("MiKeyboard", Blue, "OvPlay", Green),
         ["nc_PictureTool"] = new("FmImageIcon", Teal, "OvArrowRight", Blue),
         ["nc_PhotoMap"] = new("MiLocation", Red),
+        ["nc_EditMusicTags"] = new("FmAudioIcon", Purple, "OvPencil", Orange),
         ["nc_Gallery"] = new("FmImageIcon", Blue),
         ["nc_About"] = new("MiInfo", Blue),
         ["nc_SwitchHidSys"] = new("FmBarHidden", Gray),

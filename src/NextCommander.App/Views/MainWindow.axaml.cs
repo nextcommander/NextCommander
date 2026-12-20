@@ -406,6 +406,7 @@ public partial class MainWindow : Window
         }
         WireMacLook();
         WireBackups();
+        WireMusicTags();
         UpdateButtonBars();
         UpdatePanelLayout();
         SetTreeVisible(_vm.ShowTreePane);

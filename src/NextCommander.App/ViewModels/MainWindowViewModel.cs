@@ -514,7 +514,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         "nc_AssociateWith", "nc_MultiRenameFiles", "nc_EditComment", "nc_PrintFile", "nc_SplitFile", "nc_CombineFiles", "nc_UUEncode", "nc_UUDecode",
         "nc_CRCcreate", "nc_CRCcheck", "nc_CopyNamesToClip", "nc_CopyFullNamesToClip", "nc_CopyDetailsToClip", "nc_CopyFullDetailsToClip",
         "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_QuickLook", "nc_CloudDownload", "nc_CloudRemoveDownload", "nc_PreviousVersions", "nc_PictureText", "nc_WhoUsesFile", "nc_CreateLink",
-        "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool", "nc_PhotoMap",
+        "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool", "nc_PhotoMap", "nc_EditMusicTags",
     };
 
     /// <summary>Whether the active panel has files or folders selected (marked ones, or the one under the cursor that is not [..]).</summary>
@@ -1538,6 +1538,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterWorkspaceCommands(c);
         RegisterRuleCommands(c);
         RegisterBackupCommands(c);
+        RegisterMusicTagCommands(c);
         RegisterTagCommands(c);
         RegisterSavedSearchCommands(c);
         RegisterSplitCommands(c);
@@ -5714,6 +5715,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             Core.Rename.MultiRenameJob rename => Services.FileUndo.ForMultiRename(rename),
             Services.Pictures.PictureJob pictures => Services.FileUndo.ForPictures(_registry, pictures, _platform.TrashStore, _platform.IsAvailable ? _platform : null),
             IFileMakingJob made => Services.FileUndo.ForMadeFiles(_registry, made, TrashOverride is null ? _platform.TrashStore : null, TrashService),
+            NextCommander.Columns.MusicTagJob music => MusicTagUndo(music),
             _ => null,
         });
     }
