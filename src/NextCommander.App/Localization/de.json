@@ -2179,6 +2179,8 @@
   "Settings.Compare.WhenOffAFileWith": "Wenn aus, unterscheidet sich eine Datei mit anderen Zeilenenden als die andere in jeder Zeile.",
   "Settings.Copy.DeleteSecurelyPasses": "Sicher löschen: wie oft eine Datei überschrieben wird",
   "Settings.Copy.DeleteSecurelyPasses.Description": "Bearbeiten > Sicher löschen... überschreibt die Dateien vor dem Löschen mit Zufallsdaten. Auf einer Festplatte genügt einmal; auf einer SSD ist keine Anzahl von Durchgängen zuverlässig.",
+  "Settings.Copy.SendOnlyTheChangesOf": "Bei großen Dateien über SSH nur die Änderungen senden (rsync)",
+  "Settings.Copy.SendOnlyTheChangesOf.Description": "Wird eine Datei ab 8 MB auf einen oder von einem SFTP- / SCP-Server kopiert und liegt dort bereits eine ältere Version, werden nur die geänderten Blöcke gesendet. Benötigt rsync auf diesem Computer und auf dem Server; sonst, und mit Überprüfen, wird die Datei vollständig kopiert.",
   "Settings.DiskCleanup.AlsoWhileTheProgramIsClosed": "Auch wenn das Programm geschlossen ist",
   "Settings.DiskCleanup.AlsoWhileTheProgramIsClosed.Description": "Eine Aufgabe des Systems startet die Bereinigung stündlich, wenn sie fällig ist, auch nach einem Neustart; der Streifen zeigt beim nächsten Start, wie viel frei wurde.",
   "Settings.DiskCleanup.ByItself": "Automatisch",

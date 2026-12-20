@@ -1025,6 +1025,12 @@ public sealed class AppSettings
     /// <summary>Big file mode: files from this size (MB).</summary>
     public int BigFileThresholdMb { get; set; } = 256;
 
+    /// <summary>
+    /// A big file going between this computer and an SFTP / SCP server whose older version is in the way is updated by
+    /// sending only its changed blocks, with rsync on both sides (else copied whole).
+    /// </summary>
+    public bool DeltaCopyOverSsh { get; set; } = true;
+
     /// <summary>Big file mode: buffer in KB.</summary>
     public int BigFileBufferKb { get; set; } = 10240;
 

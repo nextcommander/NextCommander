@@ -78,6 +78,19 @@ public abstract class RemoteProviderBase<TClient> : IFileSystemProvider, IRemote
         }
     }
 
+    /// <summary>
+    /// What another client of the same server logs in with (a second SSH session beside the SFTP one): the connection, the
+    /// password accepted and the host key trusted. Logs in once first when not logged in yet (asking as usual).
+    /// </summary>
+    protected async Task<(RemoteConnection Connection, string? Password, string? TrustedFingerprint)> LoginDetailsAsync(VfsPath path, CancellationToken cancellationToken)
+    {
+        var lease = await RentAsync(path, cancellationToken).ConfigureAwait(false);
+        await lease.DisposeAsync().ConfigureAwait(false);
+        var server = ServerOf(path);
+        var pinned = string.IsNullOrWhiteSpace(server.Connection.PinnedFingerprint) ? null : server.Connection.PinnedFingerprint.Trim();
+        return (server.Connection, server.Password, server.TrustedFingerprint ?? pinned ?? Hooks.KnownFingerprint?.Invoke(server.Connection));
+    }
+
     public bool IsConnected(VfsPath path) => _servers.TryGetValue(path.Scheme + "://" + path.Authority, out var s) && s.Pool is not null;
 
     protected async Task<ClientPool<TClient>.Lease> RentAsync(VfsPath path, CancellationToken cancellationToken)

@@ -5131,6 +5131,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         KeepDamagedFiles = _settings.KeepDamagedFiles,
         ConfirmReadOnlyOverwrite = _settings.ConfirmOverwriteReadOnly,
         ConfirmHiddenOverwrite = _settings.ConfirmOverwriteHidden,
+        DeltaTransfer = _settings.DeltaCopyOverSsh,
     };
 
     private async Task StartCopyAsync(bool move, IReadOnlyList<VfsEntry> sources, PanelViewModel? sourcePanel, VfsPath sourceDir, VfsPath targetDir,

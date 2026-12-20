@@ -2179,6 +2179,8 @@
   "Settings.Compare.WhenOffAFileWith": "When off, a file with other line ends than the other one differs on every line.",
   "Settings.Copy.DeleteSecurelyPasses": "Delete securely: times a file is overwritten",
   "Settings.Copy.DeleteSecurelyPasses.Description": "Edit > Delete securely... overwrites the files with random data before deleting them. Once is enough on a hard disk; on an SSD no number of passes is reliable.",
+  "Settings.Copy.SendOnlyTheChangesOf": "Send only the changes of big files over SSH (rsync)",
+  "Settings.Copy.SendOnlyTheChangesOf.Description": "When a file of 8 MB or more is copied to or from an SFTP / SCP server and an older version of it is in the way, only its changed blocks are sent. Needs rsync on this computer and on the server; otherwise, and with Verify, the file is copied whole.",
   "Settings.DiskCleanup.AlsoWhileTheProgramIsClosed": "Also while the program is closed",
   "Settings.DiskCleanup.AlsoWhileTheProgramIsClosed.Description": "A task of the system starts the cleaning every hour when it is due, also after a restart; the strip tells what it freed at the next start.",
   "Settings.DiskCleanup.ByItself": "By itself",
