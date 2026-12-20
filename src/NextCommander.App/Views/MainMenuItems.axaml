@@ -172,6 +172,7 @@
                 Command="{Binding RunCommandCommand}" CommandParameter="nc_LinkShare" />
       <Separator />
       <MenuItem Header="SSH tunnels..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SshTunnels" />
+      <MenuItem Header="SSH keys..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SshKeys" />
       <MenuItem Header="Network tools..." Command="{Binding RunCommandCommand}" CommandParameter="nc_NetworkTools" />
       <Separator />
       <MenuItem Header="Network (machines of the local network)" Command="{Binding RunCommandCommand}" CommandParameter="nc_OpenNetwork" />

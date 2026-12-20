@@ -274,6 +274,10 @@ internal sealed class FakeDialogs : IDialogService
 
     public void ShowSshTunnels(AppSettings settings, TunnelService tunnels, Action save) => SshTunnelsShown++;
 
+    public List<Views.Connections.SshKeysRequest> SshKeysShown { get; } = [];
+
+    public void ShowSshKeys(Views.Connections.SshKeysRequest request) => SshKeysShown.Add(request);
+
     public List<string?> NetworkToolsShown { get; } = [];
 
     public void ShowNetworkTools(Views.Tools.NetworkToolsRequest request) => NetworkToolsShown.Add(request.Host);
