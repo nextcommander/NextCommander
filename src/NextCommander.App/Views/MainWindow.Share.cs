@@ -81,7 +81,20 @@ public partial class MainWindow
         ShareProblem = null;
         if (OperatingSystem.IsWindows())
         {
-            // the Share item of Explorer's menu (Windows 10 / 11): Windows' share window over this one
+            // the Share item of Explorer's menu (Windows 10 / 11): Windows' share window over this one; the menu takes the
+            // items of one folder, so items of several are gathered into a folder of their own first
+            if (NextCommander.Platform.ShareGathering.NeedsGathering(paths))
+            {
+                try
+                {
+                    paths = NextCommander.Platform.ShareGathering.Gather(paths, NextCommander.Core.Config.PrivateTemp.Folder("NextCommander-share"));
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    ShareProblem = e.Message;
+                    return false;
+                }
+            }
             var shared = NextCommander.Platform.Windows.ShellContextMenu.InvokeVerb(handle.Handle, paths, "Windows.ModernShare");
             if (!shared)
             {

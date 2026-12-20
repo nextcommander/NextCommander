@@ -90,6 +90,146 @@ public static class TestSongs
         return Chunk("RIFF", body);
     }
 
+    /// <summary>An AIFF of a COMM chunk and a short silent SSND chunk (16-bit mono, 8 kHz), without tags.</summary>
+    public static byte[] Aiff()
+    {
+        const int frames = 800;
+        var comm = new byte[18];
+        BinaryPrimitives.WriteInt16BigEndian(comm.AsSpan(0), 1); // channels
+        BinaryPrimitives.WriteUInt32BigEndian(comm.AsSpan(2), frames);
+        BinaryPrimitives.WriteInt16BigEndian(comm.AsSpan(6), 16);
+        // 8000 as an 80-bit extended number: exponent 16383 + 12, mantissa 8000 << 51
+        BinaryPrimitives.WriteUInt16BigEndian(comm.AsSpan(8), 16383 + 12);
+        BinaryPrimitives.WriteUInt64BigEndian(comm.AsSpan(10), 8000UL << 51);
+        var ssnd = new byte[8 + frames * 2]; // offset, block size, the samples
+        static byte[] Chunk(string id, byte[] body)
+        {
+            var chunk = new byte[8 + body.Length + (body.Length & 1)];
+            Encoding.ASCII.GetBytes(id).CopyTo(chunk, 0);
+            BinaryPrimitives.WriteUInt32BigEndian(chunk.AsSpan(4), (uint)body.Length);
+            body.CopyTo(chunk, 8);
+            return chunk;
+        }
+        return Chunk("FORM", [.. "AIFF"u8.ToArray(), .. Chunk("COMM", comm), .. Chunk("SSND", ssnd)]);
+    }
+
+    /// <summary>An Ogg Vorbis file: its three header packets (the setup one made up) and one page of audio.</summary>
+    public static byte[] OggVorbis()
+    {
+        var id = new List<byte> { 1 };
+        id.AddRange("vorbis"u8.ToArray());
+        id.AddRange(BitConverter.GetBytes(0)); // version
+        id.Add(1); // channels
+        id.AddRange(BitConverter.GetBytes(8000));
+        id.AddRange(BitConverter.GetBytes(0));
+        id.AddRange(BitConverter.GetBytes(16000));
+        id.AddRange(BitConverter.GetBytes(0));
+        id.Add(0xB8); // block sizes 256 / 2048
+        id.Add(1); // framing
+        byte[] setup = [5, .. "vorbis"u8.ToArray(), 0, 0, 0, 0, 1];
+        return Ogg([[.. id], [3, .. "vorbis"u8.ToArray(), .. EmptyComments(), 1], setup], [0, 0, 0], 8000);
+    }
+
+    /// <summary>An Ogg Opus file: OpusHead, OpusTags and one page of audio.</summary>
+    public static byte[] Opus()
+    {
+        var head = new List<byte>();
+        head.AddRange("OpusHead"u8.ToArray());
+        head.Add(1); // version
+        head.Add(1); // channels
+        head.AddRange(BitConverter.GetBytes((ushort)312)); // pre-skip
+        head.AddRange(BitConverter.GetBytes(48000));
+        head.AddRange(BitConverter.GetBytes((short)0));
+        head.Add(0); // mapping family
+        return Ogg([[.. head], [.. "OpusTags"u8.ToArray(), .. EmptyComments()]], [0, 0], 48000 + 312);
+    }
+
+    private static byte[] EmptyComments()
+    {
+        var vendor = "test"u8.ToArray();
+        return [.. BitConverter.GetBytes(vendor.Length), .. vendor, .. BitConverter.GetBytes(0)];
+    }
+
+    /// <summary>Ogg pages: each header packet on a page of its own, then one page of a small audio packet.</summary>
+    private static byte[] Ogg(byte[][] headers, long[] granules, long lastGranule)
+    {
+        var file = new List<byte>();
+        var sequence = 0;
+        for (var i = 0; i < headers.Length; i++)
+        {
+            file.AddRange(OggPage(headers[i], i == 0 ? 2 : 0, granules[i], sequence++, last: false));
+        }
+        file.AddRange(OggPage([0xFC, 0xFF, 0xFE], 0, lastGranule, sequence, last: true));
+        return [.. file];
+    }
+
+    private static byte[] OggPage(byte[] packet, int flags, long granule, int sequence, bool last)
+    {
+        var lacing = new List<byte>();
+        var left = packet.Length;
+        while (left >= 255)
+        {
+            lacing.Add(255);
+            left -= 255;
+        }
+        lacing.Add((byte)left);
+        var page = new List<byte>();
+        page.AddRange("OggS"u8.ToArray());
+        page.Add(0);
+        page.Add((byte)(flags | (last ? 4 : 0)));
+        page.AddRange(BitConverter.GetBytes(granule));
+        page.AddRange(BitConverter.GetBytes(0x1234)); // serial
+        page.AddRange(BitConverter.GetBytes(sequence));
+        page.AddRange(BitConverter.GetBytes(0)); // the CRC, set below
+        page.Add((byte)lacing.Count);
+        page.AddRange(lacing);
+        page.AddRange(packet);
+        var bytes = page.ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(22), OggCrc(bytes));
+        return bytes;
+    }
+
+    private static uint OggCrc(byte[] data)
+    {
+        uint crc = 0;
+        foreach (var b in data)
+        {
+            crc ^= (uint)b << 24;
+            for (var k = 0; k < 8; k++)
+            {
+                crc = (crc & 0x80000000) != 0 ? (crc << 1) ^ 0x04C11DB7 : crc << 1;
+            }
+        }
+        return crc;
+    }
+
+    /// <summary>An AAC .m4a made by macOS's afconvert from <see cref="Wav"/>; null where afconvert is not there.</summary>
+    public static byte[]? M4a()
+    {
+        if (!File.Exists("/usr/bin/afconvert"))
+        {
+            return null;
+        }
+        var folder = Directory.CreateTempSubdirectory("nc-m4a-").FullName;
+        try
+        {
+            var wav = Path.Combine(folder, "a.wav");
+            var m4a = Path.Combine(folder, "a.m4a");
+            File.WriteAllBytes(wav, Wav());
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/usr/bin/afconvert", ["-f", "m4af", "-d", "aac", wav, m4a])
+            {
+                RedirectStandardError = true,
+                RedirectStandardOutput = true,
+            })!;
+            process.WaitForExit(20_000);
+            return process.ExitCode == 0 && File.Exists(m4a) ? File.ReadAllBytes(m4a) : null;
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     /// <summary>A 1 x 1 PNG (a cover).</summary>
     public static byte[] Png() => Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
 }

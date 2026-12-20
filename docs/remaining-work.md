@@ -455,11 +455,17 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] MTP: free space of the phone's storages in the footer (WPD storage capacity, `IVolumeSpaceProvider`); a phone folder shown in a panel is read again every 3 s (ids only) and the panel refreshes when files come or go (Configuration > Refresh: removable drives). To be tried with a real phone.
 
 ## Previous versions and OCR (user's request, 19 December 2026): what is left
-- APFS local snapshots (`tmutil listlocalsnapshots /`): mounting one needs root (`mount_apfs -s`); not offered yet.
-- Previous versions of SMB shares (SMB2 TIMEWARP token / FSCTL_SRV_ENUMERATE_SNAPSHOTS) are not read yet.
+- [x] APFS local snapshots (20 December 2026): `Platform/Versions/MacLocalSnapshots` lists them without rights, asks, then one
+  script run with the administrator's password mounts each read-only, copies the file out into a temp folder and unmounts
+  it again (files only, not folders). Tested with a made-up list and script runner; not tried with real snapshots.
+- [x] Previous versions of SMB shares (20 December 2026): FSCTL_SRV_ENUMERATE_SNAPSHOTS on the share's root, the files read at
+  "/share/@GMT-…/path" (`SmbSnapshots`, `IPreviousVersionsSupport`). SMBLibrary's client sends no create contexts, so the
+  token goes in the path (Samba's shadow_copy2 takes it; a Windows server that wants the TWrp context instead would show
+  no versions). Not tried against a real server (impacket's test server has no snapshots).
 - Time Machine and the Windows shadow copies were not tried on a real backup (this Mac has no Time Machine disk).
-- Windows' own OCR (Windows.Media.Ocr) goes through Windows PowerShell 5.1 (about a second a picture for its start); a
-  WinRT projection in the program would be faster. Not tried on a real Windows.
+- Windows' own OCR (Windows.Media.Ocr) goes through Windows PowerShell 5.1; since 20 December 2026 one PowerShell serves
+  every picture (a line protocol, ended after 2 minutes without a picture), so only the first picture waits for its start.
+  Tested with a made-up server; not tried on a real Windows.
 - The Trash: Put Back is still impossible on macOS (Finder keeps the original places privately).
 
 ## Windows and Linux additions (user's request, 19 December 2026): what is left
@@ -477,8 +483,8 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
 - NextCommander as the Linux file manager (org.freedesktop.FileManager1 through Tmds.DBus.Protocol, xdg-mime, Dolphin's
   service menu, a Nautilus script); the bus part has no automatic test (no session bus in the tests).
 - Extra programs: winget / apt-get / dnf / zypper / pacman / Homebrew package names may need corrections per release.
-- Windows' share window (the shell verb Windows.ModernShare): files of one folder only (the shell menu is made for the
-  first item's folder).
+- Windows' share window (the shell verb Windows.ModernShare): items of several folders (a search result, a pool) are gathered
+  into a temp folder first since 20 December 2026 (`ShareGathering`: files hard-linked, else copied; folders copied).
 - The system's content index in Find files: Windows Search (ADODB through Windows PowerShell), LocalSearch / Tracker,
   Baloo, Spotlight; only whole words / word starts, only what the system indexes.
 
@@ -1158,7 +1164,7 @@ Design rules (to keep with the project's rules):
 - Settings changes: passwords / AI keys / plugin secrets typed in the window are never listed or recorded (on purpose); the nav row shows how many settings differ from the default (20 December 2026); not looked at in a real window.
 - Command palette: the Assign button and the hint strip not tried in a real window; the threshold is a setting (History page, `ShortcutHintAfter`, since 20 December 2026); commands with a parameter are never counted (a shortcut is assigned to a command's name, so counting `nc_PanelLayout two` apart needs a decision first).
 - Gallery bursts: runs are neighbors in the gallery's order (S gathers similar pictures together first, 20 December 2026; the measurements are kept on the disk in picturequality.bin since then); after R the picture is measured again (20 December 2026); not tried in a real window (group line, scroll sync, title buttons).
-- Music tags: writing m4a / ogg / opus / aiff / wma / ape / wv is not tested (only MP3, FLAC, WAV); upload back only tested with a fake provider; an undo writes back the exact artists / album artists / genres it read (`MusicTagValues.Lists`, since 20 December 2026); not opened in a real window.
+- Music tags: writing wma / ape / wv is not tested (MP3, FLAC, WAV, AIFF, Ogg Vorbis, Opus made in the tests; m4a by afconvert on macOS); upload back only tested with a fake provider; an undo writes back the exact artists / album artists / genres it read (`MusicTagValues.Lists`, since 20 December 2026); not opened in a real window.
 - `MusicTagsLookTests` never showed its window before 20 December 2026 (the hook hands it over unshown), so it read no texts; it shows it now and found the song count untranslated (fixed).
 
 ## Sidebar, gallery grouping, personal data (user's request, 20 December 2026): what is left

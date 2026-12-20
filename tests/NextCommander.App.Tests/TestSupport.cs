@@ -53,6 +53,7 @@ internal sealed class UiFixture : IDisposable
         Archives.PasswordPrompt = (name, retry) => Dialogs.PromptPasswordAsync("Password", name);
         var vm = new MainWindowViewModel(registry, PlatformServiceFactory.Create(), settings,
             new SettingsStore(Path.Combine(Root, "settings")), Dialogs, new JobQueue(), new CommandRegistry());
+        vm.LocalSnapshotsElevationOverride = _ => Task.FromResult(false); // never the administrator's dialog from a test
         var window = new MainWindow { DataContext = vm, Width = 1100, Height = 600 };
         _windows.Add(window);
         window.Show();
