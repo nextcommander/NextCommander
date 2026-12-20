@@ -24,6 +24,15 @@ public sealed class SearchProgress
     /// <summary>Why the index could not be used (then the folders were walked).</summary>
     public string? IndexError { get; internal set; }
 
+    /// <summary>The searches some server ran itself (<see cref="IRemoteSearch"/>).</summary>
+    public int ServerSearches { get; internal set; }
+
+    /// <summary>Folders the servers could not read ("Permission denied" from find): skipped, as the walk skips them.</summary>
+    public int ServerDenied { get; internal set; }
+
+    /// <summary>Why a server could not search (then its folders were walked), or other errors it reported.</summary>
+    public string? ServerError { get; internal set; }
+
     internal void AddScanned() => Interlocked.Increment(ref _scanned);
 
     internal void AddFound() => Interlocked.Increment(ref _found);
@@ -149,6 +158,11 @@ public sealed class FileSearcher
                 {
                     continue;
                 }
+                if (_options.SearchOnServer && !root!.IsLocal && _registry.Resolve(root) is IRemoteSearch remote && remote.CanSearchOnServer(root)
+                    && await TrySearchOnServerAsync(remote, root, found, cancellationToken).ConfigureAwait(false))
+                {
+                    continue;
+                }
                 if (_options.UseIndex && root!.IsLocal && FileIndexes.Default is { } index
                     && await TryIndexAsync(index, root, found, cancellationToken).ConfigureAwait(false))
                 {
@@ -254,6 +268,66 @@ public sealed class FileSearcher
             Progress.IndexError = ex.Message;
             return false;
         }
+    }
+
+    /// <summary>
+    /// The server searches below <paramref name="root"/> (<see cref="IRemoteSearch"/>); every item it finds is checked
+    /// here again with every criterion, the text read here only when its grep did not decide it. False (walk instead)
+    /// when the server cannot search.
+    /// </summary>
+    private async Task<bool> TrySearchOnServerAsync(IRemoteSearch remote, VfsPath root, Action<VfsEntry> found, CancellationToken cancellationToken)
+    {
+        var rootPath = root.Path.Length > 1 ? root.Path.TrimEnd('/') : root.Path;
+        var prefix = rootPath.EndsWith('/') ? rootPath : rootPath + "/";
+        var any = false;
+        Progress.CurrentDirectory = root.ToDisplayString();
+        var report = new SyncProgress<RemoteSearchReport>(r =>
+        {
+            Progress.ServerDenied += r.Denied;
+            if (r.Error is { } error)
+            {
+                Progress.ServerError = error;
+            }
+        });
+        try
+        {
+            await foreach (var match in remote.SearchAsync(root, _options, report, cancellationToken).ConfigureAwait(false))
+            {
+                any = true;
+                var entry = match.Entry;
+                var path = entry.Path.Path;
+                if (!path.StartsWith(prefix, StringComparison.Ordinal) || !EntryNames.IsListable(entry.Name)
+                    || !PassesWalkRules(path[prefix.Length..].Split('/', StringSplitOptions.RemoveEmptyEntries)))
+                {
+                    continue;
+                }
+                if (match.ContentChecked && _content is not null)
+                {
+                    Progress.AddScanned();
+                    if (MatchesWithoutContent(entry))
+                    {
+                        Report(entry, found);
+                    }
+                }
+                else
+                {
+                    await CheckAsync(entry, found, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            Progress.ServerSearches++;
+            return true;
+        }
+        catch (RemoteSearchUnavailableException ex) when (!any)
+        {
+            Progress.ServerError = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>An <see cref="IProgress{T}"/> calling back at once, on the thread reporting.</summary>
+    private sealed class SyncProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 
     private static bool IsBelow(string path, string root, out string[] relative)

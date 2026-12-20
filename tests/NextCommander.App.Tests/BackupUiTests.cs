@@ -2,6 +2,7 @@ using Avalonia.Headless.XUnit;
 using NextCommander.App.Views;
 using NextCommander.App.Views.Tools;
 using NextCommander.Core.Backup;
+using NextCommander.Core.Operations;
 
 namespace NextCommander.App.Tests;
 
@@ -35,13 +36,15 @@ public sealed class BackupUiTests : IDisposable
 
         BackupJob? queued = null;
         vm.BackupRunner.Started += (_, j) => queued = j;
+        FileJob? tracked = null;
+        vm.Jobs.JobStarted += (_, j) => tracked ??= j;
         var record = await vm.RunBackupAsync(job, scheduled: false);
         Assert.NotNull(record);
         Assert.Equal(BackupOutcome.Succeeded, record.Outcome);
         Assert.Equal(2, record.Copied);
         Assert.Equal("bb", File.ReadAllText(Path.Combine(target, "sub", "b.txt")));
         Assert.NotNull(queued);
-        Assert.Contains(vm.Jobs.FinishedJobs, f => ReferenceEquals(f.Job, queued)); // went through the program's job queue
+        Assert.Same(queued, tracked); // went through the program's job queue (run at once, so not among the finished queued jobs)
         Assert.Same(record, job.Last);
     }
 

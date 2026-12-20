@@ -109,6 +109,8 @@ public sealed partial class FindFilesWindow : Window
         Core.Search.FileIndexes.Default is { } index ? $"Use file index ({index.Name})" : "Use file index (not installed)",
         Core.Search.FileIndexes.Local is { IsReady: true }, // the own index answers at once: on by default
         withCheck: true);
+    // SFTP / SCP folders searched by the server's find / grep (on by default)
+    private readonly ToggleButton _onServer = Nc.Chip("Search on the server", true, withCheck: true);
     private readonly ComboBox _duplicates = new() { Classes = { "nc-select" } };
     private readonly ToggleButton _inResults = Nc.Chip("Search in previous results", withCheck: true);
     private readonly ComboBox _saved = new() { MinWidth = 200, PlaceholderText = "Saved searches", Classes = { "nc-select", "sm" } };
@@ -277,6 +279,7 @@ public sealed partial class FindFilesWindow : Window
             new TextBlock { Text = "; separates several folders · @file.txt reads a list of folders from a file", Classes = { "nc-hint" } });
 
         // Content
+        ToolTip.SetTip(_onServer, "Folders on SFTP and SCP servers are searched by the server itself (find and grep): no folder is listed one by one and no file is downloaded to look into it.");
         ToolTip.SetTip(_skipBinary, "Files whose start looks like binary data (programs, images, archives) are not searched for the text.");
         Avalonia.Automation.AutomationProperties.SetName(_text, "Content");
         var contentChips = new WrapPanel();
@@ -304,7 +307,7 @@ public sealed partial class FindFilesWindow : Window
         {
             combo.SelectionChanged += (_, _) => UpdateAdvancedSummary();
         }
-        foreach (var chip in new[] { _skipHiddenDirs, _followLinks, _inResults, _useIndex })
+        foreach (var chip in new[] { _skipHiddenDirs, _followLinks, _inResults, _useIndex, _onServer })
         {
             chip.IsCheckedChanged += (_, _) => UpdateAdvancedSummary();
         }
@@ -410,7 +413,7 @@ public sealed partial class FindFilesWindow : Window
     {
         static Control Box(TextBox box) => Nc.Combo(box, null);
         var chips = new WrapPanel();
-        foreach (var chip in new[] { _skipHiddenDirs, _followLinks, _inResults, _useIndex })
+        foreach (var chip in new[] { _skipHiddenDirs, _followLinks, _inResults, _useIndex, _onServer })
         {
             chip.Margin = new Thickness(0, 0, 6, 6);
             chips.Children.Add(chip);
@@ -449,7 +452,7 @@ public sealed partial class FindFilesWindow : Window
         {
             parts.Add(T(duplicates));
         }
-        foreach (var chip in new[] { _skipHiddenDirs, _followLinks, _inResults, _useIndex })
+        foreach (var chip in new[] { _skipHiddenDirs, _followLinks, _inResults, _useIndex, _onServer })
         {
             if (chip.IsChecked == true && chip.Content is StackPanel { Children: [_, TextBlock label] })
             {
@@ -573,6 +576,7 @@ public sealed partial class FindFilesWindow : Window
         SkipHiddenDirectories = _skipHiddenDirs.IsChecked == true,
         FollowLinks = _followLinks.IsChecked == true,
         UseIndex = _useIndex.IsChecked == true && _useIndex.IsEnabled,
+        SearchOnServer = _onServer.IsChecked == true,
         Duplicates = (DuplicateMode)Math.Max(0, _duplicates.SelectedIndex),
     };
 
@@ -607,6 +611,7 @@ public sealed partial class FindFilesWindow : Window
         _skipHiddenDirs.IsChecked = o.SkipHiddenDirectories;
         _followLinks.IsChecked = o.FollowLinks;
         _useIndex.IsChecked = o.UseIndex;
+        _onServer.IsChecked = o.SearchOnServer;
         _duplicates.SelectedIndex = (int)o.Duplicates;
     }
 
@@ -703,11 +708,28 @@ public sealed partial class FindFilesWindow : Window
         _status.Text = string.Format(CultureInfo.CurrentCulture, "{0}: {1:N0} results, {2:N0} items scanned, {3:0.0} s",
             cancelled ? "Stopped" : "Done", ResultEntries.Count, searcher.Progress.Scanned, elapsed.TotalSeconds)
             + (searcher.Progress.IndexUsed is { } used ? $" ({used} index)" : string.Empty)
-            + (searcher.Progress.IndexError is { } indexError ? $" — index unavailable: {indexError}" : string.Empty);
+            + (searcher.Progress.IndexError is { } indexError ? $" — index unavailable: {indexError}" : string.Empty)
+            + ServerStatus(searcher.Progress);
         if (Results.Count > 0 && _results.SelectedIndex < 0)
         {
             _results.SelectedIndex = Results[0].IsHeader && Results.Count > 1 ? 1 : 0;
         }
+    }
+
+    /// <summary>The status line's part about a search the server ran (or could not run).</summary>
+    private static string ServerStatus(SearchProgress progress)
+    {
+        static string T(string text) => Core.Localization.Localizer.T(text);
+        var text = progress.ServerSearches > 0 ? " " + T("(searched on the server)") : string.Empty;
+        if (progress.ServerDenied > 0)
+        {
+            text += " — " + T("{0} folders could not be read").Replace("{0}", progress.ServerDenied.ToString("N0", CultureInfo.CurrentCulture), StringComparison.Ordinal);
+        }
+        if (progress.ServerError is { } error)
+        {
+            text += " — " + T("server: {0}").Replace("{0}", T(error), StringComparison.Ordinal);
+        }
+        return text;
     }
 
     public void Stop() => _cts?.Cancel();

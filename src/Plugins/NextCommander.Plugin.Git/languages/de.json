@@ -75,5 +75,16 @@
   "Git.StillConflicted": "Noch in Konflikt: {0}. Zuerst bearbeiten und vormerken.",
   "Git.SwitchBranchDots": "Git: Branch wechseln...",
   "Git.SwitchBranchTitle": "Git: Branch wechseln",
-  "Git.Unstage": "Git: Vormerkung aufheben"
+  "Git.Unstage": "Git: Vormerkung aufheben",
+  "Git.ShowBadges": "Git-Status an den Dateisymbolen zeigen",
+  "Git.ShowBadgesHelp": "Ein farbiger Punkt am Symbol: geändert, hinzugefügt, nicht verfolgt, Konflikt; ein Ordner mit Änderungen darin bekommt einen kleinen Punkt.",
+  "Git.ShowBranch": "Den Branch nach dem Pfad zeigen",
+  "Git.ShowBranchHelp": "Der Branch, ein * bei Änderungen und die Commits vor / hinter seinem Upstream; ein Klick wechselt den Branch.",
+  "Git.BranchIs": "Branch: {0}",
+  "Git.NoBranchAt": "Kein Branch: bei Commit {0}",
+  "Git.UpstreamGone": "Upstream: {0} (entfernt)",
+  "Git.UpstreamIs": "Upstream: {0}",
+  "Git.AheadBehind": "Commits voraus: {0}, zurück: {1}",
+  "Git.NotCommittedYet": "Noch nicht committete Änderungen",
+  "Git.ClickToSwitch": "Klicken, um den Branch zu wechseln."
 }

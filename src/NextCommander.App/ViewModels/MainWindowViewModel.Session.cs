@@ -12,6 +12,8 @@ namespace NextCommander.App.ViewModels;
 /// not ended) is kept in session.json of the settings folder every <see cref="SessionSaveInterval"/> and when a job
 /// starts or ends; a clean exit deletes it (<see cref="EndSession"/>). After a start that finds the file of a program that
 /// ended without closing, a strip offers it again: <c>nc_RestoreSession</c> opens the tabs and queues the jobs again.
+/// A clean exit that leaves copies or moves unfinished keeps them in the same file (<see cref="SessionSnapshot.CleanExit"/>),
+/// offered by the same strip as "Continue / Discard" and queued again by the same code (user's request, 20 December 2026).
 /// </summary>
 public partial class MainWindowViewModel
 {
@@ -65,6 +67,15 @@ public partial class MainWindowViewModel
             return;
         }
         var jobs = crashed.Jobs.Count;
+        if (crashed.CleanExit)
+        {
+            // a normal exit with transfers not done: only they are offered, they continue where they stopped
+            var unfinished = jobs == 1
+                ? L.T("1 transfer was not finished when NextCommander closed. Continue it?")
+                : Format("{0} transfers were not finished when NextCommander closed. Continue them?", jobs);
+            Notice = new NoticeMessage(unfinished, L.T("Continue"), "nc_RestoreSession") { SecondText = L.T("Discard"), SecondCommand = "nc_DismissSession" };
+            return;
+        }
         var text = jobs == 0
             ? L.T("NextCommander did not close properly last time. Open its tabs again?")
             : Format("NextCommander did not close properly last time. Open its tabs again and queue the {0} unfinished copies again?", jobs);
@@ -74,9 +85,9 @@ public partial class MainWindowViewModel
     /// <summary>The session now.</summary>
     internal SessionSnapshot CaptureSession()
     {
-        var jobs = _jobs.ActiveJobs.Concat(_jobs.QueuedJobs).OfType<CopyMoveJob>()
+        var jobs = _jobs.ActiveJobs.Concat(_jobs.QueuedJobs).Distinct().OfType<CopyMoveJob>() // a queued job is active too
             .Where(j => j.State is JobState.Pending or JobState.Running or JobState.Paused)
-            .Select(j => new SessionJob { Sources = [.. j.Sources.Select(s => s.Path.ToString())], Target = j.TargetDirectory.ToString(), Move = j.IsMove })
+            .Select(j => new SessionJob { Sources = [.. j.Sources.Select(s => s.Path.ToString())], Target = j.TargetDirectory.ToString(), Move = j.IsMove, Priority = j.Priority })
             .ToList();
         return new SessionSnapshot
         {
@@ -98,11 +109,14 @@ public partial class MainWindowViewModel
         }
     }
 
-    /// <summary>A clean exit: the session file goes.</summary>
+    /// <summary>A clean exit: the session file goes, or keeps the copies and moves not finished for the next start.</summary>
     public void EndSession()
     {
         _sessionTimer?.Stop();
-        _session?.End();
+        if (_session is { Active: true } session)
+        {
+            session.End(CaptureSession().Jobs);
+        }
     }
 
     /// <summary>nc_RestoreSession: the crashed session's tabs and split sides, then its jobs queued again (items no longer there left out).</summary>
@@ -114,9 +128,13 @@ public partial class MainWindowViewModel
         }
         CrashedSession = null;
         Notice = null;
-        await OpenWorkspaceAsync(crashed.Tabs);
-        LeftSide.RestoreSplit((SideSplit)crashed.LeftSplit, crashed.LeftSecond);
-        RightSide.RestoreSplit((SideSplit)crashed.RightSplit, crashed.RightSecond);
+        if (!crashed.CleanExit)
+        {
+            // after a normal exit the tabs came back with the settings
+            await OpenWorkspaceAsync(crashed.Tabs);
+            LeftSide.RestoreSplit((SideSplit)crashed.LeftSplit, crashed.LeftSecond);
+            RightSide.RestoreSplit((SideSplit)crashed.RightSplit, crashed.RightSecond);
+        }
         var queued = 0;
         foreach (var saved in crashed.Jobs)
         {
@@ -149,7 +167,11 @@ public partial class MainWindowViewModel
             }
             // a copy cut off by the crash goes on where it stopped
             var options = new CopyOptions { CopyFileLinksAsLinks = _settings.CopyFileLinksAsLinks, Verify = _settings.VerifyCopy, ResumePartial = true };
-            var job = new CopyMoveJob(_registry, sources, target, saved.Move, Configured(options)) { Interaction = new Services.UiJobInteraction(_dialogs) };
+            var job = new CopyMoveJob(_registry, sources, target, saved.Move, Configured(options))
+            {
+                Interaction = new Services.UiJobInteraction(_dialogs),
+                Priority = saved.Priority,
+            };
             await RunJobAsync(job, queue: true, source: null, sources);
             queued++;
         }

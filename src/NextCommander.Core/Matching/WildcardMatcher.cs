@@ -36,6 +36,15 @@ public sealed class WildcardMatcher
     /// <summary>True when the mask contains file patterns (a mask like <c>obj\</c> has none).</summary>
     public bool HasFileIncludes => _fileIncludes.Count > 0;
 
+    /// <summary>The patterns as written (directory patterns without their closing slash): include / exclude, files / directories.</summary>
+    public IReadOnlyList<string> FileIncludes => _fileIncludes.Globs;
+
+    public IReadOnlyList<string> DirectoryIncludes => _dirIncludes.Globs;
+
+    public IReadOnlyList<string> FileExcludes => _fileExcludes.Globs;
+
+    public IReadOnlyList<string> DirectoryExcludes => _dirExcludes.Globs;
+
     public static WildcardMatcher Parse(string? mask)
     {
         mask = string.IsNullOrWhiteSpace(mask) ? "*" : mask.Trim();
@@ -124,11 +133,16 @@ public sealed class WildcardMatcher
         private readonly List<Regex> _regexes = [];
         private bool _all;
 
+        private readonly List<string> _globs = [];
+
         public int Count { get; private set; }
+
+        public IReadOnlyList<string> Globs => _globs;
 
         public void Add(string glob)
         {
             Count++;
+            _globs.Add(glob);
             if (glob is "*" or "*.*")
             {
                 _all = true;

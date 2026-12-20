@@ -322,6 +322,7 @@ public sealed class BriefListControl : Control
                     }
                 }
                 FileIconControl.DrawCloudBadge(context, item, iconRect, this, theme);
+                FileIconControl.DrawPluginBadge(context, item, iconRect, this, theme);
 
                 var brush = ReferenceEquals(item, cursor) && cursorText is not null ? cursorText
                     : item.IsMarked ? marked : item.IsDimmed ? hidden : item.RuleBrush ?? foreground;

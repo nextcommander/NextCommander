@@ -271,6 +271,8 @@ public sealed class ThumbnailListControl : Control
                 }
                 var box = new Rect(x + Padding, y + Padding, tile, tile);
                 DrawPreview(context, item, box, tileBackground);
+                // a plugin's badge (Git) at the tile's bottom left, as large as on a 24 px icon
+                FileIconControl.DrawPluginBadge(context, item, new Rect(box.X + 4, box.Bottom - 28, 24, 24), this, theme);
                 if (item.IsMarked)
                 {
                     context.DrawRectangle(null, markedPen, box.Inflate(2), 3, 3);

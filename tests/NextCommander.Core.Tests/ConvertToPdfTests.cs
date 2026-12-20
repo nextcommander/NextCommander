@@ -7,6 +7,7 @@ using NextCommander.Vfs.Local;
 namespace NextCommander.Core.Tests;
 
 /// <summary>Convert to PDF (user's request, 20 December 2026): soffice's arguments, the PDFs' names, taken names, batches, time limits.</summary>
+[Collection("Documents")] // LibreOffice.ProgramOverride is shared with DocumentPreviewTests (the real conversion ran their fake soffice)
 public sealed class ConvertToPdfTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "nc-topdf-" + Guid.NewGuid().ToString("N"));

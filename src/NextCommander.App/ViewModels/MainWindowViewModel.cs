@@ -373,6 +373,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void Wire(PanelViewModel panel)
     {
         panel.ColumnValues = ColumnValues;
+        panel.PluginState = PluginState;
         panel.OpenHandler = OpenWithAssociationAsync;
         panel.ResolveNetworkTarget = ResolveNetworkTargetAsync;
         panel.AskDrivePassword = (drive, retry) => _dialogs.PromptPasswordAsync("Unlock",
@@ -596,6 +597,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// </summary>
     public void ApplyOperationSettings()
     {
+        ApplyQueueSettings();
         OnPropertyChanged(nameof(AiOffered));
         OnPropertyChanged(nameof(AssistantAvailable));
         var proxy = _settings.GetProxyOptions();
@@ -1552,11 +1554,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterVaultCommands(c);
         RegisterMacToolbarCommands(c);
         RegisterPictureCommands(c);
+        RegisterGalleryCommands(c);
         RegisterDiskCleanupCommands(c);
         RegisterSettingsSyncCommands(c);
         RegisterScriptCommands(c);
         RegisterPatchCommands(c);
         RegisterMergeCommands(c);
+        RegisterFolderNoteCommands(c);
         c.Register("nc_SecureDelete", "Delete securely: the files are overwritten with random data, then deleted for good", _ => SecureDeleteAsync());
         c.Register("nc_Exit", "Exit", () => ExitRequested?.Invoke(this, EventArgs.Empty));
 
@@ -3097,7 +3101,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             tab.NotifyLayoutSettings();
             tab.RefreshWatcher();
             tab.ApplyFolderSizes();
+            tab.ApplyFolderNotes();
         }
+        OnPropertyChanged(nameof(ShowFolderNotes));
         OnPropertyChanged(nameof(VerticalPanels));
         OnPropertyChanged(nameof(IsDarkTheme));
         OnPropertyChanged(nameof(ShowCommandLine));
@@ -3465,6 +3471,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         Views.Dialogs.SettingsView.ApplyPluginSettings(_settings, Plugins, (name, ex) => Serilog.Log.Warning(ex, "Plugin {Name}: its settings could not be applied", name),
             id => _remote?.Secrets is { } store && store.Contains(id) ? store.GetAsync(id) : Task.FromResult<string?>(null));
+        AttachPluginState(); // the plugins' badges and folder states (Git), now that they are loaded
     }
 
     private async Task StorePluginSecretsAsync(IReadOnlyList<KeyValuePair<string, string>> changes)

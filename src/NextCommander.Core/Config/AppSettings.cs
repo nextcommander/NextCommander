@@ -328,6 +328,15 @@ public sealed class AppSettings
     /// <summary>With <see cref="ShowFolderSizes"/>: folders the file index does not cover are added up in the background.</summary>
     public bool ShowFolderSizesCalculate { get; set; }
 
+    /// <summary>A folder's note (README.md, README, readme.txt, notes.md: <see cref="NextCommander.Core.Text.FolderNotes"/>) shown under its file list.</summary>
+    public bool ShowFolderNotes { get; set; }
+
+    /// <summary>The folder note strip shows only its title line (every panel).</summary>
+    public bool FolderNotesFolded { get; set; }
+
+    /// <summary>The height of the folder note strip's text, pixels (dragged at its top edge).</summary>
+    public double FolderNotesHeight { get; set; } = 160;
+
     public bool ColorsEnabled { get; set; } = true;
 
     public List<ColorRule> ColorRules { get; set; } = ColorRule.Defaults();
@@ -1055,6 +1064,12 @@ public sealed class AppSettings
     /// sending only its changed blocks, with rsync on both sides (else copied whole).
     /// </summary>
     public bool DeltaCopyOverSsh { get; set; } = true;
+
+    /// <summary>
+    /// How many jobs of the queue run at the same time (1 to 3), each on devices no other running job uses (a job on the
+    /// same disk or server waits); 1: one after another.
+    /// </summary>
+    public int ParallelJobs { get; set; } = 2;
 
     /// <summary>Big file mode: buffer in KB.</summary>
     public int BigFileBufferKb { get; set; } = 10240;

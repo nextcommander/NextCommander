@@ -20,10 +20,11 @@ public static class TestDocuments
 
     /// <summary>
     /// A PDF of pages 200 × 100 points, each with a black box at (10, 10)-(60, 30) and a line of text ("Page n" unless
-    /// <paramref name="text"/> says otherwise); with a password the pages are encrypted (standard security handler, R2).
+    /// <paramref name="text"/> says otherwise); with a password the pages are encrypted (standard security handler, R2);
+    /// with a <paramref name="title"/> (ASCII, not with a password) an Info dictionary holds it.
     /// </summary>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA5351", Justification = "PDF's standard security handler (R2) is defined with MD5 and RC4; a test document")]
-    public static byte[] Pdf(int pages, string? password = null, Func<int, string>? text = null)
+    public static byte[] Pdf(int pages, string? password = null, Func<int, string>? text = null, string? title = null)
     {
         var id = Enumerable.Range(0, 16).Select(i => (byte)(i * 7 + 3)).ToArray();
         byte[]? key = null;
@@ -56,6 +57,12 @@ public static class TestDocuments
             }
             objects.Add([.. Ascii($"<< /Length {content.Length} >>\nstream\n"), .. content, .. Ascii("\nendstream")]);
         }
+        var info = 0;
+        if (title is not null && key is null)
+        {
+            objects.Add(Ascii($"<< /Title ({title}) >>"));
+            info = objects.Count;
+        }
         if (encrypt is not null)
         {
             objects.Add(Ascii(encrypt));
@@ -78,7 +85,7 @@ public static class TestDocuments
             Write(string.Create(CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n"));
         }
         var trailer = $"<< /Size {objects.Count + 1} /Root 1 0 R /ID [<{Convert.ToHexString(id)}> <{Convert.ToHexString(id)}>]"
-            + (encrypt is not null ? $" /Encrypt {objects.Count} 0 R" : string.Empty) + " >>";
+            + (encrypt is not null ? $" /Encrypt {objects.Count} 0 R" : string.Empty) + (info > 0 ? $" /Info {info} 0 R" : string.Empty) + " >>";
         Write($"trailer\n{trailer}\nstartxref\n{xref}\n%%EOF\n");
         return pdf.ToArray();
     }

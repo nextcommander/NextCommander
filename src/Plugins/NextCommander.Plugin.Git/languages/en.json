@@ -75,5 +75,16 @@
   "Git.StillConflicted": "Still conflicted: {0}. Edit and stage them first.",
   "Git.SwitchBranchDots": "Git: Switch branch...",
   "Git.SwitchBranchTitle": "Git: Switch branch",
-  "Git.Unstage": "Git: Unstage"
+  "Git.Unstage": "Git: Unstage",
+  "Git.ShowBadges": "Show the Git state on the file icons",
+  "Git.ShowBadgesHelp": "A colored dot on the icon: changed, added, untracked, conflict; a folder with changes inside gets a small dot.",
+  "Git.ShowBranch": "Show the branch after the path",
+  "Git.ShowBranchHelp": "The branch, a * when there are changes, and the commits ahead / behind its upstream; a click switches the branch.",
+  "Git.BranchIs": "Branch: {0}",
+  "Git.NoBranchAt": "No branch: at commit {0}",
+  "Git.UpstreamGone": "Upstream: {0} (gone)",
+  "Git.UpstreamIs": "Upstream: {0}",
+  "Git.AheadBehind": "Commits ahead: {0}, behind: {1}",
+  "Git.NotCommittedYet": "Changes not committed yet",
+  "Git.ClickToSwitch": "Click to switch the branch."
 }

@@ -37,11 +37,18 @@ public sealed partial class TransferRow(FileJob job) : ObservableObject
 
     [ObservableProperty]
     private bool _canMoveDown;
+
+    [ObservableProperty]
+    private bool _canRaise;
+
+    [ObservableProperty]
+    private bool _canLower;
 }
 
 /// <summary>
-/// The background transfers: running and queued jobs with progress. Each row ends with pause / resume, run next (the
-/// job gets priority), up, down and remove; the order of the waiting jobs of the queue is the order they run in. Shown
+/// The background transfers: running and queued jobs with progress, each with its priority and the devices it works on
+/// (jobs on other devices run side by side, <see cref="JobQueue.DevicesFor"/>). Each row ends with pause / resume, run
+/// next (the job gets priority), higher / lower priority, up, down and remove; the order of the waiting jobs of the queue is the order they run in. Shown
 /// in its own window (Commands > Background transfer manager) and under the panels (the button beside the command
 /// line); both close by themselves when the last job is over (<see cref="Emptied"/>).
 /// </summary>
@@ -52,6 +59,8 @@ public sealed class TransferManagerView : UserControl
     private static readonly Geometry s_top = Geometry.Parse("M3,2 L13,2 L13,3.6 L3,3.6 Z M8,5 L13,10.5 L10,10.5 L10,14 L6,14 L6,10.5 L3,10.5 Z");
     private static readonly Geometry s_up = Geometry.Parse("M8,3 L13,9 L10,9 L10,13 L6,13 L6,9 L3,9 Z");
     private static readonly Geometry s_down = Geometry.Parse("M8,13 L3,7 L6,7 L6,3 L10,3 L10,7 L13,7 Z");
+    private static readonly Geometry s_raise = Geometry.Parse("M8,2 L13,7 L10,7 L10,9 L6,9 L6,7 L3,7 Z M6,11 L10,11 L10,12.5 L6,12.5 Z M6,13.5 L10,13.5 L10,15 L6,15 Z");
+    private static readonly Geometry s_lower = Geometry.Parse("M8,14 L3,9 L6,9 L6,7 L10,7 L10,9 L13,9 Z M6,1 L10,1 L10,2.5 L6,2.5 Z M6,3.5 L10,3.5 L10,5 L6,5 Z");
     private static readonly Geometry s_remove = Geometry.Parse("M5,4 L5,2.5 L11,2.5 L11,4 L14,4 L14,5.5 L2,5.5 L2,4 Z M3.5,6.5 L12.5,6.5 L11.8,14 L4.2,14 Z");
 
     private readonly JobQueue _jobs;
@@ -163,6 +172,8 @@ public sealed class TransferManagerView : UserControl
             row.CanPause = job.State is JobState.Running or JobState.Paused;
             row.CanMoveUp = _jobs.CanMove(job, -1);
             row.CanMoveDown = _jobs.CanMove(job, 1);
+            row.CanRaise = _jobs.CanChangePriority(job, -1);
+            row.CanLower = _jobs.CanChangePriority(job, 1);
         }
         Rows = Items.Select(r => r.Text).ToList();
         _status.Text = jobs.Count == 0 ? "No running jobs." : $"{jobs.Count(j => j.State == JobState.Running)} running, {jobs.Count(j => j.State == JobState.Pending)} queued.";
@@ -184,6 +195,13 @@ public sealed class TransferManagerView : UserControl
     public void Move(FileJob job, int delta)
     {
         _jobs.Move(job, delta);
+        Refresh();
+    }
+
+    /// <summary>Raises (negative) or lowers (positive) a waiting job's priority by a step.</summary>
+    public void ChangePriority(FileJob job, int delta)
+    {
+        _jobs.ChangePriority(job, delta);
         Refresh();
     }
 
@@ -263,6 +281,8 @@ public sealed class TransferManagerView : UserControl
             {
                 pause,
                 Action(s_top, "Run next", RunNext, nameof(TransferRow.CanMoveUp)),
+                Action(s_raise, "Higher priority", j => ChangePriority(j, -1), nameof(TransferRow.CanRaise)),
+                Action(s_lower, "Lower priority", j => ChangePriority(j, 1), nameof(TransferRow.CanLower)),
                 Action(s_up, "Move up", j => Move(j, -1), nameof(TransferRow.CanMoveUp)),
                 Action(s_down, "Move down", j => Move(j, 1), nameof(TransferRow.CanMoveDown)),
                 Action(s_remove, "Remove", RemoveJob, null),
@@ -275,8 +295,15 @@ public sealed class TransferManagerView : UserControl
         return dock;
     }
 
-    private static string Describe(FileJob job)
+    private string Describe(FileJob job)
     {
+        var priority = job.Priority switch
+        {
+            JobPriority.High => "  ▲ " + Core.Localization.Localizer.T("High priority"),
+            JobPriority.Low => "  ▼ " + Core.Localization.Localizer.T("Low priority"),
+            _ => string.Empty,
+        };
+        var devices = _jobs.QueuedJobs.Contains(job) ? "  ⛁ " + JobDevices.Describe(_jobs.DevicesFor(job)) : string.Empty;
         var p = job.Progress.Snapshot();
         var state = job.State switch
         {
@@ -288,7 +315,7 @@ public sealed class TransferManagerView : UserControl
         var speed = p.BytesPerSecond > 1 ? $"  {SizeFormatter.Human((long)p.BytesPerSecond)}/sn" : string.Empty;
         var remaining = p.Remaining is { } r ? $"  {r:hh\\:mm\\:ss} left" : string.Empty;
         var item = p.CurrentItem is { } c ? $"  —  {c}" : string.Empty;
-        return $"{job.Title}   [{state}]  {p.DoneFiles}/{p.TotalFiles} files{speed}{remaining}{item}";
+        return $"{job.Title}   [{state}]{priority}{devices}  {p.DoneFiles}/{p.TotalFiles} files{speed}{remaining}{item}";
     }
 }
 

@@ -6,55 +6,37 @@
       x:Class="NextCommander.App.Views.MainMenuItems"
       x:DataType="vm:MainWindowViewModel">
     <MenuItem Header="_Files">
+      <MenuItem Header="Properties..." InputGesture="Alt+Enter" Command="{Binding RunCommandCommand}" CommandParameter="nc_Properties" />
+      <MenuItem Header="Calculate occupied space..." InputGesture="Ctrl+L" Command="{Binding RunCommandCommand}" CommandParameter="nc_GetFileSpace" />
+      <MenuItem Header="Permissions..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Permissions" />
+      <MenuItem Header="Who is using it?" Command="{Binding RunCommandCommand}" CommandParameter="nc_WhoUsesFile" />
+      <MenuItem Header="Previous versions..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PreviousVersions" />
+      <Separator />
       <MenuItem Header="Change attributes..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SetAttrib" />
+      <MenuItem Header="Create link..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CreateLink" />
+      <MenuItem Header="Associations" Tag="nc_AssociateWith">
+        <MenuItem Header="Associate..." Command="{Binding RunCommandCommand}" CommandParameter="nc_AssociateWith" />
+        <MenuItem Header="Internal associations..." Command="{Binding RunCommandCommand}" CommandParameter="nc_InternalAssociate" />
+      </MenuItem>
+      <MenuItem Header="Edit comment..." InputGesture="Ctrl+Alt+Z" Command="{Binding RunCommandCommand}" CommandParameter="nc_EditComment" />
+      <MenuItem Header="Suggest comments (AI)..." IsVisible="{Binding AiOffered}" Command="{Binding RunCommandCommand}" CommandParameter="nc_SuggestComments" />
+      <Separator />
       <MenuItem Header="Archive" Tag="nc_PackFiles">
         <MenuItem Header="Pack..." InputGesture="Alt+F5" Command="{Binding RunCommandCommand}" CommandParameter="nc_PackFiles" />
         <MenuItem Header="Unpack files..." InputGesture="Alt+F9" Command="{Binding RunCommandCommand}" CommandParameter="nc_UnpackFiles" />
         <MenuItem Header="Test archives" InputGesture="Alt+Shift+F9" Command="{Binding RunCommandCommand}" CommandParameter="nc_TestArchive" />
-        <MenuItem Header="Compare archives..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CompareArchives" />
-        <Separator />
+      </MenuItem>
+      <MenuItem Header="Disk image" Tag="nc_MountImage">
         <MenuItem Header="Mount disc image" Command="{Binding RunCommandCommand}" CommandParameter="nc_MountImage" />
         <MenuItem Header="Unmount disc image" Command="{Binding RunCommandCommand}" CommandParameter="nc_UnmountImage" />
         <MenuItem Header="Install..." Command="{Binding RunCommandCommand}" CommandParameter="nc_InstallApp" IsVisible="{OnPlatform False, macOS=True}" />
         <MenuItem Header="Eject" Command="{Binding RunCommandCommand}" CommandParameter="nc_Eject" IsVisible="{OnPlatform False, macOS=True}" />
       </MenuItem>
-      <MenuItem Header="Compare by content..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CompareFilesByContent" />
-      <MenuItem Header="Associations" Tag="nc_AssociateWith">
-        <MenuItem Header="Associate..." Command="{Binding RunCommandCommand}" CommandParameter="nc_AssociateWith" />
-        <MenuItem Header="Internal associations..." Command="{Binding RunCommandCommand}" CommandParameter="nc_InternalAssociate" />
-      </MenuItem>
-      <MenuItem Header="Properties..." InputGesture="Alt+Enter" Command="{Binding RunCommandCommand}" CommandParameter="nc_Properties" />
-      <MenuItem Header="Calculate occupied space..." InputGesture="Ctrl+L" Command="{Binding RunCommandCommand}" CommandParameter="nc_GetFileSpace" />
-      <MenuItem Header="Edit comment..." InputGesture="Ctrl+Alt+Z" Command="{Binding RunCommandCommand}" CommandParameter="nc_EditComment" />
-      <MenuItem Header="Suggest comments (AI)..." IsVisible="{Binding AiOffered}" Command="{Binding RunCommandCommand}" CommandParameter="nc_SuggestComments" />
-      <MenuItem Header="Print" Tag="nc_PrintFile">
-        <MenuItem Header="File list..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PrintFileList" />
-        <MenuItem Header="Selected files" Command="{Binding RunCommandCommand}" CommandParameter="nc_PrintFile" />
+      <MenuItem Header="Compare" Tag="nc_CompareFilesByContent">
+        <MenuItem Header="Compare by content..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CompareFilesByContent" />
+        <MenuItem Header="Compare archives..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CompareArchives" />
       </MenuItem>
       <Separator />
-      <MenuItem Header="Split / combine" Tag="nc_SplitFile">
-        <MenuItem Header="Split file..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SplitFile" />
-        <MenuItem Header="Combine files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CombineFiles" />
-      </MenuItem>
-      <MenuItem Header="Encode / decode" Tag="nc_UUEncode">
-        <MenuItem Header="Encode (MIME, UUE, XXE)..." Command="{Binding RunCommandCommand}" CommandParameter="nc_UUEncode" />
-        <MenuItem Header="Decode (MIME, UUE, XXE)..." Command="{Binding RunCommandCommand}" CommandParameter="nc_UUDecode" />
-      </MenuItem>
-      <MenuItem Header="Checksum" Tag="nc_CRCcreate">
-        <MenuItem Header="Create checksums (MD5/SHA)..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CRCcreate" />
-        <MenuItem Header="Verify checksums" Command="{Binding RunCommandCommand}" CommandParameter="nc_CRCcheck" />
-      </MenuItem>
-      <MenuItem Header="Permissions..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Permissions" />
-      <MenuItem Header="Copy share link..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyShareLink" />
-      <MenuItem x:Name="ShareMenu" Header="Share" Tag="nc_Share" IsVisible="{OnPlatform False, macOS=True, Windows=True}">
-        <MenuItem Header="…" IsEnabled="False" />
-      </MenuItem>
-      <MenuItem Header="{OnPlatform 'Download now', Windows='Always keep on this device'}" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloudDownload" IsVisible="{OnPlatform False, macOS=True, Windows=True}" />
-      <MenuItem Header="{OnPlatform 'Remove download', Windows='Free up space'}" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloudRemoveDownload" IsVisible="{OnPlatform False, macOS=True, Windows=True}" />
-      <MenuItem Header="Create link..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CreateLink" />
-      <MenuItem Header="Who is using it?" Command="{Binding RunCommandCommand}" CommandParameter="nc_WhoUsesFile" />
-      <MenuItem Header="Text in the picture" Command="{Binding RunCommandCommand}" CommandParameter="nc_PictureText" />
-      <MenuItem Header="Previous versions..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PreviousVersions" />
       <MenuItem Header="Encryption">
         <MenuItem Header="Encrypt..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Encrypt" />
         <MenuItem Header="Decrypt..." Command="{Binding RunCommandCommand}" CommandParameter="nc_Decrypt" />
@@ -63,7 +45,31 @@
         <MenuItem Header="New encrypted vault..." Command="{Binding RunCommandCommand}" CommandParameter="nc_NewVault" />
         <MenuItem Header="Lock vaults" Command="{Binding RunCommandCommand}" CommandParameter="nc_LockVaults" />
       </MenuItem>
+      <MenuItem Header="Checksum" Tag="nc_CRCcreate">
+        <MenuItem Header="Create checksums (MD5/SHA)..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CRCcreate" />
+        <MenuItem Header="Verify checksums" Command="{Binding RunCommandCommand}" CommandParameter="nc_CRCcheck" />
+      </MenuItem>
+      <MenuItem Header="Split / combine" Tag="nc_SplitFile">
+        <MenuItem Header="Split file..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SplitFile" />
+        <MenuItem Header="Combine files..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CombineFiles" />
+      </MenuItem>
+      <MenuItem Header="Encode / decode" Tag="nc_UUEncode">
+        <MenuItem Header="Encode (MIME, UUE, XXE)..." Command="{Binding RunCommandCommand}" CommandParameter="nc_UUEncode" />
+        <MenuItem Header="Decode (MIME, UUE, XXE)..." Command="{Binding RunCommandCommand}" CommandParameter="nc_UUDecode" />
+      </MenuItem>
+      <MenuItem Header="Text in the picture" Command="{Binding RunCommandCommand}" CommandParameter="nc_PictureText" />
       <Separator />
+      <MenuItem x:Name="ShareMenu" Header="Share" Tag="nc_Share" IsVisible="{OnPlatform False, macOS=True, Windows=True}">
+        <MenuItem Header="…" IsEnabled="False" />
+      </MenuItem>
+      <MenuItem Header="Copy share link..." Command="{Binding RunCommandCommand}" CommandParameter="nc_CopyShareLink" />
+      <MenuItem Header="{OnPlatform 'Download now', Windows='Always keep on this device'}" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloudDownload" IsVisible="{OnPlatform False, macOS=True, Windows=True}" />
+      <MenuItem Header="{OnPlatform 'Remove download', Windows='Free up space'}" Command="{Binding RunCommandCommand}" CommandParameter="nc_CloudRemoveDownload" IsVisible="{OnPlatform False, macOS=True, Windows=True}" />
+      <Separator />
+      <MenuItem Header="Print" Tag="nc_PrintFile">
+        <MenuItem Header="File list..." Command="{Binding RunCommandCommand}" CommandParameter="nc_PrintFileList" />
+        <MenuItem Header="Selected files" Command="{Binding RunCommandCommand}" CommandParameter="nc_PrintFile" />
+      </MenuItem>
       <MenuItem x:Name="RecentFilesMenu" Header="Recent files" Tag="nc_OpenRecentFile">
         <MenuItem Header="Clear" />
       </MenuItem>
@@ -196,6 +202,7 @@
         <MenuItem Header="Full" InputGesture="Ctrl+F2" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcLong" />
         <MenuItem Header="Comments" InputGesture="Ctrl+Shift+F2" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcComments" />
         <MenuItem Header="Thumbnails view" InputGesture="Ctrl+Shift+F1" Command="{Binding RunCommandCommand}" CommandParameter="nc_SrcThumbs" />
+        <MenuItem Header="Gallery" InputGesture="F11" Command="{Binding RunCommandCommand}" CommandParameter="nc_Gallery" />
         <Separator />
         <MenuItem x:Name="ColumnSetsMenu" Header="Custom columns mode" InputGesture="Shift+F1" Tag="nc_SrcCustomViewMenu">
           <MenuItem Header="Standard columns" />
@@ -300,6 +307,8 @@
       <MenuItem Header="Forget this folder's view" Command="{Binding RunCommandCommand}" CommandParameter="nc_ForgetFolderView" />
       <MenuItem Header="Sidebar" IsVisible="{Binding IsMacLook}" ToggleType="CheckBox" IsChecked="{Binding ShowMacSidebar, Mode=OneWay}" Command="{Binding RunCommandCommand}" CommandParameter="nc_ToggleSidebar" />
       <MenuItem Header="Customize toolbar..." IsVisible="{Binding IsMacLook}" Command="{Binding RunCommandCommand}" CommandParameter="nc_CustomizeToolbar" />
+      <MenuItem Header="Folder notes" ToggleType="CheckBox" IsChecked="{Binding ShowFolderNotes, Mode=OneWay}" Command="{Binding RunCommandCommand}" CommandParameter="nc_ToggleFolderNotes" />
+      <MenuItem Header="New folder note" Command="{Binding RunCommandCommand}" CommandParameter="nc_NewFolderNote" />
     </MenuItem>
     <MenuItem Header="C_onfiguration">
       <!-- grouped by type (user's request, 19 November 2026): main settings, look, button bars, commands and lists,

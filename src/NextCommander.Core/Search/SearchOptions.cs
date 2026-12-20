@@ -97,5 +97,11 @@ public sealed class SearchOptions
     /// </summary>
     public bool UseContentIndex { get; set; }
 
-    public SearchOptions Clone() => (SearchOptions)MemberwiseClone();
+    /// <summary>
+    /// Folders on a server that can run commands (SFTP, SCP: <see cref="IRemoteSearch"/>) are searched there with
+    /// <c>find</c> / <c>grep</c> instead of being listed folder by folder and their files downloaded.
+    /// </summary>
+    public bool SearchOnServer { get; set; } = true;
+
+    public SearchOptions Clone()=> (SearchOptions)MemberwiseClone();
 }

@@ -2397,6 +2397,8 @@ public sealed partial class SettingsView : UserControl
                 s => s.ShowFolderSizes, (s, v) => s.ShowFolderSizes = v),
             Bool(display, "Folder sizes", "Also calculate folders the index does not cover", "Added up in the background while the folder is shown.",
                 s => s.ShowFolderSizesCalculate, (s, v) => s.ShowFolderSizesCalculate = v, indent: true),
+            Bool(display, "Folder notes", "Show folder notes", "A folder's README.md, README, readme.txt or notes.md is shown under its file list.",
+                s => s.ShowFolderNotes, (s, v) => s.ShowFolderNotes = v),
 
             FileChoice(icons, "Icon pack", "Icon pack",
                 "The icons of the menus and button bars; when the operating system's icons are not used, also those of the drive buttons and the file list.",
@@ -2629,6 +2631,8 @@ public sealed partial class SettingsView : UserControl
             Bool(copy, "Deleting", "Confirm before deleting", null, s => s.ConfirmDelete, (s, v) => s.ConfirmDelete = v),
             Number(copy, "Deleting", "Delete securely: times a file is overwritten", "Edit > Delete securely... overwrites the files with random data before deleting them. Once is enough on a hard disk; on an SSD no number of passes is reliable.",
                 1, 7, s => s.SecureDeletePasses, (s, v) => s.SecureDeletePasses = (int)v, 1),
+            Number(copy, "Copying", "Queued jobs at the same time", "Jobs of the queue (F2 Queue) run side by side only when they use different disks or servers; a job on the same disk waits for the one before it. 1: one after another.",
+                1, 3, s => s.ParallelJobs, (s, v) => s.ParallelJobs = (int)v),
             Bool(copy, "Copying", "Verify after copying", "Default for the option in the Copy dialog.", s => s.VerifyCopy, (s, v) => s.VerifyCopy = v),
             Bool(copy, "Copying", "Copy symbolic links as links", "When off, the contents of the target file are copied.", s => s.CopyFileLinksAsLinks, (s, v) => s.CopyFileLinksAsLinks = v),
             Choice(copy, "Copying", "When a target file exists", "The answer chosen first in the Copy dialog (and used by drag and drop without the dialog).",

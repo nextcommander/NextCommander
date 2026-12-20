@@ -93,6 +93,18 @@
           <!-- at the end of the row (the user's template, 2 December 2026): the favorite star, then "\", ".." and the
                Locations button (favorites, recent and frequent folders); built in code (FilePanelView.Locations.cs) -->
           <StackPanel x:Name="PathEndButtons" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" Margin="6,0,0,0" />
+          <!-- a plugin's state of the folder after the path (Git: the branch, * with changes, ahead / behind); a click runs
+               its action (Switch branch...) -->
+          <Button x:Name="FolderStatusChip" DockPanel.Dock="Right" Classes="pathbtn folderstatus" Focusable="False" Margin="6,0,0,0" Padding="6,2"
+                  VerticalAlignment="Center" Click="OnFolderStatusClick"
+                  IsVisible="{Binding FolderStatusText, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="{Binding FolderStatusTip}">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <Path Width="11" Height="12" Stretch="Uniform" StrokeThickness="1.4" VerticalAlignment="Center"
+                    Stroke="{Binding $parent[Button].Foreground}"
+                    Data="M4,4.5 V11.5 M12,4.5 C12,8.5 4,7.5 4,11.5 M2.5,3 A1.5,1.5 0 1 0 5.5,3 A1.5,1.5 0 1 0 2.5,3 M10.5,3 A1.5,1.5 0 1 0 13.5,3 A1.5,1.5 0 1 0 10.5,3 M2.5,13 A1.5,1.5 0 1 0 5.5,13 A1.5,1.5 0 1 0 2.5,13" />
+              <TextBlock x:Name="FolderStatusLabel" Classes="noloc" Text="{Binding FolderStatusText}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
           <Border DockPanel.Dock="Left" Classes="pathsep" IsVisible="{Binding ShowDriveCombo}" />
           <views:PathBarView x:Name="PathBar" IsVisible="{Binding ShowPathLine}" />
         </DockPanel>

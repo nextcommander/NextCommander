@@ -95,4 +95,41 @@ public sealed class SessionRestoreTests : IDisposable
         second.EndSession();
         Assert.False(File.Exists(SessionFile));
     }
+
+    [AvaloniaFact]
+    public async Task Transfers_left_by_a_normal_exit_are_offered_and_continue()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        vm.StartSession(_settings, _ => false);
+        Assert.Null(vm.CrashedSession);
+
+        // a copy still waiting in the queue when the program closes
+        vm.Jobs.PauseQueue();
+        var local = new NextCommander.Vfs.Local.LocalFileSystemProvider();
+        var source = await local.GetEntryAsync(VfsPath.Local(_fx.L("a.txt")), CancellationToken.None);
+        var waiting = new NextCommander.Core.Operations.CopyMoveJob(new ProviderRegistry([local]), [source!], VfsPath.Local(_fx.R()), move: false,
+            new NextCommander.Core.Operations.CopyOptions()) { Priority = NextCommander.Core.Operations.JobPriority.High };
+        vm.Jobs.Enqueue(waiting);
+        vm.EndSession();
+        Assert.True(File.Exists(SessionFile));
+        vm.Jobs.Remove(waiting);
+        vm.Jobs.ResumeQueue();
+        var tabs = vm.LeftSide.Tabs.Count;
+
+        // the next start: the strip offers to continue them
+        vm.StartSession(_settings, _ => true);
+        Assert.True(vm.CrashedSession?.CleanExit);
+        vm.OfferSessionRestore();
+        Assert.Equal("1 transfer was not finished when NextCommander closed. Continue it?", vm.Notice?.Text);
+        Assert.Equal("Continue", vm.Notice?.ActionText);
+        Assert.Equal("Discard", vm.Notice?.SecondText);
+        Assert.Equal("nc_RestoreSession", vm.Notice?.Command);
+
+        await vm.ExecuteAsync("nc_RestoreSession");
+        Assert.Null(vm.Notice);
+        Assert.Equal(tabs, vm.LeftSide.Tabs.Count); // the tabs came with the settings
+        await UiFixture.WaitUntilAsync(() => File.Exists(_fx.R("a.txt")) && vm.Jobs.ActiveJobs.Count == 0);
+        vm.EndSession();
+        Assert.False(File.Exists(SessionFile));
+    }
 }

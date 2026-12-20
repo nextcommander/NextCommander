@@ -21,6 +21,8 @@ public partial class FilePanelView : UserControl
         ("View", "F3", "nc_List"),
         // macOS: the system's Quick Look panel
         ("Quick Look", "Meta+Y", "nc_QuickLook"),
+        // pictures, videos and PDFs one by one over the whole screen (shown while the panel has any)
+        ("Gallery", "F11", "nc_Gallery"),
         ("Edit", "F4", "nc_Edit"),
         ("-", null, string.Empty),
         ("Copy (clipboard)", "Ctrl+C", "nc_CopyToClipboard"),
@@ -139,6 +141,7 @@ public partial class FilePanelView : UserControl
     {
         InitializeComponent();
         WatchMacLook();
+        InitializeFolderNotes();
 
         foreach (var list in new Control[] { Brief, Thumbs, Detail })
         {
@@ -312,6 +315,15 @@ public partial class FilePanelView : UserControl
             }
             lines.Add(comment);
         }
+        if (isName && item.Badge is { Tip: { Length: > 0 } badgeTip })
+        {
+            // a plugin's badge on the icon (Git's state of the file)
+            if (lines.Count == 0)
+            {
+                lines.Add(item.FullName);
+            }
+            lines.Add(badgeTip);
+        }
         return lines.Count == 0 ? null : string.Join('\n', lines);
     }
 
@@ -354,6 +366,7 @@ public partial class FilePanelView : UserControl
             _vm.PropertyChanged += OnVmPropertyChanged;
             _vm.Navigated += OnVmNavigated;
             _vm.ColumnsChanged += OnColumnsChanged;
+            UpdateFolderNote();
             MarkCurrentDrive(); // another tab: its drive
             UpdateFavoriteButton();
             ApplyViewModeBackground();
@@ -458,6 +471,10 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_Share")
             {
                 control.IsVisible = selected && ViewModels.MainWindowViewModel.ShareAvailable && SelectionIsLocal();
+            }
+            else if (control.Tag is "nc_Gallery")
+            {
+                control.IsVisible = _vm is { } galleryOf && ViewModels.MainWindowViewModel.GalleryAvailable(galleryOf);
             }
             else if (control.Tag is "nc_QuickLook")
             {
@@ -719,6 +736,10 @@ public partial class FilePanelView : UserControl
         if (e.PropertyName == nameof(PanelViewModel.CurrentPath))
         {
             UpdateFavoriteButton(); // the star of the path row
+        }
+        if (e.PropertyName is nameof(PanelViewModel.FolderNote) or nameof(PanelViewModel.ShowFolderNote))
+        {
+            UpdateFolderNote();
         }
         if (e.PropertyName == nameof(PanelViewModel.IsActive) && _vm.IsActive && !IsKeyboardFocusWithin)
         {
