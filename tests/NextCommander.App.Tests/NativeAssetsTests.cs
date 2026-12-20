@@ -13,11 +13,7 @@ public sealed class NativeAssetsTests
     [Fact]
     public void Native_libraries_match_the_managed_ones_on_every_system()
     {
-        var root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "Directory.Packages.props")))
-        {
-            root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("Repository root not found.");
-        }
+        var root = RepositoryRoot();
         var assets = Path.Combine(root, "src", "NextCommander.App", "obj", "project.assets.json");
         using var document = JsonDocument.Parse(File.ReadAllText(assets));
         var versions = document.RootElement.GetProperty("libraries").EnumerateObject()
@@ -34,5 +30,16 @@ public sealed class NativeAssetsTests
                     $"{native} is {version ?? "missing"}, {family} is {managed}: the app would not start on {system}.");
             }
         }
+    }
+
+    /// <summary>The repository's root, from this source file's place: the test may be built outside the repository.</summary>
+    private static string RepositoryRoot([System.Runtime.CompilerServices.CallerFilePath] string source = "")
+    {
+        var root = Path.GetDirectoryName(source)!;
+        while (!File.Exists(Path.Combine(root, "Directory.Packages.props")))
+        {
+            root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("Repository root not found.");
+        }
+        return root;
     }
 }

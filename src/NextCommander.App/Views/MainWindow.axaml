@@ -126,7 +126,7 @@
     <!-- Command line: a plain box after the prompt. While typing, the last 20 command lines that fit are offered
          (CommandHistoryComplete); the button at its end switches to the internal terminal. -->
     <Grid x:Name="CommandLineRow" DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto,Auto" Margin="8,6,8,4" IsVisible="{Binding ShowCommandLine}">
-      <TextBlock Classes="prompt" Text="{Binding CommandLinePrompt}" VerticalAlignment="Center" Margin="0,0,8,0"
+      <TextBlock Classes="prompt noloc" Text="{Binding CommandLinePrompt}" VerticalAlignment="Center" Margin="0,0,8,0"
                  MaxWidth="480" TextTrimming="LeadingCharacterEllipsis" />
       <TextBox x:Name="CommandLine" Grid.Column="1" AutomationProperties.Name="Command line" Text="{Binding CommandLineText}" Padding="8,2"
                PlaceholderText="Type a command — runs in the active panel's folder">

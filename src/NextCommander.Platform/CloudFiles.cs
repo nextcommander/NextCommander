@@ -11,6 +11,9 @@ public static class CloudFiles
     public static bool IsInCloud(string path) =>
         OperatingSystem.IsWindows() ? WindowsCloudFiles.IsInCloud(path) : MacCloudFiles.IsInCloud(path);
 
+    /// <summary>The system is downloading the item now (macOS; false elsewhere).</summary>
+    public static bool IsDownloading(string path) => OperatingSystem.IsMacOS() && MacCloudFiles.IsDownloading(path);
+
     /// <summary>Download now / Always keep on this device; the error, or null.</summary>
     public static string? Download(string path) =>
         OperatingSystem.IsWindows() ? WindowsCloudFiles.Download(path) : MacCloudFiles.Download(path);

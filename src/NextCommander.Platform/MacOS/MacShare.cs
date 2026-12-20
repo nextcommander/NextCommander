@@ -19,10 +19,15 @@ public static class MacShare
     /// <param name="handle">The window's native handle: an NSView, or an NSWindow (its content view is used).</param>
     /// <param name="descriptor">The handle's kind ("NSView" / "NSWindow").</param>
     /// <returns>Whether the picker was shown.</returns>
+    /// <summary>Why the last <see cref="Show"/> returned false (user's report, 20 December 2026: the reason was not told).</summary>
+    public static string? LastProblem { get; private set; }
+
     public static bool Show(IntPtr handle, string descriptor, IReadOnlyList<string> paths, double x, double y, double contentHeight)
     {
+        LastProblem = null;
         if (!OperatingSystem.IsMacOS() || handle == IntPtr.Zero || paths.Count == 0)
         {
+            LastProblem = handle == IntPtr.Zero ? "no window" : paths.Count == 0 ? "no files" : "not macOS";
             return false;
         }
         try
@@ -35,12 +40,14 @@ public static class MacShare
             };
             if (view == IntPtr.Zero)
             {
+                LastProblem = $"no view of the window ({descriptor})";
                 return false;
             }
             var items = Urls(paths);
             var picker = Send(Send(Class("NSSharingServicePicker"), Sel("alloc")), Sel("initWithItems:"), items);
             if (picker == IntPtr.Zero)
             {
+                LastProblem = "NSSharingServicePicker could not be made";
                 return false;
             }
             if (s_picker != IntPtr.Zero)
@@ -56,6 +63,7 @@ public static class MacShare
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or MarshalDirectiveException)
         {
+            LastProblem = ex.GetType().Name + ": " + ex.Message;
             return false;
         }
     }

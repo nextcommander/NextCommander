@@ -41,6 +41,7 @@ public sealed class MusicTagsLookTests : IDisposable
         MainWindow.MusicTagsOpened = w => window = w;
         await vm.ExecuteAsync("nc_EditMusicTags");
         Assert.NotNull(window);
+        window.Show(); // the hook hands the window over without showing it
         await window.Loading;
         window.Select(0, 1);
         await SettleAsync(4);

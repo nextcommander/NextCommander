@@ -381,6 +381,9 @@ public sealed class AppSettings
     /// <summary>Saved workspaces (Show > Workspaces): the tabs of both panels and the terminal under a name.</summary>
     public List<Workspace> Workspaces { get; set; } = [];
 
+    /// <summary>The user's own panel layouts (Show > Panels; the built-in ones are <see cref="PanelLayout.BuiltIn"/>).</summary>
+    public List<PanelLayout> PanelLayouts { get; set; } = [];
+
     /// <summary>The tags files can have, with their color labels (Mark > Tags; the files' tags are in tags.json).</summary>
     public List<Tags.TagDefinition> Tags { get; set; } = NextCommander.Core.Tags.TagDefinition.Defaults();
 

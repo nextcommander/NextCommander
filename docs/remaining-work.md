@@ -1165,9 +1165,13 @@ Design rules (to keep with the project's rules):
 - Gallery S (group similar): not tried in a real window; the disk cache is saved when the gallery closes only.
 - Remove personal data: local files only (no servers / archives); PDF titles are kept; a PDF keeping its Info in an object stream or compressed XMP is left as it was (no rewriting of compressed parts); Office custom properties (docProps/custom.xml) and embedded objects are left; HEIC / RAW photos are not cleaned; the session restore does not bring the job back; not tried in a real window, and its tests (`PersonalDataTests`, `PersonalDataUiTests`, `GalleryBurstsTests` S test, `MacSidebarEditTests` trash drop) were not run.
 
+## Panel layouts, personal data through exiftool / qpdf (user's request, 20 December 2026): what is left
+- exiftool and qpdf are run by the tests only as fakes (neither is installed here): to be tried with real HEIC / RAW photos and a compressed PDF.
+- Share > More on macOS: the message now says why it failed; the user's case is still to be seen.
+
 ## iCloud Drive as in Finder (user's request, 20 December 2026): what is left
 - Not tried with a real iCloud Drive (the Mac it was written on has none): the containers' names for third-party apps are guessed from the id's last part and the installed apps; Finder reads `NSUbiquitousContainerName` from the app.
-- Download progress on the icons (Finder's ring) is not drawn; only the cloud badge of items not on the Mac.
+- The download ring's share is read from the bytes on the disk (st_blocks); whether iCloud fills the file in place while it downloads is not known (no iCloud Drive here): otherwise the ring only turns.
 - `ICloudDriveTests` were written but not run yet.
 
 ## User's report (20 December 2026): Trash, Share, AirDrop, Macintosh HD: what is left

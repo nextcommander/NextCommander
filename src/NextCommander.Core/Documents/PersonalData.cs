@@ -47,9 +47,11 @@ public static partial class PersonalData
 
     private static readonly HashSet<string> s_openDocument = new(StringComparer.OrdinalIgnoreCase) { "odt", "ott", "ods", "ots", "odp", "otp", "odg", "otg" };
 
-    /// <summary>The kind of a file by its extension (without the dot).</summary>
-    public static PersonalDataKind KindOf(string extension) =>
-        s_photos.Contains(extension) ? PersonalDataKind.Photo
+    /// <summary>The kind of a file by its extension (with or without the dot).</summary>
+    public static PersonalDataKind KindOf(string extension) => KindOfBare(extension.TrimStart('.'));
+
+    private static PersonalDataKind KindOfBare(string extension) =>
+        s_photos.Contains(extension) || PersonalDataTools.NeedsExifTool(extension) ? PersonalDataKind.Photo
         : s_office.Contains(extension) ? PersonalDataKind.Office
         : s_openDocument.Contains(extension) ? PersonalDataKind.OpenDocument
         : extension.Equals("pdf", StringComparison.OrdinalIgnoreCase) ? PersonalDataKind.Pdf

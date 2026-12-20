@@ -13,6 +13,17 @@ namespace NextCommander.App.ViewModels;
 #pragma warning disable CA1863 // the patterns are translations of the running language
 public partial class MainWindowViewModel
 {
+    /// <summary>Tests: exiftool's and qpdf's paths and the runner, instead of the installed ones.</summary>
+    public string? PersonalDataExifTool { get; set; }
+
+    public string? PersonalDataQpdf { get; set; }
+
+    public NextCommander.Core.Ai.ProgramRunner? PersonalDataRunner { get; set; }
+
+    /// <summary>An installed program of Extra programs by its id, else null.</summary>
+    private static string? FindTool(string id) =>
+        NextCommander.Platform.ExternalTools.All.FirstOrDefault(t => t.Id == id) is { } tool ? NextCommander.Platform.ExternalTools.Find(tool) : null;
+
     /// <summary>The most files one cleaning takes (selected folders are searched).</summary>
     public const int MaxPersonalDataFiles = 20_000;
 
@@ -54,6 +65,9 @@ public partial class MainWindowViewModel
         var job = new PersonalDataJob(sources, scope, TrashService)
         {
             CleanPhoto = Services.Pictures.PhotoCleaner.Clean,
+            ExifTool = PersonalDataExifTool ?? FindTool("exiftool"),
+            Qpdf = PersonalDataQpdf ?? FindTool("qpdf"),
+            Run = PersonalDataRunner ?? NextCommander.Core.Cleanup.CleanupPrograms.RunAsync,
             Interaction = new UiJobInteraction(_dialogs),
         };
         panel.MarkWorkedHere();

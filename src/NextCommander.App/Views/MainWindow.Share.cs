@@ -74,15 +74,43 @@ public partial class MainWindow
     {
         if (TryGetPlatformHandle() is not { } handle)
         {
+            ShareProblem = "the window has no handle";
+            Serilog.Log.Information("Share: {Problem}", ShareProblem);
             return false;
         }
+        ShareProblem = null;
         if (OperatingSystem.IsWindows())
         {
             // the Share item of Explorer's menu (Windows 10 / 11): Windows' share window over this one
-            return NextCommander.Platform.Windows.ShellContextMenu.InvokeVerb(handle.Handle, paths, "Windows.ModernShare");
+            var shared = NextCommander.Platform.Windows.ShellContextMenu.InvokeVerb(handle.Handle, paths, "Windows.ModernShare");
+            if (!shared)
+            {
+                ShareProblem = "Explorer's menu has no Share item for these files";
+                Serilog.Log.Information("Share: {Problem} ({Count} files)", ShareProblem, paths.Count);
+            }
+            return shared;
         }
         var at = SharePoint();
-        return NextCommander.Platform.MacOS.MacShare.Show(handle.Handle, handle.HandleDescriptor ?? string.Empty, paths, at.X, at.Y, ClientSize.Height);
+        var shown = NextCommander.Platform.MacOS.MacShare.Show(handle.Handle, handle.HandleDescriptor ?? string.Empty, paths, at.X, at.Y, ClientSize.Height);
+        if (!shown)
+        {
+            ShareProblem = NextCommander.Platform.MacOS.MacShare.LastProblem;
+            Serilog.Log.Information("Share: {Problem} (handle {Descriptor}, {Count} files)", ShareProblem, handle.HandleDescriptor, paths.Count);
+        }
+        return shown;
+    }
+
+    /// <summary>Why the last share menu could not be shown (told with the message).</summary>
+    internal string? ShareProblem
+    {
+        get => _vm?.ShareProblem;
+        set
+        {
+            if (_vm is not null)
+            {
+                _vm.ShareProblem = value;
+            }
+        }
     }
 
     /// <summary>The right-click of the last half minute, else the top middle of the active panel's list.</summary>

@@ -766,6 +766,7 @@ public partial class MainWindow : Window
         made.ColorThemeMenu.SubmenuOpened += (_, _) => FillColorThemeMenu();
         made.SavedConnectionsMenu.SubmenuOpened += (_, _) => FillSavedConnectionsMenu();
         made.WorkspacesMenu.SubmenuOpened += (_, _) => FillWorkspacesMenu();
+        made.PanelLayoutsMenu.SubmenuOpened += (_, _) => FillPanelLayoutsMenu();
         made.TagsMenu.SubmenuOpened += (_, _) => FillTagsMenu();
         made.SavedSearchesMenu.SubmenuOpened += (_, _) => FillSavedSearchesMenu();
         made.ScriptsMenu.SubmenuOpened += (_, _) => FillScriptsMenu();

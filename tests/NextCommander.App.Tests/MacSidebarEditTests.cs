@@ -54,6 +54,7 @@ public sealed class MacSidebarEditTests : IDisposable
         Assert.Contains("AirDrop", sidebar.RowTexts);
         MacSidebarItems.Set(vm.Settings, MacSidebarItems.Network, true);
         sidebar.Rebuild();
+        await SettleAsync();
         Assert.Contains("Network", sidebar.RowTexts);
 
         // items of this computer dropped on the Trash go into it at once, as in Finder

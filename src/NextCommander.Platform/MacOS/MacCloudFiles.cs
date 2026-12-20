@@ -34,6 +34,30 @@ public static class MacCloudFiles
         }
     }
 
+    /// <summary>The system is downloading the item from the cloud now (NSURLUbiquitousItemIsDownloadingKey).</summary>
+    public static bool IsDownloading(string path) => BoolResource(path, "NSURLUbiquitousItemIsDownloadingKey");
+
+    private static bool BoolResource(string path, string key)
+    {
+        if (!OperatingSystem.IsMacOS() || !s_foundation.Value)
+        {
+            return false;
+        }
+        try
+        {
+            var url = Url(path);
+            if (url == IntPtr.Zero || !GetResource(url, Sel("getResourceValue:forKey:error:"), out var value, NSString(key), IntPtr.Zero) || value == IntPtr.Zero)
+            {
+                return false;
+            }
+            return SendBool(value, Sel("boolValue"));
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or MarshalDirectiveException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Starts downloading the file or folder from the cloud (it arrives in the background); the system's error, or null.</summary>
     public static string? Download(string path) => Call(path, "startDownloadingUbiquitousItemAtURL:error:");
 

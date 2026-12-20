@@ -84,6 +84,15 @@ public static class ExternalTools
             WindowsPaths = [@"%ProgramFiles(x86)%\GnuPG\bin\gpg.exe", @"%ProgramFiles%\GnuPG\bin\gpg.exe"], MacPaths = ["/usr/local/MacGPG2/bin/gpg"],
             Winget = "GnuPG.GnuPG", Apt = ["gnupg"], Dnf = ["gnupg2"], Zypper = ["gpg2"], Pacman = ["gnupg"], Brew = "gnupg",
         },
+        new("exiftool", "ExifTool", "Removes personal data from HEIC and RAW photos", ["exiftool"])
+        {
+            Winget = "OliverBetz.ExifTool", Apt = ["libimage-exiftool-perl"], Dnf = ["perl-Image-ExifTool"], Zypper = ["exiftool"],
+            Pacman = ["perl-image-exiftool"], Brew = "exiftool",
+        },
+        new("qpdf", "qpdf", "Removes personal data from compressed PDFs", ["qpdf"])
+        {
+            Winget = "QPDF.QPDF", Apt = ["qpdf"], Dnf = ["qpdf"], Zypper = ["qpdf"], Pacman = ["qpdf"], Brew = "qpdf",
+        },
         new("libreoffice", "LibreOffice", "Converts documents to PDF; previews old Office files", ["soffice", "libreoffice"])
         {
             WindowsPaths = [@"%ProgramFiles%\LibreOffice\program\soffice.exe", @"%ProgramFiles(x86)%\LibreOffice\program\soffice.exe"],

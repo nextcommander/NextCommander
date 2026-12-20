@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using NextCommander.App.ViewModels;
 using NextCommander.Core.Vfs;
+using static NextCommander.App.Tests.UiFixture;
 
 namespace NextCommander.App.Tests;
 
@@ -13,6 +14,10 @@ public sealed class CloudFilesTests : IDisposable
     {
         MainWindowViewModel.IsInCloudOverride = null;
         MainWindowViewModel.CloudCallOverride = null;
+        PanelViewModel.IsDownloadingOverride = null;
+        PanelViewModel.AllocationOverride = null;
+        PanelViewModel.CloudPollBusy = TimeSpan.FromMilliseconds(700);
+        PanelViewModel.CloudPollIdle = TimeSpan.FromSeconds(3);
         MainWindowViewModel.CloudRefreshDelays = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(8)];
         _fx.Dispose();
     }
@@ -62,5 +67,33 @@ public sealed class CloudFilesTests : IDisposable
         Assert.False(item.IsCloudOnly);
         var offline = new FileItemViewModel(item.Entry! with { Attributes = item.Entry!.Attributes | EntryAttributes.Offline });
         Assert.True(offline.IsCloudOnly);
+    }
+
+    [AvaloniaFact]
+    public async Task A_download_shows_a_ring_until_it_ends()
+    {
+        // user's request, 20 December 2026: Finder's download ring
+        var (_, vm) = await _fx.OpenAsync();
+        var folder = VfsPath.Local(_fx.L());
+        await vm.Left.NavigateAsync(folder, "a.txt");
+        var entry = vm.Left.Items.First(i => i.Entry?.Name == "a.txt").Entry!;
+        var item = new FileItemViewModel(entry with { Attributes = entry.Attributes | EntryAttributes.Offline });
+        var downloading = true;
+        PanelViewModel.IsDownloadingOverride = path => path == entry.Path.Path && downloading;
+        PanelViewModel.AllocationOverride = _ => (512, 1024);
+        PanelViewModel.CloudPollBusy = TimeSpan.FromMilliseconds(20);
+        PanelViewModel.CloudPollIdle = TimeSpan.FromMilliseconds(20);
+        using var cts = new CancellationTokenSource();
+        var watch = Task.Run(() => vm.Left.WatchDownloadsAsync(folder, [item], cts.Token));
+
+        await WaitUntilAsync(() => item.DownloadProgress is not null);
+        Assert.Equal(0.5, item.DownloadProgress!.Value, 3); // the bytes on the disk
+
+        PanelViewModel.AllocationOverride = _ => (0, 1024);
+        await WaitUntilAsync(() => item.DownloadProgress < 0); // nothing on the disk yet: the share is not known
+
+        downloading = false;
+        await WaitUntilAsync(() => watch.IsCompleted);
+        Assert.Null(item.DownloadProgress); // ended: the ring goes and the folder is read again
     }
 }
