@@ -14,6 +14,9 @@ public partial class MainWindowViewModel
     /// <summary>Shows the system's share menu for the paths at the active panel (set by the main window); whether it was shown.</summary>
     public Func<IReadOnlyList<string>, bool>? ShowSharePicker { get; set; }
 
+    /// <summary>Why <see cref="ShowSharePicker"/> last failed, told with the message (the window sets it).</summary>
+    public string? ShareProblem { get; set; }
+
     /// <summary>The system's services that can share the paths (set by the main window).</summary>
     public Func<IReadOnlyList<string>, IReadOnlyList<ShareTarget>>? ShareTargetsOf { get; set; }
 
@@ -54,7 +57,9 @@ public partial class MainWindowViewModel
         }
         if (ShowSharePicker?.Invoke(paths) != true)
         {
-            await _dialogs.ShowMessageAsync("Share files", "The system's share menu could not be shown.");
+            await _dialogs.ShowMessageAsync("Share files", ShareProblem is { Length: > 0 } problem
+                ? $"The system's share menu could not be shown: {problem}."
+                : "The system's share menu could not be shown.");
         }
     }
 }

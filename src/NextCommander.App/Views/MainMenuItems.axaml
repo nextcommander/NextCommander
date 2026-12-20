@@ -285,6 +285,10 @@
       </MenuItem>
       <Separator />
       <MenuItem Header="Panels" Tag="nc_VerticalPanels">
+        <MenuItem x:Name="PanelLayoutsMenu" Header="Layouts" Tag="nc_PanelLayout">
+          <MenuItem Header="Save the layout..." Command="{Binding RunCommandCommand}" CommandParameter="nc_SavePanelLayout" />
+        </MenuItem>
+        <Separator />
         <MenuItem Header="Vertical arrangement" ToggleType="CheckBox" IsChecked="{Binding VerticalPanels, Mode=OneWay}"
                   Command="{Binding RunCommandCommand}" CommandParameter="nc_VerticalPanels" />
         <MenuItem Header="Active panel full width" Command="{Binding RunCommandCommand}" CommandParameter="nc_100Percent" />

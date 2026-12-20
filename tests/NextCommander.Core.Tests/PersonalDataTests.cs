@@ -201,14 +201,178 @@ public sealed class PersonalDataTests : IDisposable
         };
         await job.RunAsync();
 
-        Assert.Equal([docx, photo], job.Cleaned.Order(StringComparer.Ordinal));
+        Assert.Equal([photo, docx], job.Cleaned.Order(StringComparer.Ordinal));
         Assert.Equal([clean], job.Unchanged);
         Assert.Equal(locked, Assert.Single(job.NotCleaned).Path);
-        Assert.Equal([docx, photo], trash.Moved.Order(StringComparer.Ordinal));
+        Assert.Equal([photo, docx], trash.Moved.Order(StringComparer.Ordinal));
         Assert.DoesNotContain("Jane", string.Concat(Parts(File.ReadAllBytes(docx)).Values), StringComparison.Ordinal);
         Assert.Equal(time, File.GetLastWriteTimeUtc(docx));
         Assert.Equal([9, 9], File.ReadAllBytes(photo));
         Assert.Equal(4, Directory.GetFiles(_dir.Root).Length); // no temp file left behind
-        Assert.Equal([docx, photo], ((NextCommander.Core.Operations.IFileMakingJob)job).Made.Order(StringComparer.Ordinal));
+        Assert.Equal([photo, docx], ((NextCommander.Core.Operations.IFileMakingJob)job).Made.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>A fake exiftool / qpdf: the calls made, and what each writes.</summary>
+    private sealed class FakeTools
+    {
+        public List<(string Program, IReadOnlyList<string> Arguments)> Calls { get; } = [];
+
+        public Func<string, IReadOnlyList<string>, int> Answer { get; set; } = (_, _) => 0;
+
+        public Task<(int ExitCode, string Output)> RunAsync(string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+        {
+            Calls.Add((program, arguments));
+            return Task.FromResult((Answer(program, arguments), "done"));
+        }
+    }
+
+    [Fact]
+    public async Task Heic_and_raw_photos_go_through_exiftool()
+    {
+        var heic = Path.Combine(_dir.Root, "photo.heic");
+        var raw = Path.Combine(_dir.Root, "photo.NEF");
+        var same = Path.Combine(_dir.Root, "same.heic");
+        File.WriteAllBytes(heic, [1, 2, 3]);
+        File.WriteAllBytes(raw, [4, 5, 6]);
+        File.WriteAllBytes(same, [7]);
+        var tools = new FakeTools();
+        tools.Answer = (_, args) =>
+        {
+            // exiftool -o target source: the target written, "cleaned" unless the photo had nothing
+            var target = args[^2];
+            var source = args[^1];
+            var bytes = File.ReadAllBytes(source);
+            File.WriteAllBytes(target, source.EndsWith("same.heic", StringComparison.Ordinal) ? bytes : [.. bytes, 0]);
+            return 0;
+        };
+        var trash = new FolderTrash(Path.Combine(_dir.Root, "trash"));
+        var job = new PersonalDataJob([heic, raw, same], PersonalDataScope.Everything, trash) { ExifTool = "exiftool", Run = tools.RunAsync };
+        await job.RunAsync();
+
+        Assert.Equal([heic, raw], job.Cleaned.Order(StringComparer.OrdinalIgnoreCase));
+        Assert.Equal([same], job.Unchanged);
+        Assert.Equal([1, 2, 3, 0], File.ReadAllBytes(heic));
+        var heicArgs = tools.Calls.Single(c => c.Arguments[^1] == heic).Arguments;
+        Assert.Contains("-all=", heicArgs); // everything but the orientation and the color profile
+        Assert.Contains("-Orientation", heicArgs);
+        var rawArgs = tools.Calls.Single(c => c.Arguments[^1] == raw).Arguments;
+        Assert.DoesNotContain("-all=", rawArgs); // a RAW file keeps its camera data
+        Assert.Contains("-SerialNumber=", rawArgs);
+        Assert.Contains("-gps:all=", rawArgs);
+        Assert.Equal(5, Directory.GetFiles(_dir.Root).Length + Directory.GetFiles(Path.Combine(_dir.Root, "trash")).Length);
+
+        // the place only
+        var location = PersonalDataTools.ExifToolArguments(heic, "out.heic", PersonalDataScope.Location);
+        Assert.Contains("-gps:all=", location);
+        Assert.DoesNotContain("-all=", location);
+    }
+
+    [Fact]
+    public async Task Without_exiftool_such_photos_are_left_with_a_note()
+    {
+        var heic = Path.Combine(_dir.Root, "photo.heic");
+        File.WriteAllBytes(heic, [1, 2, 3]);
+        var job = new PersonalDataJob([heic], PersonalDataScope.Location, new FolderTrash(Path.Combine(_dir.Root, "trash")));
+        await job.RunAsync();
+        Assert.Contains("exiftool", Assert.Single(job.NotCleaned).Reason, StringComparison.Ordinal);
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(heic));
+    }
+
+    /// <summary>A PDF 1.5 whose Info dictionary sits in a compressed object stream (out of the in-place cleaner's reach).</summary>
+    private static byte[] PdfWithCompressedInfo()
+    {
+        var body = new System.Text.StringBuilder("%PDF-1.5\n");
+        var offsets = new long[7];
+        void Obj(int number, string text)
+        {
+            offsets[number] = Encoding.Latin1.GetByteCount(body.ToString());
+            body.Append(number).Append(" 0 obj\n").Append(text).Append("\nendobj\n");
+        }
+        Obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+        Obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+        Obj(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>");
+        var inside = "<< /Title (Plan) /Author (Jane Doe) /Creator (Writer) >>";
+        var header = "6 0 ";
+        var packed = Deflate(Encoding.Latin1.GetBytes(header + inside));
+        offsets[4] = Encoding.Latin1.GetByteCount(body.ToString());
+        body.Append("4 0 obj\n<< /Type /ObjStm /N 1 /First ").Append(header.Length).Append(" /Filter /FlateDecode /Length ").Append(packed.Length).Append(" >>\nstream\n");
+        var head = Encoding.Latin1.GetBytes(body.ToString());
+        var afterStream = "\nendstream\nendobj\n";
+        var xrefAt = head.Length + packed.Length + afterStream.Length;
+        // the cross-reference stream: 0 free, 1-4 plain, 5 itself, 6 in object stream 4
+        var rows = new List<byte>();
+        void Row(int type, long field2, int field3)
+        {
+            rows.Add((byte)type);
+            rows.AddRange([(byte)(field2 >> 24), (byte)(field2 >> 16), (byte)(field2 >> 8), (byte)field2]);
+            rows.AddRange([(byte)(field3 >> 8), (byte)field3]);
+        }
+        Row(0, 0, 0xFFFF);
+        for (var i = 1; i <= 4; i++)
+        {
+            Row(1, offsets[i], 0);
+        }
+        Row(1, xrefAt, 0);
+        Row(2, 4, 0);
+        var xref = Deflate([.. rows]);
+        var tail = Encoding.Latin1.GetBytes(afterStream + "5 0 obj\n<< /Type /XRef /Size 7 /W [1 4 2] /Root 1 0 R /Info 6 0 R /Filter /FlateDecode /Length "
+            + xref.Length + " >>\nstream\n");
+        var end = Encoding.Latin1.GetBytes("\nendstream\nendobj\nstartxref\n" + xrefAt + "\n%%EOF\n");
+        return [.. head, .. packed, .. tail, .. xref, .. end];
+    }
+
+    private static byte[] Deflate(byte[] data)
+    {
+        using var output = new MemoryStream();
+        using (var z = new ZLibStream(output, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            z.Write(data);
+        }
+        return output.ToArray();
+    }
+
+    [Fact]
+    public async Task A_pdf_with_its_data_in_a_compressed_part_is_unpacked_by_qpdf()
+    {
+        if (!PdfDocument.IsAvailable)
+        {
+            return;
+        }
+        var pdf = Path.Combine(_dir.Root, "plan.pdf");
+        File.WriteAllBytes(pdf, PdfWithCompressedInfo());
+        using (var check = PdfDocument.Open(File.ReadAllBytes(pdf)))
+        {
+            Assert.Equal("Jane Doe", check.MetaText("Author")); // PDFium reads it
+        }
+
+        // without qpdf: refused, as before
+        var refused = new PersonalDataJob([pdf], PersonalDataScope.Everything, new FolderTrash(Path.Combine(_dir.Root, "trash")));
+        await refused.RunAsync();
+        Assert.Contains("qpdf", Assert.Single(refused.NotCleaned).Reason, StringComparison.Ordinal);
+
+        // a fake qpdf: unpacking gives the same PDF written plainly, packing copies
+        var tools = new FakeTools
+        {
+            Answer = (_, args) =>
+            {
+                var (source, target) = (args[^2], args[^1]);
+                File.WriteAllBytes(target, args.Contains("--stream-data=uncompress")
+                    ? PdfWithInfo("/Author (Jane Doe) /Creator (Writer)")
+                    : File.ReadAllBytes(source));
+                return 0;
+            },
+        };
+        var job = new PersonalDataJob([pdf], PersonalDataScope.Everything, new FolderTrash(Path.Combine(_dir.Root, "trash")))
+        {
+            Qpdf = "qpdf",
+            Run = tools.RunAsync,
+        };
+        await job.RunAsync();
+        Assert.Equal([pdf], job.Cleaned);
+        Assert.Equal(2, tools.Calls.Count);
+        using var document = PdfDocument.Open(File.ReadAllBytes(pdf));
+        Assert.Null(document.MetaText("Author"));
+        Assert.Equal("Plan", document.MetaText("Title"));
+        Assert.Single(Directory.GetFiles(_dir.Root)); // no work file left behind
     }
 }

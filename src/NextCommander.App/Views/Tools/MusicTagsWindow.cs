@@ -76,7 +76,7 @@ public sealed class MusicTagsWindow : Window
         ShowInTaskbar = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        var header = DialogLook.Header("FmAudioIcon", "Edit music tags", Count("1 song", "{0} songs", _rows.Count));
+        var header = DialogLook.Header("FmAudioIcon", "Edit music tags", _rows.Count == 1 ? "1 song" : string.Format(CultureInfo.InvariantCulture, "{0} songs", _rows.Count)); // English: the text hook translates it
 
         // ---- the songs
         var columns = new Grid { ColumnDefinitions = RowColumns(), Margin = new Thickness(14, 8, 14, 4), Opacity = 0.6 };

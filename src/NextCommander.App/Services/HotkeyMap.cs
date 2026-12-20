@@ -104,6 +104,13 @@ public sealed class HotkeyMap
         ["Ctrl+Shift+A"] = "nc_ShowTabList",
         ["Ctrl+Shift+I"] = "nc_ToggleAssistant",
         ["Ctrl+K"] = "nc_AskAssistant",
+        // the built-in panel layouts (user's request, 20 December 2026)
+        ["Ctrl+Alt+D1"] = "nc_PanelLayout two",
+        ["Ctrl+Alt+D2"] = "nc_PanelLayout one",
+        ["Ctrl+Alt+D3"] = "nc_PanelLayout stacked",
+        ["Ctrl+Alt+D4"] = "nc_PanelLayout four",
+        ["Ctrl+Alt+D5"] = "nc_PanelLayout quickview",
+        ["Ctrl+Alt+D6"] = "nc_PanelLayout tree",
         ["Ctrl+D1"] = "nc_SrcActivateTab1",
         ["Ctrl+D2"] = "nc_SrcActivateTab2",
         ["Ctrl+D3"] = "nc_SrcActivateTab3",
@@ -189,6 +196,14 @@ public sealed class HotkeyMap
             if (workspace.Hotkey.Length > 0 && !_settings.Hotkeys.ContainsKey(workspace.Hotkey))
             {
                 merged[workspace.Hotkey] = Workspace.CommandFor(workspace.Name);
+            }
+        }
+        // the user's own panel layouts' keys, the same way
+        foreach (var layout in _settings.PanelLayouts)
+        {
+            if (layout.Hotkey.Length > 0 && !_settings.Hotkeys.ContainsKey(layout.Hotkey) && !merged.ContainsKey(layout.Hotkey))
+            {
+                merged[layout.Hotkey] = PanelLayout.CommandFor(layout);
             }
         }
         var list = new List<(KeyGesture, string, string)>();

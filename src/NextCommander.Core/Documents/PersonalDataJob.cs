@@ -1,3 +1,5 @@
+using NextCommander.Core.Ai;
+using NextCommander.Core.Cleanup;
 using NextCommander.Core.Operations;
 using NextCommander.Core.Vfs;
 
@@ -32,6 +34,15 @@ public sealed class PersonalDataJob : FileJob, IFileMakingJob
 
     /// <summary>The photo cleaner (JPEG, PNG, WebP: the App's code); null: photos are left out.</summary>
     public Func<byte[], PersonalDataScope, byte[]?>? CleanPhoto { get; init; }
+
+    /// <summary>exiftool (HEIC, HEIF, AVIF, TIFF and RAW photos); null: those are left out with a note.</summary>
+    public string? ExifTool { get; init; }
+
+    /// <summary>qpdf (a PDF whose data sits in a compressed part is unpacked, cleaned and packed again); null: refused.</summary>
+    public string? Qpdf { get; init; }
+
+    /// <summary>Runs exiftool and qpdf (tests: a fake).</summary>
+    public ProgramRunner Run { get; init; } = CleanupPrograms.RunAsync;
 
     /// <summary>The largest photo read.</summary>
     public long MaxPhotoBytes { get; init; } = 512L * 1024 * 1024;
@@ -96,6 +107,11 @@ public sealed class PersonalDataJob : FileJob, IFileMakingJob
 
     private void CleanPhotoFile(string source)
     {
+        if (PersonalDataTools.NeedsExifTool(Path.GetExtension(source).TrimStart('.')))
+        {
+            CleanWithExifTool(source);
+            return;
+        }
         if (CleanPhoto is null)
         {
             return;
@@ -136,7 +152,12 @@ public sealed class PersonalDataJob : FileJob, IFileMakingJob
         }
         if (left.Count > 0)
         {
-            Refuse(source, "The PDF keeps its data in a compressed part; it was left as it was.");
+            if (Qpdf is null)
+            {
+                Refuse(source, "The PDF keeps its data in a compressed part; it was left as it was (qpdf can unpack it: Tools > Extra programs).");
+                return;
+            }
+            CleanUnpackedPdf(source);
             return;
         }
         if (cleaned is null)
@@ -145,6 +166,95 @@ public sealed class PersonalDataJob : FileJob, IFileMakingJob
             return;
         }
         Replace(source, temp => File.WriteAllBytes(temp, cleaned));
+    }
+
+    /// <summary>A photo exiftool reads (HEIC, RAW ...): written cleaned to a temporary file, which then replaces it.</summary>
+    private void CleanWithExifTool(string source)
+    {
+        if (ExifTool is null)
+        {
+            Refuse(source, "exiftool is needed for this kind of photo: install it in Tools > Extra programs.");
+            return;
+        }
+        var work = WorkFile(source, Path.GetExtension(source));
+        try
+        {
+            var (code, output) = Run(ExifTool, PersonalDataTools.ExifToolArguments(source, work, Scope), CancellationToken.None).GetAwaiter().GetResult();
+            if (code != 0 || !File.Exists(work))
+            {
+                Refuse(source, $"exiftool could not write the photo: {FirstLine(output)}");
+                return;
+            }
+            if (SameBytes(source, work))
+            {
+                Keep(source);
+                return;
+            }
+            Replace(source, temp => File.Copy(work, temp));
+        }
+        finally
+        {
+            File.Delete(work);
+        }
+    }
+
+    /// <summary>A PDF with its data in a compressed part: unpacked by qpdf, cleaned, packed again and checked.</summary>
+    private void CleanUnpackedPdf(string source)
+    {
+        var unpacked = WorkFile(source, ".pdf");
+        var cleaned = WorkFile(source, ".pdf");
+        var packed = WorkFile(source, ".pdf");
+        try
+        {
+            var (code, output) = Run(Qpdf!, PersonalDataTools.QpdfUnpack(source, unpacked), CancellationToken.None).GetAwaiter().GetResult();
+            if (!PersonalDataTools.QpdfWrote(code) || !File.Exists(unpacked))
+            {
+                Refuse(source, $"qpdf could not unpack the PDF: {FirstLine(output)}");
+                return;
+            }
+            if (PersonalData.CleanPdf(File.ReadAllBytes(unpacked)) is not { } result)
+            {
+                Refuse(source, "The PDF keeps its data in a compressed part; it was left as it was.");
+                return;
+            }
+            File.WriteAllBytes(cleaned, result);
+            (code, output) = Run(Qpdf!, PersonalDataTools.QpdfPack(cleaned, packed), CancellationToken.None).GetAwaiter().GetResult();
+            if (!PersonalDataTools.QpdfWrote(code) || !File.Exists(packed))
+            {
+                Refuse(source, $"qpdf could not pack the PDF again: {FirstLine(output)}");
+                return;
+            }
+            var bytes = File.ReadAllBytes(packed);
+            if (DataLeft(bytes) is not { Count: 0 })
+            {
+                Refuse(source, "The PDF keeps its data in a compressed part; it was left as it was.");
+                return;
+            }
+            Replace(source, temp => File.WriteAllBytes(temp, bytes));
+        }
+        finally
+        {
+            File.Delete(unpacked);
+            File.Delete(cleaned);
+            File.Delete(packed);
+        }
+    }
+
+    /// <summary>A hidden work file beside the source (same disk), not there yet.</summary>
+    private static string WorkFile(string source, string extension) =>
+        Path.Combine(Path.GetDirectoryName(source)!, "." + Path.GetFileNameWithoutExtension(source) + ".nc~" + Guid.NewGuid().ToString("N")[..6] + extension);
+
+    private static bool SameBytes(string a, string b)
+    {
+        var first = new FileInfo(a);
+        var second = new FileInfo(b);
+        return first.Length == second.Length && File.ReadAllBytes(a).AsSpan().SequenceEqual(File.ReadAllBytes(b));
+    }
+
+    private static string FirstLine(string text)
+    {
+        var line = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+        return string.IsNullOrEmpty(line) ? "no answer" : line;
     }
 
     /// <summary>The Info values PDFium still finds (null: the PDF does not open).</summary>
