@@ -1135,3 +1135,8 @@ Design rules (to keep with the project's rules):
 - Music tags: writing m4a / ogg / opus / aiff / wma / ape / wv is not tested (only MP3, FLAC, WAV); upload back only tested with a fake provider; undoing a multi-artist field writes "A; B" back split on "; "; not opened in a real window.
 - The new App tests (`MusicTagsUiTests`, `GalleryBurstsTests`) and the full suites were not run before the release (tests stopped at the user's request).
 - Music tags encoding repair (`TagText`) and the Turkish look test `MusicTagsLookTests`, and the two fixed App tests (`DocumentPreviewUiTests.An_old_word_document_is_previewed_without_office`, `MenuTweaksTests`), were not run (tests stopped at the user's request); the full App suite stopped part way (two failures found, both fixed).
+
+## Backups while the program is closed (user's request, 20 December 2026): what is left
+- A real `--backup` run started by launchd / systemd / schtasks has not been tried (fakes only).
+- Remote and cloud targets while closed not tried against real servers; plugin places (rclone, Docker ...) are not loaded in the task, so such jobs fail while closed; with a master password remote jobs fail while closed.
+- Two task processes saving settings.json at the same moment can still race between the new read and the write.

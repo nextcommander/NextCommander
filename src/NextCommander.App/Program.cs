@@ -26,6 +26,12 @@ internal static class Program
             Environment.ExitCode = Services.CleanupWhileClosed.Run();
             return;
         }
+        if (args.Length == 1 && args[0] == Core.Config.ProgramTask.Backup.Switch)
+        {
+            // the system task of the backup jobs while the program is closed: no window, no single-instance lock
+            Environment.ExitCode = Services.BackupWhileClosed.Run();
+            return;
+        }
         if (args.Length == 4 && args[0] == Services.Elevation.Switch)
         {
             // started with administrator rights for one operation: no window, no single-instance lock

@@ -139,8 +139,11 @@ public sealed class BackupsWindow : Window
         {
             return L.T("Running…");
         }
-        return job.Last is { } last ? When(last.Started) + " · " + Outcome(last.Outcome) : L.T("Not run yet");
+        return job.Last is { } last ? When(last.Started) + ClosedMark(last) + " · " + Outcome(last.Outcome) : L.T("Not run yet");
     }
+
+    /// <summary>" (while closed)" after the time of a run the system task made while the program was closed.</summary>
+    private static string ClosedMark(BackupRunRecord run) => run.WhileClosed ? " (" + L.T("while closed") + ")" : string.Empty;
 
     private static string Outcome(BackupOutcome outcome) => outcome switch
     {
@@ -270,7 +273,8 @@ public sealed class BackupsWindow : Window
             ? L.T("Mirror: make the target like the source (deletes too)")
             : L.T("Backup: copy new and changed files, never delete")));
         var next = _request.NextRun(job);
-        panel.Children.Add(Value("SCHEDULE", ScheduleText(job) + (next is { } at ? " · " + F("next: {0}", When(at)) : string.Empty)));
+        panel.Children.Add(Value("SCHEDULE", ScheduleText(job) + (next is { } at ? " · " + F("next: {0}", When(at)) : string.Empty)
+            + (job.RunWhileClosed && job.Schedule != BackupSchedule.Manual ? " · " + L.T("also while NextCommander is closed") : string.Empty)));
         panel.Children.Add(Value("VERSIONS", job.KeepVersionsDays > 0
             ? F("Replaced and deleted files are kept {0} days in {1}.", job.KeepVersionsDays, BackupJobDefinition.VersionsFolder)
             : L.T("Replaced and deleted files are not kept.")));
@@ -283,7 +287,7 @@ public sealed class BackupsWindow : Window
             panel.Children.Add(Value("COMPARE", L.T("By size, time and contents")));
         }
         panel.Children.Add(Value("LAST RUN", job.Last is { } last
-            ? When(last.Started) + " · " + Outcome(last.Outcome) + Environment.NewLine + MainWindowViewModel.BackupSummary(last)
+            ? When(last.Started) + ClosedMark(last) + " · " + Outcome(last.Outcome) + Environment.NewLine + MainWindowViewModel.BackupSummary(last)
             : L.T("Not run yet")));
 
         if (_showHistory && job.History.Count > 0)
@@ -294,7 +298,7 @@ public sealed class BackupsWindow : Window
             {
                 var line = new TextBlock
                 {
-                    Text = When(record.Started) + (record.Scheduled ? " (" + L.T("scheduled") + ")" : string.Empty) + " · " + Outcome(record.Outcome)
+                    Text = When(record.Started) + (record.WhileClosed ? ClosedMark(record) : record.Scheduled ? " (" + L.T("scheduled") + ")" : string.Empty) + " · " + Outcome(record.Outcome)
                         + " · " + MainWindowViewModel.BackupSummary(record)
                         + (record.Duration > TimeSpan.Zero ? " · " + record.Duration.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture) : string.Empty),
                     FontSize = 12, TextWrapping = TextWrapping.Wrap, Opacity = record.IsProblem ? 1 : 0.8,

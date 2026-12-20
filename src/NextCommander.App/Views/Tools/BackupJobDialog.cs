@@ -28,6 +28,7 @@ public sealed class BackupJobDialog : Window
     private readonly TextBox _at = new() { Width = 90, Classes = { "noloc" }, PlaceholderText = "02:30" };
     private readonly ComboBox _day = new() { MinWidth = 150 };
     private readonly TextBox _keepDays = new() { Width = 70, Classes = { "noloc" } };
+    private readonly CheckBox _whileClosed = new() { Content = "Also run while NextCommander is closed (a system task starts it every hour)" };
     private readonly Control _whenRow;
     private readonly TextBlock _problem = new() { Foreground = Brushes.IndianRed, FontSize = 12, TextWrapping = TextWrapping.Wrap };
     private readonly Button _ok = new() { Content = "OK", IsDefault = true, Classes = { "dialog" } };
@@ -60,6 +61,7 @@ public sealed class BackupJobDialog : Window
         _at.Text = _edited.At;
         _day.SelectedIndex = Array.IndexOf(s_days, _edited.Day);
         _keepDays.Text = _edited.KeepVersionsDays.ToString(CultureInfo.InvariantCulture);
+        _whileClosed.IsChecked = _edited.RunWhileClosed;
 
         var when = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         when.Children.AddRange([
@@ -80,6 +82,7 @@ public sealed class BackupJobDialog : Window
             DialogLook.Field("Excluded names (a name ending in / is a folder)", _exclude),
             DialogLook.Field("Runs", _schedule),
             new Border { Child = _whenRow, Margin = new Thickness(0, 0, 0, 14) },
+            new Border { Child = _whileClosed, Margin = new Thickness(0, 0, 0, 14) },
             DialogLook.Field("Keep replaced and deleted files in the target's .nc-versions folder for", keep),
             _problem,
         ]);
@@ -103,6 +106,7 @@ public sealed class BackupJobDialog : Window
         _schedule.SelectionChanged += (_, _) => Check();
         _day.SelectionChanged += (_, _) => Check();
         _byContent.IsCheckedChanged += (_, _) => Check();
+        _whileClosed.IsCheckedChanged += (_, _) => Check();
         Opened += (_, _) => _name.Focus();
         Check();
     }
@@ -125,6 +129,9 @@ public sealed class BackupJobDialog : Window
         _keepDays.Text = keepDays.ToString(CultureInfo.InvariantCulture);
         Check();
     }
+
+    /// <summary>The switch "Also run while NextCommander is closed" (tests).</summary>
+    public CheckBox WhileClosedSwitch => _whileClosed;
 
     private Control WithPicker(TextBox box, string title)
     {
@@ -160,6 +167,8 @@ public sealed class BackupJobDialog : Window
         _edited.KeepVersionsDays = days;
         _whenRow.IsVisible = _edited.Schedule is BackupSchedule.Daily or BackupSchedule.Weekly;
         _day.IsVisible = _edited.Schedule == BackupSchedule.Weekly;
+        _whileClosed.IsVisible = _edited.Schedule != BackupSchedule.Manual;
+        _edited.RunWhileClosed = _whileClosed.IsVisible && _whileClosed.IsChecked == true;
         if (_whenRow is StackPanel row && row.Children.Count > 2)
         {
             row.Children[2].IsVisible = _day.IsVisible; // "on"

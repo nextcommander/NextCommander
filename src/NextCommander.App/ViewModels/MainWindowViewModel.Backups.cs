@@ -163,6 +163,7 @@ public partial class MainWindowViewModel
     /// <summary>Starts the loop while a job has a schedule, stops it otherwise (at the start and after a change).</summary>
     public void ApplyBackupSchedule()
     {
+        ApplyBackupWhileClosed(); // the system task and the strip of the runs made while the program was closed
         var scheduled = _settings.BackupJobs.Any(j => j.Schedule != BackupSchedule.Manual);
         if (scheduled == (_backupCts is not null))
         {

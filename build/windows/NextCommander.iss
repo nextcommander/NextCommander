@@ -134,5 +134,7 @@ Filename: "{app}\NextCommander.exe"; Description: "{cm:LaunchProgram,NextCommand
 ; The disk cleanup's hourly task (Configuration > Options > Operation > Disk cleanup > Also while the program is
 ; closed) would go on starting a program that is no longer there. "Not found" when it was never made: no harm.
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /F /TN ""NextCommander disk cleanup"""; Flags: runhidden; RunOnceId: "DeleteCleanupTask"
+; The backup jobs' hourly task (Tools > Backups > a job's "Also run while NextCommander is closed") likewise.
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /F /TN ""NextCommander backup jobs"""; Flags: runhidden; RunOnceId: "DeleteBackupTask"
 
 ; The settings (%APPDATA%\NextCommander) stay when the program is removed, so a new installation finds them.
