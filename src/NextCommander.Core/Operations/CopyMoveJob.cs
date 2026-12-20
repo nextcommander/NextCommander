@@ -70,6 +70,15 @@ public sealed record CopyOptions
     /// <summary>Keep paths relative to this directory (copying from branch view / search results):
     /// <c>base/a/b.txt</c> goes to <c>target/a/b.txt</c> instead of <c>target/b.txt</c>.</summary>
     public VfsPath? RelativeBase { get; init; }
+
+    /// <summary>
+    /// A big file going between this computer and an SSH server whose older version is in the way is brought up to date
+    /// by sending only its changed blocks (<see cref="IDeltaTransfer"/>: rsync on both sides); else the normal copy.
+    /// </summary>
+    public bool DeltaTransfer { get; init; }
+
+    /// <summary>The delta copy is tried for files from this size (both the source and the target in the way).</summary>
+    public long DeltaThreshold { get; init; } = 8 * 1024 * 1024;
 }
 
 /// <summary>What a done step of a copy / move is (for undoing it).</summary>
@@ -535,6 +544,7 @@ public sealed class CopyMoveJob : FileJob
         var sourceProvider = _registry.Resolve(source.Path);
         var overwrite = false;
         long resumeFrom = 0;
+        VfsEntry? replaced = null; // the file overwritten (an older version: a delta copy may update it)
 
         // Resolve name conflicts (loop because "rename to" may hit another existing file).
         for (var guard = 0; guard < 100; guard++)
@@ -577,6 +587,7 @@ public sealed class CopyMoveJob : FileJob
                     return;
                 case Resolution.Overwrite:
                     overwrite = true;
+                    replaced = existing;
                     break;
                 case Resolution.AutoRename:
                     destination = parent.Combine(await ConflictNaming.NextFreeNameAsync(destination.Name, false,
@@ -653,7 +664,7 @@ public sealed class CopyMoveJob : FileJob
         bool copied;
         try
         {
-            copied = await CopyContentAsync().ConfigureAwait(false);
+            copied = await TryDeltaCopyAsync().ConfigureAwait(false) || await CopyContentAsync().ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!outerCt.IsCancellationRequested && fileCts.IsCancellationRequested)
         {
@@ -667,6 +678,46 @@ public sealed class CopyMoveJob : FileJob
             _fileCts = null;
         }
         ct = outerCt;
+
+        // Only the changed blocks of a big file whose older version is in the way (rsync over SSH); false: copied normally.
+        async Task<bool> TryDeltaCopyAsync()
+        {
+            if (DeltaRequestFor(sourceProvider, target, source, destination, replaced, overwrite) is not { } delta)
+            {
+                return false;
+            }
+            long reported = 0;
+            DeltaCopyResult result;
+            try
+            {
+                result = await delta.Transfer.TryDeltaCopyAsync(delta.Request, done =>
+                {
+                    var add = done - Interlocked.Read(ref reported);
+                    if (add > 0)
+                    {
+                        Interlocked.Add(ref reported, add);
+                        Interlocked.Add(ref attemptBytes, add);
+                        Progress.AddBytes(add);
+                    }
+                }, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException
+                or System.ComponentModel.Win32Exception)
+            {
+                result = DeltaCopyResult.NotDone(ex.Message);
+            }
+            if (!result.Done)
+            {
+                Progress.AddBytes(-Interlocked.Exchange(ref attemptBytes, 0)); // the normal copy counts the file again
+                return false;
+            }
+            if (source.Size > reported)
+            {
+                Interlocked.Add(ref attemptBytes, source.Size - reported);
+                Progress.AddBytes(source.Size - reported);
+            }
+            return true;
+        }
 
         Task<bool> CopyContentAsync() => WithErrorHandlingAsync(source.Path.ToDisplayString(), async () =>
         {
@@ -799,6 +850,39 @@ public sealed class CopyMoveJob : FileJob
             Record(new CopyMoveDone(CopyMoveDoneKind.File, source.Path, destination, overwrite) { KeptSource = true });
         }
         Progress.CompleteFile();
+    }
+
+    /// <summary>
+    /// The delta copy of a file, when one may be tried: the option on, no verification (it needs the hash of the data read
+    /// while copying), an older version overwritten, both big enough, one side a plain local file and the other a file of a
+    /// provider that can (<see cref="IDeltaTransfer"/>), neither in the compatibility mode.
+    /// </summary>
+    private (IDeltaTransfer Transfer, DeltaCopyRequest Request)? DeltaRequestFor(IFileSystemProvider sourceProvider, IFileSystemProvider target,
+        VfsEntry source, VfsPath destination, VfsEntry? replaced, bool overwrite)
+    {
+        if (!_options.DeltaTransfer || _options.Verify || !overwrite || replaced is null || source.IsLink || replaced.IsLink
+            || source.Size < _options.DeltaThreshold || replaced.Size < _options.DeltaThreshold
+            || IsCompatibilityPath(source.Path) || IsCompatibilityPath(destination))
+        {
+            return null;
+        }
+        DeltaCopyRequest request;
+        IDeltaTransfer transfer;
+        if (source.Path.IsLocal && !destination.IsLocal && target is IDeltaTransfer upload)
+        {
+            transfer = upload;
+            request = new DeltaCopyRequest(source.Path.Path, destination, DeltaDirection.Upload);
+        }
+        else if (destination.IsLocal && !source.Path.IsLocal && sourceProvider is IDeltaTransfer download)
+        {
+            transfer = download;
+            request = new DeltaCopyRequest(destination.Path, source.Path, DeltaDirection.Download);
+        }
+        else
+        {
+            return null;
+        }
+        return (transfer, request with { PreserveTimes = _options.PreserveTimestamps, BytesPerSecond = SpeedLimit.BytesPerSecond });
     }
 
     private static async Task TrySetTimesAsync(IFileSystemProvider provider, VfsPath path, VfsEntry source, CancellationToken ct)

@@ -494,6 +494,7 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
 - A resumed copy is only for local targets; remote targets are asked about as before.
 - Cryptomator vaults are not yet opened in the real Cryptomator (nor a vault of it opened here); a non-ASCII password's normalization is unconfirmed.
 - iPhone / iPad: not yet tried with a real device, nor on Linux / Windows; the bundled libraries need macOS 15+.
+- Delta copy over SSH: not tried on Linux or with rsync 3 as the local side, nor through jump hosts; pausing a job does not pause a running rsync; `tests/servers/sftp_server.py`'s fake exec shell may hang the rsync check (fix before `run-integration-tests.ps1`).
 - Multi-rename's "Leading number → 001" preset renumbers in list order (a regex cannot pad the old number).
 
 ## User's report (19 December 2026): the drive change did not open the other panel's folder

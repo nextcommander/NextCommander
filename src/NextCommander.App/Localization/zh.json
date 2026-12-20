@@ -2179,6 +2179,8 @@
   "Settings.Compare.WhenOffAFileWith": "关闭时，换行符与另一个文件不同的文件每一行都会不同。",
   "Settings.Copy.DeleteSecurelyPasses": "安全删除：文件覆盖次数",
   "Settings.Copy.DeleteSecurelyPasses.Description": "编辑 > 安全删除... 会在删除前用随机数据覆盖文件。机械硬盘覆盖一次即可；在 SSD 上任何覆盖次数都不可靠。",
+  "Settings.Copy.SendOnlyTheChangesOf": "通过 SSH 只发送大文件的更改部分 (rsync)",
+  "Settings.Copy.SendOnlyTheChangesOf.Description": "当 8 MB 或更大的文件复制到 SFTP / SCP 服务器或从其复制、且目标处已有旧版本时，只发送更改的块。需要本机和服务器上都有 rsync；否则（以及启用校验时）整个文件照常复制。",
   "Settings.DiskCleanup.AlsoWhileTheProgramIsClosed": "程序关闭时也执行",
   "Settings.DiskCleanup.AlsoWhileTheProgramIsClosed.Description": "系统任务每小时在到期时启动清理，重启后也会继续；下次启动时提示条会显示释放了多少空间。",
   "Settings.DiskCleanup.ByItself": "自动",

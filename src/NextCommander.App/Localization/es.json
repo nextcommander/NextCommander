@@ -2179,6 +2179,8 @@
   "Settings.Compare.WhenOffAFileWith": "Si está desactivado, un archivo con otros finales de línea que el otro difiere en cada línea.",
   "Settings.Copy.DeleteSecurelyPasses": "Eliminar de forma segura: veces que se sobrescribe un archivo",
   "Settings.Copy.DeleteSecurelyPasses.Description": "Edición > Eliminar de forma segura... sobrescribe los archivos con datos aleatorios antes de eliminarlos. En un disco duro basta una vez; en un SSD ningún número de pasadas es fiable.",
+  "Settings.Copy.SendOnlyTheChangesOf": "Enviar solo los cambios de los archivos grandes por SSH (rsync)",
+  "Settings.Copy.SendOnlyTheChangesOf.Description": "Cuando un archivo de 8 MB o más se copia a o desde un servidor SFTP / SCP y ya existe una versión anterior en el destino, solo se envían los bloques modificados. Necesita rsync en este equipo y en el servidor; si no, y con Verificar, el archivo se copia entero.",
   "Settings.DiskCleanup.AlsoWhileTheProgramIsClosed": "También con el programa cerrado",
   "Settings.DiskCleanup.AlsoWhileTheProgramIsClosed.Description": "Una tarea del sistema inicia la limpieza cada hora cuando toca, también tras reiniciar; la franja indica lo liberado en el siguiente inicio.",
   "Settings.DiskCleanup.ByItself": "Automáticamente",

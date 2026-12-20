@@ -2179,6 +2179,8 @@
   "Settings.Compare.WhenOffAFileWith": "Kapalıyken, satır sonları diğerinden farklı olan bir dosya her satırda farklı görünür.",
   "Settings.Copy.DeleteSecurelyPasses": "Güvenli sil: dosyanın üzerine kaç kez yazılacağı",
   "Settings.Copy.DeleteSecurelyPasses.Description": "Düzen > Güvenli sil... dosyaları silmeden önce üzerlerine rastgele veri yazar. Sabit diskte bir kez yeterlidir; SSD'de hiçbir geçiş sayısı güvenilir değildir.",
+  "Settings.Copy.SendOnlyTheChangesOf": "Büyük dosyaların yalnızca değişen kısımlarını SSH üzerinden gönder (rsync)",
+  "Settings.Copy.SendOnlyTheChangesOf.Description": "8 MB veya daha büyük bir dosya bir SFTP / SCP sunucusuna ya da sunucudan kopyalanırken hedefte eski bir sürümü varsa yalnızca değişen blokları gönderilir. Bu bilgisayarda ve sunucuda rsync gerekir; aksi halde ve Doğrula açıkken dosya bütün olarak kopyalanır.",
   "Settings.DiskCleanup.AlsoWhileTheProgramIsClosed": "Program kapalıyken de",
   "Settings.DiskCleanup.AlsoWhileTheProgramIsClosed.Description": "Sistemin bir görevi, zamanı geldiğinde temizliği saatte bir başlatır, yeniden başlatmadan sonra da; açtığı yeri bir sonraki açılışta şerit söyler.",
   "Settings.DiskCleanup.ByItself": "Kendiliğinden",

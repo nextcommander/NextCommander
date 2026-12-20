@@ -2852,6 +2852,11 @@ public sealed partial class SettingsView : UserControl
             Text(copy, "Copy method", "Compatibility mode for these drives", "Drive letters or folders separated by ; (e.g. E;F;\\\\nas): copied in small blocks (64 KB) through the normal file system.",
                 s => s.CompatibilityDrives, (s, v) => s.CompatibilityDrives = v, "none"),
             .. (OperatingSystem.IsWindows()
+                ? Array.Empty<SettingItem>()
+                : [Bool(copy, "Copy method", "Send only the changes of big files over SSH (rsync)",
+                    "When a file of 8 MB or more is copied to or from an SFTP / SCP server and an older version of it is in the way, only its changed blocks are sent. Needs rsync on this computer and on the server; otherwise, and with Verify, the file is copied whole.",
+                    s => s.DeltaCopyOverSsh, (s, v) => s.DeltaCopyOverSsh = v)]),
+            .. (OperatingSystem.IsWindows()
                 ? new[]
                 {
                     Bool(copy, "Windows Explorer", "Copy and move with Windows Explorer", "Only for copy problems: Explorer copies local files with its own window and questions (no filter, no renaming, no queue).",
