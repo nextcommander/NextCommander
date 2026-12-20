@@ -357,6 +357,7 @@ public partial class MainWindow : Window
         WireWorkspaces();
         WireShare();
         WireQuickLook();
+        WireGallery();
         WireAssistant();
         WireNotice();
         _vm.PaneFocusRequested += (_, _) => ActiveView.FocusList();

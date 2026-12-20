@@ -21,6 +21,8 @@ public partial class FilePanelView : UserControl
         ("View", "F3", "nc_List"),
         // macOS: the system's Quick Look panel
         ("Quick Look", "Meta+Y", "nc_QuickLook"),
+        // pictures, videos and PDFs one by one over the whole screen (shown while the panel has any)
+        ("Gallery", "F11", "nc_Gallery"),
         ("Edit", "F4", "nc_Edit"),
         ("-", null, string.Empty),
         ("Copy (clipboard)", "Ctrl+C", "nc_CopyToClipboard"),
@@ -458,6 +460,10 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_Share")
             {
                 control.IsVisible = selected && ViewModels.MainWindowViewModel.ShareAvailable && SelectionIsLocal();
+            }
+            else if (control.Tag is "nc_Gallery")
+            {
+                control.IsVisible = _vm is { } galleryOf && ViewModels.MainWindowViewModel.GalleryAvailable(galleryOf);
             }
             else if (control.Tag is "nc_QuickLook")
             {
