@@ -2228,7 +2228,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     {
         if (string.Equals(field, "tags.names", StringComparison.OrdinalIgnoreCase))
         {
-            var tags = Core.Tags.TagStore.Current?.TagsOf(entry.Path) ?? [];
+            var tags = Core.Tags.TagStore.Current is { } store ? TagsOfEntry(store, entry) : [];
             // sorted: the same tags given in another order are the same group
             return (true, tags.Count == 0 ? null : string.Join(", ", tags.Order(StringComparer.CurrentCultureIgnoreCase)));
         }
@@ -2437,7 +2437,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             && (filter is null || filter.IsMatch(ShownNameOf(e))) && (hiddenNames is null || !hiddenNames.Contains(e.Name))
             && (typeFilter is null || e.IsDirectory || typeFilter.MatchesFile(e.Name))
             && (onlySelected is null || onlySelected.Contains(KeyOf(e)))
-            && (tagFilter is null || (tags is not null && tags.TagsOf(e.Path).Contains(tagFilter, StringComparer.OrdinalIgnoreCase))));
+            && (tagFilter is null || (tags is not null && TagsOfEntry(tags, e).Contains(tagFilter, StringComparer.OrdinalIgnoreCase))));
         var sorted = visible;
 
         var options = DisplayOptions.From(_settings);
@@ -2581,7 +2581,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
         return entry =>
         {
-            foreach (var tag in tags.TagsOf(entry.Path))
+            foreach (var tag in TagsOfEntry(tags, entry))
             {
                 if (labels.TryGetValue(tag, out var brush))
                 {
