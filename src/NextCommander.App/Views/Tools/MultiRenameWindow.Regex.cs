@@ -83,7 +83,7 @@ public sealed partial class MultiRenameWindow
                 }
                 runs = list;
             }
-            Rows.Add(new RenameRow(item, number++) { OldRuns = runs });
+            Rows.Add(new RenameRow(item, number++) { OldRuns = runs, Reading = item.Issue == RenameIssue.NoValue && ReadingValues });
         }
         ShowRows();
         ShowLegend(regex);
