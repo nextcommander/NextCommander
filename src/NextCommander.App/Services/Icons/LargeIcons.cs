@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using NextCommander.Core.Vfs;
+using NextCommander.Platform;
 using Serilog;
 
 namespace NextCommander.App.Services.Icons;
@@ -11,8 +12,10 @@ namespace NextCommander.App.Services.Icons;
 /// drawn at 48 px at most, from a small picture): Finder's icon of a file or folder at the pixels the tile needs
 /// (its size times the screen's scaling, rounded up to 64 / 128 / 256 / 512), loaded on a worker thread. Files share
 /// their type's icon (by extension); folders with an icon of their own (apps, bundles, the user's and the system's
-/// folders, customized ones) have theirs, the other folders Finder's folder. macOS only while the system's icons are
-/// on; elsewhere <see cref="Get"/> gives nothing and the list's own icon is drawn larger.
+/// folders, customized ones) have theirs, the other folders Finder's folder. While the system's icons are on; since
+/// 20 December 2026 (user's request) on Windows too (Explorer's icon at that size through IShellItemImageFactory, its
+/// jumbo icon for big tiles; programs, shortcuts and icon files by their own path, customized folders by theirs) and on
+/// Linux (the icon theme's file by the type shared-mime-info gives the name: <see cref="MimeIcons"/>).
 /// </summary>
 public static class LargeIcons
 {
@@ -30,7 +33,14 @@ public static class LargeIcons
     internal static Func<string, string, int, Bitmap?>? LoaderOverride { get; set; }
 
     /// <summary>Whether large icons are looked for at all.</summary>
-    public static bool Enabled => LoaderOverride is not null || (OperatingSystem.IsMacOS() && IconSettings.UseSystemIcons);
+    public static bool Enabled => LoaderOverride is not null
+        || (IconSettings.UseSystemIcons && (OperatingSystem.IsMacOS() || OperatingSystem.IsWindows() || OperatingSystem.IsLinux()));
+
+    /// <summary>Windows: files whose icon is their own (programs, shortcuts, icon files), as the file list has them.</summary>
+    private static readonly HashSet<string> s_ownIconExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".exe", ".ico", ".lnk", ".url", ".msc", ".cpl", ".scr", ".appref-ms",
+    };
 
     /// <summary>The size a picture is loaded at for <paramref name="pixels"/>.</summary>
     internal static int Bucket(int pixels) => s_sizes.FirstOrDefault(s => s >= pixels, s_sizes[^1]);
@@ -76,7 +86,16 @@ public static class LargeIcons
         if (!entry.IsDirectory)
         {
             var extension = Path.GetExtension(path);
-            return string.IsNullOrEmpty(extension) ? "file:" : "ext:" + extension.ToLowerInvariant();
+            if (OperatingSystem.IsWindows() && s_ownIconExtensions.Contains(extension))
+            {
+                return "path:" + path;
+            }
+            if (string.IsNullOrEmpty(extension))
+            {
+                // Linux tells a Makefile or README by its name
+                return OperatingSystem.IsLinux() ? "name:" + Path.GetFileName(path) : "file:";
+            }
+            return "ext:" + extension.ToLowerInvariant();
         }
         return SystemFolderIcons.ForPath(path) is not null || MacFolderIcons.HasOwnIcon(path) || HasCustomIcon(path) ? "path:" + path : "folder";
     }
@@ -85,7 +104,17 @@ public static class LargeIcons
     {
         try
         {
-            return IconSettings.SpecialFolderIcons && File.Exists(Path.Combine(folder, "Icon\r"));
+            if (!IconSettings.SpecialFolderIcons)
+            {
+                return false;
+            }
+            if (OperatingSystem.IsWindows())
+            {
+                // a customized folder: read-only or system, with a desktop.ini
+                var attributes = File.GetAttributes(folder);
+                return (attributes & (FileAttributes.ReadOnly | FileAttributes.System)) != 0 && File.Exists(Path.Combine(folder, "desktop.ini"));
+            }
+            return File.Exists(Path.Combine(folder, "Icon\r"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -96,7 +125,12 @@ public static class LargeIcons
     private static BlockingCollection<(string Key, string Path, int Pixels)> Start()
     {
         var queue = new BlockingCollection<(string Key, string Path, int Pixels)>();
-        new Thread(() => Work(queue)) { IsBackground = true, Name = "Large icons" }.Start();
+        var thread = new Thread(() => Work(queue)) { IsBackground = true, Name = "Large icons" };
+        if (OperatingSystem.IsWindows())
+        {
+            thread.SetApartmentState(ApartmentState.STA); // the shell's objects want one
+        }
+        thread.Start();
         return queue;
     }
 
@@ -107,9 +141,7 @@ public static class LargeIcons
             Bitmap? bitmap;
             try
             {
-                bitmap = LoaderOverride is { } load ? load(key, path, pixels)
-                    : key.StartsWith("folder@", StringComparison.Ordinal) ? SystemFolderIcons.MacNamedIcon("NSFolder", pixels)
-                    : SystemFolderIcons.MacIcon(path, pixels);
+                bitmap = LoaderOverride is { } load ? load(key, path, pixels) : Load(key, path, pixels);
             }
             catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or ArgumentException
                                            or InvalidOperationException or NotSupportedException or System.Runtime.InteropServices.ExternalException)
@@ -139,6 +171,29 @@ public static class LargeIcons
                 });
             }
         }
+    }
+
+    /// <summary>The system's icon for an item of the key's kind at <paramref name="pixels"/>.</summary>
+    private static Bitmap? Load(string key, string path, int pixels)
+    {
+        var folder = key.StartsWith("folder@", StringComparison.Ordinal);
+        if (OperatingSystem.IsMacOS())
+        {
+            return folder ? SystemFolderIcons.MacNamedIcon("NSFolder", pixels) : SystemFolderIcons.MacIcon(path, pixels);
+        }
+        if (OperatingSystem.IsWindows())
+        {
+            return ThumbnailSources.ShellIcon(path, pixels);
+        }
+        if (OperatingSystem.IsLinux())
+        {
+            var isDirectory = folder || Directory.Exists(path);
+            IReadOnlyList<string> names = isDirectory && KnownFolders.KindOf(path) is { } userFolder
+                ? [.. SystemFolderIcons.FreedesktopNames(userFolder), "folder"]
+                : MimeIcons.Default.IconNames(Path.GetFileName(path), isDirectory);
+            return FreedesktopIconTheme.Find(names, pixels) is { } file ? SystemFolderIcons.LoadFile(file, pixels) : null;
+        }
+        return null;
     }
 
     /// <summary>Tests: forgets every kept picture.</summary>

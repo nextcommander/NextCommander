@@ -323,10 +323,11 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   (`RarArchiveTests`). They found that a wrong password for a RAR 4 archive's files was reported as damaged data
   instead of being asked again (fixed: `IsPasswordProblem` takes SharpCompress's `ArchiveOperationException`). Not
   supported: a set whose volumes are encrypted one by one (SharpCompress refuses it).
-- [ ] Large icons of the thumbnail view on Windows and Linux (13 December 2026): on macOS `LargeIcons` loads Finder's
-  icon at the tile's pixels; Windows would need the shell's jumbo image list (`SHGetImageList(SHIL_JUMBO)`, IImageList
-  through function pointers) and Linux the icon theme's file icons by MIME type. Until then their list icons are drawn
-  larger.
+- [x] Large icons of the thumbnail view on Windows and Linux (done 20 December 2026, user's request): Windows through
+  `ThumbnailSources.ShellIcon` (IShellItemImageFactory with SIIGBF_ICONONLY, the worker thread STA; programs, shortcuts
+  and icon files by their own path, customized folders (desktop.ini) by theirs), Linux through `Services/Icons/MimeIcons`
+  (shared-mime-info's globs2 / icons / generic-icons → icon names → `FreedesktopIconTheme.Find`, now kept by names and
+  size). Checked on Windows in a screenshot; Linux tried with made-up mime files only.
 - [ ] Distribution through winget, the Microsoft Store, Homebrew and an APT / RPM repository (instead of a Launchpad
   PPA): put off by the user (7 December 2026). Prerequisites (Apple Developer ID + notarization, a Windows code signing
   certificate, Partner Center, license / privacy policy) and the proposed work in `docs/plans/distribution.md`.

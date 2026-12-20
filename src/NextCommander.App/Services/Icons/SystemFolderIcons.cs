@@ -262,9 +262,16 @@ public static class SystemFolderIcons
 public static class FreedesktopIconTheme
 {
     private static readonly Lazy<IReadOnlyList<string>> s_themeDirs = new(ThemeDirectories);
+    private static readonly ConcurrentDictionary<string, string?> s_found = new(StringComparer.Ordinal);
 
-    /// <summary>The icon file (PNG or SVG) of the first name found, of the size nearest to <paramref name="size"/>; null when none.</summary>
-    public static string? Find(IReadOnlyList<string> names, int size)
+    /// <summary>
+    /// The icon file (PNG or SVG) of the first name found, of the size nearest to <paramref name="size"/>; null when none.
+    /// Kept by names and size: finding walks the theme folders.
+    /// </summary>
+    public static string? Find(IReadOnlyList<string> names, int size) =>
+        s_found.GetOrAdd(string.Join('|', names) + "@" + size.ToString(System.Globalization.CultureInfo.InvariantCulture), _ => FindUncached(names, size));
+
+    private static string? FindUncached(IReadOnlyList<string> names, int size)
     {
         foreach (var name in names)
         {
