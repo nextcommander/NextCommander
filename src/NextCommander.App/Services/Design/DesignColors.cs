@@ -55,6 +55,7 @@ public static class DesignColors
     [
         "NcMwStrokeBrush", "NcMwStrongStrokeBrush", "NcMwCardBrush", "NcMwChipBrush", "NcMwHoverBrush", "NcMwPressBrush",
         "NcLineBrush", "NcLineStrongBrush", "NcMutedBrush", "NcFaintBrush",
+        "NcGroup1Brush", "NcGroup2Brush", "NcGroup3Brush", "NcGroup4Brush",
     ];
 
     /// <summary>
@@ -82,6 +83,12 @@ public static class DesignColors
         app.Resources["NcMwCursorInactiveBrush"] = new SolidColorBrush(Of("FileList.InactiveCursorBackground", background));
         app.Resources["NcMwCursorInactiveLineBrush"] = new SolidColorBrush(panelAccent);
         app.Resources["NcFocusRing"] = new BoxShadows(new BoxShadow { Spread = 2, Color = text });
+        // the regex preview's groups: the theme's solid selection color (the groups are told apart by their underline
+        // and the legend's numbers; see-through tints would lose the contrast)
+        foreach (var key in new[] { "NcGroup1Brush", "NcGroup2Brush", "NcGroup3Brush", "NcGroup4Brush" })
+        {
+            app.Resources[key] = new SolidColorBrush(Of("Lists.SelectedBackground", background));
+        }
     }
 
     /// <summary>White on a dark accent, near black on a light one (relative luminance).</summary>

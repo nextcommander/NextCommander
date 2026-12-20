@@ -18,6 +18,11 @@
       <SolidColorBrush x:Key="NcOnBadBrush" Color="#FFFFFF" />
       <SolidColorBrush x:Key="NcBadSoftBrush" Color="#1AC4302B" />
       <BoxShadows x:Key="NcBadRing">0 0 0 3 #1AC4302B</BoxShadows>
+      <!-- the capture groups of the multi-rename tool's regex preview ($1, $2 …) -->
+      <SolidColorBrush x:Key="NcGroup1Brush" Color="#3314A3A3" />
+      <SolidColorBrush x:Key="NcGroup2Brush" Color="#338A4FD8" />
+      <SolidColorBrush x:Key="NcGroup3Brush" Color="#40D08A00" />
+      <SolidColorBrush x:Key="NcGroup4Brush" Color="#33D2467E" />
       <!-- the main window (the user's template, 22 November 2026): lines, hover, press, the raised chip -->
       <SolidColorBrush x:Key="NcMwStrokeBrush" Color="#13000000" />
       <SolidColorBrush x:Key="NcMwStrongStrokeBrush" Color="#24000000" />
@@ -44,6 +49,10 @@
       <SolidColorBrush x:Key="NcOnBadBrush" Color="#2A0B0B" />
       <SolidColorBrush x:Key="NcBadSoftBrush" Color="#24FF6B6B" />
       <BoxShadows x:Key="NcBadRing">0 0 0 3 #24FF6B6B</BoxShadows>
+      <SolidColorBrush x:Key="NcGroup1Brush" Color="#4D3FD1D1" />
+      <SolidColorBrush x:Key="NcGroup2Brush" Color="#4DB48CFF" />
+      <SolidColorBrush x:Key="NcGroup3Brush" Color="#4DF2B544" />
+      <SolidColorBrush x:Key="NcGroup4Brush" Color="#4DFF7FB0" />
       <SolidColorBrush x:Key="NcMwStrokeBrush" Color="#12FFFFFF" />
       <SolidColorBrush x:Key="NcMwStrongStrokeBrush" Color="#21FFFFFF" />
       <SolidColorBrush x:Key="NcMwHoverBrush" Color="#0DFFFFFF" />

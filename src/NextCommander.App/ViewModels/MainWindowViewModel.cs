@@ -98,6 +98,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         FolderViews = new FolderViewStore(Path.Combine(store.Directory, "folderviews.json"));
         FolderViewStore.Current = FolderViews;
         CreatePools(store.Directory, registry);
+        CreateVaults(registry);
         _tagNames = [.. settings.Tags.Select(t => t.Name)];
         NextCommander.Core.Columns.FileInfoColumns.KindOf = e => Localizer.T(PanelViewModel.KindTitle(e));
         ColumnValues = new ColumnValueService(new NextCommander.Core.Columns.ColumnRegistry(
@@ -999,6 +1000,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         await RefreshDriveListsAsync();
         var mtp = _registry.Providers.OfType<NextCommander.Platform.Mtp.MtpFileSystemProvider>().FirstOrDefault();
         mtp?.CloseDisconnected();
+        _registry.Providers.OfType<NextCommander.Platform.Ios.IosFileSystemProvider>().FirstOrDefault()?.CloseDisconnected();
         var phones = PhonesOf(LeftSide.ActiveTab.Drives);
         // a phone that appeared now: where a tab goes when its phone left the device list at the same time (a phone
         // allowed on its screen is mounted by the desktop (gvfs) and leaves libmtp's list: the same phone, in a folder)
@@ -1028,8 +1030,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 await tab.NavigateAsync(VfsPath.Local(_platform.HomeDirectory), recordHistory: false); // the phone was unplugged (ADB)
             }
+            else if (tab.CurrentPath is { Scheme: NextCommander.Platform.Ios.IosFileSystemProvider.IosScheme } iphone && iphone.Authority.Length > 0
+                && !phones.Contains(NextCommander.Platform.Ios.IosFileSystemProvider.DeviceRoot(iphone.Authority).ToString()))
+            {
+                await tab.NavigateAsync(VfsPath.Local(_platform.HomeDirectory), recordHistory: false); // the iPhone / iPad was unplugged
+            }
             else if (tab.CurrentPath is { } listing && (listing == ComputerFileSystemProvider.Root || listing == NextCommander.Platform.Mtp.MtpFileSystemProvider.Root
-                || listing == NextCommander.Platform.Adb.AdbFileSystemProvider.Root))
+                || listing == NextCommander.Platform.Adb.AdbFileSystemProvider.Root || listing == NextCommander.Platform.Ios.IosFileSystemProvider.Root))
             {
                 await tab.RefreshAsync(); // the drive overview (or the device list) shows the drives themselves
             }
@@ -1257,6 +1264,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             var arg = text.Length > 2 ? text[3..].Trim() : "~";
             await panel.NavigateToTextAsync(arg.Length == 0 ? "~" : arg);
+            return;
+        }
+        if (text.Equals("z", StringComparison.OrdinalIgnoreCase) || text.StartsWith("z ", StringComparison.OrdinalIgnoreCase))
+        {
+            await JumpToFrequentAsync(panel, text[1..]);
             return;
         }
         if ((text.StartsWith("md ", StringComparison.OrdinalIgnoreCase) || text.StartsWith("mkdir ", StringComparison.OrdinalIgnoreCase))
@@ -1528,6 +1540,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterPdfCommands(c);
         RegisterEncryptionCommands(c);
         RegisterSessionCommands(c);
+        RegisterVaultCommands(c);
         RegisterMacToolbarCommands(c);
         RegisterPictureCommands(c);
         RegisterDiskCleanupCommands(c);
@@ -2054,6 +2067,30 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 && d.RootPath.Length > 1 && (path.Path == d.RootPath.TrimEnd('/') || path.Path.StartsWith(d.RootPath.TrimEnd('/') + "/", StringComparison.Ordinal)))
             .OrderByDescending(d => d.RootPath.Length).FirstOrDefault();
         return drive?.Name ?? "/";
+    }
+
+    /// <summary>
+    /// "z words" on the command line (as zoxide): the most used folder whose path holds the words in order, the last
+    /// one in its name; the current folder is skipped, so a second "z" with the same words goes to the next one.
+    /// "z" alone shows the list of frequent folders.
+    /// </summary>
+    private async Task JumpToFrequentAsync(PanelViewModel panel, string arguments)
+    {
+        var words = arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (words.Length == 0)
+        {
+            await ShowFrequentAsync();
+            return;
+        }
+        var here = panel.CurrentPath?.ToString();
+        var target = _frequent.Matches(words, DateTime.Now)
+            .FirstOrDefault(p => !string.Equals(p.TrimEnd('/', '\\'), here?.TrimEnd('/', '\\'), StringComparison.Ordinal));
+        if (target is null || !VfsPath.TryParse(target, out var path) || path is null)
+        {
+            await _dialogs.ShowMessageAsync("Most frequently used folders", $"No frequent folder matches: {string.Join(' ', words)}");
+            return;
+        }
+        await panel.NavigateAsync(path);
     }
 
     /// <summary>Alt+Shift+Down: the most frequently used folders (the user's template, 25 November 2026).</summary>
@@ -4094,7 +4131,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             .Select(p => p!.ToDisplayString())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
-        _dialogs.ShowDuplicates(new DuplicatesRequest(Tools, folders, FeedSearchResultsAsync, GoToFileAsync) { AddToPool = entries => AddToPoolAsync(null, entries) });
+        _dialogs.ShowDuplicates(new DuplicatesRequest(Tools, folders, FeedSearchResultsAsync, GoToFileAsync) { AddToPool = entries => AddToPoolAsync(null, entries), CacheFolder = _store.Directory });
         return Task.CompletedTask;
     }
 
@@ -4352,6 +4389,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ["zip"] = PackFormat.Zip, ["tar"] = PackFormat.Tar, ["tar.gz"] = PackFormat.TarGz, ["tar.bz2"] = PackFormat.TarBz2, ["tar.zst"] = PackFormat.TarZst,
         ["7z"] = PackFormat.SevenZip,
         ["iso"] = PackFormat.Iso,
+        ["dmg"] = PackFormat.Dmg,
     };
 
     /// <summary>
@@ -4404,7 +4442,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
         var format = s_packFormats.GetValueOrDefault(_settings.PackFormat, PackFormat.Zip);
-        if (format == PackFormat.SevenZip && !SevenZipCli.IsAvailable)
+        if ((format == PackFormat.SevenZip && !SevenZipCli.IsAvailable) || (format == PackFormat.Dmg && !DmgWriter.IsAvailable))
         {
             format = PackFormat.Zip;
         }

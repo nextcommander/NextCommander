@@ -172,6 +172,12 @@ public interface IPlatformService : ITrashService
     /// </summary>
     NextCommander.Platform.Mtp.IMtpDeviceSource PortableDevices { get; }
 
+    /// <summary>
+    /// The iPhones and iPads reached through the <c>ios://</c> provider (libimobiledevice when it is installed; none
+    /// otherwise).
+    /// </summary>
+    NextCommander.Platform.Ios.IIosDeviceSource IosDevices => NextCommander.Platform.Ios.NoIosDevices.Instance;
+
     /// <summary>The system's trash / Recycle Bin of the current user (browsed through <c>trash:///</c>).</summary>
     NextCommander.Platform.Trash.ITrashStore TrashStore { get; }
 

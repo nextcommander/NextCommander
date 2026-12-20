@@ -67,6 +67,9 @@ public sealed record DuplicatesRequest(
 
     /// <summary>The search starts as soon as the view is shown (the disk cleanup's Look for copies).</summary>
     public bool StartAtOnce { get; init; }
+
+    /// <summary>The settings folder: the similar-pictures search keeps its picture hashes there (null: none kept).</summary>
+    public string? CacheFolder { get; init; }
 }
 
 /// <summary>Folder sizes window: the folder to scan and how a file is shown in the panel.</summary>

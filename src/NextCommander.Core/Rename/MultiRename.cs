@@ -100,11 +100,7 @@ public static partial class MultiRename
     /// <exception cref="ArgumentException">Invalid regex.</exception>
     public static IReadOnlyList<RenamePlanItem> Plan(IReadOnlyList<VfsEntry> entries, MultiRenameOptions options, ISet<string>? existingNames = null)
     {
-        Regex? regex = null;
-        if (!string.IsNullOrEmpty(options.Search) && options.SearchIsRegex)
-        {
-            regex = new Regex(options.Search, options.SearchCaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
-        }
+        var regex = RenameRegex.Create(options);
         var names = new List<string>(entries.Count);
         for (var i = 0; i < entries.Count; i++)
         {
@@ -152,10 +148,7 @@ public static partial class MultiRename
 
     public static string NewName(VfsEntry entry, MultiRenameOptions options, long counter = 1, Regex? regex = null)
     {
-        if (regex is null && options.SearchIsRegex && !string.IsNullOrEmpty(options.Search))
-        {
-            regex = new Regex(options.Search, options.SearchCaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
-        }
+        regex ??= RenameRegex.Create(options);
         var baseName = entry.IsDirectory ? entry.Name : entry.BaseName;
         var extension = entry.IsDirectory ? string.Empty : entry.Extension;
         var name = Expand(options.NameMask, entry, baseName, extension, counter, options);
