@@ -377,6 +377,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         panel.ResolveNetworkTarget = ResolveNetworkTargetAsync;
         panel.AskDrivePassword = (drive, retry) => _dialogs.PromptPasswordAsync("Unlock",
             string.Format(CultureInfo.CurrentCulture, retry ? "Wrong passphrase. The passphrase of {0}:" : "The passphrase of {0}:", drive.Name));
+        panel.SpaceKey = SpaceOpensQuickLook;
         panel.OppositePanel = () => LeftSide.Tabs.Contains(panel) ? Right : RightSide.Tabs.Contains(panel) ? Left : null;
         panel.PropertyChanged += OnPanelPropertyChanged;
         panel.ErrorOccurred += OnPanelError;
@@ -511,7 +512,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         "nc_CopyToClipboard", "nc_CutToClipboard", "nc_ConvertToPdf", "nc_PdfMerge", "nc_PdfSplit", "nc_PdfRotate", "nc_PdfDeletePages", "nc_Encrypt", "nc_Decrypt", "nc_SetAttrib", "nc_PackFiles", "nc_UnpackFiles", "nc_TestArchive", "nc_CompareFilesByContent",
         "nc_AssociateWith", "nc_MultiRenameFiles", "nc_EditComment", "nc_PrintFile", "nc_SplitFile", "nc_CombineFiles", "nc_UUEncode", "nc_UUDecode",
         "nc_CRCcreate", "nc_CRCcheck", "nc_CopyNamesToClip", "nc_CopyFullNamesToClip", "nc_CopyDetailsToClip", "nc_CopyFullDetailsToClip",
-        "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_CloudDownload", "nc_CloudRemoveDownload", "nc_PreviousVersions", "nc_PictureText", "nc_WhoUsesFile", "nc_CreateLink",
+        "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_QuickLook", "nc_CloudDownload", "nc_CloudRemoveDownload", "nc_PreviousVersions", "nc_PictureText", "nc_WhoUsesFile", "nc_CreateLink",
         "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool", "nc_PhotoMap",
     };
 
@@ -1382,6 +1383,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             UpdateQuickView();
         }
+        if (e.PropertyName == nameof(PanelViewModel.CursorItem) && sender is PanelViewModel moved)
+        {
+            FollowQuickLook(moved);
+        }
         if (e.PropertyName is nameof(PanelViewModel.CursorItem) or nameof(PanelViewModel.StatusText) or nameof(PanelViewModel.Items)
             or nameof(PanelViewModel.IsActive))
         {
@@ -1442,6 +1447,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_Edit", "Edit file (F4)", EditAsync);
         c.Register("nc_EditNewFile", "Create and edit new file", NewFileAsync);
         c.Register("nc_QuickView", "Quick View panel (Ctrl+Q)", ToggleQuickView);
+        c.Register("nc_QuickLook", "Quick Look: the selected files in the system's Quick Look panel (macOS)", _ => ToggleQuickLookAsync());
         c.Register("nc_Config", "Settings", search => ShowSettingsAsync(string.IsNullOrWhiteSpace(search) ? null : search));
         c.Register("nc_SearchStandalone", "Find files in separate process (Alt+Shift+F7)", _ => SearchStandaloneAsync());
         c.Register("nc_VolumeLabel", "Change volume label", _ => VolumeLabelAsync());

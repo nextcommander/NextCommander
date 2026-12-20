@@ -959,6 +959,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// <summary>The panel on the other side (set by the main window): a drive not used here yet opens at its folder there.</summary>
     public Func<PanelViewModel?>? OppositePanel { get; set; }
 
+    /// <summary>Space in the list runs another command (Quick Look by its setting): whether it took the key (set by the main window).</summary>
+    public Func<bool>? SpaceKey { get; set; }
+
     /// <summary>
     /// The user chose a drive (drive box, drive buttons, Alt+F1): goes to its root or the folder last used there.
     /// <see cref="SelectedDrive"/> itself only shows the drive of the current folder; setting it never navigates (a drive

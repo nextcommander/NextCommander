@@ -19,6 +19,8 @@ public partial class FilePanelView : UserControl
         // the system's apps for the selection, filled when the submenu opens
         ("Open with", null, OpenWithTag),
         ("View", "F3", "nc_List"),
+        // macOS: the system's Quick Look panel
+        ("Quick Look", "Meta+Y", "nc_QuickLook"),
         ("Edit", "F4", "nc_Edit"),
         ("-", null, string.Empty),
         ("Copy (clipboard)", "Ctrl+C", "nc_CopyToClipboard"),
@@ -454,6 +456,10 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_Share")
             {
                 control.IsVisible = selected && ViewModels.MainWindowViewModel.ShareAvailable && SelectionIsLocal();
+            }
+            else if (control.Tag is "nc_QuickLook")
+            {
+                control.IsVisible = selected && OperatingSystem.IsMacOS();
             }
             else if (control.Tag is "nc_CloudDownload")
             {
@@ -1386,6 +1392,10 @@ public partial class FilePanelView : UserControl
                 e.Handled = true;
                 LastKeyHandled = true;
                 await vm.GoUpAsync();
+                return;
+            case Key.Space when mods == KeyModifiers.None && vm.SpaceKey?.Invoke() == true:
+                e.Handled = true;
+                LastKeyHandled = true;
                 return;
             case Key.Space when mods == KeyModifiers.None:
                 e.Handled = true;

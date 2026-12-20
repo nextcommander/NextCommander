@@ -340,6 +340,7 @@ public static class MenuIcons
         ["nc_SrcCustomViewMenu"] = new("MiColumns", Blue),
         ["nc_EditColumnSets"] = new("MiColumns", Gray, "OvPlus", Green),
         ["nc_QuickView"] = new("MiQuickView", Teal),
+        ["nc_QuickLook"] = new("MiQuickView", Blue),
         ["nc_ShowTreePane"] = new("FmBarBranch", Yellow),
         ["nc_100Percent"] = new("MiFullView", Blue),
         ["nc_PanelsSplitPercent"] = new("MiSplitView", Blue),

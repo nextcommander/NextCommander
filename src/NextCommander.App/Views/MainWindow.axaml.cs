@@ -356,6 +356,7 @@ public partial class MainWindow : Window
         }
         WireWorkspaces();
         WireShare();
+        WireQuickLook();
         WireAssistant();
         WireNotice();
         _vm.PaneFocusRequested += (_, _) => ActiveView.FocusList();
@@ -740,6 +741,7 @@ public partial class MainWindow : Window
         }
         var made = new MainMenuItems();
         _menus = made;
+        HideQuickFilterKeyOnMac(made);
         var tops = MainMenu.Items.OfType<MenuItem>().ToList();
         foreach (var source in made.Items.OfType<MenuItem>().ToList())
         {

@@ -2323,7 +2323,9 @@ public sealed partial class SettingsView : UserControl
             .. (OperatingSystem.IsMacOS()
                 ? (SettingItem[])[.. MacLookAndMenuBar(layout, screen), MacToolbarItem(layout, screen),
                     Bool(layout, screen, "Icon in the menu bar", "The favorites, the recent files and Quick open from the menu bar, also while the window is hidden.",
-                        s => s.MacMenuBarIcon, (s, v) => s.MacMenuBarIcon = v)]
+                        s => s.MacMenuBarIcon, (s, v) => s.MacMenuBarIcon = v),
+                    Bool(layout, screen, "Space opens Quick Look", "Space in the file list shows the selected files in the system's Quick Look panel, as in Finder, instead of marking (Insert still marks).",
+                        s => s.SpaceOpensQuickLook, (s, v) => s.SpaceOpensQuickLook = v)]
                 : []),
             Bool(layout, screen, "Show button bar", null, s => s.ShowButtonBar, (s, v) => s.ShowButtonBar = v),
             Bool(layout, screen, "Show button bar 2 (vertical)", null, s => s.ShowVerticalButtonBar, (s, v) => s.ShowVerticalButtonBar = v),
