@@ -965,8 +965,10 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// The user chose a drive (drive box, drive buttons, Alt+F1): goes to its root or the folder last used there.
     /// <see cref="SelectedDrive"/> itself only shows the drive of the current folder; setting it never navigates (a drive
     /// box that picks an item by itself when its list or panel changes must not move the panel to a drive root).
+    /// <paramref name="toRoot"/>: always the drive's root (the macOS sidebar's disks, as in Finder; user's report,
+    /// 20 December 2026: Macintosh HD went to the folder last used there).
     /// </summary>
-    public async Task ChangeDriveAsync(DriveItem drive)
+    public async Task ChangeDriveAsync(DriveItem drive, bool toRoot = false)
     {
         if (drive.IsLocked)
         {
@@ -1007,10 +1009,10 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             await NavigateAsync(VfsPath.Local(mounted));
             return;
         }
-        await ChangeDriveCoreAsync(drive);
+        await ChangeDriveCoreAsync(drive, toRoot);
     }
 
-    private Task ChangeDriveCoreAsync(DriveItem drive)
+    private Task ChangeDriveCoreAsync(DriveItem drive, bool toRoot)
     {
         switch (drive.Kind)
         {
@@ -1033,7 +1035,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
         // Configuration > Operation: the drive's root, or the folder last used there
         var target = drive.RootPath;
-        if (!_settings.DriveChangeGoesToRoot)
+        if (!_settings.DriveChangeGoesToRoot && !toRoot)
         {
             if (_lastFolderOnDrive.TryGetValue(drive.RootPath, out var last))
             {

@@ -492,7 +492,7 @@ public static class FileUndo
     private static int RestoreFromTrash(ITrashStore store, IReadOnlyList<VfsPath> paths, DateTime since, DateTime before, List<string> problems, CancellationToken ct)
     {
         var count = 0;
-        var items = store.List();
+        var items = store.ListForRestore();
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         foreach (var path in paths)
         {

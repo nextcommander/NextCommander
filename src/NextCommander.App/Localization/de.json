@@ -4940,6 +4940,7 @@
   "MainWindow.SelectPhotosFirst": "Wählen Sie zuerst Fotos aus (JPEG, HEIC, PNG, WebP, TIFF oder Kamera-RAW-Dateien).",
   "MainWindow.SelectPicturesFirstJPEGPNG": "Wählen Sie zuerst Bilder aus (JPEG, PNG, WebP, HEIC, RAW, GIF oder BMP).",
   "MainWindow.SelectPicturesOrPDFsOf": "Wählen Sie Bilder oder PDFs dieses Computers aus.",
+  "MainWindow.SelectTheFilesToSendAirDrop": "Wähle die Dateien, die mit AirDrop gesendet werden sollen, oder ziehe sie auf AirDrop in der Seitenleiste.",
   "MainWindow.SelectThese": "Diese auswählen",
   "MainWindow.SelectedItems": "{0} Elemente ausgewählt",
   "MainWindow.SessionContinue": "Fortsetzen",
@@ -6380,5 +6381,7 @@
   "PersonalData.PdfUnreadable": "Die PDF konnte nach dem Bereinigen nicht gelesen werden; sie blieb unverändert.",
   "PersonalData.Summary": "Bereinigt: {0} Dateien. Nichts zu entfernen: {1} Dateien.",
   "PersonalData.Title": "Persönliche Daten entfernen",
-  "PersonalData.TooLarge": "Die Datei ist zu groß."
+  "PersonalData.TooLarge": "Die Datei ist zu groß.",
+  "Trash.IsThereNow": "{0} ist jetzt dort.",
+  "Trash.WhereThisItemCameFrom": "Woher dieses Objekt stammt, ist nicht bekannt (Finder merkt es sich nur für eigene Verschiebungen): kopiere es stattdessen heraus."
 }

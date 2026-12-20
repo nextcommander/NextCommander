@@ -660,7 +660,7 @@ public sealed partial class MainWindowViewModel
                     };
                     break;
                 case AssistantIntent.Delete:
-                    await RunJobAsync(new DeleteJob(_registry, card.Files, _platform.IsAvailable ? _platform : null) { Interaction = new UiJobInteraction(_dialogs) }, false, ActivePanel, card.Files);
+                    await RunJobAsync(new DeleteJob(_registry, card.Files, TrashService) { Interaction = new UiJobInteraction(_dialogs) }, false, ActivePanel, card.Files);
                     card.Result = T($"{what} moved to the Recycle Bin");
                     break;
                 case AssistantIntent.Copy:

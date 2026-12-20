@@ -59,6 +59,9 @@ public sealed partial class MacSidebar
         _overlay.Children.Add(_marker);
         _marker[!Border.BackgroundProperty] = _marker.GetResourceObservable("SystemControlHighlightAccentBrush").ToBinding();
         DragDrop.SetAllowDrop(this, true);
+        // moving between a row's parts (icon, text) leaves one element and enters another: the leave clears the
+        // feedback and the enter, not only the next move, puts it back (user's report, 20 December 2026: it flickered)
+        AddHandler(DragDrop.DragEnterEvent, OnDragOver);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(DragDrop.DragLeaveEvent, (_, _) => EndDropFeedback());
