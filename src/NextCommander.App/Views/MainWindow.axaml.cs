@@ -396,6 +396,10 @@ public partial class MainWindow : Window
         };
         _vm.Clipboard = Clipboard;
         _vm.FileClipboard.Storage = StorageProvider;
+        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)
+        {
+            _vm.StartClipboardWatch(); // the real program: what other programs copy goes into the clipboard history
+        }
 
         var w = _vm.Settings.Window;
         Width = w.Width;

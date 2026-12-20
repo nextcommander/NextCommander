@@ -104,4 +104,58 @@ public sealed class ClipboardHistoryTests : IDisposable
         await vm.ExecuteAsync("nc_CopySrcPathToClip");
         Assert.Empty(vm.ClipboardHistoryEntries);
     }
+    [AvaloniaFact]
+    public async Task What_other_programs_copy_is_kept_unless_it_is_concealed()
+    {
+        // user's request, 20 December 2026: the history also takes other programs' copies, never a password manager's
+        var (w, vm) = await _fx.OpenAsync();
+        vm.Settings.ClipboardHistory.Clear();
+        long count = 1;
+        vm.StartClipboardWatch(() => count, timer: false);
+        var watcher = vm.ClipboardWatcher!;
+        var clipboard = vm.Clipboard!;
+
+        // a text another program copied
+        await clipboard.SetTextAsync("from another program");
+        count++;
+        await watcher.CheckAsync();
+        Assert.Equal("from another program", vm.ClipboardHistoryEntries[0].Text);
+
+        // no change: nothing read again
+        vm.Settings.ClipboardHistory.Clear();
+        await watcher.CheckAsync();
+        Assert.Empty(vm.ClipboardHistoryEntries);
+
+        // files another program copied (a file manager)
+        var entry = (await vm.Left.GetEntryAsync(VfsPath.Local(_fx.L("a.txt"))))!;
+        await clipboard.SetDataAsync(await FileClipboard.CreateTransferAsync(w.StorageProvider, [entry]));
+        count++;
+        await watcher.CheckAsync();
+        Assert.Equal(ClipboardEntryKind.Files, vm.ClipboardHistoryEntries[0].Kind);
+        Assert.Equal([_fx.L("a.txt")], vm.ClipboardHistoryEntries[0].Items);
+
+        // a password manager's copy: marked concealed, not kept
+        var secret = new Avalonia.Input.DataTransfer();
+        var item = Avalonia.Input.DataTransferItem.CreateText("hunter2");
+        item.Set(Avalonia.Input.DataFormat.CreateStringPlatformFormat("org.nspasteboard.ConcealedType"), string.Empty);
+        secret.Add(item);
+        await clipboard.SetDataAsync(secret);
+        count++;
+        await watcher.CheckAsync();
+        Assert.DoesNotContain(vm.ClipboardHistoryEntries, e => e.Text == "hunter2");
+
+        // the program's own copy is recorded where it is made, once
+        await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "b.log");
+        count++;
+        await vm.ExecuteAsync("nc_CopyNamesToClip");
+        await watcher.CheckAsync();
+        Assert.Single(vm.ClipboardHistoryEntries, e => e.Text == "b.log");
+
+        // the switch off: nothing taken
+        vm.Settings.ClipboardWatchOthers = false;
+        await clipboard.SetTextAsync("not kept");
+        count++;
+        await watcher.CheckAsync();
+        Assert.DoesNotContain(vm.ClipboardHistoryEntries, e => e.Text == "not kept");
+    }
 }

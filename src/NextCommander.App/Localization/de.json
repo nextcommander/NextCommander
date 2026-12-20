@@ -2233,6 +2233,8 @@
   "Settings.Display.ShowFolderSizes": "Ordnergrößen anzeigen",
   "Settings.Display.ShowFolderSizes.Description": "Lokale Ordner zeigen ihre Gesamtgröße in der Spalte Größe, aus dem Dateiindex des Programms (Bedienung > Dateiindex), wo er sie erfasst.",
   "Settings.History.ClipboardHistory.Description": "Kopierte oder ausgeschnittene Dateien und kopierte Namen oder Pfade, aufgeführt unter Bearbeiten > Zwischenablage-Verlauf (Strg+Umschalt+V). 0: keine.",
+  "Settings.History.ClipboardWatchOthers": "Auch speichern, was andere Programme kopieren",
+  "Settings.History.ClipboardWatchOthers.Description": "Dateien und Text, die in einem beliebigen Programm kopiert werden, kommen hinzu, solange NextCommander läuft. Kopien, die ein Kennwort-Manager als verborgen kennzeichnet, werden nie gespeichert.",
   "Settings.History.RecentFiles.Description": "Zuletzt geöffnete Dateien (Eingabe, Doppelklick, Öffnen mit) unter Dateien > Zuletzt geöffnete Dateien. 0: keine behalten.",
   "Settings.History.SuggestShortcutsForCommandsRun": "Tastenkürzel für oft ausgeführte Befehle vorschlagen",
   "Settings.History.SuggestShortcutsForCommandsRun.Description": "Ein Befehl, der 10-mal oder öfter ohne Tastenkürzel ausgeführt wurde, erhält in der Befehlspalette „Taste zuweisen...“ und einmal einen Hinweis über der Befehlszeile.",

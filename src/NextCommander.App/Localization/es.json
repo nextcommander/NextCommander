@@ -2233,6 +2233,8 @@
   "Settings.Display.ShowFolderSizes": "Mostrar el tamaño de las carpetas",
   "Settings.Display.ShowFolderSizes.Description": "Las carpetas locales muestran su tamaño total en la columna Tamaño, tomado del índice de archivos del programa (Funcionamiento > Índice de archivos) donde las cubre.",
   "Settings.History.ClipboardHistory.Description": "Archivos copiados o cortados y nombres o rutas copiados, listados en Edición > Historial del portapapeles (Ctrl+Mayús+V). 0: ninguno.",
+  "Settings.History.ClipboardWatchOthers": "Guardar también lo que copian otros programas",
+  "Settings.History.ClipboardWatchOthers.Description": "Se añaden los archivos y textos copiados en cualquier programa mientras NextCommander está abierto. Las copias que un gestor de contraseñas marca como ocultas nunca se guardan.",
   "Settings.History.RecentFiles.Description": "Los últimos archivos abiertos (Intro, doble clic, Abrir con) aparecen en Archivos > Archivos recientes. 0: no se guarda ninguno.",
   "Settings.History.SuggestShortcutsForCommandsRun": "Sugerir atajos para los comandos usados a menudo",
   "Settings.History.SuggestShortcutsForCommandsRun.Description": "Un comando ejecutado 10 veces o más sin atajo muestra Asignar una tecla... en la paleta de comandos y, una vez, un aviso sobre la línea de comandos.",

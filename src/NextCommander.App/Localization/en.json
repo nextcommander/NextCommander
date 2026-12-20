@@ -2233,6 +2233,8 @@
   "Settings.Display.ShowFolderSizes": "Show folder sizes",
   "Settings.Display.ShowFolderSizes.Description": "Local folders show their total size in the Size column, from the program's file index (Operation > File index) where it covers them.",
   "Settings.History.ClipboardHistory.Description": "Files copied or cut and names or paths copied, listed in Edit > Clipboard history (Ctrl+Shift+V). 0: none kept.",
+  "Settings.History.ClipboardWatchOthers": "Also keep what other programs copy",
+  "Settings.History.ClipboardWatchOthers.Description": "Files and text copied in any program are added while NextCommander runs. Copies a password manager marks as hidden are never kept.",
   "Settings.History.RecentFiles.Description": "Files opened last (Enter, a double click, Open with) listed in Files > Recent files. 0: none kept.",
   "Settings.History.SuggestShortcutsForCommandsRun": "Suggest shortcuts for commands run often",
   "Settings.History.SuggestShortcutsForCommandsRun.Description": "A command run 10 times or more without a shortcut gets Assign a key... in the command palette and, once, a note above the command line.",

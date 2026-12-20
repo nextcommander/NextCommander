@@ -313,6 +313,11 @@ Show list file in panel....
 Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste files, and work together with your system's file manager.
 If the clipboard holds a web address, Ctrl+V offers to download it.
 
+*Edit > Clipboard history* (Ctrl+Shift+V) lists what was copied, the latest first: files copied or cut, and text.
+Choosing files pastes them into the active panel; choosing a text puts it on the clipboard again. What other programs
+copy is kept too while NextCommander runs, except copies a password manager marks as hidden
+(*Configuration > Options > History*: the number of entries, and a switch for other programs' copies).
+
 ## Right click
 
 - **On Windows**, the context menu of local files is Windows Explorer's own menu, with "Open with",

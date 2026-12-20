@@ -43,4 +43,14 @@ public sealed class ClipboardHistoryTests
         Assert.True(back.ClipboardHistory[0].Cut);
         Assert.Equal(s_now, back.ClipboardHistory[0].Time);
     }
+    [Fact]
+    public void Concealed_copies_are_told_by_their_formats()
+    {
+        Assert.False(ClipboardPrivacy.IsConcealed(["Text", "UnicodeText"]));
+        Assert.True(ClipboardPrivacy.IsConcealed(["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]));
+        Assert.True(ClipboardPrivacy.IsConcealed(["text/plain", "x-kde-passwordManagerHint"]));
+        Assert.True(ClipboardPrivacy.IsConcealed(["ExcludeClipboardContentFromMonitorProcessing"]));
+        Assert.True(ClipboardPrivacy.IsConcealed(["Text", ClipboardPrivacy.WindowsHistoryFormat], [0, 0, 0, 0]));
+        Assert.False(ClipboardPrivacy.IsConcealed(["Text", ClipboardPrivacy.WindowsHistoryFormat], [1, 0, 0, 0]));
+    }
 }

@@ -2233,6 +2233,8 @@
   "Settings.Display.ShowFolderSizes": "Klasör boyutlarını göster",
   "Settings.Display.ShowFolderSizes.Description": "Yerel klasörler toplam boyutlarını Boyut sütununda gösterir; programın dosya indeksinin (İşlem > Dosya indeksi) kapsadığı yerlerde ondan alınır.",
   "Settings.History.ClipboardHistory.Description": "Kopyalanan ya da kesilen dosyalar ve kopyalanan adlar ya da yollar; Düzen > Pano geçmişi'nde listelenir (Ctrl+Shift+V). 0: hiçbiri tutulmaz.",
+  "Settings.History.ClipboardWatchOthers": "Diğer programların kopyaladıklarını da sakla",
+  "Settings.History.ClipboardWatchOthers.Description": "NextCommander çalışırken herhangi bir programda kopyalanan dosyalar ve metinler eklenir. Parola yöneticisinin gizli olarak işaretlediği kopyalar asla saklanmaz.",
   "Settings.History.RecentFiles.Description": "Son açılan dosyalar (Enter, çift tıklama, Birlikte aç) Dosya > Son açılan dosyalar altında listelenir. 0: hiçbiri tutulmaz.",
   "Settings.History.SuggestShortcutsForCommandsRun": "Sık çalıştırılan komutlar için kısayol öner",
   "Settings.History.SuggestShortcutsForCommandsRun.Description": "Kısayolu olmadan 10 kez veya daha fazla çalıştırılan bir komut, komut paletinde Tuş ata... düğmesini ve bir kez komut satırının üstünde bir not alır.",

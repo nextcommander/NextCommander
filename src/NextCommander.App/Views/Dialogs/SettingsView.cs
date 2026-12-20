@@ -2794,6 +2794,8 @@ public sealed partial class SettingsView : UserControl
                 0, 50, s => s.RecentFilesLength, (s, v) => s.RecentFilesLength = (int)v),
             Number(history, "History", "Clipboard history", "Files copied or cut and names or paths copied, listed in Edit > Clipboard history (Ctrl+Shift+V). 0: none kept.",
                 0, 100, s => s.ClipboardHistoryLength, (s, v) => s.ClipboardHistoryLength = (int)v),
+            Bool(history, "History", "Also keep what other programs copy", "Files and text copied in any program are added while NextCommander runs. Copies a password manager marks as hidden are never kept.",
+                s => s.ClipboardWatchOthers, (s, v) => s.ClipboardWatchOthers = v, indent: true),
             Number(history, "History", "Back / forward steps", "Folders each tab keeps for Back and Forward (Alt+Left / Alt+Right, the arrow buttons of the button bar; right click on them lists the folders). Kept on exit with the folder history.",
                 1, 200, s => s.BackForwardLength, (s, v) => s.BackForwardLength = (int)v),
             Number(history, "History", "Command line history length", null, 5, 500, s => s.CommandLineHistoryLength, (s, v) => s.CommandLineHistoryLength = (int)v),

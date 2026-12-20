@@ -483,7 +483,12 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
 ## Clipboard history, quick open, PDF tools, encryption, session restore (user's request, 19 December 2026): what is left
 - Encryption was tested with made-up age / gpg programs only (neither is installed on this Mac); a real round trip with
   age 1.x and GnuPG 2.4 is still to be tried, also on Windows and Linux.
-- The clipboard history keeps what the program copied; what other programs copy is not watched.
+- The clipboard history takes what other programs copy since 20 December 2026 (user's request): `Services/ClipboardWatcher`
+  (a change number once a second from `Platform/ClipboardChanges`: Windows' sequence number, macOS' changeCount;
+  Linux compares the formats and text every 2 s), concealed copies left out (`ClipboardPrivacy`), setting
+  `ClipboardWatchOthers`. Left: tried on Windows only; on Wayland the clipboard may be readable only while the window
+  has the focus (then a copy made meanwhile is seen at the next look while focused); cut files of other programs are
+  kept as copied (a paste copies them).
 - Quick open without the program's own file index falls back to the system's index under the home folder (2,000 at most).
 - PDF tools: done 20 December 2026 (user's request): the page picker (`Views/Dialogs/PdfPagesDialog`: thumbnails of the
   first chosen PDF, clicks / Shift ranges / Ctrl+A, the box "1-3, 7" kept in step, the turn chosen in it) for split /
