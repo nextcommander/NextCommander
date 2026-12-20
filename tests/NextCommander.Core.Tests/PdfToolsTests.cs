@@ -116,4 +116,38 @@ public sealed class PdfToolsTests : IDisposable
         Assert.Equal(2, Texts(path).Count); // left as it was
         Assert.Empty(Directory.GetFiles(_dir.Root, ".*nc~*"));
     }
+
+    [Fact]
+    public async Task A_protected_pdf_is_changed_with_its_password_and_stays_protected()
+    {
+        // user's request, 20 December 2026: the password asked once, the result keeps the protection; a merge has none
+        var path = Path.Combine(_dir.Root, "secret.pdf");
+        File.WriteAllBytes(path, NextCommander.Tests.Shared.TestDocuments.Pdf(3, password: "s3cret", text: i => $"S {i + 1}"));
+        var other = MakePdf("other.pdf", 1, "O");
+
+        var refused = new PdfJob(PdfOperation.DeletePages, [path], null) { Pages = "1" };
+        await refused.RunAsync();
+        Assert.Contains(refused.Errors, e => e.Message.Contains("protected by a password", StringComparison.Ordinal));
+
+        var passwords = new Dictionary<string, string> { [path] = "s3cret" };
+        var delete = new PdfJob(PdfOperation.DeletePages, [path], null) { Pages = "1", Passwords = passwords };
+        await delete.RunAsync();
+        Assert.Equal(JobState.Completed, delete.State);
+        Assert.Throws<PdfPasswordException>(() => PdfDocument.Open(File.ReadAllBytes(path)).Dispose());
+        using (var document = PdfDocument.Open(File.ReadAllBytes(path), "s3cret"))
+        {
+            Assert.Equal(["S 2", "S 3"], Enumerable.Range(0, document.PageCount).Select(i => document.PageText(i).Trim()));
+        }
+
+        var split = new PdfJob(PdfOperation.Split, [path], null) { Pages = "2", Passwords = passwords };
+        await split.RunAsync();
+        Assert.Equal(JobState.Completed, split.State);
+        Assert.Throws<PdfPasswordException>(() => PdfDocument.Open(File.ReadAllBytes(split.Created[0])).Dispose());
+
+        var merged = Path.Combine(_dir.Root, "merged.pdf");
+        var merge = new PdfJob(PdfOperation.Merge, [path, other], null) { Output = merged, Passwords = passwords };
+        await merge.RunAsync();
+        Assert.Equal(JobState.Completed, merge.State);
+        Assert.Equal(["S 2", "S 3", "O 1"], Texts(merged)); // opens without a password
+    }
 }

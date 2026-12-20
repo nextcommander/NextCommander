@@ -43,6 +43,12 @@ public sealed class PdfJob : FileJob, IFileMakingJob
     /// <summary>Quarter turns clockwise (negative: counterclockwise) for <see cref="PdfOperation.Rotate"/>.</summary>
     public int QuarterTurns { get; init; } = 1;
 
+    /// <summary>
+    /// The passwords of protected PDFs by their path (asked before the job). A file changed in place or split keeps its
+    /// protection: PDFium saves a copy with the original's security; a merged file has none.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Passwords { get; init; } = new Dictionary<string, string>();
+
     /// <summary>The merged file (<see cref="PdfOperation.Merge"/>).</summary>
     public string? Output { get; init; }
 
@@ -129,11 +135,28 @@ public sealed class PdfJob : FileJob, IFileMakingJob
             }
             var folder = Path.GetDirectoryName(source)!;
             var stem = Path.GetFileNameWithoutExtension(source);
+            var protectedSource = Passwords.ContainsKey(source);
             foreach (var group in groups)
             {
                 ct.ThrowIfCancellationRequested();
-                using var part = PdfDocument.CreateNew();
-                part.ImportPages(document, group);
+                using var part = protectedSource ? Open(source) : PdfDocument.CreateNew();
+                if (protectedSource)
+                {
+                    // the original with the other pages taken out: PDFium saves it with the original's security, a
+                    // new document would have none
+                    var keep = group.ToHashSet();
+                    for (var page = part.PageCount - 1; page >= 0; page--)
+                    {
+                        if (!keep.Contains(page))
+                        {
+                            part.DeletePage(page);
+                        }
+                    }
+                }
+                else
+                {
+                    part.ImportPages(document, group);
+                }
                 WriteNew(part, FreeName(Path.Combine(folder, $"{stem} - {PdfPages.Describe(group)}.pdf")));
             }
             return;
@@ -164,11 +187,11 @@ public sealed class PdfJob : FileJob, IFileMakingJob
         Replace(document, source);
     }
 
-    private static PdfDocument Open(string path)
+    private PdfDocument Open(string path)
     {
         try
         {
-            return PdfDocument.Open(File.ReadAllBytes(path));
+            return PdfDocument.Open(File.ReadAllBytes(path), Passwords.TryGetValue(path, out var password) ? password : null);
         }
         catch (PdfPasswordException)
         {

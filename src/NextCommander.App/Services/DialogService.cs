@@ -381,6 +381,13 @@ public sealed class DialogService : IDialogService
         return dialog.Result;
     }
 
+    public async Task<PdfPagesChoice?> ChoosePdfPagesAsync(PdfPagesRequest request)
+    {
+        var dialog = new PdfPagesDialog(request);
+        await dialog.ShowDialog(DialogOwner());
+        return dialog.Result;
+    }
+
     public async Task<NextCommander.Core.Tools.CreateChecksumsJob?> ShowChecksumDialogAsync(ChecksumDialogRequest request)
     {
         var dialog = new ChecksumDialog(request);

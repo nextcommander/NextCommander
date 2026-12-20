@@ -754,3 +754,17 @@ almost at once. It is on by default (*Configuration > Options > Operation > File
   button.
 - *Find files* uses it with the **Use file index** option. If you have Everything (Windows), plocate (Linux) or
   Spotlight (macOS), Find files can use those too.
+
+## PDF tools
+
+*Tools > PDF tools* (and the file list's menu while PDFs of this computer are selected) merges the selected PDFs into
+one, splits them, rotates pages or deletes pages.
+
+- Split, rotate and delete pages show the pages as thumbnails: click a page to choose it, Shift+click for a range,
+  Ctrl+A for all of them. The **Pages** box (for example `1-3, 7`) and the thumbnails follow each other; you can also
+  type the pages. A split makes one file for each range (empty: one file a page); to rotate, choose the turn above the
+  pages and they are shown turned.
+- With several PDFs selected, the same pages are used for all of them (the first one is shown).
+- A password-protected PDF asks for its password (again when it is wrong); a file whose password is not given is left
+  out. Rotated, split and trimmed files keep their password; a merged file has none.
+- A file changed in place is replaced and the original goes to the Recycle Bin; Ctrl+Z brings it back.
