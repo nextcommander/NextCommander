@@ -1320,6 +1320,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             ResetWatcher(provider, path);
         }
         StartAutomaticDirectorySizes();
+        StartFolderSizes();
         RecordVisit(path);
         Navigated?.Invoke(this, path);
         return true;
@@ -1533,6 +1534,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         _entries = fresh;
         _readError = null;
         RebuildItems(cursorName, marked, cursorIndex, reuseRows);
+        StartFolderSizes();
         UpdateFreeSpace();
     }
 
@@ -2724,6 +2726,14 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             ? (a, b) => a.LastWriteTime.CompareTo(b.LastWriteTime)
             : ByName;
         var dirDesc = desc && (col == SortColumn.Name || (col == SortColumn.Date && !byNameOnly));
+        if (col == SortColumn.Size && !byNameOnly && _directorySizes.Count > 0)
+        {
+            // the folder sizes known (Space, shown folder sizes): by them; a folder without one counts as smaller than
+            // any, and folders without one keep their name order
+            var sizes = _directorySizes;
+            dirPrimary = (a, b) => sizes.GetValueOrDefault(a.Name, -1).CompareTo(sizes.GetValueOrDefault(b.Name, -1));
+            dirDesc = desc;
+        }
 
         static Comparison<VfsEntry> Build(Comparison<VfsEntry> primary, bool descending, Comparison<VfsEntry> tie) => (a, b) =>
         {
@@ -3494,6 +3504,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     private void OnWatchedChange()
     {
+        ForgetChangedFolderSize();
         if (InBackground && _settings.NoRefreshInBackground)
         {
             RefreshPending = true;
@@ -3624,5 +3635,6 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         _loadCts?.Dispose();
         _sizeCts?.Cancel();
         _sizeCts?.Dispose();
+        StopFolderSizes();
     }
 }

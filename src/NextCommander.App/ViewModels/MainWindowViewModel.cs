@@ -3082,6 +3082,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             tab.Reapply();
             tab.NotifyLayoutSettings();
             tab.RefreshWatcher();
+            tab.ApplyFolderSizes();
         }
         OnPropertyChanged(nameof(VerticalPanels));
         OnPropertyChanged(nameof(IsDarkTheme));

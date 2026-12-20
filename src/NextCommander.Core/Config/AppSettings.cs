@@ -316,6 +316,12 @@ public sealed class AppSettings
 
     public DirectorySizeMode AutoDirectorySizes { get; set; } = DirectorySizeMode.Off;
 
+    /// <summary>Local folders show their total size in the Size column, from the program's file index where it covers them.</summary>
+    public bool ShowFolderSizes { get; set; }
+
+    /// <summary>With <see cref="ShowFolderSizes"/>: folders the file index does not cover are added up in the background.</summary>
+    public bool ShowFolderSizesCalculate { get; set; }
+
     public bool ColorsEnabled { get; set; } = true;
 
     public List<ColorRule> ColorRules { get; set; } = ColorRule.Defaults();
