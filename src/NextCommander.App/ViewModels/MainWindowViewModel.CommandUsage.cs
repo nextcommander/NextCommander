@@ -62,7 +62,8 @@ public sealed partial class MainWindowViewModel
     /// <summary>A command is run often, has no key and was not declined (the setting on): the palette and the strip offer a key.</summary>
     public bool WantsShortcut(string name) =>
         _settings.SuggestShortcuts
-        && CommandUsage.WantsShortcut(_settings.CommandUsage.GetValueOrDefault(name), Hotkeys.GestureFor(name) is not null, _settings.DismissedKeyHints, name);
+        && CommandUsage.WantsShortcut(_settings.CommandUsage.GetValueOrDefault(name), Hotkeys.GestureFor(name) is not null, _settings.DismissedKeyHints, name,
+            _settings.ShortcutHintAfter);
 
     private string DescriptionOf(string name) =>
         Commands.TryGet(name, out var command) && command is { Description.Length: > 0 } ? L.T(command.Description) : name;

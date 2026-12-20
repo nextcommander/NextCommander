@@ -22,6 +22,19 @@ public sealed class ConvertToPdfJob : FileJob, IFileMakingJob
     private readonly string _program;
     private readonly ITrashService? _trash;
     private readonly List<VfsPath> _made = [];
+    private readonly List<(VfsPath Path, string Copy)> _kept = [];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<(VfsPath Path, string Copy)> KeptOriginals
+    {
+        get
+        {
+            lock (_made)
+            {
+                return [.. _kept];
+            }
+        }
+    }
 
     /// <param name="sources">The documents (files of any place).</param>
     /// <param name="folder">The folder of the PDFs; null: beside each document.</param>
@@ -66,6 +79,9 @@ public sealed class ConvertToPdfJob : FileJob, IFileMakingJob
 
     /// <summary>The documents, the folder, the choice for taken names and the program (the session restore keeps them).</summary>
     public IReadOnlyList<VfsEntry> Sources => _sources;
+
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<VfsPath> Places => [.. _sources.Select(s => s.Path.Parent ?? s.Path).Concat(_folder is { } f ? [f] : []).Distinct()];
 
     public VfsPath? Folder => _folder;
 
@@ -274,6 +290,26 @@ public sealed class ConvertToPdfJob : FileJob, IFileMakingJob
         {
             var provider = _resolve(target);
             var existed = await provider.GetEntryAsync(target, ct).ConfigureAwait(false) is not null;
+            if (existed)
+            {
+                // a server has no Recycle Bin: the PDF there is kept on this computer, so Ctrl+Z can write it back
+                var folder = Path.Combine(Config.PrivateTemp.Folder("NextCommander-topdf-kept"), Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(folder);
+                var copy = Path.Combine(folder, "original.pdf");
+                var old = await provider.OpenReadAsync(target, ct).ConfigureAwait(false);
+                await using (old.ConfigureAwait(false))
+                {
+                    var output = File.Create(copy);
+                    await using (output.ConfigureAwait(false))
+                    {
+                        await old.CopyToAsync(output, ct).ConfigureAwait(false);
+                    }
+                }
+                lock (_made)
+                {
+                    _kept.Add((target, copy));
+                }
+            }
             var source = new FileStream(pdf, FileMode.Open, FileAccess.Read);
             await using (source.ConfigureAwait(false))
             {

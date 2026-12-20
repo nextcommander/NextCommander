@@ -10,7 +10,7 @@ namespace NextCommander.Core.Text;
 public static class FolderNotes
 {
     /// <summary>The note's names, the first one a folder has wins; compared without case.</summary>
-    public static readonly IReadOnlyList<string> Names = ["README.md", "README", "readme.txt", "notes.md"];
+    public static readonly IReadOnlyList<string> Names = ["README.md", "README.markdown", "README", "readme.txt", "notes.md"];
 
     /// <summary>The name of a note made by nc_NewFolderNote.</summary>
     public const string NewNoteName = "notes.md";
@@ -57,7 +57,8 @@ public static class FolderNotes
     }
 
     /// <summary>A Markdown note (rendered); the others are shown as plain text.</summary>
-    public static bool IsMarkdown(string name) => name.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
+    public static bool IsMarkdown(string name) =>
+        name.EndsWith(".md", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Reads at most <see cref="MaxBytes"/> of a note (a byte order mark decides the encoding, else UTF-8).</summary>
     public static async Task<(string Text, bool Truncated)> ReadAsync(Stream stream, CancellationToken cancellationToken, int maxBytes = MaxBytes)

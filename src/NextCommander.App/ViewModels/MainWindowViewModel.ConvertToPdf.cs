@@ -14,9 +14,6 @@ namespace NextCommander.App.ViewModels;
 /// </summary>
 public partial class MainWindowViewModel
 {
-    private PdfTarget _pdfTarget = PdfTarget.Folder;
-    private PdfExisting _pdfExisting = PdfExisting.NewName;
-
     /// <summary>Tests: the soffice program (else the installed one; empty: none) and the runner of the job.</summary>
     internal string? ConvertToPdfProgramOverride { get; set; }
 
@@ -65,13 +62,17 @@ public partial class MainWindowViewModel
         }
         var other = OtherPanel is { IsVirtual: false, CurrentPath: { } otherPath } && !ReferenceEquals(OtherPanel, panel) ? otherPath : null;
         var choice = await _dialogs.AskConvertToPdfAsync(new ConvertToPdfRequest(
-            [.. documents.Select(d => d.Name)], other?.ToDisplayString(), _pdfTarget, _pdfExisting));
+            [.. documents.Select(d => d.Name)], other?.ToDisplayString(), Settings.ConvertToPdfTarget, Settings.ConvertToPdfExisting));
         if (choice is null)
         {
             return;
         }
-        _pdfTarget = choice.Target;
-        _pdfExisting = choice.Existing;
+        if (choice.Target != Settings.ConvertToPdfTarget || choice.Existing != Settings.ConvertToPdfExisting)
+        {
+            Settings.ConvertToPdfTarget = choice.Target;
+            Settings.ConvertToPdfExisting = choice.Existing;
+            SaveSettings();
+        }
         var folder = choice.Target == PdfTarget.Folder ? other : null;
         var job = new ConvertToPdfJob(documents, folder, choice.Existing, _registry.Resolve, soffice, TrashService)
         {

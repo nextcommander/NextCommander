@@ -70,9 +70,10 @@ public static class CommandUsage
             .Take(count).Select(u => u.Key)];
 
     /// <summary>
-    /// Whether a command just run should be offered a shortcut: run <see cref="HintAfter"/> times or more, without a key,
+    /// Whether a command just run should be offered a shortcut: run <paramref name="after"/> times or more (the setting,
+    /// <see cref="HintAfter"/> by default), without a key,
     /// and not declined before.
     /// </summary>
-    public static bool WantsShortcut(CommandUse? use, bool hasKey, IEnumerable<string> declined, string name) =>
-        use is { Count: >= HintAfter } && !hasKey && !declined.Contains(name, StringComparer.OrdinalIgnoreCase);
+    public static bool WantsShortcut(CommandUse? use, bool hasKey, IEnumerable<string> declined, string name, int after = HintAfter) =>
+        use is { } u && u.Count >= Math.Max(1, after) && !hasKey && !declined.Contains(name, StringComparer.OrdinalIgnoreCase);
 }

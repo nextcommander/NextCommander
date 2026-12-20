@@ -292,12 +292,12 @@ public partial class FilePanelView
             FontFamily = new FontFamily("Cascadia Mono, Consolas, Menlo, monospace"),
             FontSize = 12,
             Margin = new Thickness(12, 4, 12, 8),
-            TextWrapping = TextWrapping.NoWrap,
+            TextWrapping = TextWrapping.Wrap, // long lines wrap in the panel's width (20 December 2026: they scrolled sideways)
         };
         _noteTextHost = new ScrollViewer
         {
             Content = _noteText,
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
         };
     }

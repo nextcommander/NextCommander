@@ -467,7 +467,12 @@ public sealed class CopyQueueWindow : Window
             JobState.Failed => (Localizer.T("Failed"), s_bad),
             _ => (Localizer.T("Cancelled"), null),
         };
-        card.Tag.Text = state.Text;
+        card.Tag.Text = state.Text + job.Priority switch
+        {
+            JobPriority.High => " · ▲",
+            JobPriority.Low => " · ▼",
+            _ => string.Empty,
+        };
         if (state.Brush is { } brush)
         {
             card.Tag.Foreground = brush;
@@ -513,7 +518,9 @@ public sealed class CopyQueueWindow : Window
 
         // its buttons: pause / resume, run next, open the destination, cancel or remove
         var destination = DestinationOf(job);
-        var key = $"{job.State}|{place > 1}|{destination is not null && _openFolder is not null}";
+        var raise = job.State == JobState.Pending && _jobs.CanChangePriority(job, -1);
+        var lower = job.State == JobState.Pending && _jobs.CanChangePriority(job, 1);
+        var key = $"{job.State}|{place > 1}|{destination is not null && _openFolder is not null}|{raise}|{lower}|{job.Priority}";
         if (key != card.ActionsKey)
         {
             card.ActionsKey = key;
@@ -529,6 +536,16 @@ public sealed class CopyQueueWindow : Window
             if (waiting && place > 1)
             {
                 card.Actions.Children.Add(Action("MiArrowUp", "Run next", () => _jobs.MoveToFront(job)));
+            }
+            // its priority (the transfer manager's too; user's request, 20 December 2026): a higher one runs before the
+            // normal ones, a lower one after them
+            if (raise)
+            {
+                card.Actions.Children.Add(Action("▲", "Higher priority", () => ChangePriority(job, -1)));
+            }
+            if (lower)
+            {
+                card.Actions.Children.Add(Action("▼", "Lower priority", () => ChangePriority(job, 1)));
             }
             if (finished is not null && destination is not null && _openFolder is { } open && job.State is JobState.Completed or JobState.CompletedWithErrors)
             {
@@ -775,6 +792,10 @@ public sealed class CopyQueueWindow : Window
                 ToggleStart();
                 e.Handled = true;
                 break;
+            case Key.Up or Key.Down when e.KeyModifiers.HasFlag(KeyModifiers.Control) && _selected is { State: JobState.Pending } prioritized:
+                ChangePriority(prioritized, e.Key == Key.Up ? -1 : 1);
+                e.Handled = true;
+                break;
             case Key.Up or Key.Down when e.KeyModifiers.HasFlag(KeyModifiers.Alt) && _selected is { State: JobState.Pending } moving:
                 _jobs.Move(moving, e.Key == Key.Up ? -1 : 1);
                 Refresh();
@@ -784,6 +805,16 @@ public sealed class CopyQueueWindow : Window
                 Close();
                 e.Handled = true;
                 break;
+        }
+    }
+
+    /// <summary>A waiting job one priority up (-1) or down (1); the list shows it at its new place.</summary>
+    public void ChangePriority(FileJob job, int delta)
+    {
+        if (_jobs.CanChangePriority(job, delta))
+        {
+            _jobs.ChangePriority(job, delta);
+            Refresh();
         }
     }
 

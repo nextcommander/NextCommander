@@ -40,6 +40,10 @@ public sealed class PdfJob : FileJob, IFileMakingJob
     /// <summary>The PDFs (the session restore keeps them; their passwords are asked again).</summary>
     public IReadOnlyList<string> Sources => _sources;
 
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<NextCommander.Core.Vfs.VfsPath> Places =>
+        [.. _sources.Select(s => NextCommander.Core.Vfs.VfsPath.Local(System.IO.Path.GetDirectoryName(s) is { Length: > 0 } d ? d : s)).Distinct()];
+
     /// <summary>The pages (<see cref="PdfPages"/>) to split, turn or delete; empty: every page (split: one file a page).</summary>
     public string Pages { get; init; } = string.Empty;
 

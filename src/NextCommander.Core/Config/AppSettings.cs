@@ -1728,6 +1728,12 @@ public sealed class AppSettings
     /// <summary>The picture tool's last settings (Tools > Picture tool).</summary>
     public Imaging.PictureOptions PictureTool { get; set; } = new();
 
+    /// <summary>Convert to PDF: where the PDFs go (the dialog's last choice, kept since 20 December 2026).</summary>
+    public Documents.PdfTarget ConvertToPdfTarget { get; set; } = Documents.PdfTarget.Folder;
+
+    /// <summary>Convert to PDF: what a PDF already there gets (the dialog's last choice).</summary>
+    public Documents.PdfExisting ConvertToPdfExisting { get; set; } = Documents.PdfExisting.NewName;
+
     /// <summary>The disk cleanup's switches (Tools > Disk cleanup).</summary>
     public Cleanup.CleanupOptions DiskCleanup { get; set; } = new();
 
@@ -1780,6 +1786,9 @@ public sealed class AppSettings
 
     /// <summary>A command run often without a shortcut is offered one (the palette's Assign a key, the strip).</summary>
     public bool SuggestShortcuts { get; set; } = true;
+
+    /// <summary>How many runs of a command without a key bring the shortcut suggestion (History page; 20 December 2026).</summary>
+    public int ShortcutHintAfter { get; set; } = Commands.CommandUsage.HintAfter;
 
     /// <summary>Commands whose shortcut suggestion was answered with Not now.</summary>
     public List<string> DismissedKeyHints { get; set; } = [];

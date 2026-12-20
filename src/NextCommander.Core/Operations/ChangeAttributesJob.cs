@@ -25,6 +25,9 @@ public sealed class ChangeAttributesJob : FileJob
     /// <summary>The items and the change (the session restore keeps them).</summary>
     public IReadOnlyList<VfsEntry> Entries => _entries;
 
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<VfsPath> Places => [.. _entries.Select(e => e.Path.Parent ?? e.Path).Distinct()];
+
     public AttributeChange Change => _change;
 
     protected override async Task ExecuteAsync(CancellationToken ct)

@@ -224,7 +224,10 @@ public static class FileUndo
         return new UndoStep(title, ct => job.IsMove ? UndoMoveAsync(registry, done, ct) : UndoCopyAsync(registry, done, trash, ct))
         {
             Plan = PlanOf(job, done, trash is { IsAvailable: true } && job.TargetDirectory.IsLocal),
-            Files = [.. done.Where(d => d.Kind == CopyMoveDoneKind.File || (d.Kind == CopyMoveDoneKind.Directory && d.Whole)).Select(d => d.Target.ToDisplayString())],
+            // the files and whole folders, then the folders the job made in the target (20 December 2026: they were left out)
+            Files = [.. done.Where(d => d.Kind == CopyMoveDoneKind.File || (d.Kind == CopyMoveDoneKind.Directory && d.Whole)).Select(d => d.Target.ToDisplayString())
+                .Concat(done.Where(d => d.Kind == CopyMoveDoneKind.Directory && !d.Whole && d.Created).Select(d => d.Target.ToDisplayString()))
+                .Distinct()],
         };
     }
 
@@ -588,7 +591,13 @@ public static class FileUndo
             plan.Add(N(lost, "1 original deleted for good cannot be brought back.", "{0} originals deleted for good cannot be brought back."));
         }
         var title = $"{job.Title}: {Items(Math.Max(created.Count, trashed.Count), created.Count > 0 ? created[0].Name : trashed[0].Name)}";
-        return new UndoStep(title, ct => RemoveMadeAndRestoreAsync(registry, created, restorable, job.TrashedSince, store, trash, ct))
+        var kept = job.KeptOriginals;
+        if (kept.Count > 0)
+        {
+            plan.Add(N(kept.Count, "1 file written over on a server gets its earlier contents back:", "{0} files written over on servers get their earlier contents back:"));
+            plan.AddRange(Names(kept.Select(k => k.Path.Name)));
+        }
+        return new UndoStep(title, ct => RemoveMadeAndRestoreAsync(registry, created, restorable, job.TrashedSince, store, trash, ct, kept))
         {
             Plan = plan,
             Files = [.. created.Concat(restorable).Select(p => p.ToDisplayString()).Distinct()],
@@ -597,7 +606,8 @@ public static class FileUndo
 
     /// <summary>The files made removed (the last first), then the originals put in the Recycle Bin since <paramref name="trashedSince"/> restored.</summary>
     private static async Task<UndoResult> RemoveMadeAndRestoreAsync(ProviderRegistry registry, IReadOnlyList<VfsPath> created, IReadOnlyList<VfsPath> restorable,
-        DateTime? trashedSince, ITrashStore? store, ITrashService? trash, CancellationToken ct)
+        DateTime? trashedSince, ITrashStore? store, ITrashService? trash, CancellationToken ct,
+        IReadOnlyList<(VfsPath Path, string Copy)>? kept = null)
     {
         var started = DateTime.Now;
         var count = 0;
@@ -607,6 +617,18 @@ public static class FileUndo
             ct.ThrowIfCancellationRequested();
             try
             {
+                if (kept?.FirstOrDefault(k => k.Path == path) is { Copy: { } copy })
+                {
+                    // written over on a server: the earlier contents back
+                    var provider = registry.Resolve(path);
+                    await using (var source = File.OpenRead(copy))
+                    await using (var output = await provider.OpenWriteAsync(path, overwrite: true, ct))
+                    {
+                        await source.CopyToAsync(output, ct);
+                    }
+                    count++;
+                    continue;
+                }
                 if (await registry.Resolve(path).GetEntryAsync(path, ct) is not null)
                 {
                     await RemoveAsync(registry, path, recursive: false, trash, ct);

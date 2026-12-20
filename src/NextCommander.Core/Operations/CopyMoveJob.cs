@@ -887,7 +887,7 @@ public sealed class CopyMoveJob : FileJob
         {
             return null;
         }
-        return (transfer, request with { PreserveTimes = _options.PreserveTimestamps, BytesPerSecond = SpeedLimit.BytesPerSecond });
+        return (transfer, request with { PreserveTimes = _options.PreserveTimestamps, BytesPerSecond = SpeedLimit.BytesPerSecond, IsPaused = () => Pause.IsPaused });
     }
 
     private static async Task TrySetTimesAsync(IFileSystemProvider provider, VfsPath path, VfsEntry source, CancellationToken ct)

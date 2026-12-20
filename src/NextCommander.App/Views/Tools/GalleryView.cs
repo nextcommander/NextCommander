@@ -880,11 +880,12 @@ public sealed partial class GalleryView : UserControl, IDisposable
         if (result.Undo is { } step)
         {
             _undo.Push((step, [(entry, index)]));
-            Note(string.Format(CultureInfo.CurrentCulture, "“{0}” is in the trash. Ctrl+Z brings it back.", entry.Name));
+            Note(string.Format(CultureInfo.CurrentCulture, entry.Path.IsLocal ? "“{0}” is in the trash. Ctrl+Z brings it back."
+                : "“{0}” was deleted. Ctrl+Z brings it back.", entry.Name));
         }
         else
         {
-            Note(string.Format(CultureInfo.CurrentCulture, "“{0}” is in the trash.", entry.Name));
+            Note(string.Format(CultureInfo.CurrentCulture, entry.Path.IsLocal ? "“{0}” is in the trash." : "“{0}” was deleted.", entry.Name));
         }
         Show(Math.Min(index, _items.Count - 1));
         var showing = Working;
@@ -963,22 +964,31 @@ public sealed partial class GalleryView : UserControl, IDisposable
             return;
         }
         var jpeg = entry.Extension.ToLowerInvariant() is "jpg" or "jpeg" or "jpe" or "jfif";
-        var turned = false;
-        if (jpeg && entry.Path.IsLocal)
+        if (!jpeg)
         {
-            try
-            {
-                turned = await Task.Run(() => JpegOrientation.TryTurn(entry.Path.Path, clockwise)).ConfigureAwait(true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Note(ex.Message);
-                return;
-            }
+            Note("Only JPEG files are turned (without loss).");
+            return;
         }
-        if (!turned)
+        if (!entry.Path.IsLocal && ReadOnlyPlaces.ReasonFor(_request.Registry, entry.Path) is { } reason)
         {
-            Note("Only JPEG files of this computer with an EXIF orientation are turned (without loss).");
+            Note(reason);
+            return;
+        }
+        VfsEntry turnedEntry;
+        try
+        {
+            turnedEntry = entry.Path.IsLocal
+                ? await Task.Run(() =>
+                {
+                    JpegOrientation.Turn(entry.Path.Path, clockwise);
+                    var file = new FileInfo(entry.Path.Path);
+                    return entry with { LastWriteTime = file.LastWriteTime, Size = file.Length };
+                }).ConfigureAwait(true)
+                : await TurnElsewhereAsync(entry, clockwise).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            Note(ex.Message);
             return;
         }
         _changed = true;
@@ -986,13 +996,48 @@ public sealed partial class GalleryView : UserControl, IDisposable
         var index = _items.IndexOf(entry);
         if (index >= 0)
         {
-            var file = new FileInfo(entry.Path.Path);
-            _items[index] = entry with { LastWriteTime = file.LastWriteTime, Size = file.Length };
+            _items[index] = turnedEntry;
             MeasuredAgain = MeasureAgainAsync(_items[index]); // the hash and the sharpness of the turned picture
         }
         Show(_index);
         var showing = Working;
         await showing.ConfigureAwait(true);
+    }
+
+    /// <summary>A JPEG of a server turned through a copy on this computer, written back.</summary>
+    private async Task<VfsEntry> TurnElsewhereAsync(VfsEntry entry, bool clockwise)
+    {
+        var provider = _request.Registry.Resolve(entry.Path);
+        var folder = Path.Combine(Core.Config.PrivateTemp.Folder("NextCommander-gallery-turn"), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var copy = Path.Combine(folder, "picture.jpg");
+        try
+        {
+            await using (var source = await provider.OpenReadAsync(entry.Path, CancellationToken.None).ConfigureAwait(false))
+            await using (var output = File.Create(copy))
+            {
+                await source.CopyToAsync(output).ConfigureAwait(false);
+            }
+            JpegOrientation.Turn(copy, clockwise);
+            await using (var source = File.OpenRead(copy))
+            await using (var output = await provider.OpenWriteAsync(entry.Path, overwrite: true, CancellationToken.None).ConfigureAwait(false))
+            {
+                await source.CopyToAsync(output).ConfigureAwait(false);
+            }
+            return await provider.GetEntryAsync(entry.Path, CancellationToken.None).ConfigureAwait(false)
+                ?? entry with { Size = new FileInfo(copy).Length };
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (IOException)
+            {
+                // left for the temp folder's cleaning
+            }
+        }
     }
 
     // ---------------------------------------------------------------- chips, strip, info

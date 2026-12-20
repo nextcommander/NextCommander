@@ -3,7 +3,7 @@ using NextCommander.Core.Vfs;
 namespace NextCommander.Vfs.Local;
 
 /// <summary>Local disks (all platforms).</summary>
-public sealed partial class LocalFileSystemProvider : IFileSystemProvider, ILinkSupport, IAttributeSupport, IPermissionSupport
+public sealed partial class LocalFileSystemProvider : IFileSystemProvider, INamedChangesWatch, ILinkSupport, IAttributeSupport, IPermissionSupport
 {
     /// <summary>
     /// The attributes this system's files can be given: all four on Windows; read-only (the write bits) and hidden (the
@@ -263,6 +263,18 @@ public sealed partial class LocalFileSystemProvider : IFileSystemProvider, ILink
     }
 
     public IDisposable? Watch(VfsPath directory, Action onChanged)
+    {
+        try
+        {
+            return new DirectoryWatcher(directory.Path, onChanged);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or PlatformNotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    public IDisposable? WatchNames(VfsPath directory, Action<IReadOnlyCollection<string>?> onChanged)
     {
         try
         {

@@ -40,6 +40,23 @@ public sealed partial class PanelViewModel
         _entryTags is not null && _entryTagsFor is { } kept && ReferenceEquals(kept.Entries, _entries) && ReferenceEquals(kept.Store, store)
         && kept.Version == store.Version && _entryTags.TryGetValue(entry, out var tags) ? tags : null;
 
+    /// <summary>
+    /// The tags the last background read found in the latest folders (name → tags, tagged entries only): a new listing
+    /// colors its rows with them until the tags are read again, so a tagged row does not show its type's color for a
+    /// moment (20 December 2026).
+    /// </summary>
+    private readonly Dictionary<VfsPath, Dictionary<string, IReadOnlyList<string>>> _lastTags = [];
+
+    private readonly List<VfsPath> _lastTagOrder = [];
+
+    private const int LastTagFolders = 8;
+
+    /// <summary>What the last read found for an entry of the folder shown (none: no tags); null when it was never read.</summary>
+    private IReadOnlyList<string>? LastTagsOf(VfsEntry entry) =>
+        CurrentPath is { } folder && _lastTags.TryGetValue(folder, out var last)
+            ? last.TryGetValue(entry.Name, out var tags) ? tags : []
+            : null;
+
     /// <summary>Set by <see cref="BuildColorizer"/> when the tags live in the files and the rows were colored without them.</summary>
     private bool _tagColorsPending;
 
@@ -99,11 +116,27 @@ public sealed partial class PanelViewModel
                     _entryTags = new Dictionary<VfsEntry, IReadOnlyList<string>>(ReferenceEqualityComparer.Instance);
                     _entryTagsFor = (entries, store, version);
                 }
+                var last = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
                 for (var i = 0; i < rows.Count; i++)
                 {
                     var tags = read[i].Count == 0 ? [] : read[i];
                     _entryTags[rows[i].Entry!] = tags;
                     rows[i].RuleBrush = TagBrush(tags, labels) ?? byType(rows[i].Entry!);
+                    if (tags.Count > 0)
+                    {
+                        last[rows[i].Entry!.Name] = tags;
+                    }
+                }
+                if (CurrentPath is { } folder)
+                {
+                    _lastTagOrder.Remove(folder);
+                    _lastTagOrder.Add(folder);
+                    _lastTags[folder] = last;
+                    while (_lastTagOrder.Count > LastTagFolders)
+                    {
+                        _lastTags.Remove(_lastTagOrder[0]);
+                        _lastTagOrder.RemoveAt(0);
+                    }
                 }
             });
         });

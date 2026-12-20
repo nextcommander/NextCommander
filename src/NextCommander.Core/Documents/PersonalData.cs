@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -100,6 +101,26 @@ public static partial class PersonalData
                 changed |= innerChanged;
                 (innerChanged ? cleaned : whole).WriteTo(to);
             }
+            else if (kind == PersonalDataKind.Office && name.Contains("/embeddings/", StringComparison.Ordinal) && entry.Length is > 512 and <= MaxEmbeddedBytes)
+            {
+                // an old binary object (oleObject1.bin, a Word 97 document ...): a compound file whose property sets
+                // name its author, its last editor, its manager and company
+                using var whole = new MemoryStream();
+                from.CopyTo(whole);
+                var bytes = whole.ToArray();
+                var oleChanged = false;
+                try
+                {
+                    oleChanged = CompoundFile.IsCompoundFile(bytes) && CleanCompoundProperties(bytes);
+                }
+                catch (InvalidDataException)
+                {
+                    oleChanged = false; // damaged: copied as it is
+                    bytes = whole.ToArray();
+                }
+                changed |= oleChanged;
+                to.Write(bytes);
+            }
             else if (CleanerOf(kind, name) is { } clean)
             {
                 using var reader = new StreamReader(from, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
@@ -119,6 +140,132 @@ public static partial class PersonalData
 
     /// <summary>Embedded packages larger than this are copied as they are (they are read into memory).</summary>
     internal const long MaxEmbeddedBytes = 64L * 1024 * 1024;
+
+    private const string SummaryInformation = "\u0005SummaryInformation";
+    private const string DocumentSummaryInformation = "\u0005DocumentSummaryInformation";
+
+    /// <summary>The summary section: author (4) and last author (8); the title is kept, as in PDFs.</summary>
+    private static readonly Guid s_summarySection = new("F29F85E0-4FF9-1068-AB91-08002B27B3D9");
+
+    /// <summary>The document summary section: manager (14) and company (15).</summary>
+    private static readonly Guid s_documentSection = new("D5CDD502-2E9C-101B-9397-08002B2CF9AE");
+
+    /// <summary>The user's own properties: every text taken out (as docProps/custom.xml).</summary>
+    private static readonly Guid s_customSection = new("D5CDD505-2E9C-101B-9397-08002B2CF9AE");
+
+    /// <summary>
+    /// A compound file's (an old binary Office object's) property sets cleaned in place, the file's length and layout
+    /// unchanged: the texts naming people (author, last author, manager, company) and every custom property's text
+    /// become zero bytes of the same length (20 December 2026). Whether anything changed.
+    /// </summary>
+    internal static bool CleanCompoundProperties(byte[] file)
+    {
+        var compound = CompoundFile.Open(file);
+        var changed = false;
+        foreach (var name in new[] { SummaryInformation, DocumentSummaryInformation })
+        {
+            foreach (var (parts, size) in compound.FileExtents(name))
+            {
+                // the stream's bytes gathered, cleaned, and put back where they came from
+                var stream = new byte[size];
+                var at = 0;
+                foreach (var (offset, length) in parts)
+                {
+                    var take = (int)Math.Min(length, size - at);
+                    if (take <= 0)
+                    {
+                        break;
+                    }
+                    if (offset + take > file.Length)
+                    {
+                        throw new InvalidDataException("The compound file is damaged.");
+                    }
+                    file.AsSpan((int)offset, take).CopyTo(stream.AsSpan(at));
+                    at += take;
+                }
+                if (!CleanPropertySet(stream))
+                {
+                    continue;
+                }
+                changed = true;
+                at = 0;
+                foreach (var (offset, length) in parts)
+                {
+                    var take = (int)Math.Min(length, size - at);
+                    if (take <= 0)
+                    {
+                        break;
+                    }
+                    stream.AsSpan(at, take).CopyTo(file.AsSpan((int)offset));
+                    at += take;
+                }
+            }
+        }
+        return changed;
+    }
+
+    /// <summary>A property set stream (MS-OLEPS) with its people's texts zeroed in place; whether anything changed.</summary>
+    internal static bool CleanPropertySet(byte[] stream)
+    {
+        if (stream.Length < 48 || BinaryPrimitives.ReadUInt16LittleEndian(stream) != 0xFFFE)
+        {
+            return false;
+        }
+        var sets = BinaryPrimitives.ReadInt32LittleEndian(stream.AsSpan(24));
+        var changed = false;
+        for (var i = 0; i < Math.Min(sets, 4); i++)
+        {
+            var at = 28 + i * 20;
+            if (at + 20 > stream.Length)
+            {
+                break;
+            }
+            var format = new Guid(stream.AsSpan(at, 16));
+            var section = BinaryPrimitives.ReadInt32LittleEndian(stream.AsSpan(at + 16));
+            Func<uint, bool>? wanted = format == s_summarySection ? id => id is 4 or 8
+                : format == s_documentSection ? id => id is 14 or 15
+                : format == s_customSection ? id => id > 1 // 0 = the names' dictionary, 1 = the code page
+                : null;
+            if (wanted is null || section < 0 || section + 8 > stream.Length)
+            {
+                continue;
+            }
+            var count = BinaryPrimitives.ReadInt32LittleEndian(stream.AsSpan(section + 4));
+            for (var p = 0; p < Math.Min(count, 4096); p++)
+            {
+                var pair = section + 8 + p * 8;
+                if (pair + 8 > stream.Length)
+                {
+                    break;
+                }
+                var id = BinaryPrimitives.ReadUInt32LittleEndian(stream.AsSpan(pair));
+                var value = section + BinaryPrimitives.ReadInt32LittleEndian(stream.AsSpan(pair + 4));
+                if (!wanted(id) || value < 0 || value + 8 > stream.Length)
+                {
+                    continue;
+                }
+                var type = BinaryPrimitives.ReadUInt16LittleEndian(stream.AsSpan(value));
+                var length = BinaryPrimitives.ReadInt32LittleEndian(stream.AsSpan(value + 4));
+                var bytes = type switch
+                {
+                    0x1E => length, // VT_LPSTR: bytes
+                    0x1F => length * 2L, // VT_LPWSTR: characters
+                    _ => -1L,
+                };
+                if (bytes <= 0 || value + 8 + bytes > stream.Length)
+                {
+                    continue;
+                }
+                var text = stream.AsSpan(value + 8, (int)bytes);
+                if (text.ContainsAnyExcept((byte)0))
+                {
+                    text.Clear();
+                    changed = true;
+                }
+            }
+        }
+        return changed;
+    }
 
     /// <summary>The kind of an embedded Office / OpenDocument package at <paramref name="part"/>, or null.</summary>
     private static PersonalDataKind? EmbeddedKindOf(PersonalDataKind kind, string part, long length)

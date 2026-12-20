@@ -162,6 +162,9 @@ public sealed class EncodeJob : FileJob
 
     public VfsPath TargetDirectory => _target;
 
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<VfsPath> Places => [.. _files.Select(f => f.Path.Parent ?? f.Path).Append(_target).Distinct()];
+
     public TransferEncoding? EncodingChoice => _encoding;
 
     protected override async Task ExecuteAsync(CancellationToken ct)

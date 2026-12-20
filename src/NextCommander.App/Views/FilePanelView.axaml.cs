@@ -199,6 +199,8 @@ public partial class FilePanelView : UserControl
         Detail.Tapped += (_, e) => OpenOnSingleClick(Detail.HitTest(e.GetPosition(Detail)), e);
         Detail.DoubleTapped += (_, e) => OpenIfHit(Detail.HitTest(e.GetPosition(Detail)));
         Detail.AddHandler(PointerMovedEvent, OnDetailPointerMovedForTip, RoutingStrategies.Bubble, handledEventsToo: true);
+        Brief.AddHandler(PointerMovedEvent, (_, e) => SetItemTip(Brief, Brief.HitTest(e.GetPosition(Brief))), RoutingStrategies.Bubble, handledEventsToo: true);
+        Thumbs.AddHandler(PointerMovedEvent, (_, e) => SetItemTip(Thumbs, Thumbs.HitTest(e.GetPosition(Thumbs))), RoutingStrategies.Bubble, handledEventsToo: true);
         Detail.PointerExited += (_, _) => _detailTipCell = null;
         Detail.HeaderClicked += (_, key) => SortBy(key);
         Detail.ColumnResized += (_, resized) => OnDetailColumnResized(resized.Key, resized.Width);
@@ -291,6 +293,39 @@ public partial class FilePanelView : UserControl
         }
         _detailTipCell = cell;
         ToolTip.SetTip(Detail, TipAt(at));
+    }
+
+    /// <summary>The item the brief / thumbnail view's tool tip was made for.</summary>
+    private FileItemViewModel? _itemTipFor;
+
+    /// <summary>The brief and thumbnail views' tool tip: the comment and a plugin's badge (Git's state), as on the full view's name.</summary>
+    private void SetItemTip(Control list, FileItemViewModel? item)
+    {
+        if (ReferenceEquals(item, _itemTipFor))
+        {
+            return;
+        }
+        _itemTipFor = item;
+        ToolTip.SetTip(list, item is null ? null : ItemTip(item));
+    }
+
+    /// <summary>The comment and the badge's text of an item, under its name; null when it has neither.</summary>
+    internal string? ItemTip(FileItemViewModel item)
+    {
+        if (_vm is null || item.IsParent || item.IsGroupHeader)
+        {
+            return null;
+        }
+        var lines = new List<string>();
+        if (_vm.Settings.ShowCommentTips && _vm.CommentOf(item) is { Length: > 0 } comment)
+        {
+            lines.Add(comment);
+        }
+        if (item.Badge is { Tip: { Length: > 0 } badgeTip })
+        {
+            lines.Add(badgeTip);
+        }
+        return lines.Count == 0 ? null : string.Join('\n', [item.FullName, .. lines]);
     }
 
     /// <summary>

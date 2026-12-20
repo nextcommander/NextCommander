@@ -32,6 +32,9 @@ public sealed class SplitJob : FileJob
 
     public VfsPath TargetDirectory => _targetDirectory;
 
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<VfsPath> Places => [_file.Path.Parent ?? _file.Path, _targetDirectory];
+
     /// <summary>"1440k", "100M", "4.7G", "650 MB" or plain bytes.</summary>
     public static long ParseSize(string text) => Search.SearchInputParser.ParseSize(text)
         ?? throw new FormatException("Enter a part size.");
@@ -103,6 +106,9 @@ public sealed class CombineJob : FileJob
     public VfsEntry FirstPart => _firstPart;
 
     public VfsPath TargetDirectory => _targetDirectory;
+
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<VfsPath> Places => [_firstPart.Path.Parent ?? _firstPart.Path, _targetDirectory];
 
     /// <summary>True when name.crc existed and matched.</summary>
     public bool Verified { get; private set; }
