@@ -237,7 +237,8 @@ public sealed class CopyQueueTests : IDisposable
     [Fact]
     public async Task Up_to_max_parallel_jobs_run_at_once_and_finished_ones_are_kept()
     {
-        await using var queue = new JobQueue();
+        // each job on a device of its own (a job on unknown devices runs alone)
+        await using var queue = new JobQueue { DevicesOf = j => [j.Title] };
         queue.PauseQueue();
         var jobs = new[] { new GateJob("one"), new GateJob("two"), new GateJob("three") };
         foreach (var job in jobs)

@@ -183,6 +183,9 @@ public sealed class CopyMoveJob : FileJob
 
     public VfsPath TargetDirectory => _targetDirectory;
 
+    public override IReadOnlyList<VfsPath> Places =>
+        [.. _sources.Select(s => s.Path.Parent ?? s.Path).Distinct(), _targetDirectory];
+
     /// <summary>The entries copied / moved.</summary>
     public IReadOnlyList<VfsEntry> Sources => _sources;
 

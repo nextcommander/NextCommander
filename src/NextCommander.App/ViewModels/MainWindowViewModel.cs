@@ -596,6 +596,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// </summary>
     public void ApplyOperationSettings()
     {
+        ApplyQueueSettings();
         OnPropertyChanged(nameof(AiOffered));
         OnPropertyChanged(nameof(AssistantAvailable));
         var proxy = _settings.GetProxyOptions();
