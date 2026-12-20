@@ -314,7 +314,13 @@ public sealed class AppSettings
     /// <summary>.NET date format for the date column, e.g. "yyyy-MM-dd HH:mm:ss.fff"; null = culture short date + HH:mm.</summary>
     public string? DateFormat { get; set; }
 
-    public DirectorySizeMode AutoDirectorySizes { get; set; } = DirectorySizeMode.Off;
+    /// <summary>
+    /// "Calculate folder sizes automatically" of before 20 December 2026: read from older files and moved into
+    /// <see cref="ShowFolderSizes"/> + <see cref="ShowFolderSizesCalculate"/> by <see cref="Upgrade"/>, then not written again.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyName("AutoDirectorySizes")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DirectorySizeMode? LegacyAutoDirectorySizes { get; set; }
 
     /// <summary>Local folders show their total size in the Size column, from the program's file index where it covers them.</summary>
     public bool ShowFolderSizes { get; set; }
@@ -645,6 +651,13 @@ public sealed class AppSettings
         {
             UseWayland = true; // earlier files wrote the old default off (user's request, 10 December 2026: Wayland by default)
         }
+        if (LegacyAutoDirectorySizes is DirectorySizeMode.LocalOnly)
+        {
+            // the old automatic folder sizes became the shown folder sizes (user's request, 20 December 2026)
+            ShowFolderSizes = true;
+            ShowFolderSizesCalculate = true;
+        }
+        LegacyAutoDirectorySizes = null;
         FtpShowHidden = null;
         SettingsVersion = CurrentSettingsVersion;
     }

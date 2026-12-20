@@ -2393,8 +2393,6 @@ public sealed partial class SettingsView : UserControl
             Bool(display, "Help texts", "Show volume labels for drives", "In the drive list.", s => s.ShowDriveLabels, (s, v) => s.ShowDriveLabels = v),
             Bool(display, "Help texts", "Show file names that do not fit as a tooltip", null, s => s.ShowTruncatedNameTips, (s, v) => s.ShowTruncatedNameTips = v),
             Bool(display, "Help texts", "Show file comments in the tooltip (descript.ion)", null, s => s.ShowCommentTips, (s, v) => s.ShowCommentTips = v, indent: true),
-            Choice(display, "Folder sizes", "Calculate folder sizes automatically", null, [("Off", DirectorySizeMode.Off), ("Local drives only", DirectorySizeMode.LocalOnly)],
-                s => s.AutoDirectorySizes, (s, v) => s.AutoDirectorySizes = v),
             Bool(display, "Folder sizes", "Show folder sizes", "Local folders show their total size in the Size column, from the program's file index (Operation > File index) where it covers them.",
                 s => s.ShowFolderSizes, (s, v) => s.ShowFolderSizes = v),
             Bool(display, "Folder sizes", "Also calculate folders the index does not cover", "Added up in the background while the folder is shown.",

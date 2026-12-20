@@ -57,7 +57,6 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private string? _readError;
     private IDisposable? _watcher;
     private CancellationTokenSource? _loadCts;
-    private CancellationTokenSource? _sizeCts;
     private HashSet<string>? _savedSelection;
     private DateTime _enteredAt = DateTime.UtcNow;
     private bool _workedHere;
@@ -1322,7 +1321,6 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             ResetWatcher(provider, path);
         }
-        StartAutomaticDirectorySizes();
         StartFolderSizes();
         RecordVisit(path);
         Navigated?.Invoke(this, path);
@@ -3146,42 +3144,6 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void StartAutomaticDirectorySizes()
-    {
-        _sizeCts?.Cancel();
-        _sizeCts?.Dispose();
-        _sizeCts = null;
-        if (_settings.AutoDirectorySizes == DirectorySizeMode.Off || CurrentPath is not { IsLocal: true })
-        {
-            return;
-        }
-        var cts = new CancellationTokenSource();
-        _sizeCts = cts;
-        var targets = Items.Where(i => i.Entry is { IsDirectory: true, IsLink: false }).ToList();
-        _ = Task.Run(async () =>
-        {
-            // the footer counted again at most every 250 ms (it goes through every row), not after each folder
-            var lastStatus = Environment.TickCount64;
-            foreach (var item in targets)
-            {
-                if (cts.IsCancellationRequested)
-                {
-                    return;
-                }
-                await Dispatcher.UIThread.InvokeAsync(() => CalculateDirectorySizeAsync(item, cts.Token, updateStatus: false));
-                if (Environment.TickCount64 - lastStatus >= 250)
-                {
-                    lastStatus = Environment.TickCount64;
-                    await Dispatcher.UIThread.InvokeAsync(UpdateStatus);
-                }
-            }
-            if (!cts.IsCancellationRequested)
-            {
-                await Dispatcher.UIThread.InvokeAsync(UpdateStatus);
-            }
-        });
-    }
-
     private static readonly Lazy<NextCommander.Core.Search.EverythingIndex> s_everything = new(() => new NextCommander.Core.Search.EverythingIndex());
 
     /// <param name="updateStatus">False when the caller counts the footer again itself (many folders in a row).</param>
@@ -3636,8 +3598,6 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     {
         _watcher?.Dispose();
         _loadCts?.Dispose();
-        _sizeCts?.Cancel();
-        _sizeCts?.Dispose();
         StopFolderSizes();
     }
 }

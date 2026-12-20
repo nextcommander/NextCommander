@@ -1592,10 +1592,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             _settings.SizeDisplay = _settings.SizeDisplay == SizeDisplay.Bytes ? SizeDisplay.Dynamic : SizeDisplay.Bytes));
         c.Register("nc_SwitchAutoDirSizes", "Calculate folder sizes automatically", () =>
         {
-            _settings.AutoDirectorySizes = _settings.AutoDirectorySizes == DirectorySizeMode.Off ? DirectorySizeMode.LocalOnly : DirectorySizeMode.Off;
-            if (_settings.AutoDirectorySizes != DirectorySizeMode.Off)
+            // the shown folder sizes, those the index does not cover calculated too (the old automatic sizes)
+            var on = !(_settings.ShowFolderSizes && _settings.ShowFolderSizesCalculate);
+            _settings.ShowFolderSizes = on;
+            _settings.ShowFolderSizesCalculate = on;
+            foreach (var tab in LeftSide.Tabs.Concat(RightSide.Tabs))
             {
-                _ = ActivePanel.CalculateAllDirectorySizesAsync();
+                tab.ApplyFolderSizes();
             }
         });
         c.Register("nc_SwitchDarkmode", "Dark theme <-> system colors", ToggleDark);
