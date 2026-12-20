@@ -1019,6 +1019,7 @@
   "MainWindow.ImportSettings": "Importar configuración",
   "MainWindow.AlsoExportTheSavedPasswords": "¿Exportar también las contraseñas guardadas? Seguirán cifradas con su contraseña maestra.",
   "MainWindow.AlwaysKeepOnThisDevice": "Mantener siempre en este dispositivo",
+  "MainWindow.AnApplicationSICloudFolder": "La carpeta de iCloud de una aplicación conserva el nombre de la aplicación.",
   "MainWindow.AnyoneWhoKnowsThePassword": "Cualquiera que conozca la contraseña puede abrirlos",
   "MainWindow.ApplyPatch": "Aplicar parche",
   "MainWindow.ApplyThePatch": "Aplicar el parche",

@@ -1019,6 +1019,7 @@
   "MainWindow.ImportSettings": "导入设置",
   "MainWindow.AlsoExportTheSavedPasswords": "是否同时导出已保存的密码？它们仍使用您的主密码加密。",
   "MainWindow.AlwaysKeepOnThisDevice": "始终保留在此设备上",
+  "MainWindow.AnApplicationSICloudFolder": "应用的 iCloud 文件夹沿用应用的名称。",
   "MainWindow.AnyoneWhoKnowsThePassword": "知道密码的任何人都能打开",
   "MainWindow.ApplyPatch": "应用补丁",
   "MainWindow.ApplyThePatch": "应用该补丁",

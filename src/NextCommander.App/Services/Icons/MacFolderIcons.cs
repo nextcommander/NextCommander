@@ -34,7 +34,12 @@ public static class MacFolderIcons
 
     /// <summary>Whether Finder shows <paramref name="path"/> (a local folder) with an icon of its own, apart from a custom one.</summary>
     internal static bool HasOwnIcon(string path) =>
-        BundleExtensions.Contains(Path.GetExtension(path).TrimStart('.')) || IsSystemFolder(path);
+        BundleExtensions.Contains(Path.GetExtension(path).TrimStart('.')) || IsSystemFolder(path) || ICloudAppOf(path) is not null;
+
+    /// <summary>The application whose icon an application's iCloud folder shows (Finder's Pages, Numbers ...), else null.</summary>
+    internal static string? ICloudAppOf(string path) =>
+        NextCommander.Platform.MacOS.ICloudDrive.AppFolderOf(path) is { AppPath: { } app } folder
+            && string.Equals(path.TrimEnd('/'), folder.Documents, StringComparison.OrdinalIgnoreCase) ? app : null;
 
     /// <summary>The system's folders with their own Finder icon.</summary>
     internal static bool IsSystemFolder(string path)
@@ -157,7 +162,7 @@ public sealed class MacIconService : IFileIconService, IDisposable
         foreach (var path in _queue.GetConsumingEnumerable())
         {
             var own = MacFolderIcons.HasOwnIcon(path) || HasCustomIcon(path);
-            var bitmap = own ? MacFolderIcons.Safe(() => SystemFolderIcons.MacIcon(path, 64)) ?? MacFolderIcons.Folder : MacFolderIcons.Folder;
+            var bitmap = own ? MacFolderIcons.Safe(() => SystemFolderIcons.MacIcon(MacFolderIcons.ICloudAppOf(path) ?? path, 64)) ?? MacFolderIcons.Folder : MacFolderIcons.Folder;
             _cache[path] = bitmap;
             _keys.Enqueue(path);
             while (_keys.Count > MaxIcons && _keys.TryDequeue(out var oldest))
