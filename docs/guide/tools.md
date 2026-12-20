@@ -840,12 +840,15 @@ the file under the cursor (only the marked ones when several are marked).
 AIFF, WMA, APE and WavPack files: title, artist, album, album artist, year, track and disc numbers, genre, comment and
 the cover.
 
-- The songs are on the left; the form on the right edits the chosen ones together (a field they differ in shows
-  *(different values)* and stays as it is unless you type).
+- The songs are on the left; the form on the right edits the chosen ones together (a field they differ in says
+  *Mixed — leave empty to keep* and stays as it is unless you type). A song with changes has an orange dot, and so
+  does each changed field.
+- *Swap* exchanges the title and the artist; *Artist* beside the album artist copies the artist; the genre chips set a
+  genre with one click.
 - *Number the tracks* numbers them in the list's order; *Fill from the file name...* takes the fields from the names
   with a pattern such as `[Track] - [Artist] - [Title]` (a preview shows each song); *Title case* capitalizes words.
-- The cover: *Set...* a picture, *Remove*, *Save as...*.
-- Nothing is written before *Save* (Ctrl+S); Ctrl+Z in the panel puts the old tags back. Songs on servers are written
+- The cover: drop a picture onto the square or click it (*Choose picture…*), *Remove*, *Save as...*.
+- Nothing is written before *Save* (Ctrl+S); *Revert* throws the changes away; Ctrl+Z in the panel puts the old tags back. Songs on servers are written
   through a local copy.
 - Old tags written in another code page (Turkish letters shown as `Ý` or `Ä°`) are read right and saved right.
 

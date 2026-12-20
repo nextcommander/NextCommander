@@ -1,14 +1,19 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
-using NextCommander.App.Views.Dialogs;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using NextCommander.App.Services.Design;
 using NextCommander.Columns;
 using NextCommander.Core.Vfs;
 using L = NextCommander.Core.Localization.Localizer;
@@ -25,38 +30,73 @@ public sealed record MusicTagsRequest(
     Func<IReadOnlyList<MusicTagEdit>, Task<MusicTagJob>> Save);
 
 /// <summary>
-/// Tools > Edit music tags... (user's request, 20 December 2026): the songs on the left (name, title, artist, album,
-/// track), the form of the chosen ones on the right (title, artist, album, album artist, year, track, track count,
-/// disc, genre, comment, the cover). With several songs chosen a field whose values differ shows "(different values)"
-/// and stays as it is unless something is typed into it. The helpers (number the tracks, fill from the file name with
-/// a pattern and a preview, title case) work on the chosen songs, or on every song while one is chosen. Changes are
-/// kept until Save, which writes them through the job queue.
+/// Tools > Edit music tags... (user's request, 20 December 2026; the look after the user's HTML template, same day): the songs on the left (cover, title over the file name, artist, album,
+/// track; a dot on songs with changes), the helpers above them (number the tracks, fill from the file name in a panel
+/// over the list with placeholders to click and a preview, title case), the form of the chosen songs on the right in
+/// sections (Song: title, artist with Swap; Album: album, album artist with "Artist", year, track, of, disc; Details:
+/// genre with chips, comment, the cover as a drop square). With several songs chosen a field whose values differ says
+/// "Mixed — leave empty to keep" and stays as it is unless something is typed into it; a field with a change has a dot.
+/// Changes are kept until Save (or Revert), which writes them through the job queue; what a helper did is told by a toast.
 /// </summary>
 public sealed class MusicTagsWindow : Window
 {
+    private const string MixedText = "Mixed — leave empty to keep";
+    private const string MusicIcon = "M6,12.25 L6,3.25 L14,1.75 L14,10.75 M6,12.25 A2,2 0 1 1 2,12.25 A2,2 0 1 1 6,12.25 Z M14,10.75 A2,2 0 1 1 10,10.75 A2,2 0 1 1 14,10.75 Z";
+    private const string HashIcon = "M2.5,6 L13.5,6 M2.5,10 L13.5,10 M6.75,2.5 L5.25,13.5 M10.75,2.5 L9.25,13.5";
+    private const string NameIcon = "M9.25,1.75 L4,1.75 L4,14.25 L12,14.25 L12,4.5 Z M9.25,1.75 L9.25,4.5 L12,4.5 M6,8.75 L10,8.75 M6,11.25 L8.75,11.25";
+    private const string CaseIcon = "M1.5,12.5 L4.75,3.5 L8,12.5 M2.7,9.5 L6.8,9.5 M14.25,8 L14.25,12.5 M14.25,10.25 A2.1,2.1 0 1 1 10.05,10.25 A2.1,2.1 0 1 1 14.25,10.25 Z";
+    private const string SwapIcon = "M5,2.5 L2.5,5 L5,7.5 M2.5,5 L12,5 M11,8.5 L13.5,11 L11,13.5 M13.5,11 L4,11";
+    private const string CopyIcon = "M5.75,5.75 L13.25,5.75 L13.25,13.25 L5.75,13.25 Z M10.25,5.75 L10.25,2.75 L2.75,2.75 L2.75,10.25 L5.75,10.25";
+    private const string ImagePlusIcon = "M13.75,8 L13.75,12.25 A1.5,1.5 0 0 1 12.25,13.75 L3.75,13.75 A1.5,1.5 0 0 1 2.25,12.25 L2.25,3.75 A1.5,1.5 0 0 1 3.75,2.25 L8,2.25 M6,6.25 A1,1 0 1 1 6,6.24 M13.75,10.5 L10.75,7.5 L4.5,13.75 M12,1.75 L12,5.75 M10,3.75 L14,3.75";
+
     private static readonly MusicTagField[] s_fields =
     [
         MusicTagField.Title, MusicTagField.Artist, MusicTagField.Album, MusicTagField.AlbumArtist, MusicTagField.Year,
         MusicTagField.Track, MusicTagField.TrackCount, MusicTagField.Disc, MusicTagField.Genre, MusicTagField.Comment,
     ];
 
+    /// <summary>The genres the chips offer after the ones the songs have.</summary>
+    private static readonly string[] s_chipGenres = ["Pop", "Rock", "Jazz", "Classical", "Electronic", "Hip-Hop"];
+
     private readonly MusicTagsRequest _request;
     private readonly List<Row> _rows;
-    private readonly ListBox _list = new() { SelectionMode = SelectionMode.Multiple, Background = Brushes.Transparent };
+    private readonly ListBox _list = new() { SelectionMode = SelectionMode.Multiple, Classes = { "nc-songs" } };
+    private readonly TextBlock _selected = new() { Classes = { "nc-meta", "noloc" }, Margin = new Thickness(8, 0, 4, 0) };
     private readonly Dictionary<MusicTagField, Control> _boxes = [];
+    private readonly Dictionary<MusicTagField, Control> _fieldViews = [];
     private readonly Dictionary<MusicTagField, string> _loaded = [];
     private readonly Dictionary<Row, Dictionary<MusicTagField, string>> _formBase = [];
-    private readonly Image _cover = new() { Width = 120, Height = 120, Stretch = Stretch.Uniform };
-    private readonly TextBlock _coverNote = new() { FontSize = 12, Opacity = 0.65, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _coverSaveAs = new() { Content = "Save as..." };
-    private readonly Button _coverRemove = new() { Content = "Remove" };
-    private readonly Border _fillPanel = new() { IsVisible = false, Padding = new Thickness(12), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 8, 0, 0) };
-    private readonly TextBox _pattern = new() { Text = "[Track] - [Artist] - [Title]", Classes = { "noloc" } };
-    private readonly StackPanel _fillPreview = new() { Spacing = 2 };
-    private readonly Button _fillApply = new() { Content = "Apply" };
-    private readonly TextBlock _status = new() { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _save = new() { Content = "Save", IsDefault = true, Classes = { "dialog" } };
+    private readonly WrapPanel _genreChips = new();
+    private readonly TextBlock _commentCount = new() { Classes = { "nc-hint" }, VerticalAlignment = VerticalAlignment.Bottom };
+
+    private readonly Panel _drop = new() { Width = 116, Height = 116, Cursor = new Cursor(StandardCursorType.Hand), Background = Brushes.Transparent };
+    private readonly Border _dropFrame = new() { CornerRadius = new CornerRadius(12), ClipToBounds = true };
+    private readonly Rectangle _dropDashes = new() { RadiusX = 12, RadiusY = 12, StrokeThickness = 1.5, StrokeDashArray = [4, 3] };
+    private readonly Control _dropIcon = Nc.Icon(ImagePlusIcon, 22, "NcFaintBrush");
+    private readonly Image _cover = new() { Stretch = Stretch.UniformToFill };
+    private readonly TextBlock _coverTitle = new() { FontWeight = FontWeight.Medium };
+    private readonly TextBlock _coverNote = new() { Classes = { "nc-hint", "noloc" } };
+    private readonly Button _coverSaveAs = Nc.Button("Save as...", "sm");
+    private readonly Button _coverRemove = Nc.Button("Remove", "sm", icon: Nc.Icons.Trash);
+
+    private readonly Border _fillPanel = new() { IsVisible = false, Classes = { "nc-popover" } };
+    private readonly Button _fillButton;
+    private readonly TextBox _pattern = new() { Text = "[Track] - [Artist] - [Title]", Classes = { "nc-mono", "noloc" } };
+    private readonly StackPanel _fillPreview = new() { Spacing = 3 };
+    private readonly Button _fillApply = Nc.Button("Apply", "primary sm");
+
+    private readonly Control _noteInfo;
+    private readonly StackPanel _noteDirty = new() { Orientation = Orientation.Horizontal, Spacing = 7, IsVisible = false };
+    private readonly TextBlock _dirtyText = new() { Classes = { "noloc" }, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _problem = new() { Classes = { "nc-hint", "bad", "noloc" }, IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _revert = Nc.Button("Revert", "ghost", icon: Nc.Icons.Undo);
+    private readonly Button _save;
+
+    private readonly Border _toast = new() { Classes = { "nc-toast" }, Opacity = 0, IsHitTestVisible = false };
+    private readonly TextBlock _toastText = new() { Classes = { "noloc" } };
+    private IDisposable? _toastTimer;
     private bool _closeAsked;
+    private bool _editing;
 
     /// <summary>Tests: the picture file chosen for the cover instead of the file dialog (null: cancelled).</summary>
     internal static Func<Task<string?>>? PickPictureOverride { get; set; }
@@ -69,20 +109,48 @@ public sealed class MusicTagsWindow : Window
         _request = request;
         _rows = [.. request.Songs.Select(s => new Row(s))];
         Title = "Edit music tags";
-        Width = 1040;
-        Height = 680;
-        MinWidth = 760;
-        MinHeight = 480;
+        Width = 1080;
+        Height = 780;
+        MinWidth = 800;
+        MinHeight = 520;
         ShowInTaskbar = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Nc.Apply(this);
+        var mac = OperatingSystem.IsMacOS();
 
-        var header = DialogLook.Header("FmAudioIcon", "Edit music tags", _rows.Count == 1 ? "1 song" : string.Format(CultureInfo.InvariantCulture, "{0} songs", _rows.Count)); // English: the text hook translates it
-
-        // ---- the songs
-        var columns = new Grid { ColumnDefinitions = RowColumns(), Margin = new Thickness(14, 8, 14, 4), Opacity = 0.6 };
-        foreach (var (text, column) in new[] { ("Name", 0), ("Title", 1), ("Artist", 2), ("Album", 3), ("Track", 4) })
+        // ---- header: the badge, the title, how many songs
+        var badge = new Border { Classes = { "nc-dlg-badge" }, Width = 42, Height = 42, CornerRadius = new CornerRadius(12), VerticalAlignment = VerticalAlignment.Center, Child = Nc.Icon(MusicIcon, 20, null, 1.6) };
+        var titles = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        titles.Children.Add(new TextBlock { Text = "Edit music tags", FontSize = 16, FontWeight = FontWeight.SemiBold });
+        titles.Children.Add(Nc.Text(_rows.Count == 1 ? "1 song" : string.Format(CultureInfo.InvariantCulture, "{0} songs", _rows.Count), "nc-meta"));
+        var header = new Border
         {
-            var label = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold };
+            Padding = new Thickness(20, 16),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { badge, titles } },
+        };
+        header[!Border.BorderBrushProperty] = new DynamicResourceExtension("NcLineBrush");
+
+        // ---- the songs: the helpers, the column names, the list, the keys
+        _fillButton = Tool("Fill from the file name...", NameIcon, () => { if (_fillPanel.IsVisible) { HideFillFromName(); } else { ShowFillFromName(); } });
+        var tools = new DockPanel { Margin = new Thickness(16, 12) };
+        DockPanel.SetDock(_selected, Dock.Right);
+        tools.Children.Add(_selected);
+        tools.Children.Add(new WrapPanel
+        {
+            Children = { Tool("Number the tracks", HashIcon, NumberTracks), _fillButton, Tool("Title case", CaseIcon, TitleCase) },
+        });
+        var toolsBar = Lined(tools, bottom: true);
+
+        var columns = new Grid { ColumnDefinitions = RowColumns(), ColumnSpacing = 12, Margin = new Thickness(16, 10, 16, 6) };
+        foreach (var (text, column) in new[] { ("Title", 1), ("Artist", 2), ("Album", 3), ("#", 4) })
+        {
+            var label = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.Medium, Classes = { "nc-label" } };
+            if (column == 4)
+            {
+                label.HorizontalAlignment = HorizontalAlignment.Right;
+                label.Classes.Add("noloc");
+            }
             Grid.SetColumn(label, column);
             columns.Children.Add(label);
         }
@@ -90,61 +158,94 @@ public sealed class MusicTagsWindow : Window
         {
             _list.Items.Add(row.View);
         }
+        _list.Padding = new Thickness(8, 0, 8, 8);
         _list.SelectionChanged += (_, _) => LoadForm();
-        var helpers = new WrapPanel { Margin = new Thickness(12, 8) };
-        helpers.Children.AddRange([
-            HelperButton("Number the tracks", NumberTracks),
-            HelperButton("Fill from the file name...", ShowFillFromName),
-            HelperButton("Title case", TitleCase),
-        ]);
+
+        var cmd = mac ? "⌘" : "Ctrl";
+        var keys = new WrapPanel { Margin = new Thickness(16, 9) };
+        keys.Children.Add(Hint("click to add to selection", Nc.Kbd(cmd)));
+        keys.Children.Add(Hint("click for a range", Nc.Kbd(mac ? "⇧" : "Shift")));
+        keys.Children.Add(Hint("select all", Nc.Kbd(cmd), Nc.Kbd("A")));
+        var keysBar = Lined(keys, bottom: false);
+
         BuildFillPanel();
-        var left = new DockPanel();
+        var listArea = new Panel { Children = { _list, _fillPanel } };
+        var songs = new DockPanel();
+        DockPanel.SetDock(toolsBar, Dock.Top);
         DockPanel.SetDock(columns, Dock.Top);
-        var bottom = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
-        bottom.Children.AddRange([helpers, _fillPanelHost]);
-        DockPanel.SetDock(bottom, Dock.Bottom);
-        left.Children.AddRange([columns, bottom, _list]);
-        var leftBorder = new Border { Child = left, BorderThickness = new Thickness(0, 0, 1, 0) };
-        leftBorder[!Border.BorderBrushProperty] = new DynamicResourceExtension("SystemControlForegroundBaseLowBrush");
+        DockPanel.SetDock(keysBar, Dock.Bottom);
+        songs.Children.AddRange([toolsBar, columns, keysBar, listArea]);
+        var songsSide = new Border { Child = songs, BorderThickness = new Thickness(0, 0, 1, 0) };
+        songsSide[!Border.BorderBrushProperty] = new DynamicResourceExtension("NcLineBrush");
 
         // ---- the form
-        var form = new StackPanel { Margin = new Thickness(20, 16) };
+        var form = new StackPanel { Margin = new Thickness(20, 18, 20, 20), Spacing = 14 };
+        var swap = TailButton("Swap", SwapIcon, "Swap title and artist", SwapTitleAndArtist);
+        var useArtist = TailButton("Artist", CopyIcon, "Use the artist", UseArtistAsAlbumArtist);
         form.Children.AddRange([
-            DialogLook.Field("Title", Box(MusicTagField.Title)),
-            DialogLook.Field("Artist", Box(MusicTagField.Artist)),
-            DialogLook.Field("Album", Box(MusicTagField.Album)),
-            DialogLook.Field("Album artist", Box(MusicTagField.AlbumArtist)),
+            Section("Song"),
+            Field(MusicTagField.Title, "Title"),
+            Field(MusicTagField.Artist, "Artist", tail: swap),
+            Section("Album", top: 6),
+            Field(MusicTagField.Album, "Album"),
+            Field(MusicTagField.AlbumArtist, "Album artist", tail: useArtist),
             Numbers(),
-            DialogLook.Field("Genre", Box(MusicTagField.Genre)),
-            DialogLook.Field("Comment", Box(MusicTagField.Comment)),
-            DialogLook.Field("Cover", CoverRow(), last: true),
+            Section("Details", top: 6),
+            Field(MusicTagField.Genre, "Genre", below: _genreChips),
+            Field(MusicTagField.Comment, "Comment", right: _commentCount),
+            CoverField(),
         ]);
-        var formHost = new Border { Child = new ScrollViewer { Content = form, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } };
-        formHost[!Border.BackgroundProperty] = new DynamicResourceExtension("FmPanelHeaderBrush");
+        var formSide = new ScrollViewer { Content = form, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
-        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("1.5*,*") };
-        Grid.SetColumn(formHost, 1);
-        body.Children.AddRange([leftBorder, formHost]);
+        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,440") };
+        Grid.SetColumn(formSide, 1);
+        body.Children.AddRange([songsSide, formSide]);
 
-        var close = new Button { Content = "Close", IsCancel = true, Classes = { "dialog" } };
+        // ---- footer: what Save does, or what is not saved; Revert, Close, Save
+        var undoKey = mac ? "⌘Z" : "Ctrl+Z";
+        var info = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        info.Children.AddRange([
+            Nc.Icon(Nc.Icons.Info, 14),
+            Nc.Text("Changes are kept until Save.", "nc-hint"),
+            Nc.Kbd(undoKey),
+            Nc.Text("in the main window writes the old tags back.", "nc-hint"),
+        ]);
+        _noteInfo = info;
+        _dirtyText[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("NcWarnBrush");
+        _noteDirty.Children.AddRange([Dot(), _dirtyText]);
+        var note = new Panel { VerticalAlignment = VerticalAlignment.Center, Children = { _noteInfo, _noteDirty, _problem } };
+        _revert.IsVisible = false;
+        _revert.Click += (_, _) => Revert();
+        var close = Nc.Button("Close");
+        close.IsCancel = true;
         close.Click += (_, _) => AskClose();
+        _save = Nc.Button("Save", "primary", mac ? "⌘S" : "Ctrl+S");
+        _save.IsEnabled = false;
         _save.Click += async (_, _) => await SaveAsync();
-        var footer = DialogLook.Footer("Changes are kept until Save; Ctrl+Z in the main window writes the old tags back.", close, _save);
-        var statusRow = new Border { Child = _status, Padding = new Thickness(20, 6, 20, 0) };
+        var footer = Nc.Footer([note], _revert, close, _save);
+        footer.Padding = new Thickness(20, 12, 16, 12);
 
         var root = new DockPanel();
         DockPanel.SetDock(header, Dock.Top);
         DockPanel.SetDock(footer, Dock.Bottom);
-        DockPanel.SetDock(statusRow, Dock.Bottom);
-        root.Children.AddRange([header, footer, statusRow, body]);
-        Content = root;
-        KeyDown += (_, e) =>
+        root.Children.AddRange([header, footer, body]);
+
+        _toast.Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(200) }];
+        _toast.HorizontalAlignment = HorizontalAlignment.Center;
+        _toast.VerticalAlignment = VerticalAlignment.Bottom;
+        _toast.Margin = new Thickness(0, 0, 0, 84);
+        _toast.Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Nc.Icon(Nc.Icons.Check, 15, "NcOkBrush", 2), _toastText } };
+        Content = new Panel { Children = { root, _toast } };
+
+        AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, OnPointerPressedAnywhere, RoutingStrategies.Tunnel);
+        Closed += (_, _) =>
         {
-            if (e.Key == Key.S && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
+            foreach (var row in _rows)
             {
-                e.Handled = true;
-                _ = SaveAsync();
+                row.Dispose();
             }
+            (_cover.Source as IDisposable)?.Dispose();
         };
         LoadForm();
         Loading = ReadAllAsync();
@@ -156,33 +257,99 @@ public sealed class MusicTagsWindow : Window
     /// <summary>Some song has a change not saved yet.</summary>
     public bool HasChanges => _rows.Any(r => r.HasChanges);
 
+    // ---------------------------------------------------------------- building blocks
+
+    private static ColumnDefinitions RowColumns() => new("44,1.4*,*,*,52");
+
+    private static Border Lined(Control child, bool bottom)
+    {
+        var border = new Border { Child = child, BorderThickness = bottom ? new Thickness(0, 0, 0, 1) : new Thickness(0, 1, 0, 0) };
+        border[!Border.BorderBrushProperty] = new DynamicResourceExtension("NcLineBrush");
+        return border;
+    }
+
+    private static Button Tool(string text, string icon, Action click)
+    {
+        var button = Nc.Button(text, "sm", icon: icon);
+        button.Margin = new Thickness(0, 0, 6, 0);
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    private static Button TailButton(string text, string icon, string tip, Action click)
+    {
+        var button = new Button
+        {
+            Classes = { "nc-tail" },
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Children = { Nc.Icon(icon, 14, null), new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center } } },
+        };
+        ToolTip.SetTip(button, L.T(tip));
+        Avalonia.Automation.AutomationProperties.SetName(button, L.T(tip));
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    private static StackPanel Hint(string text, params Control[] keys)
+    {
+        var hint = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 0, 14, 0) };
+        foreach (var key in keys)
+        {
+            hint.Children.Add(key);
+        }
+        hint.Children.Add(new TextBlock { Text = text, Classes = { "nc-hint" }, Margin = new Thickness(2, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        return hint;
+    }
+
+    private static Control Section(string text, double top = 0) =>
+        new TextBlock { Text = text, Classes = { "nc-section" }, Margin = new Thickness(0, top, 0, -4) };
+
+    private static Ellipse Dot(double size = 7)
+    {
+        var dot = new Ellipse { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
+        dot[!Shape.FillProperty] = new DynamicResourceExtension("NcWarnBrush");
+        return dot;
+    }
+
     // ---------------------------------------------------------------- the songs
 
-    private static ColumnDefinitions RowColumns() => new("2*,2*,1.5*,1.5*,46");
-
     /// <summary>A song of the list: its tags as read, the changes not saved yet, the row drawn.</summary>
-    private sealed class Row
+    private sealed class Row : IDisposable
     {
-        private readonly TextBlock[] _cells;
+        private readonly Border _thumb = new() { Width = 40, Height = 40, CornerRadius = new CornerRadius(8), ClipToBounds = true, Margin = new Thickness(4, 0, 0, 0) };
+        private readonly Image _thumbImage = new() { Stretch = Stretch.UniformToFill };
+        private readonly Control _thumbIcon = Nc.Icon(MusicIcon, 15, "NcFaintBrush");
+        private readonly Ellipse _dot = Dot();
+        private readonly TextBlock _title = new() { FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        private readonly TextBlock _artist = Dim();
+        private readonly TextBlock _album = Dim();
+        private readonly TextBlock _track = Dim();
+        private MusicPicture? _shownCover;
+        private bool _coverDrawn;
 
         public Row(VfsEntry entry)
         {
             Entry = entry;
-            var grid = new Grid { ColumnDefinitions = RowColumns() };
-            _cells = new TextBlock[5];
-            for (var i = 0; i < _cells.Length; i++)
-            {
-                _cells[i] = new TextBlock
-                {
-                    TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 8, 0), Classes = { "noloc" },
-                    Opacity = i == 0 ? 1 : 0.85, VerticalAlignment = VerticalAlignment.Center,
-                };
-                Grid.SetColumn(_cells[i], i);
-                grid.Children.Add(_cells[i]);
-            }
-            _cells[0].Text = entry.Name;
-            View = new ContentControl { Content = grid, Tag = this };
+            _thumb[!Border.BackgroundProperty] = new DynamicResourceExtension("NcSurface3Brush");
+            _thumb.Child = new Panel { Children = { _thumbIcon, _thumbImage } };
+            _dot.IsVisible = false;
+            var name = new TextBlock { Text = entry.Name, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Classes = { "nc-hint", "nc-mono", "noloc" }, TextWrapping = TextWrapping.NoWrap, Margin = new Thickness(0, 2, 0, 0) };
+            var titleLine = new DockPanel();
+            _dot.Margin = new Thickness(0, 0, 6, 0);
+            DockPanel.SetDock(_dot, Dock.Left);
+            titleLine.Children.AddRange([_dot, _title]);
+            var cell = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { titleLine, name } };
+            _track.HorizontalAlignment = HorizontalAlignment.Right;
+            var grid = new Grid { ColumnDefinitions = RowColumns(), ColumnSpacing = 12 };
+            Grid.SetColumn(cell, 1);
+            Grid.SetColumn(_artist, 2);
+            Grid.SetColumn(_album, 3);
+            Grid.SetColumn(_track, 4);
+            grid.Children.AddRange([_thumb, cell, _artist, _album, _track]);
+            var bar = new Border { Width = 3, CornerRadius = new CornerRadius(2), Margin = new Thickness(-8, 4, 0, 4), HorizontalAlignment = HorizontalAlignment.Left, Classes = { "nc-rowbar" } };
+            View = new ContentControl { Content = new Panel { Children = { grid, bar } }, Tag = this };
         }
+
+        private static TextBlock Dim() => new() { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Classes = { "noloc", "nc-meta" }, FontSize = 13.5 };
 
         public VfsEntry Entry { get; }
 
@@ -201,6 +368,9 @@ public sealed class MusicTagsWindow : Window
         public string Text(MusicTagField field) => Pending.TryGetValue(field, out var text) ? text : Values?.Text(field) ?? string.Empty;
 
         public MusicPicture? Cover => PendingPictures is { } pictures ? (pictures.Count > 0 ? pictures[0] : null) : Values?.Cover;
+
+        /// <summary>The field has a value not saved yet.</summary>
+        public bool Changed(MusicTagField field) => Values is { } values && Pending.TryGetValue(field, out var text) && text != values.Text(field);
 
         /// <summary>The change to write: only the fields that differ from the tags read.</summary>
         public MusicTagChange Change()
@@ -224,15 +394,63 @@ public sealed class MusicTagsWindow : Window
 
         public void Draw()
         {
-            _cells[1].Text = Failed ? L.T("(cannot be read)") : Values is null ? "…" : Text(MusicTagField.Title);
-            _cells[2].Text = Text(MusicTagField.Artist);
-            _cells[3].Text = Text(MusicTagField.Album);
-            _cells[4].Text = Text(MusicTagField.Track);
-            _cells[0].FontWeight = HasChanges ? FontWeight.SemiBold : FontWeight.Normal;
+            var title = Text(MusicTagField.Title);
+            _title.Text = Failed ? L.T("(cannot be read)") : Values is null ? "…" : title.Length > 0 ? title : L.T("No title");
+            _title.Classes.Set("nc-hint", Failed || Values is null || title.Length == 0);
+            _title.Classes.Set("noloc", !Failed && Values is not null && title.Length > 0);
+            Cell(_artist, Text(MusicTagField.Artist));
+            Cell(_album, Text(MusicTagField.Album));
+            Cell(_track, Text(MusicTagField.Track));
+            _dot.IsVisible = HasChanges;
+            ToolTip.SetTip(_dot, HasChanges ? L.T("Unsaved changes") : null);
+            DrawCover();
+        }
+
+        private static void Cell(TextBlock block, string text)
+        {
+            block.Text = text.Length > 0 ? text : "—";
+            block.Opacity = text.Length > 0 ? 1 : 0.6;
+        }
+
+        private void DrawCover()
+        {
+            var cover = Cover;
+            if (_coverDrawn && ReferenceEquals(cover, _shownCover))
+            {
+                return;
+            }
+            _coverDrawn = true;
+            _shownCover = cover;
+            (_thumbImage.Source as IDisposable)?.Dispose();
+            _thumbImage.Source = Decode(cover, 80);
+            _thumbIcon.IsVisible = _thumbImage.Source is null;
+        }
+
+        public void Dispose()
+        {
+            (_thumbImage.Source as IDisposable)?.Dispose();
+            _thumbImage.Source = null;
         }
     }
 
-    /// <summary>The tags of every song, four at a time.</summary>
+    private static Bitmap? Decode(MusicPicture? picture, int width)
+    {
+        if (picture is null)
+        {
+            return null;
+        }
+        try
+        {
+            using var stream = new MemoryStream(picture.Data, writable: false);
+            return Bitmap.DecodeToWidth(stream, width);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The tags of every song, four at a time; the first song is chosen.</summary>
     private async Task ReadAllAsync()
     {
         using var gate = new SemaphoreSlim(4);
@@ -253,14 +471,7 @@ public sealed class MusicTagsWindow : Window
         }));
         if (_list.SelectedItems?.Count is null or 0 && _rows.Count > 0)
         {
-            if (_rows.Count == 1)
-            {
-                _list.SelectedIndex = 0;
-            }
-            else
-            {
-                _list.SelectAll();
-            }
+            _list.SelectedIndex = 0;
         }
         LoadForm();
         Refresh();
@@ -294,9 +505,39 @@ public sealed class MusicTagsWindow : Window
         return (row.Text(MusicTagField.Title), row.Text(MusicTagField.Artist), row.Text(MusicTagField.Album), row.Text(MusicTagField.Track));
     }
 
+    private void OnKey(object? sender, KeyEventArgs e)
+    {
+        var command = e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta;
+        if (e.Key == Key.S && command)
+        {
+            e.Handled = true;
+            _ = SaveAsync();
+        }
+        else if (e.Key == Key.A && command && FocusManager?.GetFocusedElement() is not TextBox)
+        {
+            e.Handled = true;
+            _list.SelectAll();
+        }
+        else if (e.Key == Key.Escape && _fillPanel.IsVisible)
+        {
+            e.Handled = true;
+            HideFillFromName();
+        }
+    }
+
+    /// <summary>A press outside the fill panel (and its button) closes it.</summary>
+    private void OnPointerPressedAnywhere(object? sender, PointerPressedEventArgs e)
+    {
+        if (_fillPanel.IsVisible && e.Source is Visual source
+            && !source.GetSelfAndVisualAncestors().Any(v => ReferenceEquals(v, _fillPanel) || ReferenceEquals(v, _fillButton)))
+        {
+            HideFillFromName();
+        }
+    }
+
     // ---------------------------------------------------------------- the form
 
-    private Control Box(MusicTagField field)
+    private Control Field(MusicTagField field, string label, Control? tail = null, Control? right = null, Control? below = null)
     {
         Control box = field switch
         {
@@ -304,9 +545,15 @@ public sealed class MusicTagsWindow : Window
             {
                 ItemsSource = MusicTagWriter.CommonGenres, MinimumPrefixLength = 0, FilterMode = AutoCompleteFilterMode.StartsWith, Classes = { "noloc" },
             },
-            MusicTagField.Comment => new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 64, Classes = { "noloc" } },
+            MusicTagField.Comment => new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 84, Padding = new Thickness(0, 9, 8, 9), VerticalContentAlignment = VerticalAlignment.Top, Classes = { "noloc" } },
             _ => new TextBox { Classes = { "noloc" } },
         };
+        if (MusicTagChange.IsNumber(field) && box is TextBox number)
+        {
+            number.HorizontalContentAlignment = HorizontalAlignment.Center;
+            number.MaxLength = field == MusicTagField.Year ? 4 : 3;
+            number.Padding = new Thickness(0);
+        }
         if (box is AutoCompleteBox genre)
         {
             genre.TextChanged += (_, _) => OnFieldEdited(field);
@@ -316,17 +563,46 @@ public sealed class MusicTagsWindow : Window
             text.TextChanged += (_, _) => OnFieldEdited(field);
         }
         _boxes[field] = box;
-        return box;
+        var combo = tail is null ? Nc.Combo(box, null) : Nc.Combo(box, null, tail);
+        if (MusicTagChange.IsNumber(field))
+        {
+            box.Margin = new Thickness(0);
+        }
+
+        var head = new DockPanel { LastChildFill = false };
+        var name = new TextBlock { Text = label, Classes = { "nc-label" }, VerticalAlignment = VerticalAlignment.Bottom };
+        var dot = Dot(6);
+        dot.Margin = new Thickness(6, 0, 0, 3);
+        dot.VerticalAlignment = VerticalAlignment.Bottom;
+        dot.IsVisible = false;
+        dot.Name = "Changed";
+        if (right is not null)
+        {
+            DockPanel.SetDock(right, Dock.Right);
+            head.Children.Add(right);
+        }
+        DockPanel.SetDock(name, Dock.Left);
+        DockPanel.SetDock(dot, Dock.Left);
+        head.Children.AddRange([name, dot]);
+        var stack = new StackPanel { Spacing = 6, Children = { head, combo } };
+        if (below is not null)
+        {
+            below.Margin = new Thickness(0, 2, 0, 0);
+            stack.Children.Add(below);
+        }
+        stack.Tag = (combo, dot);
+        _fieldViews[field] = stack;
+        return stack;
     }
 
     private Control Numbers()
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,12,*,12,*,12,*") };
-        var parts = new[] { ("Year", MusicTagField.Year), ("Track", MusicTagField.Track), ("Track count", MusicTagField.TrackCount), ("Disc", MusicTagField.Disc) };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("1.3*,*,*,*"), ColumnSpacing = 10 };
+        var parts = new[] { ("Year", MusicTagField.Year), ("Track", MusicTagField.Track), ("of", MusicTagField.TrackCount), ("Disc", MusicTagField.Disc) };
         for (var i = 0; i < parts.Length; i++)
         {
-            var field = DialogLook.Field(parts[i].Item1, Box(parts[i].Item2));
-            Grid.SetColumn(field, i * 2);
+            var field = Field(parts[i].Item2, parts[i].Item1);
+            Grid.SetColumn(field, i);
             grid.Children.Add(field);
         }
         return grid;
@@ -349,7 +625,18 @@ public sealed class MusicTagsWindow : Window
         }
     }
 
-    /// <summary>Shows the chosen songs' values; a field whose values differ shows "(different values)" and an empty box.</summary>
+    /// <summary>What a field whose values differ says (the narrow number boxes say it short).</summary>
+    private static string MixedOf(MusicTagField field) => L.T(MusicTagChange.IsNumber(field) ? "Mixed" : MixedText);
+
+    private static string PlaceholderOf(MusicTagField field) => field switch
+    {
+        MusicTagField.Album or MusicTagField.AlbumArtist or MusicTagField.Genre => L.T("Not set"),
+        MusicTagField.Comment => L.T("Add a note…"),
+        MusicTagField.Year or MusicTagField.Track or MusicTagField.TrackCount or MusicTagField.Disc => "—",
+        _ => string.Empty,
+    };
+
+    /// <summary>Shows the chosen songs' values; a field whose values differ shows <see cref="MixedText"/> and an empty box.</summary>
     private void LoadForm()
     {
         var chosen = Chosen;
@@ -358,31 +645,88 @@ public sealed class MusicTagsWindow : Window
         {
             _formBase[row] = new Dictionary<MusicTagField, string>(row.Pending);
         }
-        foreach (var field in s_fields)
+        _editing = true;
+        try
         {
-            var values = chosen.Select(r => r.Text(field)).Distinct(StringComparer.Ordinal).ToList();
-            var mixed = values.Count > 1;
-            var text = values.Count == 1 ? values[0] : string.Empty;
-            _loaded[field] = text;
-            SetBox(_boxes[field], text, mixed ? L.T("(different values)") : string.Empty);
-            _boxes[field].IsEnabled = chosen.Count > 0;
+            foreach (var field in s_fields)
+            {
+                var values = chosen.Select(r => r.Text(field)).Distinct(StringComparer.Ordinal).ToList();
+                var mixed = values.Count > 1;
+                var text = values.Count == 1 ? values[0] : string.Empty;
+                _loaded[field] = text;
+                var box = _boxes[field];
+                if (!box.IsKeyboardFocusWithin || BoxText(box).Trim() != text.Trim())
+                {
+                    SetBox(box, text, mixed ? MixedOf(field) : PlaceholderOf(field));
+                }
+                else if (box is TextBox t)
+                {
+                    t.PlaceholderText = mixed ? MixedOf(field) : PlaceholderOf(field);
+                }
+                box.IsEnabled = chosen.Count > 0;
+            }
         }
+        finally
+        {
+            _editing = false;
+        }
+        _selected.Text = _list.SelectedItems?.Count > 1 ? L.T("{0} selected").Replace("{0}", _list.SelectedItems.Count.ToString(CultureInfo.CurrentCulture), StringComparison.Ordinal) : string.Empty;
         ShowCover(chosen);
+        ShowMarks(chosen);
         _closeAsked = false;
+    }
+
+    /// <summary>The dots of the fields with changes, the genre chips, the comment's length.</summary>
+    private void ShowMarks(List<Row> chosen)
+    {
+        foreach (var (field, view) in _fieldViews)
+        {
+            var (combo, dot) = ((Border, Ellipse))view.Tag!;
+            var changed = chosen.Any(r => r.Changed(field));
+            dot.IsVisible = changed;
+            combo.Classes.Set("changed", changed);
+        }
+        _drop.Classes.Set("changed", chosen.Any(r => r.PendingPictures is not null));
+        _coverChanged.IsVisible = chosen.Any(r => r.PendingPictures is not null);
+
+        var genre = chosen.Select(r => r.Text(MusicTagField.Genre)).Distinct(StringComparer.Ordinal).ToList();
+        var shown = _rows.Where(r => r.Values is not null).Select(r => r.Text(MusicTagField.Genre)).Where(g => g.Length > 0)
+            .GroupBy(g => g, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Select(g => g.Key)
+            .Concat(s_chipGenres).Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToList();
+        _genreChips.Children.Clear();
+        foreach (var name in shown)
+        {
+            var chip = Nc.Chip(name, genre.Count == 1 && string.Equals(genre[0], name, StringComparison.OrdinalIgnoreCase));
+            chip.Classes.Add("noloc");
+            chip.Margin = new Thickness(0, 0, 5, 5);
+            chip.IsEnabled = chosen.Count > 0;
+            chip.Click += (_, _) => SetGenre(name);
+            _genreChips.Children.Add(chip);
+        }
+
+        var comment = BoxText(_boxes[MusicTagField.Comment]).Length;
+        _commentCount.Text = comment > 0 ? comment.ToString(CultureInfo.CurrentCulture) : string.Empty;
     }
 
     /// <summary>
     /// A box changed: its text goes to every chosen song; back at what the form showed, the songs keep what they had
-    /// (so a "(different values)" field typed into and emptied again changes nothing).
+    /// (so a mixed field typed into and emptied again changes nothing).
     /// </summary>
     private void OnFieldEdited(MusicTagField field)
     {
-        if (!_loaded.TryGetValue(field, out var loaded))
+        if (_editing || !_loaded.TryGetValue(field, out var loaded))
         {
             return;
         }
-        var text = BoxText(_boxes[field]).Trim();
-        foreach (var row in Chosen)
+        var raw = BoxText(_boxes[field]);
+        if (MusicTagChange.IsNumber(field) && _boxes[field] is TextBox number && raw.Any(c => !char.IsAsciiDigit(c)))
+        {
+            number.Text = new string([.. raw.Where(char.IsAsciiDigit)]);
+            return; // the text change comes back here
+        }
+        var text = raw.Trim();
+        var chosen = Chosen;
+        foreach (var row in chosen)
         {
             if (text == loaded.Trim())
             {
@@ -401,39 +745,128 @@ public sealed class MusicTagsWindow : Window
             }
             row.Draw();
         }
+        ShowMarks(chosen);
         Refresh();
     }
 
     /// <summary>A field's text in the form (tests).</summary>
     public string FieldText(MusicTagField field) => BoxText(_boxes[field]);
 
-    /// <summary>A field's placeholder in the form ("(different values)" or nothing; tests).</summary>
+    /// <summary>A field's placeholder in the form (<see cref="MixedText"/> or the field's own; tests).</summary>
     public string FieldPlaceholder(MusicTagField field) =>
         (_boxes[field] switch { AutoCompleteBox a => a.PlaceholderText, TextBox t => t.PlaceholderText, _ => null }) ?? string.Empty;
+
+    /// <summary>Whether a field is marked as changed (tests).</summary>
+    public bool FieldChanged(MusicTagField field) => ((ValueTuple<Border, Ellipse>)_fieldViews[field].Tag!).Item2.IsVisible;
 
     /// <summary>Types into a field (tests).</summary>
     public void SetField(MusicTagField field, string text)
     {
+        _editing = true;
         SetBox(_boxes[field], text, FieldPlaceholder(field));
+        _editing = false;
         OnFieldEdited(field);
+    }
+
+    /// <summary>The genre chips' names (tests).</summary>
+    public IReadOnlyList<string> GenreChips => [.. _genreChips.Children.OfType<ToggleButton>().Select(c => c.Content as string ?? string.Empty)];
+
+    /// <summary>A genre chip: the genre of every chosen song.</summary>
+    public void SetGenre(string genre) => SetForChosen(MusicTagField.Genre, _ => genre);
+
+    /// <summary>Swap: the title and the artist of every chosen song change places.</summary>
+    public void SwapTitleAndArtist()
+    {
+        foreach (var row in Chosen)
+        {
+            var (title, artist) = (row.Text(MusicTagField.Title), row.Text(MusicTagField.Artist));
+            row.Pending[MusicTagField.Title] = artist;
+            row.Pending[MusicTagField.Artist] = title;
+            row.Draw();
+        }
+        LoadForm();
+        Refresh();
+    }
+
+    /// <summary>Artist (by the album artist): every chosen song's album artist becomes its artist.</summary>
+    public void UseArtistAsAlbumArtist() => SetForChosen(MusicTagField.AlbumArtist, r => r.Text(MusicTagField.Artist));
+
+    private void SetForChosen(MusicTagField field, Func<Row, string> value)
+    {
+        foreach (var row in Chosen)
+        {
+            row.Pending[field] = value(row);
+            row.Draw();
+        }
+        LoadForm();
+        Refresh();
     }
 
     // ---------------------------------------------------------------- the cover
 
-    private Control CoverRow()
+    private readonly Ellipse _coverChanged = Dot(6);
+
+    private Control CoverField()
     {
-        var frame = new Border { Width = 124, Height = 124, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Child = _cover, ClipToBounds = true };
-        frame[!Border.BorderBrushProperty] = new DynamicResourceExtension("SystemControlForegroundBaseLowBrush");
-        var set = new Button { Content = "Set from a picture file..." };
-        set.Click += async (_, _) => await SetCoverFromFileAsync();
+        _dropDashes[!Shape.StrokeProperty] = new DynamicResourceExtension("NcLineStrongBrush");
+        _dropFrame[!Border.BackgroundProperty] = new DynamicResourceExtension("NcFieldBrush");
+        _dropFrame.Child = _cover;
+        _drop.Children.AddRange([_dropFrame, _dropDashes, _dropIcon]);
+        _dropIcon.HorizontalAlignment = HorizontalAlignment.Center;
+        ToolTip.SetTip(_drop, L.T("Set cover from a picture file"));
+        Avalonia.Automation.AutomationProperties.SetName(_drop, L.T("Set cover from a picture file"));
+        _drop.PointerEntered += (_, _) => _drop.Classes.Add("over");
+        _drop.PointerExited += (_, _) => _drop.Classes.Remove("over");
+        _drop.PointerReleased += async (_, e) =>
+        {
+            if (e.InitialPressMouseButton == MouseButton.Left)
+            {
+                await SetCoverFromFileAsync();
+            }
+        };
+        DragDrop.SetAllowDrop(_drop, true);
+        _drop.AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            e.DragEffects = PictureOf(e) is null ? DragDropEffects.None : DragDropEffects.Copy;
+            _drop.Classes.Set("over", e.DragEffects != DragDropEffects.None);
+        });
+        _drop.AddHandler(DragDrop.DragLeaveEvent, (_, _) => _drop.Classes.Remove("over"));
+        _drop.AddHandler(DragDrop.DropEvent, async (_, e) =>
+        {
+            _drop.Classes.Remove("over");
+            if (PictureOf(e) is { } path)
+            {
+                await SetCoverFromPathAsync(path);
+            }
+        });
+
+        var choose = Nc.Button("Choose picture…", "sm");
+        choose.Click += async (_, _) => await SetCoverFromFileAsync();
         _coverRemove.Click += (_, _) => RemoveCover();
         _coverSaveAs.Click += async (_, _) => await SaveCoverAsAsync();
-        var buttons = new StackPanel { Spacing = 6, Margin = new Thickness(12, 0, 0, 0) };
-        buttons.Children.AddRange([_coverNote, set, _coverRemove, _coverSaveAs]);
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.AddRange([frame, buttons]);
-        return row;
+        var actions = new WrapPanel { Children = { choose, _coverRemove, _coverSaveAs } };
+        foreach (var button in actions.Children)
+        {
+            button.Margin = new Thickness(0, 0, 6, 6);
+        }
+        _coverTitle.Classes.Add("noloc");
+        var meta = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { _coverTitle, _coverNote, actions } };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 14 };
+        Grid.SetColumn(meta, 1);
+        grid.Children.AddRange([_drop, meta]);
+
+        var head = new StackPanel { Orientation = Orientation.Horizontal };
+        _coverChanged.Margin = new Thickness(6, 0, 0, 3);
+        _coverChanged.VerticalAlignment = VerticalAlignment.Bottom;
+        _coverChanged.IsVisible = false;
+        head.Children.AddRange([new TextBlock { Text = "Cover", Classes = { "nc-label" } }, _coverChanged]);
+        return new StackPanel { Spacing = 6, Children = { head, grid } };
     }
+
+    /// <summary>The picture file being dragged over the cover (null: none).</summary>
+    private static string? PictureOf(DragEventArgs e) =>
+        (e.DataTransfer.TryGetFiles() ?? []).Select(f => f.TryGetLocalPath()).OfType<string>()
+            .FirstOrDefault(p => System.IO.Path.GetExtension(p).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".webp");
 
     private void ShowCover(List<Row> chosen)
     {
@@ -441,34 +874,32 @@ public sealed class MusicTagsWindow : Window
         var same = covers.Count > 0 && covers.All(c => SameCover(c, covers[0]));
         var cover = same ? covers[0] : null;
         (_cover.Source as IDisposable)?.Dispose();
-        _cover.Source = null;
-        if (cover is not null)
-        {
-            try
-            {
-                using var stream = new MemoryStream(cover.Data, writable: false);
-                _cover.Source = Bitmap.DecodeToWidth(stream, 240);
-            }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or NotSupportedException)
-            {
-                _cover.Source = null;
-            }
-        }
-        _coverNote.Text = chosen.Count == 0 ? string.Empty
-            : !same ? L.T("(different values)")
+        _cover.Source = Decode(cover, 240);
+        var hasImage = _cover.Source is not null;
+        _dropDashes.IsVisible = !hasImage;
+        _dropIcon.IsVisible = !hasImage;
+        _dropFrame.BorderThickness = new Thickness(hasImage ? 1 : 0);
+        _dropFrame[!Border.BorderBrushProperty] = new DynamicResourceExtension("NcLineBrush");
+        _coverTitle.Text = chosen.Count == 0 ? string.Empty
+            : !same ? L.T("Different covers")
             : cover is null ? L.T("No cover")
-            : $"{cover.MimeType} · {Core.Formatting.SizeFormatter.Human(cover.Data.LongLength)}";
-        _coverRemove.IsEnabled = chosen.Any(r => r.Cover is not null);
-        _coverSaveAs.IsEnabled = cover is not null;
+            : L.T("Cover set");
+        _coverNote.Text = chosen.Count == 0 ? string.Empty
+            : !same ? L.T("A new picture replaces the cover on all selected songs.")
+            : cover is null ? L.T("Drop a picture here or choose a file. JPG or PNG, square works best.")
+            : $"{cover.MimeType} · {Core.Formatting.SizeFormatter.Human(cover.Data.LongLength)} · " + L.T("Drop another picture to replace it.");
+        _coverRemove.IsVisible = chosen.Any(r => r.Cover is not null);
+        _coverSaveAs.IsVisible = cover is not null;
+        _drop.IsEnabled = chosen.Count > 0;
     }
 
     private static bool SameCover(MusicPicture? a, MusicPicture? b) =>
         ReferenceEquals(a, b) || (a is not null && b is not null && a.Data.AsSpan().SequenceEqual(b.Data));
 
     /// <summary>What the cover box says (tests).</summary>
-    public string CoverNote => _coverNote.Text ?? string.Empty;
+    public string CoverNote => _coverTitle.Text ?? string.Empty;
 
-    /// <summary>Set from a picture file...: the picture becomes the front cover of every chosen song.</summary>
+    /// <summary>Choose picture...: the picture becomes the front cover of every chosen song.</summary>
     public async Task SetCoverFromFileAsync()
     {
         string? path;
@@ -486,10 +917,15 @@ public sealed class MusicTagsWindow : Window
             });
             path = files.Count > 0 ? files[0].TryGetLocalPath() : null;
         }
-        if (path is null)
+        if (path is not null)
         {
-            return;
+            await SetCoverFromPathAsync(path);
         }
+    }
+
+    /// <summary>A picture file (chosen or dropped) as the cover of every chosen song.</summary>
+    public async Task SetCoverFromPathAsync(string path)
+    {
         byte[] data;
         try
         {
@@ -497,7 +933,7 @@ public sealed class MusicTagsWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _status.Text = ex.Message;
+            ShowProblem(ex.Message);
             return;
         }
         var cover = MusicPicture.Cover(data, path);
@@ -506,7 +942,7 @@ public sealed class MusicTagsWindow : Window
             row.PendingPictures = [cover];
             row.Draw();
         }
-        ShowCover(Chosen);
+        LoadForm();
         Refresh();
     }
 
@@ -518,7 +954,7 @@ public sealed class MusicTagsWindow : Window
             row.PendingPictures = [];
             row.Draw();
         }
-        ShowCover(Chosen);
+        LoadForm();
         Refresh();
     }
 
@@ -530,7 +966,7 @@ public sealed class MusicTagsWindow : Window
         {
             return;
         }
-        var suggested = Path.GetFileNameWithoutExtension(chosen[0].Entry.Name) + "." + cover.Extension;
+        var suggested = System.IO.Path.GetFileNameWithoutExtension(chosen[0].Entry.Name) + "." + cover.Extension;
         string? path;
         if (PickSavePathOverride is { } pick)
         {
@@ -548,22 +984,15 @@ public sealed class MusicTagsWindow : Window
         try
         {
             await File.WriteAllBytesAsync(path, cover.Data);
-            _status.Text = L.T("The cover was saved as {0}.").Replace("{0}", Path.GetFileName(path), StringComparison.Ordinal);
+            Toast(L.T("The cover was saved as {0}.").Replace("{0}", System.IO.Path.GetFileName(path), StringComparison.Ordinal));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _status.Text = ex.Message;
+            ShowProblem(ex.Message);
         }
     }
 
     // ---------------------------------------------------------------- the helpers
-
-    private static Button HelperButton(string text, Action click)
-    {
-        var button = new Button { Content = text, Margin = new Thickness(0, 0, 8, 0) };
-        button.Click += (_, _) => click();
-        return button;
-    }
 
     /// <summary>Number the tracks: 1, 2, 3 ... in the list's order, the track count set to how many there are.</summary>
     public void NumberTracks()
@@ -577,12 +1006,14 @@ public sealed class MusicTagsWindow : Window
         }
         LoadForm();
         Refresh();
+        Toast(Count("1 track was numbered.", "{0} tracks were numbered.", rows.Count));
     }
 
     /// <summary>Title case: the title, artist, album and album artist of the songs with every word capitalized.</summary>
     public void TitleCase()
     {
-        foreach (var row in HelperRows())
+        var rows = HelperRows();
+        foreach (var row in rows)
         {
             foreach (var field in new[] { MusicTagField.Title, MusicTagField.Artist, MusicTagField.Album, MusicTagField.AlbumArtist })
             {
@@ -597,34 +1028,85 @@ public sealed class MusicTagsWindow : Window
         }
         LoadForm();
         Refresh();
+        Toast(Count("Title case was applied to 1 song.", "Title case was applied to {0} songs.", rows.Count));
     }
-
-    private readonly Border _fillPanelHost = new() { Margin = new Thickness(12, 0) };
 
     private void BuildFillPanel()
     {
-        _fillPanel[!Border.BackgroundProperty] = new DynamicResourceExtension("FmPanelHeaderBrush");
-        var hint = DialogLook.Subtitle("Placeholders: [Track] [Artist] [Title] [Album] [Year] [Disc]; the rest of the pattern must match the name as it is.");
-        var cancel = new Button { Content = "Cancel" };
-        cancel.Click += (_, _) => _fillPanel.IsVisible = false;
+        _fillPanel.HorizontalAlignment = HorizontalAlignment.Left;
+        _fillPanel.VerticalAlignment = VerticalAlignment.Top;
+        _fillPanel.Margin = new Thickness(16, -40, 16, 0);
+        _fillPanel.Width = 460;
+        var tokens = new WrapPanel();
+        foreach (var token in new[] { "[Track]", "[Artist]", "[Title]", "[Album]", "[Year]", "[Disc]" })
+        {
+            var chip = new Button { Content = token, Classes = { "nc-token", "noloc" }, Margin = new Thickness(0, 0, 5, 5) };
+            chip.Click += (_, _) => InsertToken(token);
+            tokens.Children.Add(chip);
+        }
+        var preview = new Border
+        {
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(10, 8),
+            Child = new ScrollViewer { Content = _fillPreview, MaxHeight = 150, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
+        };
+        preview[!Border.BackgroundProperty] = new DynamicResourceExtension("NcSurface2Brush");
+        var cancel = Nc.Button("Cancel", "ghost sm");
+        cancel.Click += (_, _) => HideFillFromName();
         _fillApply.Click += (_, _) => ApplyFillFromName();
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        buttons.Children.AddRange([cancel, _fillApply]);
-        var preview = new ScrollViewer { Content = _fillPreview, MaxHeight = 150, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, _fillApply } };
         var content = new StackPanel { Spacing = 8 };
-        content.Children.AddRange([DialogLook.Field("Fill from the file name with the pattern", _pattern), hint, preview, buttons]);
+        content.Children.AddRange([
+            new TextBlock { Text = "Fill tags from the file name", FontWeight = FontWeight.SemiBold, FontSize = 13 },
+            Nc.Text("Describe how your file names are built. Click a placeholder to insert it.", "nc-hint"),
+            Nc.Combo(_pattern, null),
+            tokens,
+            preview,
+            buttons,
+        ]);
         _fillPanel.Child = content;
-        _fillPanelHost.Child = _fillPanel;
         _pattern.TextChanged += (_, _) => UpdateFillPreview();
+        _pattern.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                if (_fillApply.IsEnabled)
+                {
+                    ApplyFillFromName();
+                }
+            }
+        };
     }
 
-    /// <summary>Fill from the file name...: the pattern with a preview of what each song gets.</summary>
+    private void InsertToken(string token)
+    {
+        var text = _pattern.Text ?? string.Empty;
+        var start = Math.Clamp(Math.Min(_pattern.SelectionStart, _pattern.SelectionEnd), 0, text.Length);
+        var end = Math.Clamp(Math.Max(_pattern.SelectionStart, _pattern.SelectionEnd), 0, text.Length);
+        _pattern.Text = text[..start] + token + text[end..];
+        _pattern.CaretIndex = start + token.Length;
+        _pattern.Focus();
+    }
+
+    /// <summary>Fill from the file name...: the pattern with a preview of what each song gets, over the list.</summary>
     public void ShowFillFromName()
     {
         _fillPanel.IsVisible = true;
+        _fillButton.Classes.Add("on");
         UpdateFillPreview();
         _pattern.Focus();
+        _pattern.SelectAll();
     }
+
+    private void HideFillFromName()
+    {
+        _fillPanel.IsVisible = false;
+        _fillButton.Classes.Remove("on");
+    }
+
+    /// <summary>The fill panel is open (tests).</summary>
+    public bool FillShown => _fillPanel.IsVisible;
 
     /// <summary>Sets the pattern of Fill from the file name (tests).</summary>
     public void SetPattern(string pattern)
@@ -647,7 +1129,7 @@ public sealed class MusicTagsWindow : Window
         _fillPreview.Children.Clear();
         if (MusicTagHelpers.PatternRegex(_pattern.Text ?? string.Empty) is null)
         {
-            _fillPreview.Children.Add(new TextBlock { Text = L.T("The pattern needs at least one placeholder, each known and used once."), Foreground = Brushes.IndianRed, FontSize = 12, TextWrapping = TextWrapping.Wrap });
+            _fillPreview.Children.Add(new TextBlock { Text = L.T("The pattern needs at least one placeholder, each known and used once."), Classes = { "nc-hint", "bad" } });
             _fillApply.IsEnabled = false;
             return;
         }
@@ -657,7 +1139,7 @@ public sealed class MusicTagsWindow : Window
             var text = fields is null
                 ? row.Entry.Name + "  →  " + L.T("does not match")
                 : row.Entry.Name + "  →  " + string.Join(" · ", fields.Select(f => L.T(Label(f.Key)) + ": " + f.Value));
-            _fillPreview.Children.Add(new TextBlock { Text = text, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = fields is null ? 0.5 : 0.9, Classes = { "noloc" } });
+            _fillPreview.Children.Add(new TextBlock { Text = text, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = fields is null ? 0.55 : 1, Classes = { "noloc" } });
         }
         _fillApply.IsEnabled = plan.Any(p => p.Fields is not null);
     }
@@ -687,27 +1169,68 @@ public sealed class MusicTagsWindow : Window
             row.Draw();
             filled++;
         }
-        _fillPanel.IsVisible = false;
+        HideFillFromName();
         LoadForm();
         Refresh();
-        _status.Text = Count("1 song was filled from its name.", "{0} songs were filled from their names.", filled);
+        Toast(filled == 0 ? L.T("No file names matched the pattern.") : Count("1 song was filled from its name.", "{0} songs were filled from their names.", filled));
     }
 
-    // ---------------------------------------------------------------- saving
+    // ---------------------------------------------------------------- the footer, saving
 
     private void Refresh()
     {
         var problem = _rows.Select(r => r.Change().Problem()).FirstOrDefault(p => p is not null);
         var changed = _rows.Count(r => r.HasChanges);
         _save.IsEnabled = problem is null && changed > 0;
-        _status.Text = problem is not null ? L.T(problem)
-            : changed > 0 ? Count("1 song has changes not saved yet.", "{0} songs have changes not saved yet.", changed)
-            : string.Empty;
-        if (problem is not null) { _status.Foreground = Brushes.IndianRed; } else { _status.ClearValue(TextBlock.ForegroundProperty); }
+        _revert.IsVisible = changed > 0;
+        _dirtyText.Text = Count("Unsaved changes in 1 song", "Unsaved changes in {0} songs", changed);
+        if (problem is not null)
+        {
+            ShowProblem(L.T(problem));
+        }
+        else
+        {
+            _problem.IsVisible = false;
+            _noteDirty.IsVisible = changed > 0;
+            _noteInfo.IsVisible = changed == 0;
+        }
     }
 
-    /// <summary>The status line (tests).</summary>
-    public string StatusText => _status.Text ?? string.Empty;
+    private void ShowProblem(string text)
+    {
+        _problem.Text = text;
+        _problem.IsVisible = true;
+        _noteDirty.IsVisible = false;
+        _noteInfo.IsVisible = false;
+    }
+
+    /// <summary>The footer's note: the problem, the unsaved changes, or nothing (tests).</summary>
+    public string StatusText => _problem.IsVisible ? _problem.Text ?? string.Empty : _noteDirty.IsVisible ? _dirtyText.Text ?? string.Empty : string.Empty;
+
+    /// <summary>The last toast's text (tests).</summary>
+    public string ToastText => _toastText.Text ?? string.Empty;
+
+    private void Toast(string text)
+    {
+        _toastText.Text = text;
+        _toast.Opacity = 1;
+        _toastTimer?.Dispose();
+        _toastTimer = DispatcherTimer.RunOnce(() => _toast.Opacity = 0, TimeSpan.FromMilliseconds(2200));
+    }
+
+    /// <summary>Revert: every change not saved yet thrown away.</summary>
+    public void Revert()
+    {
+        foreach (var row in _rows)
+        {
+            row.Pending.Clear();
+            row.PendingPictures = null;
+            row.Draw();
+        }
+        LoadForm();
+        Refresh();
+        Toast(L.T("The changes were reverted."));
+    }
 
     /// <summary>Save: the changed songs written as one job; then their tags read again.</summary>
     public async Task SaveAsync()
@@ -732,7 +1255,7 @@ public sealed class MusicTagsWindow : Window
         Refresh();
         if (job.Errors.Count == 0)
         {
-            _status.Text = Count("The tags of 1 song were saved.", "The tags of {0} songs were saved.", written.Count);
+            Toast(Count("The tags of 1 song were saved.", "The tags of {0} songs were saved.", written.Count));
         }
     }
 
@@ -741,7 +1264,7 @@ public sealed class MusicTagsWindow : Window
         if (HasChanges && !_closeAsked)
         {
             _closeAsked = true;
-            _status.Text = L.T("Changes are not saved: Close again to leave them.");
+            ShowProblem(L.T("Changes are not saved: Close again to leave them."));
             return;
         }
         Close();

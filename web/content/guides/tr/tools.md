@@ -840,13 +840,16 @@ tam ekranda gösterir (birden çok dosya işaretliyse yalnız işaretlileri).
 WMA, APE ve WavPack dosyalarının etiketlerini düzenler: başlık, sanatçı, albüm, albüm sanatçısı, yıl, parça ve disk
 numaraları, tür, açıklama ve kapak.
 
-- Şarkılar soldadır; sağdaki form seçilenleri birlikte düzenler (farklı oldukları bir alan *(farklı değerler)*
-  gösterir ve siz yazmadıkça olduğu gibi kalır).
+- Şarkılar soldadır; sağdaki form seçilenleri birlikte düzenler (farklı oldukları bir alan *Karışık — korumak için
+  boş bırakın* der ve siz yazmadıkça olduğu gibi kalır). Değişikliği olan şarkıda ve her değişen alanda turuncu bir
+  nokta görünür.
+- *Değiştir* başlık ile sanatçının yerini değiştirir; albüm sanatçısının yanındaki *Sanatçı* sanatçıyı kopyalar; tür
+  düğmeleri tek tıkla tür verir.
 - *Parçaları numarala* onları listedeki sırayla numaralar; *Dosya adından doldur...* alanları `[Track] - [Artist] -
   [Title]` gibi bir kalıpla adlardan alır (bir önizleme her şarkıyı gösterir); *Baş harfleri büyüt* sözcüklerin ilk
   harfini büyütür.
-- Kapak: bir resimle *ayarla*, *kaldır*, *farklı kaydet*.
-- *Kaydet*'ten (Ctrl+S) önce hiçbir şey yazılmaz; paneldeki Ctrl+Z eski etiketleri geri koyar. Sunuculardaki şarkılar
+- Kapak: kareye bir resim bırakın ya da tıklayın (*Resim seç…*), *Kaldır*, *Farklı kaydet...*.
+- *Kaydet*'ten (Ctrl+S) önce hiçbir şey yazılmaz; *Geri al* değişiklikleri atar; paneldeki Ctrl+Z eski etiketleri geri koyar. Sunuculardaki şarkılar
   yerel bir kopya üzerinden yazılır.
 - Başka bir kod sayfasıyla yazılmış eski etiketler (Türkçe harfleri `Ý` ya da `Ä°` olarak görünen) doğru okunur ve
   doğru kaydedilir.

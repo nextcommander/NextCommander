@@ -50,6 +50,12 @@ public sealed class MusicTagsLookTests : IDisposable
         {
             Directory.CreateDirectory(shots);
             Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)!.SavePng(Path.Combine(shots, "music-tags-tr.png"));
+            foreach (var scroll in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.ScrollViewer>())
+            {
+                scroll.ScrollToEnd();
+            }
+            await SettleAsync(4);
+            Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)!.SavePng(Path.Combine(shots, "music-tags-tr-end.png"));
         }
         var texts = Texts(window).ToList();
         UiLocalization.Untranslated = null;
