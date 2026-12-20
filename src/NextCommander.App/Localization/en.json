@@ -1041,6 +1041,7 @@
   "MediaSupport.VLCNotFoundInstallVLC": "VLC not found. Install VLC (videolan.org) to play audio and video, or point FM_LIBVLC to the libvlc folder.",
   "MediaView.Chapters": "Chapters",
   "Menu.Association": "Associations",
+  "Menu.Bars": "Bars",
   "Menu.nc_100Percent": "Active panel full width",
   "Menu.nc_About": "About...",
   "Menu.nc_AddButton": "Add button to button bar...",

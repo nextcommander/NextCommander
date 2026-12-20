@@ -237,9 +237,12 @@ public sealed class MenuTests : IDisposable
         var top = w.GetLogicalDescendants().OfType<Menu>().First().Items.OfType<MenuItem>().Select(m => (string)m.Header!).ToList();
         Assert.Equal(["_Files", "_Edit", "_Mark", "_Commands", "Co_nnection", "_Show", "C_onfiguration", "_Tools", "_Start", "_Help"], top);
         // related options in submenus; navigation and tabs (formerly under "Other") on the menu itself
-        Assert.Equal(["Display", "Tree", "Panels", "File filter", "Sort", "Group by", "What is shown", "Navigation", "Tabs",
-            "Workspaces", "Quick view panel", "Quick Look", "Reread source", "Forget this folder's view", "Sidebar", "Customize toolbar...", "Folder notes", "New folder note"], Headers(w, "_Show")); // Quick Look: macOS only; Sidebar, Customize toolbar: shown in the macOS look only
-        Assert.Equal(["Brief", "Full", "Comments", "Thumbnails view", "Gallery", "Custom columns mode", "Custom view modes", "Choose column set..."], Headers(w, "Display"));
+        // grouped (user's request, 20 December 2026): how the list looks, where to go, the window's parts, previews, notes
+        Assert.Equal(["Display", "Sort", "Group by", "File filter", "What is shown", "Navigation", "Tabs", "Workspaces",
+            "Panels", "Tree", "Bars", "Quick view panel", "Quick Look", "Gallery", "Folder notes", "New folder note", "Reread source"], Headers(w, "_Show")); // Quick Look: macOS only
+        Assert.Equal(["Brief", "Full", "Comments", "Thumbnails view", "Custom columns mode", "Custom view modes", "Choose column set...", "Forget this folder's view"], Headers(w, "Display"));
+        Assert.Equal(["Button bar", "Vertical button bar", "Sidebar"], Headers(w, "Bars")); // Sidebar: shown in the macOS look only
+        Assert.DoesNotContain("Button bar", Headers(w, "What is shown"));
         Assert.Equal(["Name", "Extension", "Time", "Size", "Unsorted", "Reversed order"], Headers(w, "Sort"));
         // filled when it opens: no groups, then the columns the panel shows (Kind always: the former "Type")
         var groupBy = w.GroupByMenuItems().Select(i => (string)i.Header!).ToList();
@@ -248,11 +251,11 @@ public sealed class MenuTests : IDisposable
         Assert.Contains("Date", groupBy);
         Assert.Equal(["All files", "Programs", "*.*", "Custom...", "Only selected files"], Headers(w, "File filter"));
         Assert.Contains("New folder tab", Headers(w, "Tabs"));
-        // grouped by type: main settings, look, button bars, commands and lists, saving / moving / backups
+        // grouped by type: main settings, look, button bars and commands, saving, moving / backups (20 December 2026)
         Assert.Equal(["Settings...", "Plugins...", "Color theme", "Dark <-> Normal", "Edit column sets...",
-            "Button bar...", "Button bar 2 (vertical)...", "Add button to button bar...",
-            "Commands and shortcuts...", "Add user command (uc_)...", "Edit Hotlist...",
-            "Save position", "Save settings", "Export settings...", "Import settings...", "Restore settings from a backup...", "Sync settings"], Headers(w, "C_onfiguration"));
+            "Button bars", "Customize toolbar...", "Commands and shortcuts...", "Add user command (uc_)...", "Edit Hotlist...",
+            "Save settings", "Save position", "Export settings...", "Import settings...", "Restore settings from a backup...", "Sync settings"], Headers(w, "C_onfiguration")); // Customize toolbar: the macOS look only
+        Assert.Equal(["Button bar...", "Button bar 2 (vertical)...", "Add button to button bar..."], Headers(w, "Button bars"));
         Assert.Equal(4, w.FindControl<Menu>("MainMenu")!.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "C_onfiguration").Items.OfType<Separator>().Count());
 
         File.WriteAllText(_fx.L("run.exe"), "x");

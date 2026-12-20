@@ -510,7 +510,7 @@ public static class MenuIcons
         ["nc_CheckForUpdates"] = new("MiRefresh", Blue, "OvArrowDown", Green),
         ["nc_ExportSettings"] = new("MiSave", Blue, "OvArrowRight", Green),
         ["nc_ImportSettings"] = new("MiFolderOpen", Yellow, "OvArrowDown", Green),
-        ["nc_ExternalTools"] = new("MiDownload", Blue, "OvPlus", Green),
+        ["nc_ExternalTools"] = new("MiHammer", Blue, "OvPlus", Green), // MiDownload does not exist (the item had no icon)
         ["nc_RestoreSettings"] = new("MiHistory", Blue, "OvArrowLeft", Green),
         ["nc_SyncSettingsHere"] = new("MiRefresh", Blue, "OvPlus", Green),
         ["nc_SyncSettingsNow"] = new("MiRefresh", Blue),

@@ -1041,6 +1041,7 @@
   "MediaSupport.VLCNotFoundInstallVLC": "VLC introuvable. Installez VLC (videolan.org) pour lire l'audio et la vidéo, ou faites pointer FM_LIBVLC vers le dossier de libvlc.",
   "MediaView.Chapters": "Chapitres",
   "Menu.Association": "Associations",
+  "Menu.Bars": "Barres",
   "Menu.nc_100Percent": "Panneau actif en pleine largeur",
   "Menu.nc_About": "À propos...",
   "Menu.nc_AddButton": "Ajouter un bouton à la barre de boutons...",

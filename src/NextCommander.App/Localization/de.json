@@ -1041,6 +1041,7 @@
   "MediaSupport.VLCNotFoundInstallVLC": "VLC nicht gefunden. Installieren Sie VLC (videolan.org), um Audio und Video abzuspielen, oder lassen Sie FM_LIBVLC auf den libvlc-Ordner zeigen.",
   "MediaView.Chapters": "Kapitel",
   "Menu.Association": "Verknüpfungen",
+  "Menu.Bars": "Leisten",
   "Menu.nc_100Percent": "Aktives Panel in voller Breite",
   "Menu.nc_About": "Info...",
   "Menu.nc_AddButton": "Schaltfläche zur Symbolleiste hinzufügen...",

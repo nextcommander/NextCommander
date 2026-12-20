@@ -1041,6 +1041,7 @@
   "MediaSupport.VLCNotFoundInstallVLC": "VLC bulunamadı. Ses ve video oynatmak için VLC'yi kurun (videolan.org) ya da FM_LIBVLC ile libvlc klasörünü gösterin.",
   "MediaView.Chapters": "Bölümler",
   "Menu.Association": "İlişkilendirme",
+  "Menu.Bars": "Çubuklar",
   "Menu.nc_100Percent": "Aktif panel tam genişlik",
   "Menu.nc_About": "Hakkında...",
   "Menu.nc_AddButton": "Düğme çubuğuna düğme ekle...",

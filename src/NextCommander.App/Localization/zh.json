@@ -1041,6 +1041,7 @@
   "MediaSupport.VLCNotFoundInstallVLC": "未找到 VLC。请安装 VLC (videolan.org) 以播放音频和视频，或将 FM_LIBVLC 指向 libvlc 文件夹。",
   "MediaView.Chapters": "章节",
   "Menu.Association": "关联",
+  "Menu.Bars": "工具栏",
   "Menu.nc_100Percent": "活动面板全宽",
   "Menu.nc_About": "关于...",
   "Menu.nc_AddButton": "向工具栏添加按钮...",
