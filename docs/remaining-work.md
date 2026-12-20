@@ -504,7 +504,7 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
 - Backup jobs: App tests not run; not tried in a real window, against a remote target or with a real schedule; runs only while the program is open (no system task); with versions off, earlier version folders are never pruned.
 - Folder sizes: overlaps the older `AutoDirectorySizes` (UI-thread dispatcher, one folder at a time) — fold or remove it; a deep change by another program can show an old size up to 10 min; folders the index excludes are not counted; not tried in a real window or on Windows / Linux.
 - SSH key manager: App tests not run; Install not tried against a real server; not tried on Windows; a saved password stays after Use the key; Change passphrase on a .ppk goes to ssh-keygen, which cannot read it.
-- Tests of this batch not run after the user stopped them (20 December 2026): App `BackupUiTests`, `SshKeysUiTests`, `MenuTests`, `AccessibilityTests`, the panel / sort / filter / tag tests after the tag cache, the large-folder benchmark's "after" numbers.
+- Tests of this batch not run after the user stopped them (20 December 2026): App `BackupUiTests`, `SshKeysUiTests`, the panel / sort / filter / tag tests after the tag cache, the large-folder benchmark's "after" numbers.
 
 ## User's report (19 December 2026): the drive change did not open the other panel's folder
 - [x] The first change to a drive opens the other panel's folder when it is on that drive (since 16 December 2026), but

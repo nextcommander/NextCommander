@@ -1185,6 +1185,7 @@
   "Menu.CustomColumnsMode": "自定义列模式",
   "Menu.CustomViewModes": "自定义视图模式",
   "Menu.DarkNormal": "深色 <-> 普通",
+  "Menu.DiskImage": "磁盘映像",
   "Menu.EncodeDecode": "编码 / 解码",
   "Menu.FileFilter": "文件筛选",
   "Menu.Files": "文件(_F)",
