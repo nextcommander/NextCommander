@@ -50,6 +50,7 @@ public sealed class PanelLayoutTests : IDisposable
         vm.VerticalPanels = true;
         vm.LeftPanelPercent = 30;
         await vm.RightSide.SplitAsync(SideSplit.SideBySide);
+        vm.RightSide.SplitPercent = 70;
 
         _fx.Dialogs.NextPrompt = "Review";
         await vm.ExecuteAsync("nc_SavePanelLayout");
@@ -58,6 +59,7 @@ public sealed class PanelLayoutTests : IDisposable
         Assert.True(saved.Vertical);
         Assert.Equal(30, saved.LeftPercent);
         Assert.Equal(LayoutSplit.SideBySide, saved.RightSplit);
+        Assert.Equal(70, saved.RightSplitPercent);
         Assert.Equal("Ctrl+Alt+D7", saved.Hotkey);
         Assert.Equal("nc_PanelLayout Review", vm.Hotkeys.CommandFor("Ctrl+Alt+D7"));
 
@@ -72,6 +74,21 @@ public sealed class PanelLayoutTests : IDisposable
         Assert.True(vm.VerticalPanels);
         Assert.Equal(30, vm.LeftPanelPercent);
         Assert.Equal(SideSplit.SideBySide, vm.RightSide.Split);
+        Assert.Equal(70, vm.RightSide.SplitPercent);
+        Assert.True(vm.IsPanelLayout(saved));
+        vm.RightSide.SplitPercent = 40;
+        Assert.False(vm.IsPanelLayout(saved)); // the splitter moved: another arrangement
+
+        // the settings page checks names and keys
+        Assert.Null(Views.Dialogs.SettingsView.PanelLayoutProblem(saved));
+        Assert.NotNull(Views.Dialogs.SettingsView.PanelLayoutProblem(saved.Named("Four panels")));
+        var badKey = saved.Named("Other");
+        badKey.Hotkey = "Ctrl+Nothing";
+        Assert.NotNull(Views.Dialogs.SettingsView.PanelLayoutProblem(badKey));
+
+        // the share is kept between starts and bounded
+        vm.RightSide.SplitPercent = 99;
+        Assert.Equal(90, vm.RightSide.SplitPercent);
 
         _fx.Dialogs.QuickListHandler = items => new QuickListResult(items[0], -1);
         await vm.ExecuteAsync("nc_DeletePanelLayout");

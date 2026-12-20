@@ -132,6 +132,113 @@ public sealed class PersonalDataTests : IDisposable
         Assert.Contains("<text:p>Note</text:p>", parts["content.xml"], StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Custom_properties_user_fields_and_embedded_documents_are_cleaned()
+    {
+        var inner = Package(("docProps/core.xml", "<cp:coreProperties xmlns:cp=\"c\" xmlns:dc=\"d\"><dc:creator>Jane Doe</dc:creator></cp:coreProperties>"));
+        byte[] outer;
+        using (var stream = new MemoryStream())
+        {
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                using (var w = new StreamWriter(zip.CreateEntry("docProps/custom.xml").Open()))
+                {
+                    w.Write("<Properties xmlns:vt=\"v\"><property fmtid=\"x\" pid=\"2\" name=\"Client\"><vt:lpwstr>Acme, John Roe</vt:lpwstr></property></Properties>");
+                }
+                using var e = zip.CreateEntry("word/embeddings/Microsoft_Excel_Worksheet.xlsx").Open();
+                e.Write(inner);
+            }
+            outer = stream.ToArray();
+        }
+        using var target = new MemoryStream();
+        Assert.True(PersonalData.CleanPackage(new MemoryStream(outer), target, PersonalDataKind.Office));
+        using var cleaned = new ZipArchive(new MemoryStream(target.ToArray()), ZipArchiveMode.Read);
+        using (var r = new StreamReader(cleaned.GetEntry("docProps/custom.xml")!.Open()))
+        {
+            var custom = r.ReadToEnd();
+            Assert.DoesNotContain("John", custom, StringComparison.Ordinal);
+            Assert.Contains("<Properties", custom, StringComparison.Ordinal);
+        }
+        using var embedded = new MemoryStream();
+        cleaned.GetEntry("word/embeddings/Microsoft_Excel_Worksheet.xlsx")!.Open().CopyTo(embedded);
+        Assert.DoesNotContain("Jane", Parts(embedded.ToArray())["docProps/core.xml"], StringComparison.Ordinal);
+
+        var odt = Package(
+            ("meta.xml", "<office:meta xmlns:meta=\"m\"><meta:user-defined meta:name=\"Client\">John Roe</meta:user-defined></office:meta>"),
+            ("Object 1/meta.xml", "<office:meta xmlns:meta=\"m\"><meta:initial-creator>Jane Doe</meta:initial-creator></office:meta>"));
+        var (changed, parts) = Clean(odt, PersonalDataKind.OpenDocument);
+        Assert.True(changed);
+        Assert.DoesNotContain("John", parts["meta.xml"], StringComparison.Ordinal);
+        Assert.DoesNotContain("Jane", parts["Object 1/meta.xml"], StringComparison.Ordinal);
+    }
+
+    /// <summary>A place of another kind ("far://") kept in a local folder.</summary>
+    private sealed class FarPlace(string folder) : IFileSystemProvider
+    {
+        public string Scheme => "far";
+
+        public ProviderCapabilities Capabilities => ProviderCapabilities.Read | ProviderCapabilities.Write | ProviderCapabilities.SetTimes;
+
+        public int Writes { get; private set; }
+
+        private string Local(VfsPath path) => Path.Combine(folder, path.Name);
+
+        public Task<IReadOnlyList<VfsEntry>> ListAsync(VfsPath directory, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<VfsEntry?> GetEntryAsync(VfsPath path, CancellationToken cancellationToken) =>
+            Task.FromResult<VfsEntry?>(File.Exists(Local(path))
+                ? new VfsEntry { Name = path.Name, Path = path, Size = new FileInfo(Local(path)).Length, LastWriteTime = File.GetLastWriteTimeUtc(Local(path)) }
+                : null);
+
+        public Task<Stream> OpenReadAsync(VfsPath path, CancellationToken cancellationToken) => Task.FromResult<Stream>(File.OpenRead(Local(path)));
+
+        public Task<Stream> OpenWriteAsync(VfsPath path, bool overwrite, CancellationToken cancellationToken)
+        {
+            Writes++;
+            return Task.FromResult<Stream>(new FileStream(Local(path), overwrite ? FileMode.Create : FileMode.CreateNew, FileAccess.Write));
+        }
+
+        public Task CreateDirectoryAsync(VfsPath path, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task DeleteAsync(VfsPath path, bool recursive, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task MoveAsync(VfsPath source, VfsPath destination, bool overwrite, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task SetTimesAsync(VfsPath path, DateTime? creationTime, DateTime? lastWriteTime, CancellationToken cancellationToken)
+        {
+            File.SetLastWriteTimeUtc(Local(path), lastWriteTime!.Value);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task Files_of_other_places_are_cleaned_through_a_copy_and_undone()
+    {
+        var far = Path.Combine(_dir.Root, "far");
+        Directory.CreateDirectory(far);
+        var original = Package(("docProps/core.xml", "<cp:coreProperties xmlns:cp=\"c\" xmlns:dc=\"d\"><dc:creator>Jane Doe</dc:creator></cp:coreProperties>"));
+        File.WriteAllBytes(Path.Combine(far, "plan.docx"), original);
+        File.WriteAllBytes(Path.Combine(far, "clean.docx"), Package(("docProps/core.xml", "<cp:coreProperties xmlns:cp=\"c\"/>")));
+        var time = new DateTime(2025, 3, 4, 5, 6, 7, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(Path.Combine(far, "plan.docx"), time);
+        var place = new FarPlace(far);
+        var registry = new ProviderRegistry([place]);
+        var plan = VfsPath.Create("far", "host", "/plan.docx");
+        var clean = VfsPath.Create("far", "host", "/clean.docx");
+
+        var job = new RemotePersonalDataJob(registry, [plan, clean], PersonalDataScope.Everything);
+        await job.RunAsync();
+
+        Assert.Equal([plan], job.Cleaned.Select(c => c.Path));
+        Assert.Equal([clean], job.Unchanged);
+        Assert.Equal(1, place.Writes);
+        Assert.DoesNotContain("Jane", string.Concat(Parts(File.ReadAllBytes(Path.Combine(far, "plan.docx"))).Values), StringComparison.Ordinal);
+        Assert.Equal(time, File.GetLastWriteTimeUtc(Path.Combine(far, "plan.docx")));
+
+        await job.UndoEdits().RunAsync();
+        Assert.Equal(original, File.ReadAllBytes(Path.Combine(far, "plan.docx")));
+    }
+
     private static byte[] PdfWithInfo(string info)
     {
         var pdf = NextCommander.Tests.Shared.TestDocuments.Pdf(1, title: "Plan");

@@ -33,6 +33,11 @@ public sealed class PanelLayout
 
     public LayoutSplit RightSplit { get; set; }
 
+    /// <summary>The first panel's share of a split side, in percent (the splitter between the two).</summary>
+    public double LeftSplitPercent { get; set; } = 50;
+
+    public double RightSplitPercent { get; set; } = 50;
+
     public bool QuickView { get; set; }
 
     public bool TreePane { get; set; }
@@ -82,6 +87,8 @@ public sealed class PanelLayout
         Vertical = Vertical,
         LeftSplit = LeftSplit,
         RightSplit = RightSplit,
+        LeftSplitPercent = LeftSplitPercent,
+        RightSplitPercent = RightSplitPercent,
         QuickView = QuickView,
         TreePane = TreePane,
         Hotkey = Hotkey,

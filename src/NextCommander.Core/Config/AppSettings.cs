@@ -378,6 +378,11 @@ public sealed class AppSettings
 
     public int RightSecondTab { get; set; } = -1;
 
+    /// <summary>The first panel's share of a split side in percent (the splitter between the two panels).</summary>
+    public double LeftSplitPercent { get; set; } = 50;
+
+    public double RightSplitPercent { get; set; } = 50;
+
     /// <summary>Saved workspaces (Show > Workspaces): the tabs of both panels and the terminal under a name.</summary>
     public List<Workspace> Workspaces { get; set; } = [];
 

@@ -1884,6 +1884,68 @@ public sealed partial class SettingsView : UserControl
         return null;
     }
 
+    /// <summary>The panels arranged now, for a new layout entry (set by the main window).</summary>
+    public static Func<PanelLayout>? CapturePanelLayout { get; set; }
+
+    /// <summary>Layout > Panels: the user's own panel layouts (Show > Panels > Layouts).</summary>
+    private static ListEditorOptions<PanelLayout> PanelLayoutOptions()
+    {
+        (string, string)[] splits = [(nameof(LayoutSplit.None), "One panel"), (nameof(LayoutSplit.SideBySide), "Two side by side"), (nameof(LayoutSplit.Stacked), "Two one above the other")];
+        static string Percent(double value) => Math.Round(value).ToString("0", CultureInfo.InvariantCulture);
+        static double ReadPercent(string? text, double fallback) =>
+            double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? Math.Clamp(value, 10, 90) : fallback;
+        return new()
+        {
+            Create = () => (CapturePanelLayout?.Invoke() ?? new PanelLayout()).Named("My layout"),
+            Clone = CloneEntry,
+            Summary = l => l.Name + (l.Hotkey.Length > 0 ? "  (" + Services.HotkeyMap.ShownGesture(l.Hotkey) + ")" : string.Empty),
+            Validate = PanelLayoutProblem,
+            AddText = "Add the current layout",
+            Fields =
+            [
+                new("Name", ListFieldKind.Text, l => l.Name, (l, v) => l.Name = (v ?? string.Empty).Trim()),
+                new("Key", ListFieldKind.Text, l => Services.HotkeyMap.ShownGesture(l.Hotkey), (l, v) => l.Hotkey = Services.HotkeyMap.StoredGesture(v))
+                    { PlaceholderText = "e.g. Ctrl+Alt+7; empty = none" },
+                new("One panel", ListFieldKind.Bool, l => l.SinglePanel.ToString(CultureInfo.InvariantCulture), (l, v) => l.SinglePanel = v == bool.TrueString),
+                new("Left panel's share (%)", ListFieldKind.Number, l => Percent(l.LeftPercent), (l, v) => l.LeftPercent = ReadPercent(v, 50))
+                    { IsVisibleFor = l => !l.SinglePanel },
+                new("Panels above each other", ListFieldKind.Bool, l => l.Vertical.ToString(CultureInfo.InvariantCulture), (l, v) => l.Vertical = v == bool.TrueString)
+                    { IsVisibleFor = l => !l.SinglePanel },
+                new("Left side", ListFieldKind.Choice, l => l.LeftSplit.ToString(), (l, v) => l.LeftSplit = Enum.TryParse<LayoutSplit>(v, out var x) ? x : LayoutSplit.None)
+                    { Options = splits },
+                new("Left side: first panel's share (%)", ListFieldKind.Number, l => Percent(l.LeftSplitPercent), (l, v) => l.LeftSplitPercent = ReadPercent(v, 50))
+                    { IsVisibleFor = l => l.LeftSplit != LayoutSplit.None },
+                new("Right side", ListFieldKind.Choice, l => l.RightSplit.ToString(), (l, v) => l.RightSplit = Enum.TryParse<LayoutSplit>(v, out var x) ? x : LayoutSplit.None)
+                    { Options = splits, IsVisibleFor = l => !l.SinglePanel },
+                new("Right side: first panel's share (%)", ListFieldKind.Number, l => Percent(l.RightSplitPercent), (l, v) => l.RightSplitPercent = ReadPercent(v, 50))
+                    { IsVisibleFor = l => !l.SinglePanel && l.RightSplit != LayoutSplit.None },
+                new("Quick View", ListFieldKind.Bool, l => l.QuickView.ToString(CultureInfo.InvariantCulture), (l, v) => l.QuickView = v == bool.TrueString),
+                new("Folder tree", ListFieldKind.Bool, l => l.TreePane.ToString(CultureInfo.InvariantCulture), (l, v) => l.TreePane = v == bool.TrueString),
+            ],
+        };
+    }
+
+    /// <summary>What is wrong with a layout entry: its name, or a key that is not one.</summary>
+    internal static string? PanelLayoutProblem(PanelLayout layout)
+    {
+        if (PanelLayout.NameProblem(layout.Name) is { } problem)
+        {
+            return problem;
+        }
+        if (layout.Hotkey.Length > 0)
+        {
+            try
+            {
+                Avalonia.Input.KeyGesture.Parse(layout.Hotkey);
+            }
+            catch (ArgumentException)
+            {
+                return $"\"{layout.Hotkey}\" is not a key (e.g. Ctrl+Alt+7).";
+            }
+        }
+        return null;
+    }
+
     /// <summary>Configuration > Color: colors by file type.</summary>
     private static ListEditorOptions<ColorRule> ColorRuleOptions() => new()
     {
@@ -2368,6 +2430,9 @@ public sealed partial class SettingsView : UserControl
             Bool(layout, screen, "Show function key buttons", null, s => s.ShowFunctionKeys, (s, v) => s.ShowFunctionKeys = v),
             Bool(layout, "Panels", "Folder tree panel", null, s => s.ShowTreePane, (s, v) => s.ShowTreePane = v),
             Bool(layout, "Panels", "Vertical arrangement (panels above each other)", null, s => s.VerticalPanels, (s, v) => s.VerticalPanels = v),
+            ListItem(layout, "Panels", "Own panel layouts",
+                "Show > Panels > Layouts > Save the layout... keeps how the panels are arranged now; here they are renamed, changed, given a key or deleted.",
+                s => s.PanelLayouts, (s, v) => s.PanelLayouts = v, PanelLayoutOptions()),
             Choice(layout, "Button bars", "Button bar icon size", "To edit the buttons one by one: Configuration > Button bar...",
                 [.. Controls.ButtonBarControl.IconSizes.Select(n => ($"{n} x {n}", n))], s => Controls.ButtonBarControl.NormalizeSize(s.ButtonBarIconSize), (s, v) => s.ButtonBarIconSize = v),
             Choice(layout, "Button bars", "Vertical button bar icon size", null,

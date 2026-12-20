@@ -32,6 +32,7 @@ public partial class PanelSideView : UserControl
     public PanelSideView()
     {
         InitializeComponent();
+        PaneSplitter.DragCompleted += (_, _) => KeepSplitShare();
         TabStrip.AddHandler(Button.ClickEvent, OnTabClick);
         TabStrip.AddHandler(PointerReleasedEvent, OnTabPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
         TabStrip.AddHandler(PointerPressedEvent, OnTabPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -136,6 +137,22 @@ public partial class PanelSideView : UserControl
     public FilePanelView? PanelOf(PanelViewModel tab) =>
         _side is null ? null : ReferenceEquals(_side.FirstPane, tab) ? FilePanel : ReferenceEquals(_side.SecondPane, tab) ? FilePanel2 : null;
 
+    /// <summary>The first panel's share after the splitter was dragged, kept by the side (and saved with the settings).</summary>
+    private void KeepSplitShare()
+    {
+        if (_side is null || _side.SecondPane is null || _side.Split == SideSplit.None)
+        {
+            return;
+        }
+        var sideBySide = _side.Split == SideSplit.SideBySide;
+        var first = sideBySide ? PaneGrid.ColumnDefinitions[0].ActualWidth : PaneGrid.RowDefinitions[0].ActualHeight;
+        var second = sideBySide ? PaneGrid.ColumnDefinitions[2].ActualWidth : PaneGrid.RowDefinitions[2].ActualHeight;
+        if (first + second > 0)
+        {
+            _side.SplitPercent = Math.Round(first * 100 / (first + second), 1);
+        }
+    }
+
     /// <summary>One file panel, or two side by side / one above the other with a splitter between.</summary>
     private void ApplySplit()
     {
@@ -150,7 +167,8 @@ public partial class PanelSideView : UserControl
         // the grid keeps its three rows and three columns, only their sizes change (removing and adding definitions
         // crashed a later layout pass: see ShowPreview)
         GridLength[] alone = [new(1, GridUnitType.Star), new(0), new(0)];
-        GridLength[] halves = [new(1, GridUnitType.Star), new(6), new(1, GridUnitType.Star)];
+        var share = _side?.SplitPercent ?? 50;
+        GridLength[] halves = [new(share, GridUnitType.Star), new(6), new(100 - share, GridUnitType.Star)];
         for (var i = 0; i < 3; i++)
         {
             PaneGrid.ColumnDefinitions[i].Width = two && sideBySide ? halves[i] : alone[i];
@@ -250,7 +268,7 @@ public partial class PanelSideView : UserControl
         {
             Avalonia.Threading.Dispatcher.UIThread.Post(BringActiveTabIntoView, Avalonia.Threading.DispatcherPriority.Loaded);
         }
-        else if (e.PropertyName is nameof(TabSideViewModel.Split) or nameof(TabSideViewModel.SecondPane))
+        else if (e.PropertyName is nameof(TabSideViewModel.Split) or nameof(TabSideViewModel.SecondPane) or nameof(TabSideViewModel.SplitPercent))
         {
             ApplySplit();
         }

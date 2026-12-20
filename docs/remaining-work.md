@@ -524,8 +524,8 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
 - Convert to PDF: a real conversion runs in the tests with LibreOffice installed (20 December 2026), Windows / Linux untried; a PDF written over on a server is not restored by undo; the dialog's choices kept for the session only.
 - Quick Look: the real panel not tried in a real window (the NSApp controller methods, arrow keys / Space / Esc in the panel, Cmd+Y while the panel is key); following covers only the panel it was opened from.
 - Compare archives: the CRC shortcut not tried with 7z; the compare window opened from a read-only archive side does not refuse saving itself; archive vs folder always reads the bytes.
-- Large folders: the "after" numbers and the panel tests after the tag cache not run yet; sort / filter still ~0.25-0.5 s on a rebuild; refresh 2.1 s (reuse unchanged rows); tags still read on the UI thread once per listing; a Release run; 789 bytes per row; a tag changed in Finder shows after the next listing, not at a re-sort.
-- Backup jobs: App tests not run; not tried in a real window, against a remote target or with a real schedule; runs only while the program is open (no system task); with versions off, earlier version folders are never pruned.
+- Large folders (100,000 files, Debug, 20 December 2026): Ctrl+R 2.1 → 0.67 s (the rows of unchanged entries kept), a watched new file 0.95 s, sorts 0.1-0.35 s, navigation until shown 2.3 s, 684 bytes per row; tags still read on the UI thread once per listing; a Release run; a tag changed in Finder shows after the next listing, not at a re-sort.
+- Backup jobs: not tried in a real window, against a remote target or with a real schedule; with versions off, the version folders made before go after 30 days (`BackupPlanner.LeftoverVersionDays`, 20 December 2026).
 - Folder sizes: a deep change by another program can show an old size up to 10 min; folders the index excludes are not counted; not tried in a real window or on Windows / Linux.
 - SSH key manager: App tests not run; Install not tried against a real server; not tried on Windows; a saved password stays after Use the key; Change passphrase on a .ppk goes to ssh-keygen, which cannot read it.
 - Tests of this batch not run after the user stopped them (20 December 2026): the panel / sort / filter / tag tests after the tag cache, the large-folder benchmark's "after" numbers.
@@ -1157,22 +1157,21 @@ Design rules (to keep with the project's rules):
 - Command palette: the Assign button and the hint strip not tried in a real window; the threshold (10) is not a setting; commands with a parameter are never counted.
 - Gallery bursts: runs are neighbors in the gallery's order (S gathers similar pictures together first, 20 December 2026; the measurements are kept on the disk in picturequality.bin since then); after R the hash / sharpness are not measured again; not tried in a real window (group line, scroll sync, title buttons).
 - Music tags: writing m4a / ogg / opus / aiff / wma / ape / wv is not tested (only MP3, FLAC, WAV); upload back only tested with a fake provider; undoing a multi-artist field writes "A; B" back split on "; "; not opened in a real window.
-- The new App tests (`MusicTagsUiTests`, `GalleryBurstsTests`) and the full suites were not run before the release (tests stopped at the user's request).
-- Music tags encoding repair (`TagText`) and the Turkish look test `MusicTagsLookTests`, and the two fixed App tests (`DocumentPreviewUiTests.An_old_word_document_is_previewed_without_office`, `MenuTweaksTests`), were not run (tests stopped at the user's request); the full App suite stopped part way (two failures found, both fixed).
+- `MusicTagsLookTests` never showed its window before 20 December 2026 (the hook hands it over unshown), so it read no texts; it shows it now and found the song count untranslated (fixed).
 
 ## Sidebar, gallery grouping, personal data (user's request, 20 December 2026): what is left
 - Sidebar editing was tried in a real window (menus, Open in New Tab, dragging favorites, drops, AirDrop's window, Remove from Sidebar); dropping onto the Trash was not, to keep test files out of the user's real Trash.
 - Gallery S (group similar): not tried in a real window; the disk cache is saved when the gallery closes only.
-- Remove personal data: local files only (no servers / archives); PDF titles are kept; a PDF keeping its Info in an object stream or compressed XMP is left as it was (no rewriting of compressed parts); Office custom properties (docProps/custom.xml) and embedded objects are left; HEIC / RAW photos are not cleaned; the session restore does not bring the job back; not tried in a real window, and its tests (`PersonalDataTests`, `PersonalDataUiTests`, `GalleryBurstsTests` S test, `MacSidebarEditTests` trash drop) were not run.
+- Remove personal data: files of other places are cleaned through a local copy and written back (`RemotePersonalDataJob`, Ctrl+Z writes the originals back; their folders are not searched); archives are refused (read-only); PDF titles are kept; custom properties, ODF user fields and embedded Office documents (word/embeddings, ODF objects) are cleaned since 20 December 2026, old binary OLE objects are left; the session restore brings local cleanings back; not tried in a real window.
 
 ## Panel layouts, personal data through exiftool / qpdf (user's request, 20 December 2026): what is left
 - exiftool and qpdf are run by the tests only as fakes (neither is installed here): to be tried with real HEIC / RAW photos and a compressed PDF.
+- Panel layouts: the split sides' shares are kept (dragged at the splitter, saved with the settings and in layouts) and the own layouts are edited on the Layout page since 20 December 2026; not looked at in a real window.
 - Share > More on macOS: the message now says why it failed; the user's case is still to be seen.
 
 ## iCloud Drive as in Finder (user's request, 20 December 2026): what is left
 - Not tried with a real iCloud Drive (the Mac it was written on has none): the containers' names for third-party apps are guessed from the id's last part and the installed apps; Finder reads `NSUbiquitousContainerName` from the app.
 - The download ring's share is read from the bytes on the disk (st_blocks); whether iCloud fills the file in place while it downloads is not known (no iCloud Drive here): otherwise the ring only turns.
-- `ICloudDriveTests` were written but not run yet.
 
 ## User's report (20 December 2026): Trash, Share, AirDrop, Macintosh HD: what is left
 - Restore / Ctrl+Z from the macOS Trash know the places of the program's own moves (recorded since 26.12.639) and of Finder's moves only with Full Disk Access (.DS_Store); items trashed by older versions or by other programs cannot be put back. Not tried with the real Trash (tests use a folder).
@@ -1181,5 +1180,5 @@ Design rules (to keep with the project's rules):
 
 ## Backups while the program is closed (user's request, 20 December 2026): what is left
 - A real `--backup` run started by launchd / systemd / schtasks has not been tried (fakes only).
-- Remote and cloud targets while closed not tried against real servers; plugin places (rclone, Docker ...) are not loaded in the task, so such jobs fail while closed; with a master password remote jobs fail while closed.
+- Remote and cloud targets while closed not tried against real servers; the plugins are loaded by the task only when a job uses a place of theirs (20 December 2026, not tried with a real rclone / Docker); with a master password remote jobs fail while closed, saying so (the password cannot be asked).
 - Two task processes saving settings.json at the same moment: their read, merge and save are serialized by `SettingsStore.WithFileLock` (settings.lock) since 20 December 2026; the program's own saves do not take the lock.

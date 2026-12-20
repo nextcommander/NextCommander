@@ -132,6 +132,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _activeSide.IsActiveSide = true;
         LeftSide.RestoreSplit((SideSplit)settings.LeftSplitMode, settings.LeftSecondTab);
         RightSide.RestoreSplit((SideSplit)settings.RightSplitMode, settings.RightSecondTab);
+        (LeftSide.SplitPercent, RightSide.SplitPercent) = (settings.LeftSplitPercent, settings.RightSplitPercent);
 
         _jobs.JobStarted += (_, _) => UpdateBackgroundJobs();
         _jobs.JobFinished += (_, job) =>
@@ -562,6 +563,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _settings.RightTabs = RightSide.SnapshotStates();
         (_settings.LeftSplitMode, _settings.LeftSecondTab) = (LeftSide.SecondPane is null ? 0 : (int)LeftSide.Split, LeftSide.SecondPane is { } l ? LeftSide.Tabs.IndexOf(l) : -1);
         (_settings.RightSplitMode, _settings.RightSecondTab) = (RightSide.SecondPane is null ? 0 : (int)RightSide.Split, RightSide.SecondPane is { } r ? RightSide.Tabs.IndexOf(r) : -1);
+        (_settings.LeftSplitPercent, _settings.RightSplitPercent) = (LeftSide.SplitPercent, RightSide.SplitPercent);
         _settings.LeftActiveTab = LeftSide.ActiveIndex;
         _settings.RightActiveTab = RightSide.ActiveIndex;
         _settings.Left = Left.State.Clone();
@@ -3038,6 +3040,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             Services.LinkFirewall.Command(port) is { } command && await _platform.RunElevatedAsync(command.Program, command.Arguments);
         Views.Dialogs.SettingsView.ColumnFields = () => ColumnValues.Columns.AllFields.ToList();
         Views.Dialogs.SettingsView.CaptureWorkspace = () => CaptureWorkspace("Workspace");
+        Views.Dialogs.SettingsView.CapturePanelLayout = CurrentPanelLayout;
         Views.Dialogs.SettingsView.PluginConfigurations = () => PluginConfigurations;
         Views.Dialogs.SettingsView.SecretSaved = id => _remote?.Secrets?.Contains(id) == true;
         Views.Dialogs.SettingsView.AiKeySaved = secretId => _remote?.Secrets?.Contains(secretId) == true;
@@ -5732,6 +5735,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             Services.Pictures.PictureJob pictures => Services.FileUndo.ForPictures(_registry, pictures, _platform.TrashStore, _platform.IsAvailable ? _platform : null),
             IFileMakingJob made => Services.FileUndo.ForMadeFiles(_registry, made, TrashOverride is null ? _platform.TrashStore : null, TrashService),
             NextCommander.Columns.MusicTagJob music => MusicTagUndo(music),
+            Core.Documents.RemotePersonalDataJob personal => RemotePersonalDataUndo(personal),
             _ => null,
         });
     }

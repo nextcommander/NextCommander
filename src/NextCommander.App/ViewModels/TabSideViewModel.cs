@@ -34,6 +34,19 @@ public sealed partial class TabSideViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private SideSplit _split;
 
+    /// <summary>The first panel's share of the split side, in percent (dragged at the splitter; 10-90).</summary>
+    [ObservableProperty]
+    private double _splitPercent = 50;
+
+    partial void OnSplitPercentChanged(double value)
+    {
+        var bounded = Math.Clamp(value, 10, 90);
+        if (bounded != value)
+        {
+            SplitPercent = bounded;
+        }
+    }
+
     public TabSideViewModel(string name, AppSettings settings, IReadOnlyList<PanelSettings> tabs, int activeIndex, Func<PanelSettings, PanelViewModel> createPanel)
     {
         Name = name;

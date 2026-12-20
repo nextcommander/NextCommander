@@ -130,11 +130,11 @@ public static class BackupWhileClosed
             ResolveConnection = (scheme, authority) =>
                 settings.Connections.FirstOrDefault(c => c.Scheme == scheme && c.Authority == authority)?.Clone()
                 ?? RemoteConnection.FromAuthority(scheme, authority),
-            GetPassword = async (c, retry) => !retry && secrets.Contains(c.PasswordSecretId) ? await secrets.GetAsync(c.PasswordSecretId) : null,
+            GetPassword = async (c, retry) => !retry && Unlocked(secrets).Contains(c.PasswordSecretId) ? await secrets.GetAsync(c.PasswordSecretId) : null,
             KnownFingerprint = c => settings.KnownHosts.GetValueOrDefault(RemoteSession.HostKey(c)),
             ConfirmFingerprint = (_, _, _, _) => Task.FromResult(false), // a new or changed key: refused, nobody to ask
             ConfirmPairing = (_, _, _, _, _) => Task.FromResult(false),
-            LoadToken = async c => c.SavePassword && secrets.Contains(c.SecretId) ? await secrets.GetAsync(c.SecretId) : null,
+            LoadToken = async c => c.SavePassword && Unlocked(secrets).Contains(c.SecretId) ? await secrets.GetAsync(c.SecretId) : null,
             SaveToken = async (c, token) =>
             {
                 if (token is not null && c.SavePassword)
@@ -161,7 +161,55 @@ public static class BackupWhileClosed
         ];
         var registry = new ProviderRegistry(providers);
         archives.Registry = registry;
+        AddPlugins(registry, settings, settingsFolder, secrets);
         return registry;
+    }
+
+    /// <summary>The password store, or why it cannot be read here: a master password nobody can type while the program is closed.</summary>
+    private static SecretStore Unlocked(SecretStore secrets) => secrets.UsesMasterPassword && secrets.IsLocked
+        ? throw new IOException("The saved passwords are locked by the master password, which cannot be asked while NextCommander is closed: this job runs only while the program is open.")
+        : secrets;
+
+    /// <summary>
+    /// The plugins' file systems (rclone, Docker ...), loaded only when a job run while closed uses a place none of the
+    /// program's own providers knows; their settings applied as the program applies them.
+    /// </summary>
+    private static void AddPlugins(ProviderRegistry registry, AppSettings settings, string settingsFolder, SecretStore secrets)
+    {
+        var places = settings.BackupJobs.Where(j => j.RunWhileClosed).SelectMany(j => new[] { j.Source, j.Target })
+            .Select(t => VfsPath.TryParse(t, out var path) ? path : null).OfType<VfsPath>().ToList();
+        if (!places.Any(p => !registry.Providers.Any(r => r.CanHandle(p))))
+        {
+            return;
+        }
+        var roots = new[] { Path.Combine(settingsFolder, "plugins"), Path.Combine(AppContext.BaseDirectory, "plugins") };
+        foreach (var plugin in Core.Plugins.PluginLoader.LoadAll(roots, settings.DisabledPlugins.ToHashSet(StringComparer.OrdinalIgnoreCase)))
+        {
+            if (plugin.Error is not null)
+            {
+                Log.Warning("Backup task: plugin {Name} not loaded: {Error}", plugin.Name, plugin.Error);
+                continue;
+            }
+            var name = plugin.Name;
+            foreach (var config in plugin.Configurables)
+            {
+                try
+                {
+                    config.Apply(settings.PluginValues(name, config.Settings,
+                        key => secrets.Contains(Core.Plugins.PluginSettingValues.SecretId(name, key))
+                            ? secrets.GetAsync(Core.Plugins.PluginSettingValues.SecretId(name, key))
+                            : Task.FromResult<string?>(null)));
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or IOException or ArgumentException or UnauthorizedAccessException)
+                {
+                    Log.Warning(ex, "Backup task: the settings of plugin {Name} could not be applied", name);
+                }
+            }
+            foreach (var fileSystem in plugin.FileSystems)
+            {
+                registry.Register(fileSystem);
+            }
+        }
     }
 
     /// <summary>Closes the providers' connections side by side, a few seconds at most (a server that does not answer).</summary>

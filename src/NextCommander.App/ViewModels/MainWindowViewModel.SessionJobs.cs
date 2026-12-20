@@ -51,6 +51,8 @@ public partial class MainWindowViewModel
 
     private sealed record PdfData(PdfOperation Operation, List<string> Files, string Pages, int QuarterTurns, string? Output, List<string> Protected);
 
+    private sealed record PersonalDataData(PersonalDataScope Scope, List<string> Files);
+
     private sealed record ToPdfData(List<string> Items, string? Folder, PdfExisting Existing, string Program);
 
     private sealed record CryptoData(bool Encrypting, List<string> Files, EncryptionMethod Method, List<string> Recipients, bool UsesPassword);
@@ -82,6 +84,7 @@ public partial class MainWindowViewModel
         PdfJob p => Kept("pdf", job, new PdfData(p.Operation, [.. p.Sources], p.Pages, p.QuarterTurns, p.Output, [.. p.Passwords.Keys])),
         ConvertToPdfJob c => Kept("topdf", job, new ToPdfData(Texts(c.Sources), c.Folder?.ToString(), c.Existing, c.Program)),
         CryptoJob c => Kept("crypto", job, new CryptoData(c.Encrypting, [.. c.Sources], c.Method, [.. c.Recipients], c.UsesPassword)),
+        PersonalDataJob d => Kept("personaldata", job, new PersonalDataData(d.Scope, [.. d.Sources])),
         PictureJob p => Kept("picture", job, new PictureData(Texts(p.Sources), p.Options, p.TargetDirectory?.ToString())),
         _ => null,
     };
@@ -263,6 +266,13 @@ public partial class MainWindowViewModel
             case "crypto":
                 job = await RebuildCryptoJobAsync(Read<CryptoData>());
                 break;
+            case "personaldata":
+            {
+                var personal = Read<PersonalDataData>();
+                var files = personal.Files.Where(File.Exists).ToList();
+                job = files.Count == 0 ? null : NewPersonalDataJob(files, personal.Scope);
+                break;
+            }
             case "picture":
             {
                 var picture = Read<PictureData>();
