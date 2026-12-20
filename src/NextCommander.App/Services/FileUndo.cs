@@ -474,7 +474,7 @@ public static class FileUndo
     /// </summary>
     public static UndoStep? ForMadeFiles(ProviderRegistry registry, IFileMakingJob job, ITrashStore? store, ITrashService? trash)
     {
-        var created = job.Made.Select(VfsPath.Local).ToList();
+        var created = job.MadePaths.ToList();
         var trashed = job.TrashedOriginals.Select(VfsPath.Local).ToList();
         if (created.Count == 0 && trashed.Count == 0)
         {

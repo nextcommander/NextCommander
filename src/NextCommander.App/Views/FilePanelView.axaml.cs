@@ -53,7 +53,7 @@ public partial class FilePanelView : UserControl
         ("Who is using it?", null, "nc_WhoUsesFile"),
         // offline OCR of the selected pictures / PDFs
         ("Text in the picture", null, "nc_PictureText"),
-        // the selected local PDFs: merge, split, rotate, delete pages (a submenu)
+        // documents to convert to PDF (LibreOffice), the selected local PDFs: merge, split, rotate, delete pages (a submenu)
         ("PDF tools", null, PdfToolsTag),
         // age / GnuPG: shown by what the selection is
         ("Encrypt...", null, "nc_Encrypt"),
@@ -485,7 +485,8 @@ public partial class FilePanelView : UserControl
             }
             else if (control.Tag is PdfToolsTag)
             {
-                control.IsVisible = selected && _vm is { } pdfsOf && ViewModels.MainWindowViewModel.PdfToolsAvailable(pdfsOf);
+                control.IsVisible = selected && _vm is { } pdfsOf
+                    && (ViewModels.MainWindowViewModel.PdfToolsAvailable(pdfsOf) || ViewModels.MainWindowViewModel.ConvertToPdfAvailable(pdfsOf));
             }
             else if (control.Tag is "nc_PreviousVersions")
             {
@@ -599,9 +600,15 @@ public partial class FilePanelView : UserControl
         var menu = new MenuItem { Header = "PDF tools", Tag = PdfToolsTag };
         foreach (var (header, command) in new[]
         {
+            ("Convert to PDF...", "nc_ConvertToPdf"), ("-", string.Empty),
             ("Merge PDF files...", "nc_PdfMerge"), ("Split PDF files...", "nc_PdfSplit"), ("Rotate pages...", "nc_PdfRotate"), ("Delete pages...", "nc_PdfDeletePages"),
         })
         {
+            if (header == "-")
+            {
+                menu.Items.Add(new Separator());
+                continue;
+            }
             var item = new MenuItem { Header = header, Tag = command };
             item.Click += OnMenuItemClick;
             menu.Items.Add(item);
@@ -614,7 +621,12 @@ public partial class FilePanelView : UserControl
                 foreach (var item in menu.Items.OfType<MenuItem>())
                 {
                     item.Icon = icons && item.Tag is string command ? Services.MenuIcons.Create(command) : null;
-                    item.IsEnabled = item.Tag is not "nc_PdfMerge" || _vm?.GetSelectedEntries().Count(e => e.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) >= 2;
+                    item.IsEnabled = item.Tag switch
+                    {
+                        "nc_ConvertToPdf" => _vm is { } convertFrom && ViewModels.MainWindowViewModel.ConvertToPdfAvailable(convertFrom),
+                        "nc_PdfMerge" => _vm?.GetSelectedEntries().Count(e => e.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) >= 2,
+                        _ => _vm is { } pdfsOf && ViewModels.MainWindowViewModel.PdfToolsAvailable(pdfsOf),
+                    };
                 }
             }
         };
