@@ -41,6 +41,9 @@ public sealed record GalleryRequest(IReadOnlyList<VfsEntry> Items, int Start, Pr
     /// <summary>Runs an undo step <see cref="Trash"/> gave.</summary>
     public Func<UndoStep, Task<UndoResult>>? Undo { get; init; }
 
+    /// <summary>Several <see cref="Trash"/> steps made into one (the main window's history keeps that one instead).</summary>
+    public Func<IReadOnlyList<UndoStep>, UndoStep>? CombineUndo { get; init; }
+
     /// <summary>The gallery closed: the item shown last (null: none left) and whether files were changed.</summary>
     public Action<VfsEntry?, bool>? Closed { get; init; }
 }
@@ -64,7 +67,7 @@ public enum GalleryKind
 /// PgUp / PgDn a PDF's pages, Esc closes and puts the panel's cursor on the last item. Pictures are decoded scaled to the
 /// screen in the background, the two before and after the shown one kept ready (<see cref="Preloaded"/>), no more.
 /// </summary>
-public sealed class GalleryView : UserControl, IDisposable
+public sealed partial class GalleryView : UserControl, IDisposable
 {
     /// <summary>How many items before and after the shown one are decoded ahead.</summary>
     public const int Preloaded = 2;
@@ -79,7 +82,7 @@ public sealed class GalleryView : UserControl, IDisposable
     private readonly GalleryRequest _request;
     private readonly List<VfsEntry> _items;
     private readonly Dictionary<string, (CancellationTokenSource Cts, Task<Decoded> Task)> _cache = new(StringComparer.Ordinal);
-    private readonly Stack<(UndoStep Step, VfsEntry Entry, int Index)> _undo = new();
+    private readonly Stack<(UndoStep Step, IReadOnlyList<(VfsEntry Entry, int Index)> Entries)> _undo = new();
     private readonly SemaphoreSlim _decoding = new(2);
     private readonly CancellationTokenSource _cts = new();
 
@@ -124,8 +127,11 @@ public sealed class GalleryView : UserControl, IDisposable
 
         _scroll.Content = _image;
         _placeholder.Children.AddRange([_glyph, _placeholderText]);
-        _stage.Children.AddRange([_scroll, _placeholder, _mediaHost]);
+        _stage.Children.AddRange([_scroll, _placeholder, _mediaHost, _compareHost]);
         _stage.PointerWheelChanged += OnWheel;
+        _stage.AddHandler(PointerWheelChangedEvent, OnCompareWheel, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        BuildCompare();
+        BuildAsk();
 
         var close = new Button
         {
@@ -144,7 +150,9 @@ public sealed class GalleryView : UserControl, IDisposable
         var titleRow = new DockPanel { Margin = new Thickness(16, 8, 8, 4) };
         DockPanel.SetDock(close, Dock.Right);
         DockPanel.SetDock(_position, Dock.Right);
-        titleRow.Children.AddRange([close, _position, _title]);
+        var tools = ToolButtons();
+        DockPanel.SetDock(tools, Dock.Right);
+        titleRow.Children.AddRange([close, _position, tools, _title]);
 
         _infoStrip = new Border
         {
@@ -168,10 +176,10 @@ public sealed class GalleryView : UserControl, IDisposable
             IsVisible = false,
             MaxWidth = 700,
         };
-        _hint.Text = "← → move · Delete to the trash · Ctrl+Z undo · 1-7 tags · 0 no tags · M mark · R turn · I info · F fit / 100% · Space play · Esc close";
+        _hint.Text = "← → move · Delete to the trash · Ctrl+Z undo · 1-7 tags · 0 no tags · M mark · R turn · I info · F fit / 100% · Space play · C compare · G keep the best of a group · B next blurry · Shift+B mark the blurry ones · Esc close";
 
         var stageArea = new Grid();
-        stageArea.Children.AddRange([_stage, _note]);
+        stageArea.Children.AddRange([_stage, _note, _ask]);
         var stripScroll = new ScrollViewer
         {
             Content = _strip,
@@ -252,6 +260,7 @@ public sealed class GalleryView : UserControl, IDisposable
         if (_version == 0)
         {
             Show(_index);
+            StartAnalysis();
         }
     }
 
@@ -260,6 +269,10 @@ public sealed class GalleryView : UserControl, IDisposable
     /// <summary>A key pressed in the gallery; whether it was used.</summary>
     public bool HandleKey(Key key, KeyModifiers modifiers)
     {
+        if (HandleAskKey(key) || HandleCompareKey(key, modifiers))
+        {
+            return true;
+        }
         var command = modifiers.HasFlag(KeyModifiers.Control) || modifiers.HasFlag(KeyModifiers.Meta);
         var shift = modifiers.HasFlag(KeyModifiers.Shift);
         switch (key)
@@ -316,6 +329,18 @@ public sealed class GalleryView : UserControl, IDisposable
             case Key.Space:
                 PlayOrPause();
                 return true;
+            case Key.C when !command:
+                StartCompare();
+                return true;
+            case Key.G when !command:
+                AskKeepBest();
+                return true;
+            case Key.B when !command && shift:
+                Working = MarkBlurryAsync();
+                return true;
+            case Key.B when !command:
+                NextBlurry();
+                return true;
             default:
                 return false;
         }
@@ -323,7 +348,7 @@ public sealed class GalleryView : UserControl, IDisposable
 
     private void OnWheel(object? sender, PointerWheelEventArgs e)
     {
-        if (_actualSize || _playing is not null || e.Delta.Y == 0)
+        if (_comparing || _actualSize || _playing is not null || e.Delta.Y == 0)
         {
             return; // at 100% the wheel scrolls the picture
         }
@@ -363,6 +388,8 @@ public sealed class GalleryView : UserControl, IDisposable
     public void Show(int index)
     {
         var version = ++_version;
+        LeaveCompare();
+        CancelAsk();
         StopMedia();
         _pdf?.Dispose();
         _pdf = null;
@@ -793,7 +820,7 @@ public sealed class GalleryView : UserControl, IDisposable
         Forget(CacheKey(entry));
         if (result.Undo is { } step)
         {
-            _undo.Push((step, entry, index));
+            _undo.Push((step, [(entry, index)]));
             Note(string.Format(CultureInfo.CurrentCulture, "“{0}” is in the trash. Ctrl+Z brings it back.", entry.Name));
         }
         else
@@ -812,18 +839,24 @@ public sealed class GalleryView : UserControl, IDisposable
             Note("Nothing to undo in the gallery.");
             return;
         }
-        var (step, entry, index) = _undo.Pop();
+        var (step, entries) = _undo.Pop();
         var result = await undo(step).ConfigureAwait(true);
-        if (result.Problems.Count > 0)
+        if (result.Problems.Count > 0 && result.Done == 0)
         {
             Note(result.Problems[0]);
             return;
         }
         _changed = true;
-        index = Math.Clamp(index, 0, _items.Count);
-        _items.Insert(index, entry);
-        Note(string.Format(CultureInfo.CurrentCulture, "“{0}” is back.", entry.Name));
-        Show(index);
+        var index = 0;
+        foreach (var (entry, at) in entries.OrderBy(e => e.Index))
+        {
+            index = Math.Clamp(at, 0, _items.Count);
+            _items.Insert(index, entry);
+        }
+        Note(result.Problems.Count > 0 ? result.Problems[0]
+            : entries.Count == 1 ? string.Format(CultureInfo.CurrentCulture, "“{0}” is back.", entries[0].Entry.Name)
+            : string.Format(CultureInfo.CurrentCulture, "{0} pictures are back.", entries.Count));
+        Show(entries.Count == 1 ? index : Math.Clamp(entries.Min(e => e.Index), 0, _items.Count - 1));
         var showing = Working;
         await showing.ConfigureAwait(true);
     }
@@ -952,11 +985,12 @@ public sealed class GalleryView : UserControl, IDisposable
         {
             return;
         }
+        RecomputeRuns();
         var first = Math.Max(0, _index - StripReach);
         var last = Math.Min(_items.Count - 1, _index + StripReach);
         for (var at = first; at <= last; at++)
         {
-            _strip.Children.Add(Tile(at));
+            _strip.Children.Add(StripCell(at, Tile(at)));
         }
     }
 
@@ -1004,9 +1038,10 @@ public sealed class GalleryView : UserControl, IDisposable
             BorderThickness = new Thickness(at == _index ? 2 : 0),
             BorderBrush = Brushes.White,
             Opacity = at == _index ? 1 : 0.7,
-            Child = new Grid { Children = { content, marks } },
+            Child = new Grid { Children = { content, marks, BlurBadge(entry) } },
             Cursor = new Cursor(StandardCursorType.Hand),
         };
+        MarkKeepChoice(tile, at);
         ToolTip.SetTip(tile, entry.Name);
         tile.PointerPressed += (_, e) =>
         {
@@ -1054,6 +1089,10 @@ public sealed class GalleryView : UserControl, IDisposable
             parts.Add(string.Format(CultureInfo.CurrentCulture, "Page {0} of {1}", _pdfPage + 1, pdf.PageCount));
         }
         var lines = new List<string> { string.Join("  ·  ", parts) };
+        if (QualityLine(entry) is { } quality)
+        {
+            lines.Add(quality);
+        }
         if (decoded is not null)
         {
             var facts = decoded.Facts.Where(f => f.Label is "Date taken" or "Camera" or "Lens" or "Exposure")
@@ -1077,6 +1116,7 @@ public sealed class GalleryView : UserControl, IDisposable
 
     public void Dispose()
     {
+        ReleaseCompare();
         StopMedia();
         _noteTimer?.Dispose();
         _cts.Cancel();
