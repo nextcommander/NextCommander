@@ -87,11 +87,11 @@ public sealed partial class GitColumns : IPluginFileBadges, IPluginFolderStatus
         return (repository, relative);
     }
 
-    /// <summary>Watching a whole tree is one handle on Windows and macOS only; elsewhere the panels' own refreshes do.</summary>
+    /// <summary>The repository watched (<see cref="CanWatch"/>); else the panels' own refreshes bring the changes.</summary>
     private void WatchForState(string repository)
     {
         WireState();
-        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+        if (CanWatch(repository))
         {
             Watch(repository);
         }

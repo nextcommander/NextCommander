@@ -218,17 +218,62 @@ public sealed partial class GitColumns : IColumnProvider
 
     /// <summary>
     /// Whether nothing changed in the repository since <paramref name="since"/>: then its status is used again
-    /// instead of running "git status" every 3 s while a panel shows it (memory audit, 4 December 2026). Windows and
-    /// macOS only, where watching a whole tree is one handle; elsewhere false (the 3 s stay).
+    /// instead of running "git status" every 3 s while a panel shows it (memory audit, 4 December 2026). Only while the
+    /// repository can be watched (<see cref="CanWatch"/>); else false (the 3 s stay).
     /// </summary>
     private bool Quiet(string repository, DateTime since)
     {
-        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS())
+        if (!CanWatch(repository))
         {
             return false;
         }
         var (watcher, changed) = Watch(repository);
         return watcher is not null && Volatile.Read(ref changed.Value) < since.Ticks;
+    }
+
+    /// <summary>
+    /// The most folders of a repository watched on Linux: there each folder takes an inotify watch of the user's limit
+    /// (often 8,192 for every program together), so a big repository is not watched (20 December 2026: Linux had none).
+    /// </summary>
+    internal const int MaxWatchedFoldersOnLinux = 1500;
+
+    private readonly ConcurrentDictionary<string, bool> _watchable = new(StringComparer.Ordinal);
+
+    /// <summary>Whether the repository's tree is watched: always on Windows and macOS (one handle), small ones on Linux.</summary>
+    private bool CanWatch(string repository) =>
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+        || (OperatingSystem.IsLinux() && _watchable.GetOrAdd(repository, r => FolderCountBelow(r, MaxWatchedFoldersOnLinux)));
+
+    /// <summary>Whether the tree under <paramref name="root"/> (.git's folders too: the watcher takes them) has fewer than <paramref name="limit"/> folders.</summary>
+    internal static bool FolderCountBelow(string root, int limit)
+    {
+        var count = 0;
+        var pending = new Stack<string>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            IEnumerable<string> children;
+            try
+            {
+                children = Directory.EnumerateDirectories(pending.Pop());
+                foreach (var child in children)
+                {
+                    if (++count >= limit)
+                    {
+                        return false;
+                    }
+                    if (!new DirectoryInfo(child).Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    {
+                        pending.Push(child);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // an unreadable folder is not watched either
+            }
+        }
+        return true;
     }
 
     /// <summary>The repository's watcher (made at the first call) and when it last saw a change of the files.</summary>

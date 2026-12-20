@@ -23,6 +23,10 @@ public sealed class CryptoJob : FileJob, IFileMakingJob
     /// <summary>The files (the session restore keeps them).</summary>
     public IReadOnlyList<string> Sources => _sources;
 
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<NextCommander.Core.Vfs.VfsPath> Places =>
+        [.. _sources.Select(s => NextCommander.Core.Vfs.VfsPath.Local(System.IO.Path.GetDirectoryName(s) is { Length: > 0 } d ? d : s)).Distinct()];
+
     /// <summary>Encrypted with a password (asked again by the session restore; never kept).</summary>
     public bool UsesPassword => Password is not null;
 

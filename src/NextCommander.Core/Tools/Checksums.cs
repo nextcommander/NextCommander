@@ -299,6 +299,9 @@ public sealed class CreateChecksumsJob : FileJob
     /// <summary>The files, the hash and the one checksum file (the session restore keeps them).</summary>
     public IReadOnlyList<VfsEntry> Sources => _sources;
 
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<VfsPath> Places => [.. _sources.Select(s => s.Path.Parent ?? s.Path).Concat(_singleFile?.Parent is { } f ? [f] : []).Distinct()];
+
     public ChecksumKind HashKind => _kind;
 
     public VfsPath? SingleFile => _singleFile;

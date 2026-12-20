@@ -364,7 +364,10 @@ public static partial class RsyncDelta
                 await CopyAsync(channel.Output, to).ConfigureAwait(false);
             }, CancellationToken.None);
 
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            using (PauseWatch(process, request.IsPaused))
+            {
+                await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            }
             await reading.ConfigureAwait(false);
             var problem = await errors.ConfigureAwait(false);
             // the server's side ends with the connection's end; a hung one is stopped
@@ -434,8 +437,74 @@ public static partial class RsyncDelta
         }
     }
 
+    /// <summary>
+    /// Stops the local rsync while the job is paused and lets it go on when it is resumed (SIGSTOP / SIGCONT, looked at
+    /// every quarter second; 20 December 2026: a paused job's rsync went on); null when nothing can pause it.
+    /// </summary>
+    private static IDisposable? PauseWatch(Process process, Func<bool>? isPaused)
+    {
+        if (isPaused is null || OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+        var stop = OperatingSystem.IsLinux() ? 19 : 17; // SIGSTOP
+        var go = OperatingSystem.IsLinux() ? 18 : 19; // SIGCONT
+        var gate = new object();
+        var stopped = false;
+        var ended = false;
+        int id;
+        try
+        {
+            id = process.Id;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+        var timer = new Timer(_ =>
+        {
+            lock (gate)
+            {
+                if (ended)
+                {
+                    return; // a tick after the end
+                }
+                var paused = isPaused();
+                if (paused != stopped)
+                {
+                    stopped = paused;
+                    _ = Native.Signal(id, paused ? stop : go);
+                }
+            }
+        }, null, 250, 250);
+        return new PauseWatcher(timer, () =>
+        {
+            lock (gate)
+            {
+                ended = true;
+                if (stopped)
+                {
+                    stopped = false;
+                    _ = Native.Signal(id, go); // never left stopped
+                }
+            }
+        });
+    }
+
+    private sealed class PauseWatcher(Timer timer, Action end) : IDisposable
+    {
+        public void Dispose()
+        {
+            timer.Dispose();
+            end();
+        }
+    }
+
     private static partial class Native
     {
+        [System.Runtime.InteropServices.LibraryImport("libc", EntryPoint = "kill")]
+        public static partial int Signal(int process, int signal);
+
         [System.Runtime.InteropServices.LibraryImport("libc", EntryPoint = "open", StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf8)]
         public static partial int Open(string path, int flags);
 

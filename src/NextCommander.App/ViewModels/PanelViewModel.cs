@@ -2610,7 +2610,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             // the files keep their tags (Finder's, KDE's): one system call each, so they are read in the background
             // after the rows are shown (StartTagColors); a tag read before colors the row at once
             _tagColorsPending = true;
-            return entry => CachedTagsOf(tags, entry) is { } known && TagBrush(known, labels) is { } brush ? brush : byType(entry);
+            return entry => (CachedTagsOf(tags, entry) ?? LastTagsOf(entry)) is { } known && TagBrush(known, labels) is { } brush ? brush : byType(entry);
         }
         return entry => TagBrush(TagsOfEntry(tags, entry), labels) ?? byType(entry);
     }
@@ -3494,7 +3494,11 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private void ResetWatcher(IFileSystemProvider provider, VfsPath path)
     {
         _watcher?.Dispose();
-        _watcher = WantsWatching(path) ? provider.Watch(path, () => Dispatcher.UIThread.Post(OnWatchedChange)) : null;
+        _watchedNames = new HashSet<string>(StringComparer.Ordinal);
+        _watcher = !WantsWatching(path) ? null
+            : provider is INamedChangesWatch named && path.IsLocal
+                ? named.WatchNames(path, names => Dispatcher.UIThread.Post(() => OnWatchedChange(names)))
+                : provider.Watch(path, () => Dispatcher.UIThread.Post(() => OnWatchedChange(null)));
     }
 
     /// <summary>Whether the program is in the background (another application has the focus).</summary>
@@ -3503,8 +3507,19 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// <summary>A change came while refreshing in the background was off: refresh when the program gets the focus.</summary>
     public bool RefreshPending { get; private set; }
 
-    private void OnWatchedChange()
+    /// <summary>The names a watcher told since the last refresh from it; null: the whole folder is read again.</summary>
+    private HashSet<string>? _watchedNames = new(StringComparer.Ordinal);
+
+    private void OnWatchedChange(IReadOnlyCollection<string>? names)
     {
+        if (names is null || _watchedNames is null)
+        {
+            _watchedNames = null;
+        }
+        else
+        {
+            _watchedNames.UnionWith(names);
+        }
         ForgetChangedFolderSize();
         if (InBackground && _settings.NoRefreshInBackground)
         {
@@ -3531,6 +3546,12 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             {
                 _watchAgain = false;
                 _changeRefresh = _settings.AddedFilesAtEnd;
+                var names = _watchedNames;
+                _watchedNames = new HashSet<string>(StringComparer.Ordinal);
+                if (names is { Count: > 0 } && await PatchFromWatchAsync(names))
+                {
+                    continue;
+                }
                 _watchRefresh = true; // (in the network: the scan's new machines, not a new scan)
                 await RefreshAsync();
             }
@@ -3544,6 +3565,95 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             _watchRefreshing = false;
         }
+    }
+
+    /// <summary>
+    /// A watched change of known names: only those entries are looked at and put into the list (100,000 files: the whole
+    /// folder was listed again for one new file, 0.77 s; 20 December 2026). False: the folder must be read again.
+    /// </summary>
+    internal async Task<bool> PatchFromWatchAsync(IReadOnlyCollection<string> names)
+    {
+        var path = CurrentPath;
+        if (path is not { IsLocal: true } || IsVirtual || _readError is not null || _entries.Count == 0 || AtICloudTop)
+        {
+            return false;
+        }
+        // the names of the listing by a loose key: a watcher may spell a name in another case or Unicode form than the
+        // listing (APFS, NTFS), and the entry's own spelling is the one to keep
+        var loose = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+        var listed = new Dictionary<string, VfsEntry>(_entries.Count, loose);
+        foreach (var entry in _entries)
+        {
+            listed.TryAdd(entry.Name.Normalize(), entry);
+        }
+        var provider = _registry.Resolve(path);
+        var found = new Dictionary<string, VfsEntry?>(loose);
+        try
+        {
+            foreach (var name in names)
+            {
+                var key = name.Normalize();
+                var real = listed.TryGetValue(key, out var known) ? known.Name : name;
+                found[key] = await provider.GetEntryAsync(path.Combine(real), CancellationToken.None);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
+        if (CurrentPath != path || IsVirtual || _readError is not null)
+        {
+            return true; // navigated meanwhile
+        }
+        var cursorName = CursorItem?.FullName;
+        var marked = MarkedNames();
+        var cursorIndex = CursorItem is null ? 0 : IndexOf(CursorItem);
+        var fresh = new List<VfsEntry>(_entries.Count + found.Count);
+        var changed = false;
+        foreach (var entry in _entries)
+        {
+            var key = entry.Name.Normalize();
+            if (!found.TryGetValue(key, out var now))
+            {
+                fresh.Add(entry);
+                continue;
+            }
+            found.Remove(key);
+            if (now is null)
+            {
+                changed = true; // deleted or renamed away
+            }
+            else if (now == entry)
+            {
+                fresh.Add(entry);
+            }
+            else
+            {
+                fresh.Add(now);
+                changed = true;
+            }
+        }
+        foreach (var added in found.Values)
+        {
+            if (added is not null)
+            {
+                fresh.Add(added);
+                changed = true;
+            }
+        }
+        if (changed)
+        {
+            _entries = fresh;
+            RebuildItems(cursorName, marked, cursorIndex, reuseRows: true);
+            StartFolderSizes();
+            StartFolderNote();
+        }
+        else
+        {
+            _changeRefresh = false;
+        }
+        UpdateFreeSpace();
+        return true;
     }
 
     /// <summary>The next rebuild comes from a change in the folder: new files go to the end (Configuration > Refresh).</summary>

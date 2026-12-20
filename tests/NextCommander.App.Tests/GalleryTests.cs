@@ -281,6 +281,35 @@ public sealed class GalleryTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_jpeg_without_exif_gets_an_orientation_value()
+    {
+        Picture(_fx.L("plain.jpg"), 40, 20, SKColors.Teal);
+        using (var bitmap = SKBitmap.Decode(_fx.L("plain.jpg")))
+        using (var image = SKImage.FromBitmap(bitmap))
+        using (var data = image.Encode(SKEncodedImageFormat.Jpeg, 90))
+        {
+            File.WriteAllBytes(_fx.L("plain.jpg"), data.ToArray());
+        }
+        var before = File.ReadAllBytes(_fx.L("plain.jpg"));
+
+        JpegOrientation.Turn(_fx.L("plain.jpg"), clockwise: true);
+        Assert.Equal(6, OrientationOf(_fx.L("plain.jpg")));
+        Assert.Equal(before.Length + 36, new FileInfo(_fx.L("plain.jpg")).Length); // one small APP1 segment added
+        Assert.False(File.Exists(_fx.L("plain.jpg") + ".nc-turn"));
+        using (var codec = SKCodec.Create(_fx.L("plain.jpg")))
+        {
+            Assert.Equal(SKEncodedOrigin.RightTop, codec.EncodedOrigin);
+        }
+
+        JpegOrientation.Turn(_fx.L("plain.jpg"), clockwise: false); // now changed in place
+        Assert.Equal(1, OrientationOf(_fx.L("plain.jpg")));
+        Assert.Equal(before.Length + 36, new FileInfo(_fx.L("plain.jpg")).Length);
+
+        Picture(_fx.L("not.jpg"), 4, 4, SKColors.Red); // a PNG under a .jpg name
+        Assert.Throws<IOException>(() => JpegOrientation.Turn(_fx.L("not.jpg"), clockwise: true));
+    }
+
+    [AvaloniaFact]
     public void Orientations_turn_round_in_both_directions()
     {
         for (var orientation = 1; orientation <= 8; orientation++)

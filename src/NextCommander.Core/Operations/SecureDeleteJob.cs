@@ -30,6 +30,9 @@ public sealed class SecureDeleteJob : FileJob
 
     public IReadOnlyList<VfsEntry> Sources => _sources;
 
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<VfsPath> Places => [.. _sources.Select(s => s.Path.Parent ?? s.Path).Distinct()];
+
     public override (string Source, string Target)? Route =>
         (_sources.Count > 0 && _sources[0].Path.Parent is { } parent ? parent.ToDisplayString() : string.Empty, "Overwritten and deleted");
 

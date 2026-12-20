@@ -7,6 +7,9 @@ public sealed class PermissionsJob(ProviderRegistry registry, IReadOnlyList<VfsE
 {
     public IReadOnlyList<VfsEntry> Entries => entries;
 
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<VfsPath> Places => [.. entries.Select(e => e.Path.Parent ?? e.Path).Distinct()];
+
     public PermissionChange Change => change;
 
     protected override async Task ExecuteAsync(CancellationToken ct)

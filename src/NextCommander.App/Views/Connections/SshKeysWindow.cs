@@ -36,6 +36,12 @@ public sealed class SshKeysRequest
     /// <summary>Logs in with the connection and adds the public key line to its authorized_keys.</summary>
     public Func<RemoteConnection, string, CancellationToken, Task<AuthorizedKeyResult>>? Install { get; init; }
 
+    /// <summary>Whether the connection has a password of its own in the password store (not a shared credential's).</summary>
+    public Func<RemoteConnection, bool>? HasSavedPassword { get; init; }
+
+    /// <summary>Takes the connection's own saved password out of the password store.</summary>
+    public Action<RemoteConnection>? ForgetPassword { get; init; }
+
     public string KnownHostsPath => Path.Combine(Folder, "known_hosts");
 }
 
@@ -252,6 +258,7 @@ public sealed class SshKeysWindow : Window
         }
         var button = new Button { Content = content, Tag = text, Classes = { "tb" }, Height = 28, MinHeight = 28, Padding = new Thickness(10, 0), FontSize = 12.5, IsEnabled = enabled, Margin = new Thickness(0, 4, 4, 0) };
         ToolTip.SetTip(button, tip);
+        ToolTip.SetShowOnDisabled(button, true); // a disabled button says why
         Avalonia.Automation.AutomationProperties.SetName(button, text);
         button.Click += async (_, _) => await click();
         return button;
@@ -294,7 +301,9 @@ public sealed class SshKeysWindow : Window
         buttons.Children.AddRange([
             Small("Copy public key", "MiCopy", "Puts the public key on the clipboard, to paste it into a server or a web site", () => CopyPublicKeyAsync(key), key.PublicLine is not null),
             Small("Install on a server...", "MiArrowUp", "Adds the public key to authorized_keys on a saved SFTP or SCP server", () => { StartInstall(key); return Task.CompletedTask; }, key.PublicLine is not null),
-            Small("Change passphrase...", "MiLock", "A new passphrase for the private key (ssh-keygen -p)", () => { StartChangePassphrase(key); return Task.CompletedTask; }, key.HasPrivateKey && key.Protection != KeyProtection.Unknown),
+            // ssh-keygen cannot read PuTTY's .ppk (20 December 2026): the button says so instead of failing
+            Small("Change passphrase...", "MiLock", key.Format == "PuTTY" ? "PuTTYgen changes the passphrase of a PuTTY key (.ppk)." : "A new passphrase for the private key (ssh-keygen -p)",
+                () => { StartChangePassphrase(key); return Task.CompletedTask; }, key.HasPrivateKey && key.Protection != KeyProtection.Unknown && key.Format != "PuTTY"),
             Small("Show in panel", "MiFolderOpen", "Opens the SSH folder in the active panel with the cursor on the key", () => ShowInPanelAsync(key)),
             Small("Delete", "MiTrash", "Moves the key and its public key to the trash", () => { AskDelete(key); return Task.CompletedTask; }),
         ]);
@@ -598,22 +607,33 @@ public sealed class SshKeysWindow : Window
             Say(said);
             return result;
         }
-        var body = new StackPanel();
+        var body = new StackPanel { Spacing = 8 };
         body.Children.Add(new TextBlock
         {
             Text = Format("Log in to {0} with this key from now on? The connection then uses the key file instead of a password or the SSH agent.", connection.Name),
             FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Classes = { "noloc" },
         });
+        // the password saved for the connection is not needed any more (20 December 2026: it stayed in the store)
+        CheckBox? forget = null;
+        if (_request.HasSavedPassword?.Invoke(connection) == true && _request.ForgetPassword is not null)
+        {
+            forget = new CheckBox { Content = Localizer.T("Forget the saved password"), IsChecked = true };
+            body.Children.Add(forget);
+        }
+        ForgetPasswordSwitch = forget;
         OpenForm(said, body, Localizer.T("Use the key"), () =>
         {
-            UseKeyFor(connection, key);
+            UseKeyFor(connection, key, forgetPassword: forget?.IsChecked == true);
             return Task.CompletedTask;
         });
         return result;
     }
 
-    /// <summary>The connection logs in with the key file from now on (saved).</summary>
-    public void UseKeyFor(RemoteConnection connection, SshKeyPair key)
+    /// <summary>The "Forget the saved password" switch of the last Use the key question (tests).</summary>
+    internal CheckBox? ForgetPasswordSwitch { get; private set; }
+
+    /// <summary>The connection logs in with the key file from now on (saved), its own saved password forgotten when asked.</summary>
+    public void UseKeyFor(RemoteConnection connection, SshKeyPair key, bool forgetPassword = false)
     {
         if (key.PrivatePath is not { } path)
         {
@@ -621,6 +641,11 @@ public sealed class SshKeysWindow : Window
         }
         connection.KeyFile = path;
         connection.UseSshAgent = false;
+        if (forgetPassword && _request.ForgetPassword is { } forget)
+        {
+            forget(connection);
+            connection.SavePassword = false;
+        }
         _request.Save();
         CloseForm();
         Say(Format("{0} logs in with {1} now.", connection.Name, key.Name));

@@ -31,6 +31,8 @@ public sealed partial class MainWindowViewModel
         ShowInPanel = path => GoToFileAsync(new VfsEntry { Name = Path.GetFileName(path), Path = VfsPath.Local(path) }),
         MoveToTrash = TrashService is { } trash ? path => trash.MoveToTrashAsync(path, CancellationToken.None) : null,
         Install = InstallPublicKeyAsync,
+        HasSavedPassword = c => c.CredentialId is not { Length: > 0 } && Remote?.Secrets.Contains(c.SecretId) == true,
+        ForgetPassword = c => Remote?.Secrets.Remove(c.SecretId),
     };
 
     private void ShowSshKeys() => _dialogs.ShowSshKeys(SshKeysRequest());

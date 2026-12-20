@@ -172,6 +172,80 @@ public sealed class PersonalDataTests : IDisposable
         Assert.DoesNotContain("Jane", parts["Object 1/meta.xml"], StringComparison.Ordinal);
     }
 
+    /// <summary>A property set stream (MS-OLEPS) of one section with VT_LPSTR values.</summary>
+    private static byte[] PropertySet(Guid format, params (uint Id, string Text)[] values)
+    {
+        var body = new MemoryStream();
+        var offsets = new List<int>();
+        var start = 8 + values.Length * 8;
+        foreach (var (_, text) in values)
+        {
+            offsets.Add(start + (int)body.Length);
+            var bytes = Encoding.ASCII.GetBytes(text + "\0");
+            body.Write(BitConverter.GetBytes(0x1E));
+            body.Write(BitConverter.GetBytes(bytes.Length));
+            body.Write(bytes);
+            while (body.Length % 4 != 0)
+            {
+                body.WriteByte(0);
+            }
+        }
+        var stream = new MemoryStream();
+        stream.Write([0xFE, 0xFF, 0, 0, 0, 0, 0, 0]);
+        stream.Write(new byte[16]); // the class id
+        stream.Write(BitConverter.GetBytes(1));
+        stream.Write(format.ToByteArray());
+        stream.Write(BitConverter.GetBytes(48));
+        stream.Write(BitConverter.GetBytes(start + (int)body.Length));
+        stream.Write(BitConverter.GetBytes(values.Length));
+        for (var i = 0; i < values.Length; i++)
+        {
+            stream.Write(BitConverter.GetBytes(values[i].Id));
+            stream.Write(BitConverter.GetBytes(offsets[i]));
+        }
+        body.WriteTo(stream);
+        return stream.ToArray();
+    }
+
+    [Fact]
+    public void Old_binary_objects_lose_their_people_in_place()
+    {
+        var summary = PropertySet(new Guid("F29F85E0-4FF9-1068-AB91-08002B27B3D9"), (2, "Budget"), (4, "Jane Doe"), (8, "John Roe"));
+        // a big one (past the mini stream's 4,096 bytes): the company in sectors of their own
+        var document = PropertySet(new Guid("D5CDD502-2E9C-101B-9397-08002B2CF9AE"), (14, "Mary Major"), (15, "Acme " + new string('x', 5000)));
+        var ole = NextCommander.Tests.Shared.TestDocuments.CompoundFile(("\u0005SummaryInformation", summary), ("\u0005DocumentSummaryInformation", document),
+            ("Contents", Encoding.ASCII.GetBytes("the object itself")));
+        byte[] outer;
+        using (var stream = new MemoryStream())
+        {
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                using var e = zip.CreateEntry("word/embeddings/oleObject1.bin").Open();
+                e.Write(ole);
+            }
+            outer = stream.ToArray();
+        }
+        using var target = new MemoryStream();
+        Assert.True(PersonalData.CleanPackage(new MemoryStream(outer), target, PersonalDataKind.Office));
+        using var cleaned = new ZipArchive(new MemoryStream(target.ToArray()), ZipArchiveMode.Read);
+        using var embedded = new MemoryStream();
+        cleaned.GetEntry("word/embeddings/oleObject1.bin")!.Open().CopyTo(embedded);
+        var bytes = embedded.ToArray();
+        Assert.Equal(ole.Length, bytes.Length); // in place: the same layout
+        var text = Encoding.ASCII.GetString(bytes);
+        Assert.DoesNotContain("Jane", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("John", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Mary", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Acme", text, StringComparison.Ordinal);
+        Assert.Contains("Budget", text, StringComparison.Ordinal); // the title stays, as in PDFs
+        var compound = CompoundFile.Open(bytes);
+        Assert.Equal("the object itself", Encoding.ASCII.GetString(compound.Read("Contents")!));
+        Assert.Equal(summary.Length, compound.Read("\u0005SummaryInformation")!.Length);
+
+        // nothing to take out: unchanged
+        Assert.False(PersonalData.CleanCompoundProperties(bytes));
+    }
+
     /// <summary>A place of another kind ("far://") kept in a local folder.</summary>
     private sealed class FarPlace(string folder) : IFileSystemProvider
     {

@@ -94,7 +94,11 @@ public partial class MainWindowViewModel
     /// <summary>One item to the trash; its undo step goes onto the main window's history too.</summary>
     private async Task<GalleryTrashResult> TrashFromGalleryAsync(VfsEntry entry)
     {
-        if (!entry.Path.IsLocal || TrashService is not { IsAvailable: true } trash)
+        if (!entry.Path.IsLocal)
+        {
+            return await DeleteRemoteFromGalleryAsync(entry);
+        }
+        if (TrashService is not { IsAvailable: true } trash)
         {
             return new GalleryTrashResult(false, null, "Only files of this computer go to the trash from the gallery.");
         }
@@ -117,6 +121,84 @@ public partial class MainWindowViewModel
         }
         var store = TrashOverride is null ? _platform.TrashStore : TrashOverride as Platform.Trash.ITrashStore;
         var step = FileUndo.ForTrashedFile(entry.Path, placedAt, store, since);
+        Undo.Push(step);
+        return new GalleryTrashResult(true, step, null);
+    }
+
+    /// <summary>The largest file of a server the gallery keeps a copy of for Ctrl+Z when it deletes it.</summary>
+    internal const long GalleryKeptCopyBytes = 2L * 1024 * 1024 * 1024;
+
+    /// <summary>
+    /// A file of a server deleted from the gallery (user's request, 20 December 2026): a server has no trash, so the user
+    /// is asked first; a copy is kept in the program's temp folder, which Ctrl+Z writes back (with its time when the
+    /// place keeps times). Archives and other read-only places say why not.
+    /// </summary>
+    private async Task<GalleryTrashResult> DeleteRemoteFromGalleryAsync(VfsEntry entry)
+    {
+        if (ReadOnlyPlaces.ReasonFor(_registry, entry.Path) is { } reason)
+        {
+            return new GalleryTrashResult(false, null, reason);
+        }
+        var keep = entry.Size <= GalleryKeptCopyBytes;
+#pragma warning disable CA1863 // the pattern is the translation of the running language
+        var question = string.Format(CultureInfo.CurrentCulture, keep
+            ? L.T("“{0}” is not on this computer, and its place has no trash. Delete it? A copy is kept on this computer, so Ctrl+Z can put it back.")
+            : L.T("“{0}” is not on this computer, and its place has no trash. Delete it for good?"), entry.Name);
+#pragma warning restore CA1863
+        if (!await _dialogs.ConfirmAsync("Gallery", question, "Delete", new Views.Dialogs.ConfirmOptions(Views.Dialogs.DialogTone.Bad)))
+        {
+            return new GalleryTrashResult(false, null, "The file was not deleted.");
+        }
+        var provider = _registry.Resolve(entry.Path);
+        string? copy = null;
+        try
+        {
+            if (keep)
+            {
+                var folder = Path.Combine(Core.Config.PrivateTemp.Folder("NextCommander-gallery-deleted"), Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(folder);
+                copy = Path.Combine(folder, EntryNames.Leaf(entry.Name));
+                await using (var source = await provider.OpenReadAsync(entry.Path, CancellationToken.None))
+                await using (var output = File.Create(copy))
+                {
+                    await source.CopyToAsync(output);
+                }
+            }
+            await provider.DeleteAsync(entry.Path, recursive: false, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
+        {
+            return new GalleryTrashResult(false, null, ex.Message);
+        }
+        if (copy is null)
+        {
+            return new GalleryTrashResult(true, null, null);
+        }
+        var kept = copy;
+        var step = new UndoStep(string.Format(CultureInfo.CurrentCulture, "Delete “{0}”", entry.Name), async ct =>
+        {
+            try
+            {
+                var target = _registry.Resolve(entry.Path);
+                await using (var source = File.OpenRead(kept))
+                await using (var output = await target.OpenWriteAsync(entry.Path, overwrite: false, ct))
+                {
+                    await source.CopyToAsync(output, ct);
+                }
+                if (target.Capabilities.HasFlag(ProviderCapabilities.SetTimes))
+                {
+                    await target.SetTimesAsync(entry.Path, null, entry.LastWriteTime, ct);
+                }
+                return new UndoResult(1, []);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                return new UndoResult(0, [$"{entry.Path.ToDisplayString()}: {ex.Message}"]);
+            }
+        })
+        {
+            Files = [entry.Path.ToDisplayString()],
+        };
         Undo.Push(step);
         return new GalleryTrashResult(true, step, null);
     }

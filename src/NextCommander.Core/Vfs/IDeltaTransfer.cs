@@ -21,6 +21,9 @@ public sealed record DeltaCopyRequest(string LocalPath, VfsPath RemotePath, Delt
 
     /// <summary>The speed limit in bytes per second (0: none).</summary>
     public long BytesPerSecond { get; init; }
+
+    /// <summary>Whether the job is paused now: the running tool is stopped meanwhile (null: never paused).</summary>
+    public Func<bool>? IsPaused { get; init; }
 }
 
 /// <summary>

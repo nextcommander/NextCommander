@@ -22,4 +22,10 @@ public interface IFileMakingJob
 
     /// <summary>When the originals started going to the Recycle Bin.</summary>
     DateTime? TrashedSince { get; }
+
+    /// <summary>
+    /// Files of other places written over, each with a copy of what was there before (a local file): Ctrl+Z writes the
+    /// copy back instead of removing the file made.
+    /// </summary>
+    IReadOnlyList<(Vfs.VfsPath Path, string Copy)> KeptOriginals => [];
 }

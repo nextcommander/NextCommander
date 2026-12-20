@@ -32,6 +32,10 @@ public sealed class PersonalDataJob : FileJob, IFileMakingJob
     /// <summary>The files (the session restore keeps them).</summary>
     public IReadOnlyList<string> Sources => _sources;
 
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<NextCommander.Core.Vfs.VfsPath> Places =>
+        [.. _sources.Select(s => NextCommander.Core.Vfs.VfsPath.Local(System.IO.Path.GetDirectoryName(s) is { Length: > 0 } d ? d : s)).Distinct()];
+
     /// <summary>The photo cleaner (JPEG, PNG, WebP: the App's code); null: photos are left out.</summary>
     public Func<byte[], PersonalDataScope, byte[]?>? CleanPhoto { get; init; }
 

@@ -52,6 +52,9 @@ public sealed class BackupJob : FileJob
 
     public override (string Source, string Target)? Route => (_source.ToDisplayString(), _target.ToDisplayString());
 
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<VfsPath> Places => [_source, _target];
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         Progress.BeginItem(_source.ToDisplayString(), 0);
