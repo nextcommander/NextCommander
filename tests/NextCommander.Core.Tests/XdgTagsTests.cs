@@ -64,8 +64,11 @@ public sealed class XdgTagsTests : IDisposable
     [Fact]
     public void Baloos_answers_are_kept_only_when_the_file_has_the_tag()
     {
-        var attributes = new ConcurrentDictionary<string, string> { ["/home/alex/a.txt"] = "Work", ["/home/alex/b.txt"] = "Workshop" };
-        var xdg = new XdgTags { AttributesOverride = attributes, SearchOverride = _ => ["/home/alex/a.txt", "/home/alex/b.txt"] };
-        Assert.Equal(["/home/alex/a.txt"], xdg.PathsWith("work").Select(p => p.Path));
+        // full paths of the system the test runs on ("/home/alex" becomes "C:\home\alex" on Windows)
+        var a = Path.GetFullPath(Path.Combine(_dir, "a.txt"));
+        var b = Path.GetFullPath(Path.Combine(_dir, "b.txt"));
+        var attributes = new ConcurrentDictionary<string, string> { [a] = "Work", [b] = "Workshop" };
+        var xdg = new XdgTags { AttributesOverride = attributes, SearchOverride = _ => [a, b] };
+        Assert.Equal([a], xdg.PathsWith("work").Select(p => p.Path));
     }
 }

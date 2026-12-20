@@ -98,14 +98,19 @@ internal sealed class UiFixture : IDisposable
 
     public void Dispose()
     {
-        // Headless tests share one UI thread: leftover windows would keep watching and rendering.
-        Dispatcher.UIThread.Invoke(() =>
+        // Headless tests share one UI thread: leftover windows would keep watching and rendering. A test that opened
+        // none (a plain [Fact] of a class with a fixture) must not touch the dispatcher: from a pool thread it could
+        // start it on the wrong thread, and a later test then fails in 1 ms (CLAUDE.md, "Plain [Fact] and Avalonia").
+        if (_windows.Count > 0)
         {
-            foreach (var window in _windows)
+            Dispatcher.UIThread.Invoke(() =>
             {
-                window.Close();
-            }
-        });
+                foreach (var window in _windows)
+                {
+                    window.Close();
+                }
+            });
+        }
         Archives.DisposeAsync().AsTask().GetAwaiter().GetResult();
         try
         {

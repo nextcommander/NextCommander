@@ -503,8 +503,13 @@ Written on a Mac and tested with made-up programs only; each needs a try on a re
   passwords asked again, deleting for good confirmed once); copies to SFTP / FTP / SMB continue (`IResumableWrites`)
   and a target already whole is not copied again. Left: Synchronize, backups, music tags and tool installs are not
   kept; the picture tool's description / date shift (not kept in its options) are lost; resuming on real servers not
-  tried (`tests/servers` with FM_TEST_*); the Windows failures of `RenameRegexTests` / `XdgTagsTests` /
-  `LinuxPackageInstallTests` (written on a Mac) seen meanwhile.
+  tried (`tests/servers` with FM_TEST_*).
+- [x] Three tests written on a Mac failed on Windows (20 December 2026): `RenameRegexTests` showed a real bug, the
+  multi-rename's regex without case did not match "img" to "IMG" under a Turkish culture (ı): `RenameRegex.OptionsFor`
+  adds `CultureInvariant`, a test runs under tr-TR; `XdgTagsTests` and `LinuxPackageInstallTests` used "/home" / "/tmp"
+  paths that Windows writes as "C:\..." (now `Path.GetFullPath`). Meanwhile a test failing in 1 ms: `UiFixture.Dispose`
+  called the dispatcher also for tests that opened no window (plain `[Fact]`s of classes with a fixture); it does so
+  only when a window was opened now.
 
 ## Improvements of 20 December 2026: what is left
 - The Services item "Open in NextCommander" and the Dock menu are not tried in a real session yet (macOS may need `/System/Library/CoreServices/pbs -update` once, and the item can be off in System Settings > Keyboard > Services).
