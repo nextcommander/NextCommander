@@ -22,6 +22,9 @@ internal sealed class ArchiveItem
 
     public bool Encrypted { get; init; }
 
+    /// <summary>The CRC-32 the archive stores for the entry (zip / 7z / rar); null when unknown or not written yet.</summary>
+    public uint? Crc32 { get; init; }
+
     /// <summary>Temp file with the new content (copied into the archive, not committed yet).</summary>
     public string? PendingFile { get; set; }
 

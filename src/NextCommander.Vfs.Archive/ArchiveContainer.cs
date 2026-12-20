@@ -60,9 +60,12 @@ internal sealed class ArchiveContainer : IAsyncDisposable
     public bool IsMultiVolumeRar => _rarVolumes.Count > 1;
 
     /// <summary>Why the archive cannot be changed; null when it can (zip).</summary>
-    public string? ReadOnlyReason => IsSplit ? $"{File.Name}: a split archive is read-only."
-        : Kind == ArchiveKind.Iso ? $"{File.Name}: a disc image is read-only."
-        : !ArchiveFormats.IsWritable(Kind) ? $"{File.Name}: this archive format is read-only (writable format: zip)."
+    public string? ReadOnlyReason => ReasonFor(File.Name, Kind);
+
+    /// <summary>Why an archive of this name and kind cannot be changed; null when it can (zip).</summary>
+    public static string? ReasonFor(string name, ArchiveKind kind) => ArchiveFormats.SplitBaseName(name) is not null ? $"{name}: a split archive is read-only."
+        : kind == ArchiveKind.Iso ? $"{name}: a disc image is read-only."
+        : !ArchiveFormats.IsWritable(kind) ? $"{name}: this archive format is read-only (writable format: zip)."
         : null;
 
     /// <summary>
@@ -492,7 +495,7 @@ internal sealed class ArchiveContainer : IAsyncDisposable
                 _solid = archive.IsSolid;
                 foreach (var entry in archive.Entries)
                 {
-                    AddEntry(index, entry, -1);
+                    AddEntry(index, entry, -1, withCrc: Kind is ArchiveKind.SevenZip or ArchiveKind.Rar);
                 }
                 break;
             }
@@ -520,13 +523,21 @@ internal sealed class ArchiveContainer : IAsyncDisposable
                     CompressedSize = entry.CompressedLength,
                     Modified = entry.LastWriteTime.LocalDateTime,
                     Encrypted = entry.IsEncrypted,
+                    Crc32 = StoredCrc(entry.IsEncrypted || isDirectory, entry.Length, entry.Crc32),
                 });
             }
             i++;
         }
     }
 
-    private static void AddEntry(ArchiveIndex index, IEntry entry, int position)
+    /// <summary>
+    /// A stored CRC worth trusting: not for folders or encrypted entries (AES zips and RAR 5 store none or a keyed one),
+    /// and not a zero for a file with contents (formats without a CRC, or one written after the data, give 0).
+    /// </summary>
+    internal static uint? StoredCrc(bool skip, long size, long crc) =>
+        skip || (crc == 0 && size != 0) || crc < 0 || crc > uint.MaxValue ? null : (uint)crc;
+
+    private static void AddEntry(ArchiveIndex index, IEntry entry, int position, bool withCrc = false)
     {
         if (ArchiveFormats.NormalizeEntryPath(entry.Key) is not { } path)
         {
@@ -543,6 +554,7 @@ internal sealed class ArchiveContainer : IAsyncDisposable
             CompressedSize = entry.CompressedSize,
             Modified = entry.LastModifiedTime ?? index.ImpliedTime,
             Encrypted = entry.IsEncrypted,
+            Crc32 = withCrc ? StoredCrc(entry.IsEncrypted || entry.IsDirectory, entry.Size, entry.Crc) : null,
         });
     }
 

@@ -118,8 +118,11 @@ public interface IDialogService
     /// <summary>Ctrl+M multi-rename tool (non-modal).</summary>
     void ShowMultiRename(IReadOnlyList<VfsEntry> entries, ToolContext context, Func<Task> refresh);
 
-    /// <summary>Synchronize dirs (non-modal).</summary>
-    void ShowSyncDirs(VfsPath left, VfsPath right, ToolContext context);
+    /// <summary>
+    /// Synchronize dirs (non-modal). <paramref name="byContent"/>: this comparison by the files' bytes (archives: their
+    /// stored CRCs), the settings' method left as it is.
+    /// </summary>
+    void ShowSyncDirs(VfsPath left, VfsPath right, ToolContext context, bool byContent = false);
 
     /// <summary>Compare by content (non-modal).</summary>
     void ShowCompare(VfsEntry left, VfsEntry right, ToolContext context);
