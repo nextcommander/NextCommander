@@ -27,4 +27,34 @@ public sealed class SettingsLockTests
         Assert.Contains("from the backups", saved.RecentFiles);
         Assert.False(File.Exists(Path.Combine(dir.Root, "settings.lock"))); // gone with its holder
     }
+
+    [Fact]
+    public async Task A_save_of_the_program_waits_for_a_task_holding_the_lock()
+    {
+        using var dir = new TempDir();
+        var store = new SettingsStore(dir.Root);
+        store.Save(new AppSettings());
+        var holding = new TaskCompletionSource();
+        var task = Task.Run(() => store.WithFileLock(() =>
+        {
+            holding.SetResult();
+            Thread.Sleep(500);
+            var settings = store.TryRead()!;
+            settings.RecentFiles.Add("from the task");
+            store.Save(settings); // inside the lock: no second lock asked for
+            return 0;
+        }));
+        await holding.Task;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        await Task.Run(() =>
+        {
+            var mine = store.TryRead()!;
+            mine.RecentFiles.Add("from the program");
+            store.Save(mine);
+        });
+        Assert.True(clock.ElapsedMilliseconds >= 300, $"saved after {clock.ElapsedMilliseconds} ms");
+        await task;
+        Assert.Contains("from the program", store.TryRead()!.RecentFiles); // the later save wins, whole
+    }
 }
+

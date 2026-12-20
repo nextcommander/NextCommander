@@ -109,13 +109,21 @@ public partial class MainWindowViewModel
     // the entries and paths the panel shows now
     private List<(VfsEntry Entry, string Path)> _quickLookShown = [];
 
-    /// <summary>The cursor of the active panel moved: the open panel follows it.</summary>
+    /// <summary>
+    /// The cursor of the active panel moved, or the other panel became the active one: the open panel follows it (the
+    /// marked items it was opened with only while the cursor stays in their panel).
+    /// </summary>
     private void FollowQuickLook(PanelViewModel panel)
     {
-        if (QuickLook is not { IsOpen: true } look || !ReferenceEquals(panel, _quickLookPanel)
+        if (QuickLook is not { IsOpen: true } look || !ReferenceEquals(panel, ActivePanel)
             || panel.CursorItem is not { IsParent: false, Entry: { } entry })
         {
             return;
+        }
+        if (!ReferenceEquals(panel, _quickLookPanel))
+        {
+            _quickLookPanel = panel;
+            _quickLookMarks = null;
         }
         if (_quickLookMarks is not null)
         {

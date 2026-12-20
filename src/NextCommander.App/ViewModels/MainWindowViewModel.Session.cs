@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia.Threading;
 using NextCommander.Core.Commands;
 using NextCommander.Core.Config;
@@ -150,6 +151,21 @@ public partial class MainWindowViewModel
         var left = new List<string>();
         foreach (var saved in crashed.Jobs)
         {
+            if (saved.Kind == "backup")
+            {
+                // a backup runs again through its job's definition (planned anew, recorded in its history)
+                var name = saved.Data?.Deserialize<NameData>(s_sessionJson)?.Name;
+                if (_settings.BackupJobs.FirstOrDefault(b => b.Name == name) is { } backup)
+                {
+                    _ = RunBackupAsync(backup, scheduled: false);
+                    queued++;
+                }
+                else
+                {
+                    left.Add(saved.Title ?? saved.Kind);
+                }
+                continue;
+            }
             if (saved.Kind is not null)
             {
                 if (await RebuildJobAsync(saved) is { } rebuilt)

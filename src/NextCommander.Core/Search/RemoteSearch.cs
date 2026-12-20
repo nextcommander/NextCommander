@@ -33,7 +33,7 @@ public interface IRemoteSearch
 public sealed record RemoteSearchMatch(VfsEntry Entry, bool ContentChecked);
 
 /// <summary>The end of a search on the server: folders it could not read ("Permission denied"), other error lines.</summary>
-public sealed record RemoteSearchReport(int Denied, string? Error);
+public sealed record RemoteSearchReport(int Denied, string? Error, IReadOnlyDictionary<string, ContentHit>? Hits = null);
 
 /// <summary>The server cannot search (it has no find, or runs no commands): the folders are walked instead.</summary>
 public sealed class RemoteSearchUnavailableException(string message, Exception? inner = null) : IOException(message, inner);
@@ -259,6 +259,14 @@ public static class RemoteFind
         {
             flags.Add("-I");
         }
+        if (!options.NotContaining && tools.GnuGrep)
+        {
+            // GNU grep: the first matching line with its number, after the file's name and a NUL, written to the
+            // error output (read at the end, see Report), so the result list shows it without the file being read here
+            flags.Remove("-q");
+            flags.AddRange(["-H", "-Z", "-n", "-m", "1"]);
+            return $"-exec sh -c 'grep \"$@\" >&2' sh {string.Join(' ', flags)} -e {PosixShell.Quote(pattern)} {{}} \\;";
+        }
         var arguments = $"{string.Join(' ', flags)} -e {PosixShell.Quote(pattern)}";
         return options.NotContaining
             // status 1 = read and not found (2 = unreadable: never listed, as here)
@@ -455,12 +463,34 @@ public static class RemoteFind
     }
 
     /// <summary>The error output: lines of folders the server could not read (counted), the first other lines.</summary>
+    /// <summary>The longest line text of a server's hit kept.</summary>
+    private const int MaxHitText = 200;
+
     public static RemoteSearchReport Report(string error)
     {
         var denied = 0;
         var other = new List<string>();
-        foreach (var line in error.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        Dictionary<string, ContentHit>? hits = null;
+        foreach (var raw in error.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
+            // a hit of GNU grep -H -Z -n: "path\0number:line"
+            if (raw.IndexOf('\0') is var nul and > 0)
+            {
+                var rest = raw[(nul + 1)..];
+                var colon = rest.IndexOf(':');
+                if (colon > 0 && int.TryParse(rest.AsSpan(0, colon), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number))
+                {
+                    var text = rest[(colon + 1)..].TrimEnd('\r').Trim();
+                    hits ??= new Dictionary<string, ContentHit>(StringComparer.Ordinal);
+                    hits.TryAdd(raw[..nul], new ContentHit(number, text.Length > MaxHitText ? text[..MaxHitText] + "…" : text));
+                }
+                continue;
+            }
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith("Binary file ", StringComparison.Ordinal) && line.EndsWith(" matches", StringComparison.Ordinal))
+            {
+                continue;
+            }
             if (line.Contains("Permission denied", StringComparison.OrdinalIgnoreCase) || line.Contains("Operation not permitted", StringComparison.OrdinalIgnoreCase))
             {
                 denied++;
@@ -470,6 +500,6 @@ public static class RemoteFind
                 other.Add(line);
             }
         }
-        return new RemoteSearchReport(denied, other.Count == 0 ? null : string.Join(" ", other));
+        return new RemoteSearchReport(denied, other.Count == 0 ? null : string.Join(" ", other), hits);
     }
 }

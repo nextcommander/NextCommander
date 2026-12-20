@@ -44,7 +44,7 @@ public sealed class RemoteFindTests : IDisposable
 
         Assert.StartsWith("find '/home/o'\\''neil/my docs; rm -rf ~' -mindepth 1 ", plan.Command);
         Assert.Contains("-iname 'it'\\''s $(x).txt'", plan.Command);
-        Assert.Contains("-exec grep -q -s -F -i -e 'a'\\''b `c` $HOME' {} \\;", plan.Command);
+        Assert.Contains("-exec sh -c 'grep \"$@\" >&2' sh -s -F -i -H -Z -n -m 1 -e 'a'\\''b `c` $HOME' {} \\;", plan.Command);
         Assert.True(plan.ContentOnServer);
     }
 
@@ -92,14 +92,14 @@ public sealed class RemoteFindTests : IDisposable
             SkipBinary = true,
             OfficeDocuments = false,
         }, RemoteFindTools.Gnu, s_now);
-        Assert.Contains("-exec grep -q -s -E -w -I -e 'id[0-9]+\\b' {} \\;", regex.Command);
+        Assert.Contains("-exec sh -c 'grep \"$@\" >&2' sh -s -E -w -I -H -Z -n -m 1 -e 'id[0-9]+\\b' {} \\;", regex.Command);
 
         var not = RemoteFind.Plan("/x", new SearchOptions { ContainingText = "TODO", NotContaining = true, OfficeDocuments = false }, RemoteFindTools.Gnu, s_now);
         Assert.Contains("-exec sh -c 'grep \"$@\"; [ $? -eq 1 ]' sh -q -s -F -i -e 'TODO' {} \\;", not.Command);
 
         var office = RemoteFind.Plan("/x", new SearchOptions { ContainingText = "TODO" }, RemoteFindTools.Gnu, s_now);
         Assert.Contains("\\( -iname '*.docm' -o ", office.Command);
-        Assert.Contains(" -o -exec grep ", office.Command);
+        Assert.Contains(" -o -exec sh -c 'grep ", office.Command);
         Assert.Contains("docx", office.LocalContentExtensions);
     }
 
@@ -619,5 +619,16 @@ public sealed class RemoteFindTests : IDisposable
     {
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
             base.ReadAsync(buffer[..Math.Min(3, buffer.Length)], cancellationToken);
+    }
+
+    [Fact]
+    public void The_lines_gnu_grep_found_come_with_the_report()
+    {
+        var report = RemoteFind.Report("/srv/a b.txt\u000012:  the TODO line\nfind: '/srv/x': Permission denied\nBinary file /srv/c.bin matches\n");
+        Assert.Equal(1, report.Denied);
+        Assert.Null(report.Error);
+        var hit = Assert.Single(report.Hits!);
+        Assert.Equal("/srv/a b.txt", hit.Key);
+        Assert.Equal(new ContentHit(12, "the TODO line"), hit.Value);
     }
 }

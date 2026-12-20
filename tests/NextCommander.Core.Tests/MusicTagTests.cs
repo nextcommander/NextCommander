@@ -83,6 +83,23 @@ public sealed class MusicTagTests : IDisposable
     }
 
     [Fact]
+    public void An_undo_writes_back_the_exact_artists_also_one_holding_a_semicolon()
+    {
+        var path = Song("s.flac", TestSongs.Flac(("TITLE", "Song")));
+        using (var file = TagLib.File.Create(path))
+        {
+            file.Tag.Performers = ["Earth; Wind", "Fire"];
+            file.Save();
+        }
+        var before = MusicTagWriter.Write(path, Change((MusicTagField.Artist, "Someone else")));
+        Assert.Equal("Someone else", MusicTagWriter.Read(path).Artist);
+
+        MusicTagWriter.Write(path, Change((MusicTagField.Artist, "x")).Restoring(before));
+        using var again = TagLib.File.Create(path);
+        Assert.Equal(["Earth; Wind", "Fire"], again.Tag.Performers);
+    }
+
+    [Fact]
     public void A_number_field_with_letters_is_refused()
     {
         var change = Change((MusicTagField.Year, "nineteen"));

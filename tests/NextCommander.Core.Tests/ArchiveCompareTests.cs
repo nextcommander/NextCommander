@@ -93,6 +93,23 @@ public sealed class ArchiveCompareTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_archive_entry_against_a_local_file_reads_only_the_local_file()
+    {
+        var path = Path.Combine(_dir.Root, "local.txt");
+        File.WriteAllText(path, "hello");
+        var crc = new NextCommander.Core.Tools.Checksums.Crc32Hasher();
+        crc.Append("hello"u8);
+        var local = new VfsEntry { Name = "local.txt", Path = VfsPath.Local(path), Size = 5 };
+        VfsEntry Packed(uint value) => new() { Name = "local.txt", Path = VfsPath.Parse("archive://" + path + ".zip/local.txt"), Size = 5, Crc32 = value };
+        // no provider at all: reading the archive entry would throw
+        var comparer = new DirectoryComparer(new ProviderRegistry([]), new SyncOptions { Method = SyncCompareMethod.Content });
+        Assert.True(await comparer.SameContentAsync(Packed(crc.Value), local, CancellationToken.None));
+        Assert.True(await comparer.SameContentAsync(local, Packed(crc.Value), CancellationToken.None));
+        Assert.False(await comparer.SameContentAsync(Packed(crc.Value ^ 1), local, CancellationToken.None));
+        Assert.True(await comparer.SameTextAsync(Packed(crc.Value), local, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Two_zips_compare_by_content_through_their_crcs()
     {
         var left = MakeZip("left.zip", new DateTime(2020, 1, 1, 10, 0, 0), ("same.txt", "same"), ("changed.txt", "aaaa"), ("only-left.txt", "L"), ("sub/deep.txt", "deep"));

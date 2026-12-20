@@ -10,6 +10,7 @@ using NextCommander.Core.Operations;
 using NextCommander.Core.Rename;
 using NextCommander.Core.Tools;
 using NextCommander.Core.Vfs;
+using NextCommander.Platform;
 using NextCommander.Platform.Encryption;
 using NextCommander.Vfs.Archive;
 
@@ -18,8 +19,9 @@ namespace NextCommander.App.ViewModels;
 /// <summary>
 /// The session restore of every job kind, not only copies and moves (user's request, 20 December 2026): each kind's
 /// inputs are written into the session file by <see cref="DescribeJob"/> and the job is made again from them by
-/// <see cref="RebuildJobAsync"/> (items that are gone left out; passwords never kept, asked again). Synchronize,
-/// backups, music tags and tool installs are not kept: they are run again from their own windows.
+/// <see cref="RebuildJobAsync"/> (items that are gone left out; passwords never kept, asked again). Music tags, tool
+/// installs and backups (run again through their job's definition) are kept since 20 December 2026; Synchronize runs
+/// outside the queue, from its own window.
 /// </summary>
 public partial class MainWindowViewModel
 {
@@ -57,7 +59,13 @@ public partial class MainWindowViewModel
 
     private sealed record CryptoData(bool Encrypting, List<string> Files, EncryptionMethod Method, List<string> Recipients, bool UsesPassword);
 
-    private sealed record PictureData(List<string> Items, PictureOptions Options, string? Target);
+    private sealed record PictureData(List<string> Items, PictureOptions Options, string? Target, string? Description = null, int DateShift = 0);
+
+    private sealed record MusicTagEditData(string Path, Dictionary<NextCommander.Columns.MusicTagField, string> Fields, List<NextCommander.Columns.MusicPicture>? Pictures);
+
+    private sealed record MusicTagsData(List<MusicTagEditData> Edits);
+
+    private sealed record NameData(string Name);
 
     private static List<string> Texts(IEnumerable<VfsEntry> entries) => [.. entries.Select(e => e.Path.ToString())];
 
@@ -85,7 +93,11 @@ public partial class MainWindowViewModel
         ConvertToPdfJob c => Kept("topdf", job, new ToPdfData(Texts(c.Sources), c.Folder?.ToString(), c.Existing, c.Program)),
         CryptoJob c => Kept("crypto", job, new CryptoData(c.Encrypting, [.. c.Sources], c.Method, [.. c.Recipients], c.UsesPassword)),
         PersonalDataJob d => Kept("personaldata", job, new PersonalDataData(d.Scope, [.. d.Sources])),
-        PictureJob p => Kept("picture", job, new PictureData(Texts(p.Sources), p.Options, p.TargetDirectory?.ToString())),
+        PictureJob p => Kept("picture", job, new PictureData(Texts(p.Sources), p.Options, p.TargetDirectory?.ToString(), p.Options.Description, p.Options.DateShiftMinutes)),
+        NextCommander.Columns.MusicTagJob m => Kept("musictags", job, new MusicTagsData([.. m.Edits.Select(e =>
+            new MusicTagEditData(e.Path.ToString(), new(e.Change.Fields), e.Change.Pictures is null ? null : [.. e.Change.Pictures]))])),
+        InstallToolJob t => Kept("installtool", job, new NameData(t.Tool.Id)),
+        NextCommander.Core.Backup.BackupJob b => Kept("backup", job, new NameData(b.DefinitionName)),
         _ => null,
     };
 
@@ -277,7 +289,36 @@ public partial class MainWindowViewModel
             {
                 var picture = Read<PictureData>();
                 sources = await EntriesOfAsync(picture.Items);
-                job = sources.Count == 0 ? null : new PictureJob(_registry, sources, picture.Options, PathOf(picture.Target), TrashService);
+                var options = picture.Options;
+                options.Description = picture.Description ?? string.Empty;
+                options.DateShiftMinutes = picture.DateShift;
+                job = sources.Count == 0 ? null : new PictureJob(_registry, sources, options, PathOf(picture.Target), TrashService);
+                break;
+            }
+            case "musictags":
+            {
+                var edits = new List<NextCommander.Columns.MusicTagEdit>();
+                foreach (var edit in Read<MusicTagsData>().Edits)
+                {
+                    if (PathOf(edit.Path) is not { } path || await EntriesOfAsync([edit.Path]) is not [var song])
+                    {
+                        continue;
+                    }
+                    var change = new NextCommander.Columns.MusicTagChange().WithPictures(edit.Pictures);
+                    foreach (var (field, text) in edit.Fields)
+                    {
+                        change = change.With(field, text);
+                    }
+                    edits.Add(new NextCommander.Columns.MusicTagEdit(path, change));
+                    sources = [.. sources, song];
+                }
+                job = edits.Count == 0 ? null : new NextCommander.Columns.MusicTagJob(_registry, edits);
+                break;
+            }
+            case "installtool":
+            {
+                var id = Read<NameData>().Name;
+                job = ExternalTools.All.FirstOrDefault(t => t.Id == id) is { } tool && ExternalTools.Find(tool) is null ? new InstallToolJob(tool) : null;
                 break;
             }
         }

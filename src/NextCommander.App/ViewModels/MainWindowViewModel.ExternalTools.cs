@@ -55,6 +55,9 @@ public partial class MainWindowViewModel
     /// <summary>Installing one program as a job: the package manager's lines as its current item.</summary>
     private sealed class InstallToolJob(ExternalTool tool) : FileJob("Install " + tool.Name)
     {
+        /// <summary>The program installed (the session restore keeps its id).</summary>
+        public ExternalTool Tool => tool;
+
         protected override async Task ExecuteAsync(CancellationToken ct)
         {
             Progress.SetTotals(0, 1);

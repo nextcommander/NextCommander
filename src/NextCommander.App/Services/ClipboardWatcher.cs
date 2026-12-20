@@ -123,7 +123,7 @@ public sealed class ClipboardWatcher : IDisposable
         }
         if (paths.Count > 0)
         {
-            _record(ClipboardHistoryEntry.ForFiles(paths, cut: false, DateTime.UtcNow));
+            _record(ClipboardHistoryEntry.ForFiles(paths, cut: await FileClipboard.CutByOtherProgramAsync(clipboard), DateTime.UtcNow));
         }
         else if (!string.IsNullOrEmpty(text))
         {

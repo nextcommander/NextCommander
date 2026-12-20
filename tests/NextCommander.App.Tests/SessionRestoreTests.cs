@@ -234,4 +234,33 @@ public sealed class SessionRestoreTests : IDisposable
         Assert.Equal(NextCommander.Core.Documents.PersonalDataScope.Everything, personal.Scope);
         Assert.Equal([_fx.L("doc.pdf")], personal.Sources);
     }
+
+    [AvaloniaFact]
+    public async Task Pictures_keep_their_description_and_music_tags_are_kept()
+    {
+        var (_, vm) = await _fx.OpenAsync();
+        vm.TrashOverride = new FolderTrash(Path.Combine(_fx.Root, "trash"));
+        var local = new NextCommander.Vfs.Local.LocalFileSystemProvider();
+        var registry = new ProviderRegistry([local]);
+        var file = (await local.GetEntryAsync(VfsPath.Local(_fx.L("a.txt")), CancellationToken.None))!;
+        async Task<T> RoundTrip<T>(NextCommander.Core.Operations.FileJob job) where T : NextCommander.Core.Operations.FileJob
+        {
+            var json = JsonSerializer.Serialize(ViewModels.MainWindowViewModel.DescribeJob(job)!, SettingsStore.JsonOptions);
+            var rebuilt = await vm.RebuildJobAsync(JsonSerializer.Deserialize<SessionJob>(json, SettingsStore.JsonOptions)!);
+            return Assert.IsType<T>(rebuilt!.Value.Job);
+        }
+
+        var options = new NextCommander.Core.Imaging.PictureOptions { Description = "Summer", DateShiftMinutes = 90 };
+        var picture = await RoundTrip<NextCommander.App.Services.Pictures.PictureJob>(
+            new NextCommander.App.Services.Pictures.PictureJob(registry, [file], options, VfsPath.Local(_fx.R()), null));
+        Assert.Equal(("Summer", 90), (picture.Options.Description, picture.Options.DateShiftMinutes));
+
+        var change = new NextCommander.Columns.MusicTagChange().With(NextCommander.Columns.MusicTagField.Artist, "Barış")
+            .WithPictures([NextCommander.Columns.MusicPicture.Cover([1, 2, 3], "cover.png")]);
+        var music = await RoundTrip<NextCommander.Columns.MusicTagJob>(
+            new NextCommander.Columns.MusicTagJob(registry, [new NextCommander.Columns.MusicTagEdit(file.Path, change)]));
+        var edit = Assert.Single(music.Edits);
+        Assert.Equal("Barış", edit.Change.Fields[NextCommander.Columns.MusicTagField.Artist]);
+        Assert.Equal([1, 2, 3], Assert.Single(edit.Change.Pictures!).Data);
+    }
 }

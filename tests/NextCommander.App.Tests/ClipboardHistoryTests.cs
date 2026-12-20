@@ -158,4 +158,13 @@ public sealed class ClipboardHistoryTests : IDisposable
         await watcher.CheckAsync();
         Assert.DoesNotContain(vm.ClipboardHistoryEntries, e => e.Text == "not kept");
     }
+
+    [AvaloniaFact]
+    public void Files_cut_in_a_gnome_file_manager_are_told_apart()
+    {
+        Assert.True(NextCommander.App.Services.FileClipboard.IsGnomeCut("cut\nfile:///home/a/x.txt"u8));
+        Assert.False(NextCommander.App.Services.FileClipboard.IsGnomeCut("copy\nfile:///home/a/x.txt"u8));
+        Assert.False(NextCommander.App.Services.FileClipboard.IsGnomeCut(""u8));
+    }
 }
+

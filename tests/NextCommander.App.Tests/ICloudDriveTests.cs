@@ -52,6 +52,32 @@ public sealed class ICloudDriveTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void A_container_takes_the_name_its_app_declares()
+    {
+        var (mobile, _) = MakeMobileDocuments();
+        Directory.CreateDirectory(Path.Combine(mobile, "iCloud~com~example~notetaker", "Documents"));
+        var app = Path.Combine(_fx.Root, "Apps", "Note Taker Pro.app");
+        Directory.CreateDirectory(Path.Combine(app, "Contents"));
+        File.WriteAllText(Path.Combine(app, "Contents", "Info.plist"), """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <plist version="1.0"><dict>
+              <key>CFBundleName</key><string>Note Taker Pro</string>
+              <key>NSUbiquitousContainers</key><dict>
+                <key>iCloud.com.example.notetaker</key><dict>
+                  <key>NSUbiquitousContainerIsDocumentScopePublic</key><true/>
+                  <key>NSUbiquitousContainerName</key><string>Notes</string>
+                </dict>
+              </dict>
+            </dict></plist>
+            """);
+        ICloudDrive.ApplicationsOverride = [Path.Combine(_fx.Root, "Apps", "Obsidian.app"), app];
+
+        var notes = Assert.Single(ICloudDrive.AppFolders(), f => f.Container == "iCloud~com~example~notetaker");
+        Assert.Equal("Notes", notes.Name);
+        Assert.Equal(app, notes.AppPath);
+    }
+
+    [AvaloniaFact]
     public async Task The_panel_shows_icloud_drive_as_finder_does()
     {
         // user's request, 20 December 2026
