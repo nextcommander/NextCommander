@@ -21,7 +21,7 @@ namespace NextCommander.App.Views;
 /// of 24 November 2026): a box at the top of the dimmed window. What is typed finds commands, macros, folders and saved
 /// connections, in groups; the scopes (Tab, or a first &gt; / @) narrow it. A path typed goes there, a server address
 /// connects, anything else can be searched as a file name. ↑ / ↓ choose, Enter runs; Ctrl+Enter / Shift+Enter open a folder
-/// in a new tab / the other panel, Ctrl+E edits a connection, Ctrl+C copies a command's name, Ctrl+K changes its shortcut;
+/// in a new tab / the other panel, Ctrl+E edits a connection, Ctrl+C copies a command's name, Ctrl+K changes its shortcut (or gives one);
 /// Esc clears the text, then closes.
 /// </summary>
 public sealed class CommandPalette
@@ -335,6 +335,23 @@ public sealed class CommandPalette
     private Control GroupHeader(PaletteRow row)
     {
         var line = new DockPanel { Margin = new Thickness(10, 10, 10, 4) };
+        if (row.Clearable)
+        {
+            var clear = new Button
+            {
+                Classes = { "flat" },
+                Padding = new Thickness(0),
+                Margin = new Thickness(12, 0, 0, 0),
+                Focusable = false,
+                Background = Brushes.Transparent,
+                Content = new TextBlock { Text = "Clear", FontSize = 11.5 },
+            };
+            clear[!TemplatedControl.ForegroundProperty] = new DynamicResourceExtension("NcAccentBrush");
+            ToolTip.SetTip(clear, "Forget the commands run and the recently used entries");
+            clear.Click += (_, _) => ClearRecent();
+            DockPanel.SetDock(clear, Dock.Right);
+            line.Children.Add(clear);
+        }
         if (row.More is { } more)
         {
             var all = new Button
@@ -410,6 +427,27 @@ public sealed class CommandPalette
             {
                 right.Children.Add(KeyCap(key, 22, 11.5));
             }
+        }
+        else if (item is { WantsKey: true, CommandName: { } assign })
+        {
+            // run often without a shortcut: offer one
+            var button = new Button
+            {
+                Classes = { "flat" },
+                Padding = new Thickness(8, 2),
+                Focusable = false,
+                Background = Brushes.Transparent,
+                Content = new TextBlock { Text = "Assign a key...", FontSize = 11.5 },
+                Tag = "assign",
+            };
+            button[!TemplatedControl.ForegroundProperty] = new DynamicResourceExtension("NcAccentBrush");
+            ToolTip.SetTip(button, "You run this command often: give it a shortcut (Ctrl+K)");
+            button.Click += (_, e) =>
+            {
+                e.Handled = true;
+                _ = RunAsync(item, () => _vm.AssignShortcutAsync(assign), remember: false);
+            };
+            right.Children.Add(button);
         }
         var go = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false, Tag = "go" };
         var goText = new TextBlock { Text = EnterText(item), FontSize = 12, Classes = { "noloc" } };
@@ -640,10 +678,10 @@ public sealed class CommandPalette
                 Hint("Enter", "Connect");
                 Hint("Ctrl+E", "Edit");
                 break;
-            case { IsCommand: true }:
+            case { IsCommand: true } command:
                 Hint("Enter", "Run");
                 Hint("Ctrl+C", "Copy ID");
-                Hint("Ctrl+K", "Change shortcut");
+                Hint("Ctrl+K", command.Gesture is { Length: > 0 } ? "Change shortcut" : "Assign a key...");
                 break;
             case { } other:
                 Hint("Enter", EnterText(other));
@@ -729,12 +767,22 @@ public sealed class CommandPalette
                 _ = CopyAsync(name);
                 break;
             case Key.K when ctrl && Chosen is { CommandName: { } command } chosenCommand:
-                _ = RunAsync(chosenCommand, () => _vm.ShowCommandBrowserAsync(command));
+                _ = RunAsync(chosenCommand, () => _vm.AssignShortcutAsync(command), remember: false);
                 break;
             default:
                 return; // typing goes to the box
         }
         e.Handled = true;
+    }
+
+    /// <summary>The recently used section's Clear: the commands run and the recent entries forgotten.</summary>
+    public void ClearRecent()
+    {
+        _vm.ClearCommandUsage();
+        _items = CommandPaletteSource.Items(_vm, _categories());
+        _selected = 0;
+        Render();
+        _box.Focus();
     }
 
     private void Move(int index)
@@ -755,9 +803,9 @@ public sealed class CommandPalette
     }
 
     /// <summary>Closes the palette, then runs the entry (or one of its other actions); remembered as recently used.</summary>
-    public async Task RunAsync(PaletteItem item, Func<Task>? action = null)
+    public async Task RunAsync(PaletteItem item, Func<Task>? action = null, bool remember = true)
     {
-        if (item.Kind is PaletteKind.Command or PaletteKind.Macro or PaletteKind.Folder or PaletteKind.Connection)
+        if (remember && item.Kind is PaletteKind.Command or PaletteKind.Macro or PaletteKind.Folder or PaletteKind.Connection)
         {
             CommandPaletteSource.Remember(_vm.Settings.CommandPaletteRecent, item.Id);
         }
