@@ -85,6 +85,7 @@ Developed with Claude Code in November 2026. This file keeps the information fro
   positions and embedded RDP (an X11 parent window); the default is decided after the user's test.
 - Converting UI texts to English: interpolated strings and nested string literals need a real C# scanner; regular expressions are not enough.
 - Running a text-conversion script more than once re-converts test data: data files must be excluded.
+- YamlDotNet 16.3.0 → 18.1.2 (23 December 2026): GHSA-r5w3-c3gf-w53h, a YAML file with a self-aliasing sequence as a mapping key overflowed the stack in `YamlStream.Load` (the Viewers plugin's F3 on a .yaml would have taken the program down); the advisory, as NU1903 under warnings-as-errors, stopped `publish.ps1` at restore. Updated, not silenced; test `ViewersPluginTests.A_yaml_sequence_that_holds_itself_as_a_key_does_not_crash_the_program`.
 - The path line disappearing (ItemsControl measurement), the Office palette that could not be re-added, shared appearance state breaking tests: [CLAUDE.md](../CLAUDE.md) "Known pitfalls".
 
 ## Verification status
