@@ -14,9 +14,9 @@
     <PackageVersion Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
     <PackageVersion Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
     <PackageVersion Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
-    <PackageVersion Include="SharpCompress" Version="0.50.9" />
-    <PackageVersion Include="Blake3" Version="3.0.2" />
-    <PackageVersion Include="Markdig" Version="1.6.0" />
+    <PackageVersion Include="SharpCompress" Version="0.50.12" />
+    <PackageVersion Include="Blake3" Version="3.1.0" />
+    <PackageVersion Include="Markdig" Version="1.8.0" />
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <!-- 5.1.1: the last Svg.Skia on SkiaSharp 3.119 (Avalonia 12.1's). 5.2+ needs SkiaSharp 4.148, whose Linux native
          library does not come with it (Avalonia brings the 3.119 one): the app then crashes at start on Linux. -->
@@ -26,38 +26,38 @@
     <PackageVersion Include="Avalonia.HtmlRenderer" Version="12.0.0" />
     <PackageVersion Include="SharpZipLib" Version="1.4.2" />
     <!-- every DiscUtils package on the same version: the disk image plugin and the archive side share DiscUtils.Core -->
-    <PackageVersion Include="LTRData.DiscUtils.Iso9660" Version="1.0.90" />
-    <PackageVersion Include="LTRData.DiscUtils.Udf" Version="1.0.90" />
-    <PackageVersion Include="LTRData.DiscUtils.Vhd" Version="1.0.90" />
-    <PackageVersion Include="LTRData.DiscUtils.Vhdx" Version="1.0.90" />
-    <PackageVersion Include="LTRData.DiscUtils.Vmdk" Version="1.0.90" />
-    <PackageVersion Include="LTRData.DiscUtils.Vdi" Version="1.0.90" />
-    <PackageVersion Include="LTRData.DiscUtils.Dmg" Version="1.0.90" />
-    <PackageVersion Include="LTRData.DiscUtils.Ntfs" Version="1.0.90" />
-    <PackageVersion Include="LTRData.DiscUtils.Fat" Version="1.0.90" />
-    <PackageVersion Include="LTRData.DiscUtils.Ext" Version="1.0.90" />
-    <PackageVersion Include="LTRData.DiscUtils.Xfs" Version="1.0.90" />
-    <PackageVersion Include="LTRData.DiscUtils.Btrfs" Version="1.0.90" />
-    <PackageVersion Include="LTRData.DiscUtils.HfsPlus" Version="1.0.90" />
-    <PackageVersion Include="LTRData.DiscUtils.Lvm" Version="1.0.90" />
-    <PackageVersion Include="LTRData.DiscUtils.Nfs" Version="1.0.90" />
-    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
-    <PackageVersion Include="System.IO.Ports" Version="11.0.0" />
-    <PackageVersion Include="SSH.NET" Version="2026.0.0" />
+    <PackageVersion Include="LTRData.DiscUtils.Iso9660" Version="1.0.93" />
+    <PackageVersion Include="LTRData.DiscUtils.Udf" Version="1.0.93" />
+    <PackageVersion Include="LTRData.DiscUtils.Vhd" Version="1.0.93" />
+    <PackageVersion Include="LTRData.DiscUtils.Vhdx" Version="1.0.93" />
+    <PackageVersion Include="LTRData.DiscUtils.Vmdk" Version="1.0.93" />
+    <PackageVersion Include="LTRData.DiscUtils.Vdi" Version="1.0.93" />
+    <PackageVersion Include="LTRData.DiscUtils.Dmg" Version="1.0.93" />
+    <PackageVersion Include="LTRData.DiscUtils.Ntfs" Version="1.0.93" />
+    <PackageVersion Include="LTRData.DiscUtils.Fat" Version="1.0.93" />
+    <PackageVersion Include="LTRData.DiscUtils.Ext" Version="1.0.93" />
+    <PackageVersion Include="LTRData.DiscUtils.Xfs" Version="1.0.93" />
+    <PackageVersion Include="LTRData.DiscUtils.Btrfs" Version="1.0.93" />
+    <PackageVersion Include="LTRData.DiscUtils.HfsPlus" Version="1.0.93" />
+    <PackageVersion Include="LTRData.DiscUtils.Lvm" Version="1.0.93" />
+    <PackageVersion Include="LTRData.DiscUtils.Nfs" Version="1.0.93" />
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
+    <PackageVersion Include="System.IO.Ports" Version="11.0.1" />
+    <PackageVersion Include="SSH.NET" Version="2026.0.1" />
     <PackageVersion Include="FluentFTP" Version="55.1.0" />
-    <PackageVersion Include="Jint" Version="4.18.0" />
-    <PackageVersion Include="bblanchon.PDFium.Win32" Version="160.0.8165" />
-    <PackageVersion Include="bblanchon.PDFium.Linux" Version="160.0.8165" />
-    <PackageVersion Include="bblanchon.PDFium.macOS" Version="160.0.8165" />
+    <PackageVersion Include="Jint" Version="4.18.2" />
+    <PackageVersion Include="bblanchon.PDFium.Win32" Version="162.0.8230" />
+    <PackageVersion Include="bblanchon.PDFium.Linux" Version="162.0.8230" />
+    <PackageVersion Include="bblanchon.PDFium.macOS" Version="162.0.8230" />
     <PackageVersion Include="SMBLibrary" Version="1.5.8.1" />
-    <PackageVersion Include="MetadataExtractor" Version="2.9.3" />
+    <PackageVersion Include="MetadataExtractor" Version="2.10.0" />
     <PackageVersion Include="TagLibSharp" Version="2.3.0" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
-    <PackageVersion Include="Serilog" Version="4.4.0" />
-    <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+    <PackageVersion Include="Serilog" Version="4.4.2" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit.v3" Version="3.2.2" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
 </Project>
