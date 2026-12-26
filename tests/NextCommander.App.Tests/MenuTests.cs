@@ -36,7 +36,8 @@ public sealed class MenuTests : IDisposable
             "Change attributes...", "Create link...", "Associations", "Edit comment...", "Suggest comments (AI)...",
             "Archive", "Disk image", "Compare",
             "Encryption", "Checksum", "Split / combine", "Encode / decode", "Text in the picture", "Remove personal data...",
-            "Share", "Send with AirDrop", "Copy share link...", "Download now", "Remove download",
+            "Share", "Send with AirDrop", "Copy share link...",
+            OperatingSystem.IsWindows() ? "Always keep on this device" : "Download now", OperatingSystem.IsWindows() ? "Free up space" : "Remove download",
             "Print", "Recent files", "Exit"], Headers(w, "_Files"));
         Assert.Equal("View", Headers(w, "_Edit")[0]); // the F key commands in their own menu after Files
         Assert.Equal(["Pack...", "Unpack files...", "Test archives"], Headers(w, "Archive"));

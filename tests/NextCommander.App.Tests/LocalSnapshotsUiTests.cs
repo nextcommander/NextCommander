@@ -19,6 +19,10 @@ public sealed class LocalSnapshotsUiTests : IDisposable
     [AvaloniaFact]
     public async Task The_copies_out_of_the_snapshots_are_listed_after_asking()
     {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Local snapshots are of macOS; a file on a Windows drive is in none.");
+        }
         var (_, vm) = await _fx.OpenAsync();
         PreviousVersions.BackupsOverride = _ => Task.FromResult(new VersionBackups([], "No backup disk."));
         MacLocalSnapshots.ListOverride = _ => Task.FromResult(
