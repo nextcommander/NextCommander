@@ -276,4 +276,18 @@ public sealed class TerminalEmulationTests : IDisposable
         Assert.True(tab.Screen.Columns < small.Columns, $"{small.Columns} -> {tab.Screen.Columns}");
         w.Terminal.Stop();
     }
+
+    [AvaloniaFact]
+    public void A_font_that_is_not_installed_falls_back_to_a_fixed_width_one()
+    {
+        // the system's proportional font was taken: the cursor, placed by cells, stood far right of the text
+        var tab = new EmulatedTerminal(new NextCommander.App.Services.TerminalSession.ShellInfo("test", "test", string.Empty, true, string.Empty), () => null);
+        var screen = (TerminalScreen)tab.ScreenControl;
+        tab.SetFont("No Such Font Mono", 14);
+        Assert.Equal(screen.CellSize.Width * 10, WidthOf("iiiiiiiiii"), 0.5);
+        Assert.Equal(screen.CellSize.Width * 10, WidthOf("PS C:/User"), 0.5);
+
+        double WidthOf(string text) => new Avalonia.Media.FormattedText(text, System.Globalization.CultureInfo.InvariantCulture,
+            Avalonia.Media.FlowDirection.LeftToRight, new Avalonia.Media.Typeface(screen.Font), 14, Avalonia.Media.Brushes.White).WidthIncludingTrailingWhitespace;
+    }
 }

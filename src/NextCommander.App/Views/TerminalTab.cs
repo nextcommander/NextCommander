@@ -65,6 +65,15 @@ public abstract class TerminalTab : Border
     /// <summary>The font of the terminal text (a fixed-width font; a list falls back in order).</summary>
     public abstract void SetFont(string family, double size);
 
+    /// <summary>
+    /// The font family of a font setting, with the default fixed-width fonts after it: a font that is not installed (settings
+    /// of another computer) otherwise became the system's proportional one, and the cursor stood away from the text.
+    /// </summary>
+    protected internal static Avalonia.Media.FontFamily FontOf(string? family) => new(
+        string.IsNullOrWhiteSpace(family) || family == Core.Config.AppSettings.DefaultTerminalFont
+            ? Core.Config.AppSettings.DefaultTerminalFont
+            : $"{family.Trim().TrimEnd(',')}, {Core.Config.AppSettings.DefaultTerminalFont}");
+
     /// <summary>Changes the shell's folder to the folder of the active panel.</summary>
     public void GoToPanelFolder()
     {
