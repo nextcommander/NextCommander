@@ -467,7 +467,7 @@ public sealed partial class TerminalConsole : TerminalTab
     /// <summary>Ends the shell (the tab was closed or the window closes).</summary>
     public override void SetFont(string family, double size)
     {
-        _console.FontFamily = new FontFamily(family);
+        _console.FontFamily = FontOf(family);
         _console.FontSize = size;
     }
 

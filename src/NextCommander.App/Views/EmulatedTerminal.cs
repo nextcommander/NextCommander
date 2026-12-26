@@ -349,11 +349,12 @@ internal sealed class TerminalScreen : Control
     /// <summary>Another font: the cell size changes, so do the columns and rows.</summary>
     public void SetFont(string family, double size)
     {
-        if (string.Equals(_font.ToString(), family, StringComparison.Ordinal) && Math.Abs(_fontSize - size) < 0.01)
+        var font = TerminalTab.FontOf(family);
+        if (_font.Equals(font) && Math.Abs(_fontSize - size) < 0.01)
         {
             return;
         }
-        _font = new FontFamily(string.IsNullOrWhiteSpace(family) ? NextCommander.Core.Config.AppSettings.DefaultTerminalFont : family);
+        _font = font;
         _fontSize = Math.Clamp(size, 6, 48);
         MeasureCell();
         Fit(Bounds.Size);
@@ -362,6 +363,9 @@ internal sealed class TerminalScreen : Control
 
     /// <summary>Character cell size (tests).</summary>
     public Size CellSize => new(_cellWidth, _cellHeight);
+
+    /// <summary>The font the text is drawn with (tests).</summary>
+    internal FontFamily Font => _font;
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
