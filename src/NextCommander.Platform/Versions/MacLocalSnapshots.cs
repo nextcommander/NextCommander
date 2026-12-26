@@ -83,9 +83,13 @@ public static class MacLocalSnapshots
             : null;
     }
 
-    /// <summary>The folder a snapshot's copy goes to: <paramref name="output"/>/yyyy-MM-dd-HHmmss/name.</summary>
+    /// <summary>Where a snapshot's copy goes: <paramref name="output"/>/yyyy-MM-dd-HHmmss/name.</summary>
     public static string CopyOf(string output, LocalSnapshot snapshot, string full) =>
-        Path.Combine(output, snapshot.Made.ToString("yyyy-MM-dd-HHmmss", System.Globalization.CultureInfo.InvariantCulture), Path.GetFileName(full));
+        FolderOf(output, snapshot) + "/" + Path.GetFileName(full);
+
+    /// <summary>The folder of a snapshot's copy; joined with "/", as it is always a path of macOS (Path.Combine puts "\" on Windows).</summary>
+    private static string FolderOf(string output, LocalSnapshot snapshot) =>
+        output.TrimEnd('/') + "/" + snapshot.Made.ToString("yyyy-MM-dd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
     /// The sh script (run as root) mounting each snapshot in turn, copying <paramref name="full"/> out of it with its
@@ -102,7 +106,7 @@ public static class MacLocalSnapshots
         {
             var copy = CopyOf(output, snapshot, full);
             var source = "\"$m\"/" + Quote(relative);
-            var into = Quote(Path.GetDirectoryName(copy)!);
+            var into = Quote(FolderOf(output, snapshot));
             script.Append("m=$(/usr/bin/mktemp -d /tmp/nc-snapshot.XXXXXX) && ")
                 .Append("if /sbin/mount_apfs -o rdonly,nobrowse -s ").Append(Quote(snapshot.Name)).Append(' ').Append(DataVolume).Append(" \"$m\"; then ")
                 .Append("if [ -f ").Append(source).Append(" ]; then ")
