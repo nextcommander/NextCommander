@@ -75,5 +75,16 @@
   "Git.StillConflicted": "Hâlâ çakışan: {0}. Önce düzenleyip hazırla.",
   "Git.SwitchBranchDots": "Git: Dal değiştir...",
   "Git.SwitchBranchTitle": "Git: Dal değiştir",
-  "Git.Unstage": "Git: Hazırlıktan çıkar"
+  "Git.Unstage": "Git: Hazırlıktan çıkar",
+  "Git.ShowBadges": "Git durumunu dosya simgelerinde göster",
+  "Git.ShowBadgesHelp": "Simgede renkli bir nokta: değiştirildi, eklendi, izlenmiyor, çakışma; içinde değişiklik olan klasöre küçük bir nokta.",
+  "Git.ShowBranch": "Dalı yolun sonunda göster",
+  "Git.ShowBranchHelp": "Dal, değişiklik varsa bir *, ve üst akışın önünde / gerisinde kalan commit'ler; tıklamak dalı değiştirir.",
+  "Git.BranchIs": "Dal: {0}",
+  "Git.NoBranchAt": "Dal yok: {0} commit'inde",
+  "Git.UpstreamGone": "Üst akış: {0} (silinmiş)",
+  "Git.UpstreamIs": "Üst akış: {0}",
+  "Git.AheadBehind": "Öndeki commit'ler: {0}, geride: {1}",
+  "Git.NotCommittedYet": "Henüz commit edilmemiş değişiklikler",
+  "Git.ClickToSwitch": "Dalı değiştirmek için tıklayın."
 }

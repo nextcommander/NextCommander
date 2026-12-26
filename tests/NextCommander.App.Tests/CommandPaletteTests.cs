@@ -64,7 +64,7 @@ public sealed class CommandPaletteTests : IDisposable
 
         // nothing typed: the recently used, then each kind (a few)
         rows = CommandPaletteSource.Rows("", PaletteScope.All, items, ["dir:D:\\Projects\\WMS"]);
-        Assert.Equal(["Recent", "Commands", "Connections"], rows.Where(r => r.Group is not null).Select(r => r.Group));
+        Assert.Equal(["Recently used", "Commands", "Connections"], rows.Where(r => r.Group is not null).Select(r => r.Group));
 
         // a first character chooses the scope: > commands, / folders, @ connections
         Assert.Equal((PaletteScope.Commands, "copy", true), CommandPaletteSource.Parse("> copy", PaletteScope.All));
@@ -161,7 +161,7 @@ public sealed class CommandPaletteTests : IDisposable
         // nothing typed: the recently used first; Esc with text clears it, then closes
         w.OpenCommandPalette();
         await SettleAsync(2);
-        Assert.Equal("Recent", palette.Groups[0]);
+        Assert.Equal("Recently used", palette.Groups[0]);
         Assert.Equal("hot:Projects/Right side", palette.Shown[0].Id);
         Assert.Equal("cmd:nc_SwitchHidSys", palette.Shown[1].Id);
         palette.Box.Text = "zzzz-nothing";

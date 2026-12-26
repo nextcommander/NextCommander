@@ -314,7 +314,28 @@ public sealed class AppSettings
     /// <summary>.NET date format for the date column, e.g. "yyyy-MM-dd HH:mm:ss.fff"; null = culture short date + HH:mm.</summary>
     public string? DateFormat { get; set; }
 
-    public DirectorySizeMode AutoDirectorySizes { get; set; } = DirectorySizeMode.Off;
+    /// <summary>
+    /// "Calculate folder sizes automatically" of before 20 December 2026: read from older files and moved into
+    /// <see cref="ShowFolderSizes"/> + <see cref="ShowFolderSizesCalculate"/> by <see cref="Upgrade"/>, then not written again.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyName("AutoDirectorySizes")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DirectorySizeMode? LegacyAutoDirectorySizes { get; set; }
+
+    /// <summary>Local folders show their total size in the Size column, from the program's file index where it covers them.</summary>
+    public bool ShowFolderSizes { get; set; }
+
+    /// <summary>With <see cref="ShowFolderSizes"/>: folders the file index does not cover are added up in the background.</summary>
+    public bool ShowFolderSizesCalculate { get; set; }
+
+    /// <summary>A folder's note (README.md, README, readme.txt, notes.md: <see cref="NextCommander.Core.Text.FolderNotes"/>) shown under its file list.</summary>
+    public bool ShowFolderNotes { get; set; }
+
+    /// <summary>The folder note strip shows only its title line (every panel).</summary>
+    public bool FolderNotesFolded { get; set; }
+
+    /// <summary>The height of the folder note strip's text, pixels (dragged at its top edge).</summary>
+    public double FolderNotesHeight { get; set; } = 160;
 
     public bool ColorsEnabled { get; set; } = true;
 
@@ -357,14 +378,28 @@ public sealed class AppSettings
 
     public int RightSecondTab { get; set; } = -1;
 
+    /// <summary>The first panel's share of a split side in percent (the splitter between the two panels).</summary>
+    public double LeftSplitPercent { get; set; } = 50;
+
+    public double RightSplitPercent { get; set; } = 50;
+
     /// <summary>Saved workspaces (Show > Workspaces): the tabs of both panels and the terminal under a name.</summary>
     public List<Workspace> Workspaces { get; set; } = [];
+
+    /// <summary>The user's own panel layouts (Show > Panels; the built-in ones are <see cref="PanelLayout.BuiltIn"/>).</summary>
+    public List<PanelLayout> PanelLayouts { get; set; } = [];
 
     /// <summary>The tags files can have, with their color labels (Mark > Tags; the files' tags are in tags.json).</summary>
     public List<Tags.TagDefinition> Tags { get; set; } = NextCommander.Core.Tags.TagDefinition.Defaults();
 
     /// <summary>Rules carried out while the program runs (Tools > Rules): arriving files moved or copied, nightly synchronizations.</summary>
     public List<Automation.FileRule> Rules { get; set; } = [];
+
+    /// <summary>Backup jobs (Tools > Backups): folders mirrored or backed up on a schedule or by hand, with their history.</summary>
+    public List<Backup.BackupJobDefinition> BackupJobs { get; set; } = [];
+
+    /// <summary>The backup jobs' system task (runs while the program is closed): the task in place, runs not told yet.</summary>
+    public Backup.BackupTaskState BackupTask { get; set; } = new();
 
     /// <summary>Show the tab strip even with a single tab.</summary>
     public bool AlwaysShowTabs { get; set; } = true;
@@ -483,10 +518,25 @@ public sealed class AppSettings
     public List<string> MacSidebarCollapsed { get; set; } = [];
 
     /// <summary>
+    /// The macOS sidebar's items left out (user's request, 20 December 2026: as Finder's Settings > Sidebar), by
+    /// <see cref="MacSidebarItems"/> id; the network is left out at first, as in Finder.
+    /// </summary>
+    public List<string> MacSidebarHidden { get; set; } = [MacSidebarItems.Network];
+
+    /// <summary>
     /// The macOS look's toolbar shows the function keys F3 … F8 as icon and text, with their keys (user's choice, 12
     /// December 2026: option B of docs/plans/macos-fkeys-template.html); off: the copy / move / new folder / delete icons.
     /// </summary>
     public bool MacToolbarKeys { get; set; } = true;
+
+    /// <summary>The macOS look's toolbar items in order (<see cref="MacToolbarLayout"/>; empty: the default set; user's request, 20 December 2026).</summary>
+    public List<string> MacToolbarItems { get; set; } = [];
+
+    /// <summary>macOS: an icon in the menu bar with the favorites, the recent files, Quick open, Show and Quit (user's request, 20 December 2026).</summary>
+    public bool MacMenuBarIcon { get; set; }
+
+    /// <summary>macOS: Space in the file list opens / closes the system's Quick Look panel (nc_QuickLook) instead of marking (user's request, 20 December 2026).</summary>
+    public bool SpaceOpensQuickLook { get; set; }
 
     // ---- Operation (Configuration > Operation) ----
     /// <summary>Minimizing hides the window; an icon in the notification area brings it back.</summary>
@@ -548,6 +598,18 @@ public sealed class AppSettings
 
     /// <summary>The context menu of the file list is the system's (Windows Explorer's); Shift+right click opens the application's.</summary>
     public bool SystemContextMenu { get; set; } = true;
+
+    /// <summary>A job that ran 10 s or more and ended while the window was in the background is told by a notification of the system.</summary>
+    public bool NotifyWhenJobsEnd { get; set; } = true;
+
+    /// <summary>Linux: NextCommander opens folders and answers other programs' "Show in folder" (user's request, 19 December 2026).</summary>
+    public bool LinuxDefaultFileManager { get; set; }
+
+    /// <summary>Linux: the program of folders before NextCommander was made it (given back when the switch is turned off).</summary>
+    public string? LinuxPreviousFileManager { get; set; }
+
+    /// <summary>Linux: "Open in NextCommander" in Dolphin's and GNOME Files' menus.</summary>
+    public bool LinuxOpenInMenus { get; set; }
 
     /// <summary>Version of the settings file: <see cref="SettingsStore.Load"/> upgrades older files.</summary>
     public int SettingsVersion { get; set; } = CurrentSettingsVersion;
@@ -615,6 +677,13 @@ public sealed class AppSettings
         {
             UseWayland = true; // earlier files wrote the old default off (user's request, 10 December 2026: Wayland by default)
         }
+        if (LegacyAutoDirectorySizes is DirectorySizeMode.LocalOnly)
+        {
+            // the old automatic folder sizes became the shown folder sizes (user's request, 20 December 2026)
+            ShowFolderSizes = true;
+            ShowFolderSizesCalculate = true;
+        }
+        LegacyAutoDirectorySizes = null;
         FtpShowHidden = null;
         SettingsVersion = CurrentSettingsVersion;
     }
@@ -753,6 +822,21 @@ public sealed class AppSettings
 
     /// <summary>Files opened last (Enter, a double click, Open with), the latest first, as <c>VfsPath</c> texts.</summary>
     public List<string> RecentFiles { get; set; } = [];
+
+    /// <summary>The public keys (age1… / ssh-…) files were last encrypted for (Files > Encryption), offered again.</summary>
+    public List<string> EncryptionRecipients { get; set; } = [];
+
+    /// <summary>How many entries Edit > Clipboard history keeps (0: none).</summary>
+    public int ClipboardHistoryLength { get; set; } = 20;
+
+    /// <summary>
+    /// The clipboard history also takes what other programs copy (files and text), watched while the program runs;
+    /// copies marked as concealed (password managers) are left out (user's request, 20 December 2026).
+    /// </summary>
+    public bool ClipboardWatchOthers { get; set; } = true;
+
+    /// <summary>What the program put on the clipboard (files copied / cut, names and paths), the latest first.</summary>
+    public List<ClipboardHistoryEntry> ClipboardHistory { get; set; } = [];
 
     /// <summary>Folders each tab keeps for Back and Forward (Alt+Left / Alt+Right, the arrow buttons of the button bar).</summary>
     public int BackForwardLength { get; set; } = 20;
@@ -950,6 +1034,9 @@ public sealed class AppSettings
     /// <summary>The page of the Configuration window shown last (it opens there again).</summary>
     public string? SettingsLastPage { get; set; }
 
+    /// <summary>Settings changed with Apply / OK in the configuration, the latest first (Changed settings > Recently changed; 30 at most).</summary>
+    public List<SettingChangeRecord> RecentSettingChanges { get; set; } = [];
+
     // ---- Packer > 7-Zip ----
     /// <summary>7z compression level 0..9; -1 = the level chosen in the pack dialog.</summary>
     public int SevenZipLevel { get; set; } = -1;
@@ -997,6 +1084,18 @@ public sealed class AppSettings
 
     /// <summary>Big file mode: files from this size (MB).</summary>
     public int BigFileThresholdMb { get; set; } = 256;
+
+    /// <summary>
+    /// A big file going between this computer and an SFTP / SCP server whose older version is in the way is updated by
+    /// sending only its changed blocks, with rsync on both sides (else copied whole).
+    /// </summary>
+    public bool DeltaCopyOverSsh { get; set; } = true;
+
+    /// <summary>
+    /// How many jobs of the queue run at the same time (1 to 3), each on devices no other running job uses (a job on the
+    /// same disk or server waits); 1: one after another.
+    /// </summary>
+    public int ParallelJobs { get; set; } = 2;
 
     /// <summary>Big file mode: buffer in KB.</summary>
     public int BigFileBufferKb { get; set; } = 10240;
@@ -1629,6 +1728,12 @@ public sealed class AppSettings
     /// <summary>The picture tool's last settings (Tools > Picture tool).</summary>
     public Imaging.PictureOptions PictureTool { get; set; } = new();
 
+    /// <summary>Convert to PDF: where the PDFs go (the dialog's last choice, kept since 20 December 2026).</summary>
+    public Documents.PdfTarget ConvertToPdfTarget { get; set; } = Documents.PdfTarget.Folder;
+
+    /// <summary>Convert to PDF: what a PDF already there gets (the dialog's last choice).</summary>
+    public Documents.PdfExisting ConvertToPdfExisting { get; set; } = Documents.PdfExisting.NewName;
+
     /// <summary>The disk cleanup's switches (Tools > Disk cleanup).</summary>
     public Cleanup.CleanupOptions DiskCleanup { get; set; } = new();
 
@@ -1669,6 +1774,24 @@ public sealed class AppSettings
 
     /// <summary>The entries of the command palette used last, the latest first ("cmd:nc_Copy", "dir:...", "conn:...").</summary>
     public List<string> CommandPaletteRecent { get; set; } = [];
+
+    /// <summary>The commands the user ran: name → count and last time (<see cref="Commands.CommandUsage"/>; at most 200).</summary>
+    public Dictionary<string, Commands.CommandUse> CommandUsage
+    {
+        get => _commandUsage;
+        set => _commandUsage = new Dictionary<string, Commands.CommandUse>(value, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private Dictionary<string, Commands.CommandUse> _commandUsage = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A command run often without a shortcut is offered one (the palette's Assign a key, the strip).</summary>
+    public bool SuggestShortcuts { get; set; } = true;
+
+    /// <summary>How many runs of a command without a key bring the shortcut suggestion (History page; 20 December 2026).</summary>
+    public int ShortcutHintAfter { get; set; } = Commands.CommandUsage.HintAfter;
+
+    /// <summary>Commands whose shortcut suggestion was answered with Not now.</summary>
+    public List<string> DismissedKeyHints { get; set; } = [];
 }
 
 /// <summary>Editor for a file type.</summary>

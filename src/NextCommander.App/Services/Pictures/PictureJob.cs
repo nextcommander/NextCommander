@@ -38,6 +38,16 @@ public sealed class PictureJob : FileJob
     /// <summary>The pictures written as new files (Ctrl+Z removes them).</summary>
     public List<VfsPath> Created { get; } = [];
 
+    /// <summary>The pictures, the options and the folder (the session restore keeps them).</summary>
+    public IReadOnlyList<VfsEntry> Sources => _sources;
+
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<VfsPath> Places => [.. _sources.Select(s => s.Path.Parent ?? s.Path).Concat(_targetDirectory is { } t ? [t] : []).Distinct()];
+
+    public PictureOptions Options => _options;
+
+    public VfsPath? TargetDirectory => _targetDirectory;
+
     /// <summary>Files the tool wrote over (they cannot come back).</summary>
     public List<VfsPath> Overwritten { get; } = [];
 

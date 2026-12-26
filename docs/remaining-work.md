@@ -323,10 +323,11 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
   (`RarArchiveTests`). They found that a wrong password for a RAR 4 archive's files was reported as damaged data
   instead of being asked again (fixed: `IsPasswordProblem` takes SharpCompress's `ArchiveOperationException`). Not
   supported: a set whose volumes are encrypted one by one (SharpCompress refuses it).
-- [ ] Large icons of the thumbnail view on Windows and Linux (13 December 2026): on macOS `LargeIcons` loads Finder's
-  icon at the tile's pixels; Windows would need the shell's jumbo image list (`SHGetImageList(SHIL_JUMBO)`, IImageList
-  through function pointers) and Linux the icon theme's file icons by MIME type. Until then their list icons are drawn
-  larger.
+- [x] Large icons of the thumbnail view on Windows and Linux (done 20 December 2026, user's request): Windows through
+  `ThumbnailSources.ShellIcon` (IShellItemImageFactory with SIIGBF_ICONONLY, the worker thread STA; programs, shortcuts
+  and icon files by their own path, customized folders (desktop.ini) by theirs), Linux through `Services/Icons/MimeIcons`
+  (shared-mime-info's globs2 / icons / generic-icons → icon names → `FreedesktopIconTheme.Find`, now kept by names and
+  size). Checked on Windows in a screenshot; Linux tried with made-up mime files only.
 - [ ] Distribution through winget, the Microsoft Store, Homebrew and an APT / RPM repository (instead of a Launchpad
   PPA): put off by the user (7 December 2026). Prerequisites (Apple Developer ID + notarization, a Windows code signing
   certificate, Partner Center, license / privacy policy) and the proposed work in `docs/plans/distribution.md`.
@@ -452,6 +453,106 @@ The plan in phases: [docs/plans/compare-merge.md](plans/compare-merge.md).
 - [x] Drive box without "My Documents" (a drive bar shortcut instead); Computer view ordered: drive letters, external disks, phones, the trash; the trash button of the drive bar is an option (Configuration > Layout); system icons for every drive box entry (Windows shell incl. Recycle Bin / This PC / Network / phones by their shell name, Linux icon theme, macOS Finder). Tried on Windows, Linux and macOS, with a phone too (14 November 2026).
 - [x] Trash: the original location of deleted items as a column ("Original location", `TrashColumns`): the trash gets its own view mode by itself unless a view mode of the user matches it.
 - [x] MTP: free space of the phone's storages in the footer (WPD storage capacity, `IVolumeSpaceProvider`); a phone folder shown in a panel is read again every 3 s (ids only) and the panel refreshes when files come or go (Configuration > Refresh: removable drives). To be tried with a real phone.
+
+## Previous versions and OCR (user's request, 19 December 2026): what is left
+- [x] APFS local snapshots (20 December 2026): `Platform/Versions/MacLocalSnapshots` lists them without rights, asks, then one
+  script run with the administrator's password mounts each read-only, copies the file out into a temp folder and unmounts
+  it again (folders too since 20 December 2026, up to 2 GB by du). Tested with a made-up list and script runner; not tried with real snapshots.
+- [x] Previous versions of SMB shares (20 December 2026): FSCTL_SRV_ENUMERATE_SNAPSHOTS on the share's root, the files read at
+  "/share/@GMT-…/path" (`SmbSnapshots`, `IPreviousVersionsSupport`); a server refusing the token as a path gets the same
+  name with a TWrp create context (`SmbTimeWarp`: SMBLibrary sends none itself, so the CREATE goes through its private send
+  and internal wait by reflection; a test fails when an update renames them). Not tried against a real server (impacket's
+  test server has no snapshots).
+- Time Machine and the Windows shadow copies were not tried on a real backup (this Mac has no Time Machine disk).
+- Windows' own OCR (Windows.Media.Ocr) goes through Windows PowerShell 5.1; since 20 December 2026 one PowerShell serves
+  every picture (a line protocol, ended after 2 minutes without a picture), so only the first picture waits for its start.
+  Tested with a made-up server; not tried on a real Windows.
+- The Trash: Put Back is still impossible on macOS (Finder keeps the original places privately).
+
+## Windows and Linux additions (user's request, 19 December 2026): what is left
+Written on a Mac and tested with made-up programs only; each needs a try on a real Windows / Linux:
+- KDE tags (`user.xdg.tags`): tried with a fake attribute store; Dolphin reading what the program wrote is not checked.
+  KDE's comments (`user.xdg.comment`) are not used (comments stay in descript.ion).
+- Btrfs (Snapper) / ZFS / Timeshift snapshots as previous versions; Snapper's are often readable by root only.
+- OneDrive's "Always keep on this device" / "Free up space" (`attrib +P -U` / `-P +U`).
+- "Who is using it?": Windows' Restart Manager, Linux /proc (only the user's own processes without root).
+- Create link: Windows needs Developer Mode or administrator rights for symbolic links (junctions work without).
+- The job-ended notification: Windows' balloon through Shell_NotifyIcon (not a toast with the app's identity), Linux
+  notify-send / gdbus.
+- Locked BitLocker (the shell's unlock-bde verb) and LUKS (udisksctl unlock) drives; a locked drive is drawn with a padlock in
+  the drive lists since 20 December 2026 (`DriveIconConverter.ItemGlyph` / `GlyphKeyOf`; Windows' shell icon has its own).
+- NextCommander as the Linux file manager (org.freedesktop.FileManager1 through Tmds.DBus.Protocol, xdg-mime, Dolphin's
+  service menu, a Nautilus script); the bus part has no automatic test (no session bus in the tests).
+- Extra programs: winget / apt-get / dnf / zypper / pacman / Homebrew package names may need corrections per release.
+- Windows' share window (the shell verb Windows.ModernShare): items of several folders (a search result, a pool) are gathered
+  into a temp folder first since 20 December 2026 (`ShareGathering`: files hard-linked, else copied; folders copied).
+- The system's content index in Find files: Windows Search (ADODB through Windows PowerShell), LocalSearch / Tracker,
+  Baloo, Spotlight; only whole words / word starts, only what the system indexes.
+
+## Clipboard history, quick open, PDF tools, encryption, session restore (user's request, 19 December 2026): what is left
+- Encryption was tested with made-up age / gpg programs only (neither is installed on this Mac); a real round trip with
+  age 1.x and GnuPG 2.4 is still to be tried, also on Windows and Linux.
+- The clipboard history takes what other programs copy since 20 December 2026 (user's request): `Services/ClipboardWatcher`
+  (a change number once a second from `Platform/ClipboardChanges`: Windows' sequence number, macOS' changeCount;
+  Linux compares the formats and text every 2 s), concealed copies left out (`ClipboardPrivacy`), setting
+  `ClipboardWatchOthers`. Left: tried on Windows only; on Wayland the clipboard may be readable only while the window
+  has the focus (then a copy made meanwhile is seen at the next look while focused); files cut in other programs are pasted as
+  a move since 20 December 2026 (`FileClipboard.CutByOtherProgramAsync`: Explorer's Preferred DropEffect, GNOME's
+  x-special/gnome-copied-files, KDE's application/x-kde-cutselection; macOS has no cut of files), not tried on Linux.
+- Quick open without the program's own file index falls back to the system's index under the home folder (2,000 at most).
+- PDF tools: done 20 December 2026 (user's request): the page picker (`Views/Dialogs/PdfPagesDialog`: thumbnails of the
+  first chosen PDF, clicks / Shift ranges / Ctrl+A, the box "1-3, 7" kept in step, the turn chosen in it) for split /
+  rotate / delete pages, and protected PDFs (the password asked by `MainWindowViewModel.UnlockPdfsAsync`, again when
+  wrong; `PdfJob.Passwords`; PDFium saves an edited copy with the original's security, so a protected split part is
+  the original with the other pages taken out; a merge has none). With several PDFs the picker's file box shows the
+  pages of any of them (`PdfPagesRequest.FileNames` / `OpenFile`), and the Gallery asks a protected PDF's password
+  (`GalleryRequest.AskPassword`, kept while it is open); both since 20 December 2026.
+- The session restore takes every job kind back since 20 December 2026 (user's request; `MainWindowViewModel.SessionJobs.cs`
+  `DescribeJob` / `RebuildJobAsync`: pack, delete, secure delete, permissions, attributes, downloads, multi-rename (the
+  renames not done), checksums, encode, split / combine, test archives, PDF, convert to PDF, encryption, pictures;
+  passwords asked again, deleting for good confirmed once); copies to SFTP / FTP / SMB continue (`IResumableWrites`)
+  and a target already whole is not copied again. Music tags, tool installs and backups (run again
+  through their definition) are kept, and the picture tool's description / date shift too, since 20 December 2026;
+  Synchronize runs outside the queue, from its own window, and is not kept; resuming on real servers not
+  tried (`tests/servers` with FM_TEST_*).
+- [x] Three tests written on a Mac failed on Windows (20 December 2026): `RenameRegexTests` showed a real bug, the
+  multi-rename's regex without case did not match "img" to "IMG" under a Turkish culture (ı): `RenameRegex.OptionsFor`
+  adds `CultureInvariant`, a test runs under tr-TR; `XdgTagsTests` and `LinuxPackageInstallTests` used "/home" / "/tmp"
+  paths that Windows writes as "C:\..." (now `Path.GetFullPath`). Meanwhile a test failing in 1 ms: `UiFixture.Dispose`
+  called the dispatcher also for tests that opened no window (plain `[Fact]`s of classes with a fixture); it does so
+  only when a window was opened now.
+
+## Improvements of 20 December 2026: what is left
+- The Services item "Open in NextCommander" and the Dock menu are not tried in a real session yet (macOS may need `/System/Library/CoreServices/pbs -update` once, and the item can be off in System Settings > Keyboard > Services).
+- A resumed copy goes to local targets and, since 20 December 2026, to SFTP / FTP / SMB (`IResumableWrites`).
+- Cryptomator vaults are not yet opened in the real Cryptomator (nor a vault of it opened here); a non-ASCII password's normalization is unconfirmed.
+- iPhone / iPad: not yet tried with a real device, nor on Linux / Windows; the bundled libraries need macOS 15+.
+- Delta copy over SSH: not tried on Linux or with rsync 3 as the local side, nor through jump hosts; pausing a job stops a running rsync with SIGSTOP until it goes on (since 20 December 2026, not tried with a real server); `tests/servers/sftp_server.py` answers exec requests with "not found" (127) since 20 December 2026, so the rsync check falls back at once.
+- Multi-rename: the "Leading number → three digits" preset keeps each file's own number since 20 December 2026 (`${1:000}` pads a group with zeros in the replacement).
+- Undo history: only tried headless; copy steps list files, moved folders and the folders a copy made; a multi-step undo shows its progress in the strip with Stop since 20 December 2026 (it stops after the operation underway).
+- Convert to PDF: a real conversion runs in the tests with LibreOffice installed (20 December 2026), Windows / Linux untried; a PDF written over on a server is kept as a local copy and written back by undo, and the dialog's choices are settings (`ConvertToPdfTarget` / `ConvertToPdfExisting`), both since 20 December 2026.
+- Quick Look: the real panel not tried in a real window (the NSApp controller methods, arrow keys / Space / Esc in the panel, Cmd+Y while the panel is key); it follows the active panel, also after Tab to the other one (since 20 December 2026).
+- Compare archives: the CRC shortcut not tried with 7z; the compare window refuses saving to a read-only side and says why (since 20 December 2026); an archive entry against a file of this computer reads only the local file, for its CRC (since 20 December 2026).
+- Large folders (100,000 files, 20 December 2026): Debug Ctrl+R 2.1 → 0.67 s (the rows of unchanged entries kept). Release: navigation until shown 2.1 → 0.75 s (Finder's / KDE's tags read in the background after the rows are shown, `PanelViewModel.StartTagColors`: they were 1.55 s of it), listing 0.4 s, sorts 0.07-0.15 s, quick filter 0.06-0.1 s, Ctrl+R 0.54 s and a watched new file 0.77 s (both mostly the listing itself, read again whole), 681 bytes per row. A watched local change is patched by the changed names (`INamedChangesWatch`, `PanelViewModel.PatchFromWatchAsync`; more than 500 names or an overflow reads the folder again), and a tagged row keeps the color of the folder's last read tags while they are read again (since 20 December 2026; not measured again). A tag changed in Finder shows at once: the attribute change raises the watcher's Changed (checked on macOS 20 December 2026) and the patched entry's tags are read again.
+- Backup jobs: not tried in a real window, against a remote target or with a real schedule; with versions off, the version folders made before go after 30 days (`BackupPlanner.LeftoverVersionDays`, 20 December 2026).
+- Folder sizes: a deep change by another program can show an old size up to 10 min; folders the index excludes are not counted; not tried in a real window or on Windows / Linux.
+- SSH key manager: Install not tried against a real server; not tried on Windows; Use the key forgets the saved password by a switch (on by default) and Change passphrase is off for a .ppk with a tip naming PuTTYgen (since 20 December 2026).
+- Tests of this batch not run after the user stopped them (20 December 2026): the panel / sort / filter / tag tests after the tag cache, the large-folder benchmark's "after" numbers.
+- Folder notes: not looked at in a real window (the strip, the grip, links and relative pictures in the HtmlPanel); long lines of a text note wrap (since 20 December 2026); new notes in any writable place (written through its provider since 20 December 2026); fold state and height shared by all panels on purpose; .md and .markdown are Markdown, README.markdown is found too.
+- Rename presets: MP4 / Ogg tags untested; PDF XMP titles also in Flate-compressed metadata streams and old .doc / .xls / .ppt titles from their summary information (`PropertySets`) since 20 December 2026; a non-seekable remote file copied whole to read its tags; the preview made again once, not step by step.
+- Job queue: devices not tried with real external / network disks or on Windows / Linux; pack, pictures, convert to PDF, secure delete, attributes, permissions, encode, checksums, encryption, personal data, PDF, backups and split / combine name their places, other jobs run alone; the F2 window raises / lowers a waiting job (▲ / ▼, Ctrl+↑ / Ctrl+↓) (since 20 December 2026); the default is now 2 jobs at a time.
+- Remote search: not tried against a real server, GNU find only against expected strings, BusyBox not at all; grep finds UTF-8 only (UTF-16 files are not found on the server); GNU grep gives the line of each match it decided (written to the error output, shown when the search ends, since 20 December 2026), other greps none; the server's own errors are shown as it wrote them.
+- Gallery: not tried in a real window (full screen on macOS, VLC video, PDFs, wheel, strip clicks); the undo through the trash store on Windows / Linux untested; files of servers are deleted after a question with a local copy for Ctrl+Z (up to 2 GB) and turned through a temp copy, archives refused as read-only; a JPEG without an orientation value gets a small EXIF segment holding one (since 20 December 2026).
+- Git badges: not looked at in a real window (badge size over Finder icons, the chip in both themes and the macOS look); the Linux repository watcher only for repositories of up to 1,500 folders (inotify watches each); tool tips in the brief / thumbnail views too (since 20 December 2026).
+
+## User's report (19 December 2026): the drive change did not open the other panel's folder
+- [x] The first change to a drive opens the other panel's folder when it is on that drive (since 16 December 2026), but
+  it compared the other panel's drive entry: on macOS / Linux the home folder is an entry of its own ("~"), so a panel
+  in ~/Documents did not count for the system disk and the root opened. Now by the path (`PanelViewModel.IsOnDrive`);
+  a drive's root folder without its closing separator also has its drive (`SyncDriveSelection`, `IsUnder`), so the
+  last folder used there is remembered. The drive change tests waited without asserting (`WaitUntilAsync` does not
+  fail); they assert now.
+- [ ] To be tried by the user on macOS: one panel in ~/Documents, the other choosing Macintosh HD.
 
 ## User's request (8 December 2026): each folder remembers its view
 - [x] Sorting, view mode, grouping and the column widths dragged in the full view are kept per folder
@@ -1059,3 +1160,34 @@ Design rules (to keep with the project's rules):
 - Every feature is an `nc_` command (menu icon, a key in every language file); settings in `AppSettings` with a
   Configuration page; no JSON for the user.
 - The use (cost) of a request is visible; without a connection the program works as before.
+
+## Music tags, gallery compare, settings changes, command palette (user's request, 20 December 2026): what is left
+- Settings changes: passwords / AI keys / plugin secrets typed in the window are never listed or recorded (on purpose); the nav row shows how many settings differ from the default (20 December 2026); not looked at in a real window.
+- Command palette: the Assign button and the hint strip not tried in a real window; the threshold is a setting (History page, `ShortcutHintAfter`, since 20 December 2026); commands with a parameter are never counted (a shortcut is assigned to a command's name, so counting `nc_PanelLayout two` apart needs a decision first).
+- Gallery bursts: runs are neighbors in the gallery's order (S gathers similar pictures together first, 20 December 2026; the measurements are kept on the disk in picturequality.bin since then); after R the picture is measured again (20 December 2026); not tried in a real window (group line, scroll sync, title buttons).
+- Music tags: every format of `MusicTagWriter.Extensions` is written and read back in the tests (MP3, FLAC, WAV, AIFF, Ogg Vorbis, Opus, WavPack, Monkey's Audio, WMA made by hand; m4a by afconvert on macOS); upload back only tested with a fake provider; an undo writes back the exact artists / album artists / genres it read (`MusicTagValues.Lists`, since 20 December 2026); not opened in a real window.
+- `MusicTagsLookTests` never showed its window before 20 December 2026 (the hook hands it over unshown), so it read no texts; it shows it now and found the song count untranslated (fixed).
+
+## Sidebar, gallery grouping, personal data (user's request, 20 December 2026): what is left
+- Sidebar editing was tried in a real window (menus, Open in New Tab, dragging favorites, drops, AirDrop's window, Remove from Sidebar); dropping onto the Trash was not, to keep test files out of the user's real Trash.
+- Gallery S (group similar): not tried in a real window; the disk cache is saved every 200 measurements and when the gallery closes.
+- Remove personal data: files of other places are cleaned through a local copy and written back (`RemotePersonalDataJob`, Ctrl+Z writes the originals back; their folders are searched too since 20 December 2026, 2,000 folders at most, links not followed); archives are refused (read-only); PDF titles are kept; custom properties, ODF user fields and embedded Office documents (word/embeddings, ODF objects) are cleaned since 20 December 2026, old binary OLE objects have their summary properties' people blanked in place (`CompoundFile.FileExtents`, `PersonalData.CleanCompoundProperties`; the title kept; since 20 December 2026); the session restore brings local cleanings back; not tried in a real window.
+
+## Panel layouts, personal data through exiftool / qpdf (user's request, 20 December 2026): what is left
+- exiftool and qpdf are run by the tests only as fakes (neither is installed here): to be tried with real HEIC / RAW photos and a compressed PDF.
+- Panel layouts: the split sides' shares are kept (dragged at the splitter, saved with the settings and in layouts) and the own layouts are edited on the Layout page since 20 December 2026; not looked at in a real window.
+- Share > More on macOS: the message now says why it failed; the user's case is still to be seen.
+
+## iCloud Drive as in Finder (user's request, 20 December 2026): what is left
+- Not tried with a real iCloud Drive (the Mac it was written on has none): a third-party container takes the `NSUbiquitousContainerName` its installed app declares (XML read directly, binary through plutil; since 20 December 2026), else its id's last part.
+- The download ring's share is read from the bytes on the disk (st_blocks); whether iCloud fills the file in place while it downloads is not known (no iCloud Drive here): otherwise the ring only turns.
+
+## User's report (20 December 2026): Trash, Share, AirDrop, Macintosh HD: what is left
+- Restore / Ctrl+Z from the macOS Trash know the places of the program's own moves (recorded since 26.12.639) and of Finder's moves only with Full Disk Access (.DS_Store); items trashed by older versions or by other programs cannot be put back. Not tried with the real Trash (tests use a folder).
+- Windows Share: when the shell's "Windows.ModernShare" verb is not taken by name, its menu item is invoked by id; not tried on Windows. The macOS Share > More... worked in a real window (both the menu bar and the file list menu); the failure the user saw was not reproduced.
+- The sidebar's drag feedback, Macintosh HD (always the root) and AirDrop (sends the selection) were checked in a real window / headless tests.
+
+## Backups while the program is closed (user's request, 20 December 2026): what is left
+- A real `--backup` run started by launchd / systemd / schtasks has not been tried (fakes only).
+- Remote and cloud targets while closed not tried against real servers; the plugins are loaded by the task only when a job uses a place of theirs (20 December 2026, not tried with a real rclone / Docker); with a master password remote jobs fail while closed, saying so (the password cannot be asked).
+- Two task processes saving settings.json at the same moment: their read, merge and save are serialized by `SettingsStore.WithFileLock` (settings.lock) since 20 December 2026; the program's own saves take it too, waiting up to 2 s (since 20 December 2026).

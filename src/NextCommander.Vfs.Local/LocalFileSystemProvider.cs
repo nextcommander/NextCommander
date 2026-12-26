@@ -3,7 +3,7 @@ using NextCommander.Core.Vfs;
 namespace NextCommander.Vfs.Local;
 
 /// <summary>Local disks (all platforms).</summary>
-public sealed partial class LocalFileSystemProvider : IFileSystemProvider, ILinkSupport, IAttributeSupport, IPermissionSupport
+public sealed partial class LocalFileSystemProvider : IFileSystemProvider, INamedChangesWatch, ILinkSupport, IAttributeSupport, IPermissionSupport
 {
     /// <summary>
     /// The attributes this system's files can be given: all four on Windows; read-only (the write bits) and hidden (the
@@ -274,6 +274,18 @@ public sealed partial class LocalFileSystemProvider : IFileSystemProvider, ILink
         }
     }
 
+    public IDisposable? WatchNames(VfsPath directory, Action<IReadOnlyCollection<string>?> onChanged)
+    {
+        try
+        {
+            return new DirectoryWatcher(directory.Path, onChanged);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or PlatformNotSupportedException)
+        {
+            return null;
+        }
+    }
+
     public Task CreateSymbolicLinkAsync(VfsPath link, string target, bool isDirectory, CancellationToken cancellationToken)
     {
         if (isDirectory)
@@ -343,7 +355,7 @@ public sealed partial class LocalFileSystemProvider : IFileSystemProvider, ILink
             LastWriteTime = SafeTime(() => info.LastWriteTime),
             CreationTime = SafeTime(() => info.CreationTime),
             LastAccessTime = SafeTime(() => info.LastAccessTime),
-            Attributes = MapAttributes(attributes),
+            Attributes = MapAttributes(attributes) | (OperatingSystem.IsMacOS() && CloudFlags.IsDataless(info.FullName) ? EntryAttributes.Offline : EntryAttributes.None),
             UnixMode = mode,
         };
     }
@@ -402,6 +414,10 @@ public sealed partial class LocalFileSystemProvider : IFileSystemProvider, ILink
         if (a.HasFlag(FileAttributes.SparseFile))
         {
             r |= EntryAttributes.Sparse;
+        }
+        if (OperatingSystem.IsWindows() && (a & (FileAttributes.Offline | CloudFlags.RecallOnOpen | CloudFlags.RecallOnDataAccess)) != 0)
+        {
+            r |= EntryAttributes.Offline; // a cloud file not on the disk (OneDrive's "online-only")
         }
         return r;
     }

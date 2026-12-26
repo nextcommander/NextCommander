@@ -39,6 +39,28 @@ public sealed class LargeIconsTests : IDisposable
         Assert.Equal("folder", LargeIcons.KeyOf(folder));
         var app = new VfsEntry { Name = "Demo.app", Path = VfsPath.Local(_fx.L("Demo.app")), IsDirectory = true };
         Assert.Equal("path:" + _fx.L("Demo.app"), LargeIcons.KeyOf(app));
+
+        // Windows: programs, shortcuts and icon files have their own icon; Linux tells a name without an extension apart
+        var program = new VfsEntry { Name = "tool.exe", Path = VfsPath.Local(_fx.L("tool.exe")), IsDirectory = false };
+        var plain = new VfsEntry { Name = "Makefile", Path = VfsPath.Local(_fx.L("Makefile")), IsDirectory = false };
+        Assert.Equal(OperatingSystem.IsWindows() ? "path:" + _fx.L("tool.exe") : "ext:.exe", LargeIcons.KeyOf(program));
+        Assert.Equal(OperatingSystem.IsLinux() ? "name:Makefile" : "file:", LargeIcons.KeyOf(plain));
+    }
+
+    [AvaloniaFact]
+    public void Windows_gives_the_shell_icon_at_the_size_asked()
+    {
+        // user's request, 20 December 2026: the thumbnail view's large icons on Windows too
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Explorer's icons are Windows' own.");
+        }
+        File.WriteAllText(_fx.L("notes.txt"), "x");
+        var icon = NextCommander.App.Services.ThumbnailSources.ShellIcon(_fx.L("notes.txt"), 256);
+        Assert.NotNull(icon);
+        Assert.True(icon!.PixelSize.Width >= 64, $"{icon.PixelSize}");
+        var folderIcon = NextCommander.App.Services.ThumbnailSources.ShellIcon(_fx.L(), 128);
+        Assert.NotNull(folderIcon);
     }
 
     [AvaloniaFact]

@@ -54,6 +54,34 @@ public sealed class LinuxDisksTests
     }
 
     [Fact]
+    public void A_locked_luks_partition_is_listed_to_be_unlocked()
+    {
+        // user's request, 19 December 2026: a LUKS container not opened yet has no child; it is shown, locked
+        const string json = """
+            {"blockdevices": [
+               {"path":"/dev/sde", "name":"sde", "label":null, "size":64000000000, "fstype":null, "mountpoints":[null], "type":"disk", "rm":true, "hotplug":true,
+                  "children": [
+                     {"path":"/dev/sde1", "name":"sde1", "label":null, "size":64000000000, "fstype":"crypto_LUKS", "mountpoints":[null], "type":"part", "rm":true, "hotplug":true, "parttypename":"Linux filesystem"}
+                  ]}
+            ]}
+            """;
+        var disk = Assert.Single(LinuxDisks.Parse(json));
+        Assert.Equal(("/dev/sde1", LinuxDisks.SizeText(64000000000) + " encrypted volume", null, true, true),
+            (disk.Device, disk.Name, disk.MountPoint, disk.Removable, disk.Locked));
+        Assert.DoesNotContain(LinuxDisks.Parse(Ubuntu), d => d.Locked); // an opened one: what it opens instead
+    }
+
+    [Fact]
+    public void Udisks_answers_are_read()
+    {
+        Assert.Equal("/dev/dm-3", NextCommander.Platform.EncryptedDrives.OpenedDevice("Unlocked /dev/sde1 as /dev/dm-3.\n"));
+        Assert.Null(NextCommander.Platform.EncryptedDrives.OpenedDevice("something else"));
+        Assert.True(NextCommander.Platform.EncryptedDrives.IsWrongPassphrase(
+            "Error unlocking /dev/sde1: GDBus.Error:org.freedesktop.UDisks2.Error.Failed: Error unlocking /dev/sde1: Failed to activate device: Operation not permitted"));
+        Assert.False(NextCommander.Platform.EncryptedDrives.IsWrongPassphrase("Error unlocking /dev/sde1: Not authorized to perform operation"));
+    }
+
+    [Fact]
     public void Older_lsblk_with_one_mount_point_and_text_flags()
     {
         const string old = """

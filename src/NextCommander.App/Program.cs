@@ -14,10 +14,22 @@ internal static class Program
     public static void Main(string[] args)
     {
         AppDomain.CurrentDomain.UnhandledException += (_, e) => WriteCrashLog(e.ExceptionObject as Exception);
+        if (args.Length >= 2 && args[0] == Vfs.Remote.Rsync.RsyncBridge.Switch)
+        {
+            // the remote shell of a delta copy (rsync over the program's SSH session): no window, no single-instance lock
+            Environment.ExitCode = Vfs.Remote.Rsync.RsyncBridge.Run(args[1], args[2..]);
+            return;
+        }
         if (args.Length == 1 && args[0] == Core.Cleanup.CleanupTask.Switch)
         {
             // the system task of the disk cleanup while the program is closed: no window, no single-instance lock
             Environment.ExitCode = Services.CleanupWhileClosed.Run();
+            return;
+        }
+        if (args.Length == 1 && args[0] == Core.Config.ProgramTask.Backup.Switch)
+        {
+            // the system task of the backup jobs while the program is closed: no window, no single-instance lock
+            Environment.ExitCode = Services.BackupWhileClosed.Run();
             return;
         }
         if (args.Length == 4 && args[0] == Services.Elevation.Switch)

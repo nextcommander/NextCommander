@@ -1133,6 +1133,55 @@ public sealed partial class ListerView : UserControl
         base.OnPointerWheelChanged(e);
     }
 
+    private MenuItem? _copyItem;
+    private MenuItem? _pictureTextItem;
+
+    /// <summary>The menu's Text in the picture (offline OCR, user's request, 19 December 2026): a local picture or PDF shown.</summary>
+    private void UpdatePictureTextItem()
+    {
+        if (_pictureTextItem is not null)
+        {
+            _pictureTextItem.IsVisible = Entry is { IsDirectory: false } entry && entry.Path.IsLocal
+                && Core.Search.PictureText.Supports(entry.Extension);
+        }
+    }
+
+    /// <summary>Text in the picture: the text of the picture / PDF shown, read offline, in a Lister window of its own.</summary>
+    public Task ShowPictureTextAsync() =>
+        Entry is { Path.IsLocal: true } entry ? Services.PictureTextReader.ShowAsync([entry.Path.Path], _context) : Task.CompletedTask;
+
+    /// <summary>The right-click menu's Copy (user's request, 19 December 2026): enabled while text is selected.</summary>
+    private void UpdateCopyItem()
+    {
+        if (_copyItem is not null)
+        {
+            _copyItem.IsEnabled = SelectedText() is { Length: > 0 };
+        }
+    }
+
+    /// <summary>The selected text of what is shown, whole: the text view, a PDF page, the binary / hex view; null without one.</summary>
+    public string? SelectedText()
+    {
+        if (UsesEditor)
+        {
+            return _editor.SelectionLength > 0 ? _editor.SelectedText : null;
+        }
+        if (PdfView is { } pdf)
+        {
+            return pdf.SelectedText is { Length: > 0 } text ? text : null;
+        }
+        return _host.Content == _bytes ? _bytes.SelectedText() : null;
+    }
+
+    /// <summary>The right-click menu's Copy: the selected text to the clipboard.</summary>
+    public async Task CopySelectedTextAsync()
+    {
+        if (SelectedText() is { Length: > 0 } text && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(text);
+        }
+    }
+
     private async Task CopySelectionAsync()
     {
         if (_bytes.SelectedText() is { } text && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
@@ -1144,6 +1193,8 @@ public sealed partial class ListerView : UserControl
     /// <summary>The icons of the right-click menu (keys of <see cref="Services.MenuIcons"/>); the encoding names stay plain.</summary>
     private static readonly Dictionary<string, string> s_menuIcons = new(StringComparer.Ordinal)
     {
+        ["Copy"] = "editor.copy",
+        ["Text in the picture"] = "nc_PictureText",
         ["Text"] = "lister.text",
         ["Binary (fixed width)"] = "lister.binary",
         ["Hex"] = "lister.hex",
@@ -1197,6 +1248,8 @@ public sealed partial class ListerView : UserControl
         var menu = new ContextMenu();
         menu.Opening += (_, _) =>
         {
+            UpdateCopyItem();
+            UpdatePictureTextItem();
             UpdateEditMenu();
             UpdateAiMenu();
             UpdateWebSearchMenu();
@@ -1204,6 +1257,8 @@ public sealed partial class ListerView : UserControl
         };
         menu.Opened += (_, _) =>
         {
+            UpdateCopyItem();
+            UpdatePictureTextItem();
             UpdateEditMenu();
             UpdateAiMenu(); // a menu opened in code gets no Opening
             UpdateWebSearchMenu();
@@ -1224,6 +1279,9 @@ public sealed partial class ListerView : UserControl
         {
             encodings.Items.Add(Item(choice.Name, () => _ = SetEncodingAsync(choice.Encoding)));
         }
+        _copyItem = Item("Copy", () => _ = CopySelectedTextAsync(), "Ctrl+C");
+        menu.Items.Add(_copyItem);
+        menu.Items.Add(new Separator());
         menu.Items.Add(Item("Text", () => _ = SetModeAsync(ListerMode.Text), "D1"));
         menu.Items.Add(Item("Binary (fixed width)", () => _ = SetModeAsync(ListerMode.Binary), "D2"));
         menu.Items.Add(Item("Hex", () => _ = SetModeAsync(ListerMode.Hex), "D3"));
@@ -1247,6 +1305,8 @@ public sealed partial class ListerView : UserControl
         }
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Open with system application", OpenExternally));
+        _pictureTextItem = Item("Text in the picture", () => _ = ShowPictureTextAsync());
+        menu.Items.Add(_pictureTextItem);
         menu.Items.Add(WebSearchMenu());
         foreach (var item in AiMenuItems())
         {

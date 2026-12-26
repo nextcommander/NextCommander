@@ -27,8 +27,17 @@ public sealed class ScpSession(SshClient shell, ScpClient copy) : IDisposable
 /// locked-down servers). The data goes over SCP; folders are listed and changed with POSIX shell commands
 /// (<c>stat -c</c> of GNU / BusyBox, <c>stat -f</c> of BSD / macOS). Login and host key check as SFTP.
 /// </summary>
-public sealed partial class ScpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<ScpSession>(hooks)
+public sealed partial class ScpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<ScpSession>(hooks), IDeltaTransfer
 {
+    private readonly Rsync.SshDelta _delta = new();
+
+    /// <summary>rsync on the session's shell client (its exec channels), the session kept for the copy.</summary>
+    public Task<DeltaCopyResult> TryDeltaCopyAsync(DeltaCopyRequest request, Action<long>? progress, CancellationToken cancellationToken) =>
+        !_delta.MayTry(request.RemotePath)
+            ? Task.FromResult(DeltaCopyResult.NotDone("rsync is missing on this computer or on the server."))
+            : UseAsync(request.RemotePath, session =>
+                _delta.CopyAsync(new Rsync.SshRemoteExec(session.Shell), ConnectionOf(request.RemotePath), request, progress, cancellationToken), cancellationToken);
+
     public override string Scheme => "scp";
 
     protected override async Task<ScpSession> ConnectAsync(RemoteConnection connection, string? password, string? trustedFingerprint, CancellationToken cancellationToken)

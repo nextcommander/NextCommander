@@ -64,6 +64,9 @@ public sealed record DriveItem(string Name, string RootPath, string? Label, long
     /// <summary>A partition that is mounted when it is chosen.</summary>
     public bool NeedsMount => Device is not null && string.IsNullOrEmpty(RootPath);
 
+    /// <summary>A locked encrypted volume (BitLocker, LUKS): unlocked through <see cref="EncryptedDrives"/> when it is chosen.</summary>
+    public bool IsLocked { get; init; }
+
     /// <summary>"[label]", or empty for a drive without label (drive list).</summary>
     public string LabelText => string.IsNullOrEmpty(Label) || IsSpecial ? string.Empty : $"[{Label}]";
 
@@ -168,6 +171,12 @@ public interface IPlatformService : ITrashService
     /// installed (on Linux not the ones gvfs mounts as folders).
     /// </summary>
     NextCommander.Platform.Mtp.IMtpDeviceSource PortableDevices { get; }
+
+    /// <summary>
+    /// The iPhones and iPads reached through the <c>ios://</c> provider (libimobiledevice when it is installed; none
+    /// otherwise).
+    /// </summary>
+    NextCommander.Platform.Ios.IIosDeviceSource IosDevices => NextCommander.Platform.Ios.NoIosDevices.Instance;
 
     /// <summary>The system's trash / Recycle Bin of the current user (browsed through <c>trash:///</c>).</summary>
     NextCommander.Platform.Trash.ITrashStore TrashStore { get; }

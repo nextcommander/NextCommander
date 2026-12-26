@@ -355,6 +355,9 @@ public partial class MainWindow : Window
             UseMacMenuBar(); // else when the window has opened
         }
         WireWorkspaces();
+        WireShare();
+        WireQuickLook();
+        WireGallery();
         WireAssistant();
         WireNotice();
         _vm.PaneFocusRequested += (_, _) => ActiveView.FocusList();
@@ -393,6 +396,10 @@ public partial class MainWindow : Window
         };
         _vm.Clipboard = Clipboard;
         _vm.FileClipboard.Storage = StorageProvider;
+        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)
+        {
+            _vm.StartClipboardWatch(); // the real program: what other programs copy goes into the clipboard history
+        }
 
         var w = _vm.Settings.Window;
         Width = w.Width;
@@ -402,6 +409,8 @@ public partial class MainWindow : Window
             WindowState = WindowState.Maximized;
         }
         WireMacLook();
+        WireBackups();
+        WireMusicTags();
         UpdateButtonBars();
         UpdatePanelLayout();
         SetTreeVisible(_vm.ShowTreePane);
@@ -454,13 +463,13 @@ public partial class MainWindow : Window
             menu.Items.Add(restore);
             menu.Items.Add(exit);
             _trayIcon.Menu = menu;
-            TrayIcon.SetIcons(app, [_trayIcon]);
+            SetTrayIcons(app);
             Closed += (_, _) =>
             {
                 // the program ends: the icon goes for good
-                TrayIcon.SetIcons(app, []);
                 _trayIcon?.Dispose();
                 _trayIcon = null;
+                TrayIcon.SetIcons(app, []);
             };
         }
         _trayIcon.IsVisible = true;
@@ -739,6 +748,7 @@ public partial class MainWindow : Window
         }
         var made = new MainMenuItems();
         _menus = made;
+        HideQuickFilterKeyOnMac(made);
         var tops = MainMenu.Items.OfType<MenuItem>().ToList();
         foreach (var source in made.Items.OfType<MenuItem>().ToList())
         {
@@ -756,12 +766,23 @@ public partial class MainWindow : Window
         made.ColorThemeMenu.SubmenuOpened += (_, _) => FillColorThemeMenu();
         made.SavedConnectionsMenu.SubmenuOpened += (_, _) => FillSavedConnectionsMenu();
         made.WorkspacesMenu.SubmenuOpened += (_, _) => FillWorkspacesMenu();
+        made.PanelLayoutsMenu.SubmenuOpened += (_, _) => FillPanelLayoutsMenu();
         made.TagsMenu.SubmenuOpened += (_, _) => FillTagsMenu();
         made.SavedSearchesMenu.SubmenuOpened += (_, _) => FillSavedSearchesMenu();
         made.ScriptsMenu.SubmenuOpened += (_, _) => FillScriptsMenu();
         made.MacrosMenu.SubmenuOpened += (_, _) => FillMacrosMenu();
         made.PoolsMenu.SubmenuOpened += (_, _) => FillPoolsMenu();
         made.RecentFilesMenu.SubmenuOpened += (_, _) => FillRecentFilesMenu();
+        if (ViewModels.MainWindowViewModel.ShareHasServices)
+        {
+            made.ShareMenu.SubmenuOpened += (_, _) => FillShareMenu();
+        }
+        else
+        {
+            // Windows: no services to list, the item opens the system's share window
+            made.ShareMenu.Items.Clear();
+            made.ShareMenu.Click += (_, _) => _ = _vm?.ExecuteAsync("nc_Share");
+        }
         if (_vm is { ShowMenuIcons: false })
         {
             Services.MenuIcons.Clear(MainMenu.Items);

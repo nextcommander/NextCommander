@@ -1,0 +1,4 @@
+/* Simplified Chinese texts of build/macos/Info.plist's privacy descriptions (macOS shows them when it asks) */
+"NSMicrophoneUsageDescription" = "仅在您向助手口述请求时，NextCommander 才会录制您的声音。";
+"NSLocalNetworkUsageDescription" = "NextCommander 会查找并连接您本地网络中的计算机、文件服务器和其他 NextCommander。";
+"NSAppleEventsUsageDescription" = "NextCommander 会在您所在的文件夹中打开“终端”，并向“访达”获取废纸篓中的项目。";

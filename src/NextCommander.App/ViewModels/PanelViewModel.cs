@@ -36,6 +36,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private const int MaxHistory = 60;
 
     private readonly ProviderRegistry _registry;
+
+    /// <summary>The providers this panel reads through.</summary>
+    internal ProviderRegistry Registry => _registry;
     private readonly IPlatformService _platform;
     private readonly IFileIconService _icons;
     private readonly AppSettings _settings;
@@ -48,12 +51,15 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private readonly Dictionary<string, long> _directorySizes = new(StringComparer.Ordinal);
     private List<VfsEntry> _entries = [];
     private Dictionary<VfsEntry, string>? _virtualNames;
+
+    /// <summary>The virtual list shows its files by their own names (the branch view; user's request, 16 December 2026):
+    /// <see cref="_virtualNames"/> stay the rows' identity, the name column, sorting and the filter use the file name.</summary>
+    private bool _virtualPlainNames;
     private Func<CancellationToken, Task<IReadOnlyList<VfsEntry>>>? _virtualSource;
     private VfsPath? _virtualBase;
     private string? _readError;
     private IDisposable? _watcher;
     private CancellationTokenSource? _loadCts;
-    private CancellationTokenSource? _sizeCts;
     private HashSet<string>? _savedSelection;
     private DateTime _enteredAt = DateTime.UtcNow;
     private bool _workedHere;
@@ -313,7 +319,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             if (string.IsNullOrEmpty(name))
             {
                 var p = ShownPath;
-                name = p is null ? "?" : p.IsRoot ? p.ToDisplayString() : DriveNameAt(p) ?? p.Name;
+                name = p is null ? "?" : p.IsRoot ? p.ToDisplayString() : DriveNameAt(p) ?? ICloudNameOf(p) ?? p.Name;
             }
             if (_settings.TabShowDriveLetter && CurrentPath is { IsLocal: true, IsRoot: false } local && OperatingSystem.IsWindows()
                 && Path.GetPathRoot(local.ToDisplayString()) is { Length: >= 2 } root && root[1] == ':')
@@ -949,13 +955,46 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// <summary>Last folder used on each drive (drive root → folder), for changing back to a drive.</summary>
     private readonly Dictionary<string, string> _lastFolderOnDrive = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Asks the passphrase of a locked encrypted drive (set by the main window; true: the last one was wrong).</summary>
+    public Func<DriveItem, bool, Task<string?>>? AskDrivePassword { get; set; }
+
+    /// <summary>The panel on the other side (set by the main window): a drive not used here yet opens at its folder there.</summary>
+    public Func<PanelViewModel?>? OppositePanel { get; set; }
+
+    /// <summary>Space in the list runs another command (Quick Look by its setting): whether it took the key (set by the main window).</summary>
+    public Func<bool>? SpaceKey { get; set; }
+
     /// <summary>
     /// The user chose a drive (drive box, drive buttons, Alt+F1): goes to its root or the folder last used there.
     /// <see cref="SelectedDrive"/> itself only shows the drive of the current folder; setting it never navigates (a drive
     /// box that picks an item by itself when its list or panel changes must not move the panel to a drive root).
+    /// <paramref name="toRoot"/>: always the drive's root (the macOS sidebar's disks, as in Finder; user's report,
+    /// 20 December 2026: Macintosh HD went to the folder last used there).
     /// </summary>
-    public async Task ChangeDriveAsync(DriveItem drive)
+    public async Task ChangeDriveAsync(DriveItem drive, bool toRoot = false)
     {
+        if (drive.IsLocked)
+        {
+            // BitLocker / LUKS (user's request, 19 December 2026): unlocked first, then opened
+            string? unlocked;
+            try
+            {
+                unlocked = await EncryptedDrives.UnlockAsync(drive, retry => AskDrivePassword?.Invoke(drive, retry) ?? Task.FromResult<string?>(null),
+                    CancellationToken.None);
+            }
+            catch (IOException ex)
+            {
+                ErrorOccurred?.Invoke(this, ex.Message);
+                return;
+            }
+            if (unlocked is null)
+            {
+                return;
+            }
+            RefreshDrives();
+            await NavigateAsync(VfsPath.Local(unlocked));
+            return;
+        }
         if (drive.NeedsMount)
         {
             // Linux: a partition not mounted yet (a second disk): mounted like in the desktop's file manager
@@ -973,10 +1012,10 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             await NavigateAsync(VfsPath.Local(mounted));
             return;
         }
-        await ChangeDriveCoreAsync(drive);
+        await ChangeDriveCoreAsync(drive, toRoot);
     }
 
-    private Task ChangeDriveCoreAsync(DriveItem drive)
+    private Task ChangeDriveCoreAsync(DriveItem drive, bool toRoot)
     {
         switch (drive.Kind)
         {
@@ -998,9 +1037,66 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             return NavigateAsync(VfsPath.Parse(drive.RootPath)); // a phone or camera over MTP
         }
         // Configuration > Operation: the drive's root, or the folder last used there
-        var target = !_settings.DriveChangeGoesToRoot && _lastFolderOnDrive.TryGetValue(drive.RootPath, out var last) && Directory.Exists(last)
-            ? last : drive.RootPath;
+        var target = drive.RootPath;
+        if (!_settings.DriveChangeGoesToRoot && !toRoot)
+        {
+            if (_lastFolderOnDrive.TryGetValue(drive.RootPath, out var last))
+            {
+                target = Directory.Exists(last) ? last : drive.RootPath;
+            }
+            else if (OtherPanelFolderOn(drive) is { } there)
+            {
+                target = there; // not used here yet: the other panel's folder on it (user's request, 16 December 2026)
+            }
+        }
         return NavigateAsync(VfsPath.Local(target));
+    }
+
+    /// <summary>
+    /// The local folder the other panel shows when it is on <paramref name="drive"/>, else null. Decided by the path, not
+    /// by the other panel's drive entry: on macOS and Linux the home folder is an entry of its own ("~"), so a panel in
+    /// the home folder showed "~" and choosing the system disk went to its root (user's report, 19 December 2026).
+    /// </summary>
+    private string? OtherPanelFolderOn(DriveItem drive)
+    {
+        if (OppositePanel?.Invoke() is not { } other || ReferenceEquals(other, this)
+            || other.CurrentPath?.LocalAnchor is not { } there
+            || !IsOnDrive(there.Path, drive))
+        {
+            return null;
+        }
+        return Directory.Exists(there.Path) ? there.Path : null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="folder"/> lies on <paramref name="drive"/>: under its root, with no other volume of the
+    /// drive list between them (an entry that is only a folder of the same disk, like the home folder, a cloud folder
+    /// or a WSL distribution, does not count as another volume).
+    /// </summary>
+    private bool IsOnDrive(string folder, DriveItem drive)
+    {
+        if (drive.RootPath.Length == 0 || drive.IsSpecial || !IsUnder(folder, drive.RootPath))
+        {
+            return false;
+        }
+        return !Drives.Any(d => !ReferenceEquals(d, drive) && !d.IsSpecial && d.RootPath.Length > 0
+            && d.Kind is not (DriveKind.Home or DriveKind.CloudFolder or DriveKind.Wsl)
+            && d.RootPath.TrimEnd('/', '\\').Length > drive.RootPath.TrimEnd('/', '\\').Length
+            && IsUnder(d.RootPath, drive.RootPath) && IsUnder(folder, d.RootPath));
+    }
+
+    /// <summary>Whether <paramref name="path"/> is <paramref name="root"/> or lies inside it (a whole name after the root).</summary>
+    private static bool IsUnder(string path, string root)
+    {
+        var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var trimmed = root.TrimEnd('/', '\\');
+        if (trimmed.Length == 0)
+        {
+            return path.StartsWith('/'); // "/": every absolute path
+        }
+        path = path.TrimEnd('/', '\\');
+        return path.Equals(trimmed, comparison)
+            || (path.Length > trimmed.Length && path.StartsWith(trimmed, comparison) && path[trimmed.Length] is '/' or '\\');
     }
 
     /// <summary>Marks that the user did something here (keeps the folder in the thinned history).</summary>
@@ -1121,7 +1217,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         try
         {
             provider = _registry.Resolve(path);
-            list = SafeNames(path, await provider.ListAsync(path, cts.Token));
+            list = WithICloudAppFolders(path, SafeNames(path, await provider.ListAsync(path, cts.Token)));
         }
         catch (OperationCanceledException)
         {
@@ -1230,7 +1326,8 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             ResetWatcher(provider, path);
         }
-        StartAutomaticDirectorySizes();
+        StartFolderSizes();
+        StartFolderNote();
         RecordVisit(path);
         Navigated?.Invoke(this, path);
         return true;
@@ -1378,13 +1475,14 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         IReadOnlyList<VfsEntry> list;
         try
         {
-            list = SafeNames(path, await provider.ListAsync(path, CancellationToken.None));
+            list = WithICloudAppFolders(path, SafeNames(path, await provider.ListAsync(path, CancellationToken.None)));
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException)
         {
             _entries = [];
             _readError = ex.Message;
             RebuildItems(null, null);
+            StartFolderNote();
             return;
         }
         catch (Exception ex) when (ex is IOException)
@@ -1412,10 +1510,11 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var (cursorName, marked, cursorIndex) = Keep();
         List<VfsEntry> fresh = [.. list];
         var reuseRows = false;
-        if (fromWatch && _readError is null && _entries.Count > 0)
+        if (_readError is null && _entries.Count > 0)
         {
-            // a watched change: the unchanged entries keep their objects and rows, an unchanged folder is not rebuilt
-            // (memory audit, 4 December 2026: a busy folder of 50,000 files made every row again every 2 s)
+            // the unchanged entries keep their objects and rows (memory audit, 4 December 2026: a busy folder of 50,000
+            // files made every row again every 2 s; Ctrl+R too since 20 December 2026: 2.1 s for 100,000 files); a
+            // watched change to an unchanged folder rebuilds nothing, Ctrl+R still lays the rows out again
             var before = new Dictionary<string, VfsEntry>(_entries.Count, StringComparer.Ordinal);
             foreach (var entry in _entries)
             {
@@ -1433,7 +1532,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                     unchanged = false;
                 }
             }
-            if (unchanged)
+            if (unchanged && fromWatch)
             {
                 _changeRefresh = false;
                 UpdateFreeSpace();
@@ -1444,6 +1543,8 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         _entries = fresh;
         _readError = null;
         RebuildItems(cursorName, marked, cursorIndex, reuseRows);
+        StartFolderSizes();
+        StartFolderNote();
         UpdateFreeSpace();
     }
 
@@ -1481,6 +1582,12 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             {
                 ErrorOccurred?.Invoke(this, ex.Message);
             }
+            return;
+        }
+        if (MainWindowViewModel.IsVaultFolder(entry))
+        {
+            // an encrypted vault opens decrypted (Ctrl+PgDn still enters the folder as it is)
+            await NavigateAsync(Core.Vault.CryptomatorFileSystemProvider.RootOf(entry.Path));
             return;
         }
         if (entry.IsDirectory)
@@ -1584,6 +1691,15 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             return;
         }
         var current = CurrentPath;
+        if (AtICloudTop)
+        {
+            return; // iCloud Drive is the top, as in Finder
+        }
+        if (current is not null && ICloudUp(current, out var appName) is { } icloudUp)
+        {
+            await NavigateAsync(icloudUp, focusName: appName);
+            return;
+        }
         if (current?.Up(out var focusName) is { } up)
         {
             await NavigateAsync(up, focusName: focusName); // the archive root goes back to the folder holding the archive
@@ -1755,6 +1871,10 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     private static List<BreadcrumbSegment> BuildBreadcrumbs(VfsPath path)
     {
+        if (ICloudBreadcrumbs(path) is { } icloud)
+        {
+            return icloud;
+        }
         // Archive paths continue the chain of the folder holding the archive: C:\ › x › a.zip › dir.
         var chain = new List<VfsPath>();
         for (var p = path; p is not null; p = p.Up(out _))
@@ -1804,7 +1924,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
         var registry = _registry;
         await ShowVirtualListAsync(selectedOnly ? "Branch View (selected)" : "Branch View", dir,
-            ct => BranchLister.ListAsync(registry, roots, cancellationToken: ct));
+            ct => BranchLister.ListAsync(registry, roots, cancellationToken: ct), plainNames: true);
     }
 
     /// <summary>LOADLIST: shows the files/folders listed in a text file (one path per line).</summary>
@@ -1832,7 +1952,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Shows arbitrary entries (search results, list files) as a panel; ".." / Backspace returns.</summary>
-    public async Task ShowVirtualListAsync(string title, VfsPath baseDirectory, Func<CancellationToken, Task<IReadOnlyList<VfsEntry>>> source)
+    /// <param name="plainNames">The rows show the files' own names, not their paths below <paramref name="baseDirectory"/>.</param>
+    public async Task ShowVirtualListAsync(string title, VfsPath baseDirectory, Func<CancellationToken, Task<IReadOnlyList<VfsEntry>>> source,
+        bool plainNames = false)
     {
         if (_loadCts is not null)
         {
@@ -1863,6 +1985,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         _watcher = null;
         _virtualSource = source;
         _virtualBase = baseDirectory;
+        _virtualPlainNames = plainNames;
         CurrentPath = baseDirectory;
         VirtualTitle = title;
         PathText = baseDirectory.ToDisplayString() + "  [" + title + "]";
@@ -1870,6 +1993,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         _readError = null;
         SetVirtualEntries(list);
         RebuildItems(null, null);
+        StartFolderNote();
     }
 
     private void SetVirtualEntries(IReadOnlyList<VfsEntry> list)
@@ -1887,6 +2011,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     {
         VirtualTitle = null;
         _virtualNames = null;
+        _virtualPlainNames = false;
         _virtualSource = null;
         _virtualBase = null;
     }
@@ -2126,7 +2251,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     {
         if (string.Equals(field, "tags.names", StringComparison.OrdinalIgnoreCase))
         {
-            var tags = Core.Tags.TagStore.Current?.TagsOf(entry.Path) ?? [];
+            var tags = Core.Tags.TagStore.Current is { } store ? TagsOfEntry(store, entry) : [];
             // sorted: the same tags given in another order are the same group
             return (true, tags.Count == 0 ? null : string.Join(", ", tags.Order(StringComparer.CurrentCultureIgnoreCase)));
         }
@@ -2301,6 +2426,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
 
     private string DisplayNameOf(VfsEntry e) => _virtualNames is not null && _virtualNames.TryGetValue(e, out var n) ? n : e.Name;
 
+    /// <summary>The name a row shows: <see cref="DisplayNameOf"/>, or the file's own name in the branch view.</summary>
+    private string ShownNameOf(VfsEntry e) => _virtualPlainNames ? e.Name : DisplayNameOf(e);
+
     /// <param name="reuseRows">The rows of entries still in <see cref="_entries"/> (the same objects) are kept as they are:
     /// a watched change with the same settings (their texts, colors, columns and icons stay right).</param>
     private void RebuildItems(string? focusName, HashSet<string>? marked, int fallbackIndex = 0, bool reuseRows = false)
@@ -2329,13 +2457,14 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         // sorted first (kept while the entries and the order stay), then filtered: a filter, a tag or a mark does not
         // sort the folder again
         var visible = SortedEntries().Where(e => (showHidden || !e.IsHidden) && (showSystem || !e.IsSystem) && (ignored is null || !ignored(e))
-            && (filter is null || filter.IsMatch(DisplayNameOf(e))) && (hiddenNames is null || !hiddenNames.Contains(e.Name))
+            && (filter is null || filter.IsMatch(ShownNameOf(e))) && (hiddenNames is null || !hiddenNames.Contains(e.Name))
             && (typeFilter is null || e.IsDirectory || typeFilter.MatchesFile(e.Name))
             && (onlySelected is null || onlySelected.Contains(KeyOf(e)))
-            && (tagFilter is null || (tags is not null && tags.TagsOf(e.Path).Contains(tagFilter, StringComparer.OrdinalIgnoreCase))));
+            && (tagFilter is null || (tags is not null && TagsOfEntry(tags, e).Contains(tagFilter, StringComparer.OrdinalIgnoreCase))));
         var sorted = visible;
 
         var options = DisplayOptions.From(_settings);
+        _tagColorsPending = false;
         var colorize = BuildColorizer();
         var isVirtual = _virtualNames is not null;
 
@@ -2345,7 +2474,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var directorySuffix = !_settings.AppendDirectorySeparator || macLook ? string.Empty
             : CurrentPath is { IsLocal: true } && OperatingSystem.IsWindows() ? "\\" : "/";
         // Display > Show parent dir [..] also in root of drive (does nothing there)
-        if (CurrentPath?.Up(out _) is not null || isVirtual || (_settings.ShowParentInRoot && CurrentPath is not null))
+        if ((CurrentPath?.Up(out _) is not null && !AtICloudTop) || isVirtual || (_settings.ShowParentInRoot && CurrentPath is not null))
         {
             var parent = FileItemViewModel.CreateParent();
             parent.Brackets = brackets;
@@ -2369,7 +2498,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                 items.Add(row);
                 continue;
             }
-            var vm = new FileItemViewModel(entry, options, colorize(entry), isVirtual ? DisplayNameOf(entry) : null)
+            var vm = new FileItemViewModel(entry, options, colorize(entry), isVirtual ? DisplayNameOf(entry) : null, _virtualPlainNames)
             {
                 Brackets = brackets,
                 DirectorySuffix = directorySuffix,
@@ -2405,8 +2534,11 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                 }
             }
         }
+        StartTagColors(items);
         StartColumnLoad();
         StartThumbnailCaptions();
+        StartPluginState();
+        StartCloudDownloads();
 
         FileItemViewModel? cursor = null;
         if (focusName is not null)
@@ -2474,17 +2606,35 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
                 labels.TryAdd(tag.Name, new ImmutableSolidColorBrush(color));
             }
         }
-        return entry =>
+        _tagLabels = labels;
+        _tagTypeColorizer = byType;
+        if (tags.Source is not null)
         {
-            foreach (var tag in tags.TagsOf(entry.Path))
+            // the files keep their tags (Finder's, KDE's): one system call each, so they are read in the background
+            // after the rows are shown (StartTagColors); a tag read before colors the row at once
+            _tagColorsPending = true;
+            return entry => (CachedTagsOf(tags, entry) ?? LastTagsOf(entry)) is { } known && TagBrush(known, labels) is { } brush ? brush : byType(entry);
+        }
+        return entry => TagBrush(TagsOfEntry(tags, entry), labels) ?? byType(entry);
+    }
+
+    /// <summary>The brush of the first tag that has a color: the label's, else Finder's color of a Finder tag.</summary>
+    private static IBrush? TagBrush(IReadOnlyList<string> tags, Dictionary<string, IBrush> labels)
+    {
+        foreach (var tag in tags)
+        {
+            if (labels.TryGetValue(tag, out var brush))
             {
-                if (labels.TryGetValue(tag, out var brush))
-                {
-                    return brush;
-                }
+                return brush;
             }
-            return byType(entry);
-        };
+            // a Finder tag the program has no tag of: Finder's color
+            if (NextCommander.Vfs.Local.FinderTags.SeenColors.TryGetValue(tag, out var finder) && finder is > 0 and < 8
+                && Color.TryParse(Core.Tags.FinderTagList.Colors[finder], out var finderColor))
+            {
+                return new ImmutableSolidColorBrush(finderColor);
+            }
+        }
+        return null;
     }
 
     private Func<VfsEntry, IBrush?> BuildTypeColorizer()
@@ -2569,7 +2719,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             return [.. Sort(_entries)];
         }
         var key = (_entries, _panelSettings.SortColumn, _panelSettings.SortDescending, _settings.SortMethod,
-            _settings.SortDirectoriesByNameOnly, _virtualNames, CurrentPath);
+            _settings.SortDirectoriesByNameOnly, _virtualNames: _virtualPlainNames ? null : _virtualNames, CurrentPath);
         if (_sortedFor is { } kept && ReferenceEquals(kept.Entries, key._entries) && kept.Column == key.SortColumn
             && kept.Descending == key.SortDescending && kept.Method == key.SortMethod && kept.DirectoriesByName == key.SortDirectoriesByNameOnly
             && ReferenceEquals(kept.Names, key._virtualNames) && kept.Path == key.CurrentPath)
@@ -2586,7 +2736,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         var desc = _panelSettings.SortDescending;
         var col = _panelSettings.SortColumn;
         IComparer<string> natural = NameComparer(_settings.SortMethod);
-        var names = _virtualNames;
+        var names = _virtualPlainNames ? null : _virtualNames;
 
         int ByName(VfsEntry a, VfsEntry b) => names is null
             ? natural.Compare(a.Name, b.Name)
@@ -2616,6 +2766,14 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             ? (a, b) => a.LastWriteTime.CompareTo(b.LastWriteTime)
             : ByName;
         var dirDesc = desc && (col == SortColumn.Name || (col == SortColumn.Date && !byNameOnly));
+        if (col == SortColumn.Size && !byNameOnly && _directorySizes.Count > 0)
+        {
+            // the folder sizes known (Space, shown folder sizes): by them; a folder without one counts as smaller than
+            // any, and folders without one keep their name order
+            var sizes = _directorySizes;
+            dirPrimary = (a, b) => sizes.GetValueOrDefault(a.Name, -1).CompareTo(sizes.GetValueOrDefault(b.Name, -1));
+            dirDesc = desc;
+        }
 
         static Comparison<VfsEntry> Build(Comparison<VfsEntry> primary, bool descending, Comparison<VfsEntry> tie) => (a, b) =>
         {
@@ -3025,42 +3183,6 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void StartAutomaticDirectorySizes()
-    {
-        _sizeCts?.Cancel();
-        _sizeCts?.Dispose();
-        _sizeCts = null;
-        if (_settings.AutoDirectorySizes == DirectorySizeMode.Off || CurrentPath is not { IsLocal: true })
-        {
-            return;
-        }
-        var cts = new CancellationTokenSource();
-        _sizeCts = cts;
-        var targets = Items.Where(i => i.Entry is { IsDirectory: true, IsLink: false }).ToList();
-        _ = Task.Run(async () =>
-        {
-            // the footer counted again at most every 250 ms (it goes through every row), not after each folder
-            var lastStatus = Environment.TickCount64;
-            foreach (var item in targets)
-            {
-                if (cts.IsCancellationRequested)
-                {
-                    return;
-                }
-                await Dispatcher.UIThread.InvokeAsync(() => CalculateDirectorySizeAsync(item, cts.Token, updateStatus: false));
-                if (Environment.TickCount64 - lastStatus >= 250)
-                {
-                    lastStatus = Environment.TickCount64;
-                    await Dispatcher.UIThread.InvokeAsync(UpdateStatus);
-                }
-            }
-            if (!cts.IsCancellationRequested)
-            {
-                await Dispatcher.UIThread.InvokeAsync(UpdateStatus);
-            }
-        });
-    }
-
     private static readonly Lazy<NextCommander.Core.Search.EverythingIndex> s_everything = new(() => new NextCommander.Core.Search.EverythingIndex());
 
     /// <param name="updateStatus">False when the caller counts the footer again itself (many folders in a row).</param>
@@ -3364,9 +3486,9 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             return;
         }
-        var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        // a whole name after the root, with or without its closing separator (a drive's own root folder too)
         var best = Drives
-            .Where(d => d.RootPath.Length > 0 && path.Path.StartsWith(d.RootPath, comparison)) // an unmounted partition has no folder yet
+            .Where(d => d.RootPath.Length > 0 && !d.RootPath.Contains("://", StringComparison.Ordinal) && IsUnder(path.Path, d.RootPath)) // an unmounted partition has no folder yet
             .OrderByDescending(d => d.RootPath.Length)
             .FirstOrDefault();
         SelectedDrive = best;
@@ -3375,7 +3497,11 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     private void ResetWatcher(IFileSystemProvider provider, VfsPath path)
     {
         _watcher?.Dispose();
-        _watcher = WantsWatching(path) ? provider.Watch(path, () => Dispatcher.UIThread.Post(OnWatchedChange)) : null;
+        _watchedNames = new HashSet<string>(StringComparer.Ordinal);
+        _watcher = !WantsWatching(path) ? null
+            : provider is INamedChangesWatch named && path.IsLocal
+                ? named.WatchNames(path, names => Dispatcher.UIThread.Post(() => OnWatchedChange(names)))
+                : provider.Watch(path, () => Dispatcher.UIThread.Post(() => OnWatchedChange(null)));
     }
 
     /// <summary>Whether the program is in the background (another application has the focus).</summary>
@@ -3384,8 +3510,20 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     /// <summary>A change came while refreshing in the background was off: refresh when the program gets the focus.</summary>
     public bool RefreshPending { get; private set; }
 
-    private void OnWatchedChange()
+    /// <summary>The names a watcher told since the last refresh from it; null: the whole folder is read again.</summary>
+    private HashSet<string>? _watchedNames = new(StringComparer.Ordinal);
+
+    private void OnWatchedChange(IReadOnlyCollection<string>? names)
     {
+        if (names is null || _watchedNames is null)
+        {
+            _watchedNames = null;
+        }
+        else
+        {
+            _watchedNames.UnionWith(names);
+        }
+        ForgetChangedFolderSize();
         if (InBackground && _settings.NoRefreshInBackground)
         {
             RefreshPending = true;
@@ -3411,6 +3549,12 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
             {
                 _watchAgain = false;
                 _changeRefresh = _settings.AddedFilesAtEnd;
+                var names = _watchedNames;
+                _watchedNames = new HashSet<string>(StringComparer.Ordinal);
+                if (names is { Count: > 0 } && await PatchFromWatchAsync(names))
+                {
+                    continue;
+                }
                 _watchRefresh = true; // (in the network: the scan's new machines, not a new scan)
                 await RefreshAsync();
             }
@@ -3424,6 +3568,95 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
         {
             _watchRefreshing = false;
         }
+    }
+
+    /// <summary>
+    /// A watched change of known names: only those entries are looked at and put into the list (100,000 files: the whole
+    /// folder was listed again for one new file, 0.77 s; 20 December 2026). False: the folder must be read again.
+    /// </summary>
+    internal async Task<bool> PatchFromWatchAsync(IReadOnlyCollection<string> names)
+    {
+        var path = CurrentPath;
+        if (path is not { IsLocal: true } || IsVirtual || _readError is not null || _entries.Count == 0 || AtICloudTop)
+        {
+            return false;
+        }
+        // the names of the listing by a loose key: a watcher may spell a name in another case or Unicode form than the
+        // listing (APFS, NTFS), and the entry's own spelling is the one to keep
+        var loose = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+        var listed = new Dictionary<string, VfsEntry>(_entries.Count, loose);
+        foreach (var entry in _entries)
+        {
+            listed.TryAdd(entry.Name.Normalize(), entry);
+        }
+        var provider = _registry.Resolve(path);
+        var found = new Dictionary<string, VfsEntry?>(loose);
+        try
+        {
+            foreach (var name in names)
+            {
+                var key = name.Normalize();
+                var real = listed.TryGetValue(key, out var known) ? known.Name : name;
+                found[key] = await provider.GetEntryAsync(path.Combine(real), CancellationToken.None);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
+        if (CurrentPath != path || IsVirtual || _readError is not null)
+        {
+            return true; // navigated meanwhile
+        }
+        var cursorName = CursorItem?.FullName;
+        var marked = MarkedNames();
+        var cursorIndex = CursorItem is null ? 0 : IndexOf(CursorItem);
+        var fresh = new List<VfsEntry>(_entries.Count + found.Count);
+        var changed = false;
+        foreach (var entry in _entries)
+        {
+            var key = entry.Name.Normalize();
+            if (!found.TryGetValue(key, out var now))
+            {
+                fresh.Add(entry);
+                continue;
+            }
+            found.Remove(key);
+            if (now is null)
+            {
+                changed = true; // deleted or renamed away
+            }
+            else if (now == entry)
+            {
+                fresh.Add(entry);
+            }
+            else
+            {
+                fresh.Add(now);
+                changed = true;
+            }
+        }
+        foreach (var added in found.Values)
+        {
+            if (added is not null)
+            {
+                fresh.Add(added);
+                changed = true;
+            }
+        }
+        if (changed)
+        {
+            _entries = fresh;
+            RebuildItems(cursorName, marked, cursorIndex, reuseRows: true);
+            StartFolderSizes();
+            StartFolderNote();
+        }
+        else
+        {
+            _changeRefresh = false;
+        }
+        UpdateFreeSpace();
+        return true;
     }
 
     /// <summary>The next rebuild comes from a change in the folder: new files go to the end (Configuration > Refresh).</summary>
@@ -3514,7 +3747,7 @@ public sealed partial class PanelViewModel : ObservableObject, IDisposable
     {
         _watcher?.Dispose();
         _loadCts?.Dispose();
-        _sizeCts?.Cancel();
-        _sizeCts?.Dispose();
+        StopFolderSizes();
+        StopFolderNote();
     }
 }

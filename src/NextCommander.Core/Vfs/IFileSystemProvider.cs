@@ -51,6 +51,20 @@ public interface IFileSystemProvider
     IDisposable? Watch(VfsPath directory, Action onChanged) => null;
 }
 
+/// <summary>
+/// A provider whose watcher tells which names of the folder changed, so a panel looks at those entries only instead of
+/// listing the folder again (100,000 files: 0.77 s per change, 20 December 2026).
+/// </summary>
+public interface INamedChangesWatch
+{
+    /// <summary>
+    /// Watches a directory; <paramref name="onChanged"/> gets the names that were created, changed, deleted or renamed
+    /// (both names of a rename), or null when the whole folder must be read again (the watcher's buffer ran over, an
+    /// error, too many names). Returns null when unsupported.
+    /// </summary>
+    IDisposable? WatchNames(VfsPath directory, Action<IReadOnlyCollection<string>?> onChanged);
+}
+
 public sealed class CrossDeviceMoveException : IOException
 {
     public CrossDeviceMoveException()

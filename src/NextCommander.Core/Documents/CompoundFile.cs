@@ -32,6 +32,7 @@ public sealed class CompoundFile
     private readonly List<(string Name, int Type, uint Left, uint Right, uint Child, uint Start, long Size)> _directory = [];
     private Dictionary<string, int>? _paths;
     private byte[] _miniStream = [];
+    private uint _rootStart = EndOfChain;
 
     private readonly byte[] _header = new byte[512];
 
@@ -125,6 +126,76 @@ public sealed class CompoundFile
             sector = sector < _fat.Count ? _fat[(int)sector] : EndOfChain;
         }
         return (parts, Math.Min(entry.Size, total));
+    }
+
+    /// <summary>
+    /// The parts of the file every stream of this name is stored in (big ones in sectors, small ones in the mini stream,
+    /// found through the root's chain), so they can be changed in place with the same length; with each its size.
+    /// </summary>
+    public IReadOnlyList<(IReadOnlyList<(long Offset, int Length)> Parts, long Size)> FileExtents(string name)
+    {
+        var result = new List<(IReadOnlyList<(long Offset, int Length)> Parts, long Size)>();
+        List<long>? root = null;
+        foreach (var entry in _entries.Where(e => e.Type == 2 && e.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            var parts = new List<(long Offset, int Length)>();
+            void Add(long offset, int length)
+            {
+                if (parts.Count > 0 && parts[^1].Offset + parts[^1].Length == offset)
+                {
+                    parts[^1] = (parts[^1].Offset, parts[^1].Length + length);
+                }
+                else
+                {
+                    parts.Add((offset, length));
+                }
+            }
+            long total = 0;
+            if (entry.Size >= _miniCutoff)
+            {
+                var sector = entry.Start;
+                for (var guard = 0; sector < EndOfChain - 2 && guard < _fat.Count + 1 && total < entry.Size; guard++)
+                {
+                    CheckSector(sector);
+                    Add(SectorOffset(sector), _sectorSize);
+                    total += _sectorSize;
+                    sector = sector < _fat.Count ? _fat[(int)sector] : EndOfChain;
+                }
+            }
+            else
+            {
+                root ??= RootSectors();
+                var sector = entry.Start;
+                for (var guard = 0; sector < EndOfChain - 2 && guard < _miniFat.Count + 1 && total < entry.Size; guard++)
+                {
+                    var inStream = (long)sector * _miniSectorSize;
+                    var index = (int)(inStream / _sectorSize);
+                    if (index >= root.Count)
+                    {
+                        throw new InvalidDataException("The compound file is damaged (a mini sector beyond the mini stream).");
+                    }
+                    Add(root[index] + inStream % _sectorSize, _miniSectorSize);
+                    total += _miniSectorSize;
+                    sector = sector < _miniFat.Count ? _miniFat[(int)sector] : EndOfChain;
+                }
+            }
+            result.Add((parts, Math.Min(entry.Size, total)));
+        }
+        return result;
+    }
+
+    /// <summary>The file offsets of the root's sectors (the mini stream), in order.</summary>
+    private List<long> RootSectors()
+    {
+        var offsets = new List<long>();
+        var sector = _rootStart;
+        for (var guard = 0; sector < EndOfChain - 2 && guard < _fat.Count + 1; guard++)
+        {
+            CheckSector(sector);
+            offsets.Add(SectorOffset(sector));
+            sector = sector < _fat.Count ? _fat[(int)sector] : EndOfChain;
+        }
+        return offsets;
     }
 
     /// <summary>The names of the streams.</summary>
@@ -285,6 +356,7 @@ public sealed class CompoundFile
             if (type == 5 && start < EndOfChain - 2)
             {
                 _miniStream = ReadChain(start, size); // the root holds the mini stream
+                _rootStart = start;
             }
         }
     }

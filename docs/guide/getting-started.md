@@ -95,6 +95,20 @@ default):
 - Finder's rows (Name, Date Modified, Size, Kind; today / yesterday for recent dates), its folder and app icons, the
   path bar under the list and the status line ("14 items", "3 of 14 selected").
 - The menu is in the menu bar at the top of the screen; right-click menus are see-through like the system's.
+- **Quick Look:** Cmd+Y (*Show > Quick Look*, or the file list's right click menu) opens macOS' own preview of the
+  marked files or the file under the cursor, as in Finder; it follows the cursor, and the arrow keys move through the
+  list. *Configuration > Options > Layout > Space opens Quick Look* gives Space that job, as in Finder.
+- **Customizing:** *Configuration > Customize toolbar...* (or a right click on the toolbar) chooses the toolbar's items:
+  drag them in, out or into another order, or choose one and use Add / Remove / Move; *Default set* brings the first
+  bar back, and the toolbar can show icons with text or icons only. A right click on a sidebar row opens it in a new
+  tab, removes it from the sidebar or opens the sidebar settings; drag your favorites into another order, or drop a
+  folder between them to add it. Items dropped onto a place are copied into it (hold Shift to move them), onto the
+  Trash moved there at once (Ctrl+Z puts them back), onto AirDrop sent with AirDrop.
+- **Sharing:** *Files > Share* lists the system's services (AirDrop, Messages, Mail, Notes ...) for the selected
+  files; *More...* opens the system's share menu. *Files > Send with AirDrop* sends them at once.
+- **iCloud Drive** is in the sidebar's Locations as in Finder, with the apps' folders (Pages, Numbers, Shortcuts ...)
+  at its top. Files kept only in iCloud have a small cloud on their icon; *Files > Download now* brings them to this
+  Mac (a ring shows the download) and *Remove download* leaves them only in iCloud again.
 - *Configuration > Options > Layout* turns the look off, or only the function keys in the toolbar. *macOS* and *macOS
   Dark* are the color themes made for it (Configuration > Color theme).
 
@@ -208,6 +222,30 @@ Documents grouped by kind:
 again. *Show in the panel* lists them in the panel as a file list, where they can be copied, packed or deleted like
 any other files; *Clear* empties the list. Configuration > Options > History sets how many are kept (0: none).
 
+### Quick open
+
+*Commands > Quick open...* (Ctrl+Shift+O) finds a file or folder by a few letters of its name: the recent files,
+frequent folders, the hotlist and the active folder come first, then the [file index](tools.md#file-index) (or the
+system's index). The letters need not be next to each other (`qrep` finds `quarterly-report.pdf`), and `docs/rep`
+looks for `rep` in folders matching `docs`. Enter opens a file as Enter does in a panel and goes into a folder.
+On the command line, `z words` jumps to the most used folder matching the words.
+
+### Panel layouts
+
+*Show > Panels > Layouts* switches between ways of showing the panels: two panels side by side (Ctrl+Alt+1), one panel
+(Ctrl+Alt+2), one above the other (Ctrl+Alt+3), four panels (each side split, Ctrl+Alt+4), a panel with Quick View
+(Ctrl+Alt+5) and a panel with the folder tree (Ctrl+Alt+6). *Save the layout...* keeps the current one under a name of
+your own (it gets a free Ctrl+Alt+7 … 9); *Configuration > Options > Layout* edits and deletes your layouts. A layout
+holds no folders: a workspace (*Show > Workspaces*) keeps those. Where a side is split, the split's share is kept.
+
+### Folder notes
+
+A folder's `README.md`, `README`, `readme.txt` or `notes.md` can be shown under its file list (*Show > Folder notes*;
+*Configuration > Options > Display*). Markdown notes are drawn with their headings, lists, links and pictures; links to
+web pages open in the browser, to folders in the panel, to files in the Lister. Drag the note's top edge to make it
+taller, click its arrow to fold it, *Edit* opens it in the editor. *Show > New folder note* makes a `notes.md` in the
+current folder and opens it.
+
 ## Selecting files
 
 Most operations work on the selected (marked) files, or on the file under the cursor when nothing is selected.
@@ -301,6 +339,12 @@ their order:
 
 *Commands > Background transfer manager...* lists every running job.
 
+Jobs not finished when NextCommander closes (or stops without closing) are offered again at the next start: copies
+and moves, packing, deleting, checksums, splitting, PDF and picture jobs, encryption and the others. A copy goes on
+where it stopped, also on SFTP, FTP and SMB servers; a file already copied whole is not copied again. Passwords are
+never kept: a protected archive, PDF or encryption asks for its password again, and deleting for good asks once before
+it is queued again.
+
 ### The Edit menu
 
 The Edit menu collects the everyday file commands in one place, with their keys: View, Edit, New file,
@@ -312,6 +356,11 @@ Show list file in panel....
 
 Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste files, and work together with your system's file manager.
 If the clipboard holds a web address, Ctrl+V offers to download it.
+
+*Edit > Clipboard history* (Ctrl+Shift+V) lists what was copied, the latest first: files copied or cut, and text.
+Choosing files pastes them into the active panel; choosing a text puts it on the clipboard again. What other programs
+copy is kept too while NextCommander runs, except copies a password manager marks as hidden
+(*Configuration > Options > History*: the number of entries, and a switch for other programs' copies).
 
 ## Right click
 
@@ -438,6 +487,15 @@ On a button bar button, a `*` in front of a program name runs that program as ad
   themes, macOS' *Increase contrast*). The *Monochrome* icon pack draws every icon in the theme's icon color.
 - **Keyboard:** F10 (or Alt) opens the main menu with the arrow keys; every command can be found by its name in the
   command palette (Ctrl+Shift+P) and given a key of your own in Configuration > Commands and shortcuts.
+
+## After a crash
+
+NextCommander keeps a note of its tabs and its unfinished jobs while it runs. If it ends without closing (a crash, a
+power cut), the next start offers to **restore the session**: the tabs come back and the copies, moves and other jobs
+that had not finished are queued again (files that are gone are left out; a copy goes on where it stopped when the
+part already copied is the same). Unfinished transfers of a normal exit are offered too, with *Continue* and
+*Discard*. Jobs that need a password (packing with a password, encryption) ask for it again; deleting for good is
+confirmed once more.
 
 ## Next steps
 

@@ -1,5 +1,13 @@
 namespace NextCommander.Core.Operations;
 
+/// <summary>The order the queue starts its waiting jobs in: High ones first, then Normal, then Low.</summary>
+public enum JobPriority
+{
+    High,
+    Normal,
+    Low,
+}
+
 public enum JobState
 {
     Pending,
@@ -55,6 +63,15 @@ public abstract class FileJob
     public virtual void ReleaseRecords()
     {
     }
+
+    /// <summary>Its place in the queue's order (<see cref="JobQueue.SetPriority"/> changes it for a waiting job).</summary>
+    public JobPriority Priority { get; set; } = JobPriority.Normal;
+
+    /// <summary>
+    /// The folders the job reads and writes, for the queue's devices (<see cref="JobDevices"/>); empty: not known, the
+    /// job then runs alone.
+    /// </summary>
+    public virtual IReadOnlyList<Vfs.VfsPath> Places => [];
 
     /// <summary>Where the job reads from and writes to, for the progress window (null when it has no such places).</summary>
     public virtual (string Source, string Target)? Route => null;

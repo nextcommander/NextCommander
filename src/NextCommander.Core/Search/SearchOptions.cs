@@ -59,6 +59,9 @@ public sealed class SearchOptions
     /// <summary>Searches the text of Office XML / OpenDocument / EPUB files instead of their zip bytes.</summary>
     public bool OfficeDocuments { get; set; } = true;
 
+    /// <summary>Searches the text in local pictures, read by offline OCR (<see cref="PictureText"/>), instead of their bytes.</summary>
+    public bool TextInPictures { get; set; }
+
     /// <summary>Content search leaves out files whose start looks like binary data (programs, images, archives).</summary>
     public bool SkipBinary { get; set; }
 
@@ -88,5 +91,17 @@ public sealed class SearchOptions
     /// <summary>Take candidates from the OS file index (Everything / locate / Spotlight) for local folders when available.</summary>
     public bool UseIndex { get; set; }
 
-    public SearchOptions Clone() => (SearchOptions)MemberwiseClone();
+    /// <summary>
+    /// Take the candidates of a content search from the system's content index (<see cref="ContentIndexes"/>: Windows
+    /// Search, LocalSearch, Baloo, Spotlight) for local folders: faster, but only whole words in what the system indexes.
+    /// </summary>
+    public bool UseContentIndex { get; set; }
+
+    /// <summary>
+    /// Folders on a server that can run commands (SFTP, SCP: <see cref="IRemoteSearch"/>) are searched there with
+    /// <c>find</c> / <c>grep</c> instead of being listed folder by folder and their files downloaded.
+    /// </summary>
+    public bool SearchOnServer { get; set; } = true;
+
+    public SearchOptions Clone()=> (SearchOptions)MemberwiseClone();
 }

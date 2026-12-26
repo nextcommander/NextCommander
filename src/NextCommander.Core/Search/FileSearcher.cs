@@ -24,6 +24,15 @@ public sealed class SearchProgress
     /// <summary>Why the index could not be used (then the folders were walked).</summary>
     public string? IndexError { get; internal set; }
 
+    /// <summary>The searches some server ran itself (<see cref="IRemoteSearch"/>).</summary>
+    public int ServerSearches { get; internal set; }
+
+    /// <summary>Folders the servers could not read ("Permission denied" from find): skipped, as the walk skips them.</summary>
+    public int ServerDenied { get; internal set; }
+
+    /// <summary>Why a server could not search (then its folders were walked), or other errors it reported.</summary>
+    public string? ServerError { get; internal set; }
+
     internal void AddScanned() => Interlocked.Increment(ref _scanned);
 
     internal void AddFound() => Interlocked.Increment(ref _found);
@@ -143,6 +152,17 @@ public sealed class FileSearcher
         {
             if (VfsPath.TryParse(EnvironmentExpanderShim(part.Trim('"')), out var root))
             {
+                if (UsesContentIndex && root!.IsLocal && ContentIndexes.Default is { } contents
+                    && await TryCandidatesAsync(contents.Name, trustEmpty: false, contents.QueryAsync(Path.TrimEndingDirectorySeparator(root.Path),
+                        _options.ContainingText!, cancellationToken), root, found, cancellationToken).ConfigureAwait(false))
+                {
+                    continue;
+                }
+                if (_options.SearchOnServer && !root!.IsLocal && _registry.Resolve(root) is IRemoteSearch remote && remote.CanSearchOnServer(root)
+                    && await TrySearchOnServerAsync(remote, root, found, cancellationToken).ConfigureAwait(false))
+                {
+                    continue;
+                }
                 if (_options.UseIndex && root!.IsLocal && FileIndexes.Default is { } index
                     && await TryIndexAsync(index, root, found, cancellationToken).ConfigureAwait(false))
                 {
@@ -184,16 +204,35 @@ public sealed class FileSearcher
     /// Checks the index candidates below <paramref name="root"/> with every criterion. False (walk instead) when the index
     /// fails before producing anything, or when an outside index produces nothing.
     /// </summary>
-    private async Task<bool> TryIndexAsync(IFileIndex index, VfsPath root, Action<VfsEntry> found, CancellationToken cancellationToken)
+    private Task<bool> TryIndexAsync(IFileIndex index, VfsPath root, Action<VfsEntry> found, CancellationToken cancellationToken)
     {
         var patterns = FileIndexes.SimplePatterns(_options.NameMask, _options.NameIsRegex) ?? [];
+        return TryCandidatesAsync(index.Name, trustEmpty: index is LocalFileIndex,
+            index.QueryAsync(Path.TrimEndingDirectorySeparator(root.Path), patterns, cancellationToken), root, found, cancellationToken);
+    }
+
+    /// <summary>
+    /// A content search that can ask the system's content index: the switch, a text that is words (not a regex, not
+    /// "not containing"), no duplicates.
+    /// </summary>
+    private bool UsesContentIndex =>
+        _options.UseContentIndex && !string.IsNullOrWhiteSpace(_options.ContainingText) && !_options.ContentIsRegex && !_options.NotContaining
+        && _options.Duplicates == DuplicateMode.None && ContentIndexes.Words(_options.ContainingText!).Count > 0;
+
+    /// <summary>
+    /// Checks an index's candidates below <paramref name="root"/> with every criterion. False (walk instead) when the index
+    /// fails before producing anything, or produces nothing and is not trusted with an empty answer.
+    /// </summary>
+    private async Task<bool> TryCandidatesAsync(string indexName, bool trustEmpty, IAsyncEnumerable<string> candidates, VfsPath root, Action<VfsEntry> found,
+        CancellationToken cancellationToken)
+    {
         var rootPath = Path.TrimEndingDirectorySeparator(root.Path);
         var provider = _registry.Resolve(root);
         var any = false;
         try
         {
-            Progress.CurrentDirectory = $"{rootPath} ({index.Name})";
-            await foreach (var path in index.QueryAsync(rootPath, patterns, cancellationToken).ConfigureAwait(false))
+            Progress.CurrentDirectory = $"{rootPath} ({indexName})";
+            await foreach (var path in candidates.ConfigureAwait(false))
             {
                 any = true;
                 if (!IsBelow(path, rootPath, out var relative) || !PassesWalkRules(relative))
@@ -214,14 +253,14 @@ public sealed class FileSearcher
                     await CheckAsync(entry, found, cancellationToken).ConfigureAwait(false);
                 }
             }
-            if (!any && index is not LocalFileIndex)
+            if (!any && !trustEmpty)
             {
                 // Spotlight, Everything and locate answer nothing, without an error, for a folder they do not cover
                 // (Spotlight: /private/var, excluded folders, disks without indexing; locate: files newer than its
                 // database): walked instead. The program's own index refuses a folder it does not cover.
                 return false;
             }
-            Progress.IndexUsed = index.Name;
+            Progress.IndexUsed = indexName;
             return true;
         }
         catch (IOException ex) when (!any)
@@ -229,6 +268,75 @@ public sealed class FileSearcher
             Progress.IndexError = ex.Message;
             return false;
         }
+    }
+
+    /// <summary>
+    /// The server searches below <paramref name="root"/> (<see cref="IRemoteSearch"/>); every item it finds is checked
+    /// here again with every criterion, the text read here only when its grep did not decide it. False (walk instead)
+    /// when the server cannot search.
+    /// </summary>
+    private async Task<bool> TrySearchOnServerAsync(IRemoteSearch remote, VfsPath root, Action<VfsEntry> found, CancellationToken cancellationToken)
+    {
+        var rootPath = root.Path.Length > 1 ? root.Path.TrimEnd('/') : root.Path;
+        var prefix = rootPath.EndsWith('/') ? rootPath : rootPath + "/";
+        var any = false;
+        Progress.CurrentDirectory = root.ToDisplayString();
+        var decided = new System.Collections.Concurrent.ConcurrentDictionary<string, VfsPath>(StringComparer.Ordinal);
+        var report = new SyncProgress<RemoteSearchReport>(r =>
+        {
+            foreach (var (path, hit) in r.Hits ?? new Dictionary<string, ContentHit>())
+            {
+                if (decided.TryGetValue(path, out var found))
+                {
+                    Hits[found] = hit; // the line the server's grep found (shown when the search ends)
+                }
+            }
+            Progress.ServerDenied += r.Denied;
+            if (r.Error is { } error)
+            {
+                Progress.ServerError = error;
+            }
+        });
+        try
+        {
+            await foreach (var match in remote.SearchAsync(root, _options, report, cancellationToken).ConfigureAwait(false))
+            {
+                any = true;
+                var entry = match.Entry;
+                var path = entry.Path.Path;
+                if (!path.StartsWith(prefix, StringComparison.Ordinal) || !EntryNames.IsListable(entry.Name)
+                    || !PassesWalkRules(path[prefix.Length..].Split('/', StringSplitOptions.RemoveEmptyEntries)))
+                {
+                    continue;
+                }
+                if (match.ContentChecked && _content is not null)
+                {
+                    Progress.AddScanned();
+                    if (MatchesWithoutContent(entry))
+                    {
+                        decided[entry.Path.Path] = entry.Path;
+                        Report(entry, found);
+                    }
+                }
+                else
+                {
+                    await CheckAsync(entry, found, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            Progress.ServerSearches++;
+            return true;
+        }
+        catch (RemoteSearchUnavailableException ex) when (!any)
+        {
+            Progress.ServerError = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>An <see cref="IProgress{T}"/> calling back at once, on the thread reporting.</summary>
+    private sealed class SyncProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 
     private static bool IsBelow(string path, string root, out string[] relative)
@@ -451,6 +559,15 @@ public sealed class FileSearcher
     {
         try
         {
+            if (_options.TextInPictures && entry.Path.IsLocal && PictureText.Supports(entry.Extension))
+            {
+                if (await PictureText.ReadAsync(entry.Path.Path, cancellationToken).ConfigureAwait(false) is not { } said)
+                {
+                    return null;
+                }
+                var (at, _) = _content!.Find(said);
+                return at < 0 ? ContentHit.None : ContentHit.InText(said, at);
+            }
             var provider = _registry.Resolve(entry.Path);
             await using var stream = await provider.OpenReadAsync(entry.Path, cancellationToken).ConfigureAwait(false);
             if (_options.OfficeDocuments && OfficeText.IsSupported(entry.Extension) && stream.CanSeek)

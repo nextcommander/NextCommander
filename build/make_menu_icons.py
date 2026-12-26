@@ -153,6 +153,8 @@ G["MiRootSlash"] = j(poly([(1.8, 1.2), (6.1, 1.2), (14.2, 14.8), (9.9, 14.8)]))
 G["MiDotDot"] = j(circle(4.2, 11.4, 2.2), circle(11.8, 11.4, 2.2))
 # the Locations button of the path row: a map pin (the user's template, 2 December 2026)
 G["MiLocation"] = j(poly(ellipse_pts(8, 6.2, 5.2, 5.2, -130, 130, 26) + [(8, 15.2)]), circle(8, 6.2, 2, True))
+# a cloud (iCloud Drive's Download now / Remove download and the file list's badge of a file only in the cloud; 19 December 2026)
+G["MiCloud"] = j(circle(4.6, 9.6, 3.3), circle(8.4, 6.6, 4.3), circle(12, 9.9, 3), rect(4.6, 8.4, 7.4, 4.5))
 
 # Overlays: drawn in the bottom-right quadrant; the base glyph is cut out around them (halo).
 O = {}

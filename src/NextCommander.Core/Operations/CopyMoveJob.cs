@@ -10,6 +10,13 @@ public sealed record CopyOptions
     /// <summary>Re-read source and target after copying and compare hashes.</summary>
     public bool Verify { get; init; }
 
+    /// <summary>
+    /// A smaller target file whose end matches the source at the same place is a copy cut off (the program ended while
+    /// copying): the rest is added to it instead of asking (local targets; the crash session restore; user's request, 20
+    /// December 2026). A failed resumed copy keeps what it has.
+    /// </summary>
+    public bool ResumePartial { get; init; }
+
     public bool PreserveTimestamps { get; init; } = true;
 
     /// <summary>Copy read-only/hidden/system attributes (Windows) and permission bits (Unix).</summary>
@@ -63,6 +70,15 @@ public sealed record CopyOptions
     /// <summary>Keep paths relative to this directory (copying from branch view / search results):
     /// <c>base/a/b.txt</c> goes to <c>target/a/b.txt</c> instead of <c>target/b.txt</c>.</summary>
     public VfsPath? RelativeBase { get; init; }
+
+    /// <summary>
+    /// A big file going between this computer and an SSH server whose older version is in the way is brought up to date
+    /// by sending only its changed blocks (<see cref="IDeltaTransfer"/>: rsync on both sides); else the normal copy.
+    /// </summary>
+    public bool DeltaTransfer { get; init; }
+
+    /// <summary>The delta copy is tried for files from this size (both the source and the target in the way).</summary>
+    public long DeltaThreshold { get; init; } = 8 * 1024 * 1024;
 }
 
 /// <summary>What a done step of a copy / move is (for undoing it).</summary>
@@ -166,6 +182,9 @@ public sealed class CopyMoveJob : FileJob
         (_sources.Count > 0 && _sources[0].Path.Parent is { } parent ? parent.ToDisplayString() : string.Empty, _targetDirectory.ToDisplayString());
 
     public VfsPath TargetDirectory => _targetDirectory;
+
+    public override IReadOnlyList<VfsPath> Places =>
+        [.. _sources.Select(s => s.Path.Parent ?? s.Path).Distinct(), _targetDirectory];
 
     /// <summary>The entries copied / moved.</summary>
     public IReadOnlyList<VfsEntry> Sources => _sources;
@@ -404,6 +423,7 @@ public sealed class CopyMoveJob : FileJob
             }
         }, ct).ConfigureAwait(false);
         CopyPermissionsOf(item.Source.Path, item.Destination, directory: true);
+        Tags.TagStore.Current?.FileCopied(item.Source.Path, item.Destination);
     }
 
     /// <summary>The NTFS access rules of a local source onto its local copy (Copy NTFS permissions); a failure is listed, the copy stays.</summary>
@@ -526,6 +546,8 @@ public sealed class CopyMoveJob : FileJob
         var destination = item.Destination;
         var sourceProvider = _registry.Resolve(source.Path);
         var overwrite = false;
+        long resumeFrom = 0;
+        VfsEntry? replaced = null; // the file overwritten (an older version: a delta copy may update it)
 
         // Resolve name conflicts (loop because "rename to" may hit another existing file).
         for (var guard = 0; guard < 100; guard++)
@@ -553,6 +575,11 @@ public sealed class CopyMoveJob : FileJob
                 return;
             }
 
+            if (_options.ResumePartial && await ResumableLengthAsync(sourceProvider, target, source, existing, ct).ConfigureAwait(false) is var partial && partial > 0)
+            {
+                resumeFrom = partial;
+                break;
+            }
             var (resolution, newName) = await ResolveConflictAsync(source, existing, ct).ConfigureAwait(false);
             var parent = destination.Parent ?? _targetDirectory;
             switch (resolution)
@@ -563,6 +590,7 @@ public sealed class CopyMoveJob : FileJob
                     return;
                 case Resolution.Overwrite:
                     overwrite = true;
+                    replaced = existing;
                     break;
                 case Resolution.AutoRename:
                     destination = parent.Combine(await ConflictNaming.NextFreeNameAsync(destination.Name, false,
@@ -639,7 +667,7 @@ public sealed class CopyMoveJob : FileJob
         bool copied;
         try
         {
-            copied = await CopyContentAsync().ConfigureAwait(false);
+            copied = await TryDeltaCopyAsync().ConfigureAwait(false) || await CopyContentAsync().ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!outerCt.IsCancellationRequested && fileCts.IsCancellationRequested)
         {
@@ -653,6 +681,46 @@ public sealed class CopyMoveJob : FileJob
             _fileCts = null;
         }
         ct = outerCt;
+
+        // Only the changed blocks of a big file whose older version is in the way (rsync over SSH); false: copied normally.
+        async Task<bool> TryDeltaCopyAsync()
+        {
+            if (DeltaRequestFor(sourceProvider, target, source, destination, replaced, overwrite) is not { } delta)
+            {
+                return false;
+            }
+            long reported = 0;
+            DeltaCopyResult result;
+            try
+            {
+                result = await delta.Transfer.TryDeltaCopyAsync(delta.Request, done =>
+                {
+                    var add = done - Interlocked.Read(ref reported);
+                    if (add > 0)
+                    {
+                        Interlocked.Add(ref reported, add);
+                        Interlocked.Add(ref attemptBytes, add);
+                        Progress.AddBytes(add);
+                    }
+                }, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException
+                or System.ComponentModel.Win32Exception)
+            {
+                result = DeltaCopyResult.NotDone(ex.Message);
+            }
+            if (!result.Done)
+            {
+                Progress.AddBytes(-Interlocked.Exchange(ref attemptBytes, 0)); // the normal copy counts the file again
+                return false;
+            }
+            if (source.Size > reported)
+            {
+                Interlocked.Add(ref attemptBytes, source.Size - reported);
+                Progress.AddBytes(source.Size - reported);
+            }
+            return true;
+        }
 
         Task<bool> CopyContentAsync() => WithErrorHandlingAsync(source.Path.ToDisplayString(), async () =>
         {
@@ -678,7 +746,10 @@ public sealed class CopyMoveJob : FileJob
                 }
                 var compatible = IsCompatibilityPath(source.Path) || IsCompatibilityPath(destination);
                 var big = !compatible && _options.BigFileThreshold > 0 && source.Size >= _options.BigFileThreshold && destination.IsLocal;
-                await using var output = big
+                await using var output = resumeFrom > 0
+                    ? destination.IsLocal ? OpenForResume(destination.Path, resumeFrom)
+                        : await ((IResumableWrites)target).OpenWriteAfterAsync(destination, resumeFrom, ct).ConfigureAwait(false)
+                    : big
                     ? new FileStream(destination.Path, overwrite ? FileMode.Create : FileMode.CreateNew, FileAccess.Write, FileShare.None, 1,
                         FileOptions.WriteThrough | FileOptions.SequentialScan)
                     : await target.OpenWriteAsync(destination, overwrite, ct).ConfigureAwait(false);
@@ -686,22 +757,43 @@ public sealed class CopyMoveJob : FileJob
                 var buffer = new byte[compatible ? CompatibilityBufferSize : big ? Math.Max(64 * 1024, _options.BigFileBufferSize) : Math.Max(4096, _options.BufferSize)];
                 // Verification hashes the source while copying (BLAKE3), so only the target is read again.
                 using var hasher = _options.Verify ? new Tools.Checksums.Blake3Hasher() : null;
+                // a resumed copy: the part there is read past (hashed when verifying), the rest written after it
+                var skip = resumeFrom;
+                if (skip > 0 && hasher is null && input.CanSeek)
+                {
+                    input.Seek(skip, SeekOrigin.Begin);
+                    skip = 0;
+                }
+                attemptBytes += resumeFrom;
+                Progress.AddBytes(resumeFrom);
                 int read;
                 while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
                 {
                     await CheckpointAsync(ct).ConfigureAwait(false);
-                    await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-                    hasher?.Append(buffer.AsSpan(0, read));
-                    attemptBytes += read;
-                    Progress.AddBytes(read);
-                    await ThrottleAsync(read, ct).ConfigureAwait(false);
+                    var start = 0;
+                    if (skip > 0)
+                    {
+                        start = (int)Math.Min(skip, read);
+                        hasher?.Append(buffer.AsSpan(0, start));
+                        skip -= start;
+                        if (start == read)
+                        {
+                            continue;
+                        }
+                    }
+                    var written = read - start;
+                    await output.WriteAsync(buffer.AsMemory(start, written), ct).ConfigureAwait(false);
+                    hasher?.Append(buffer.AsSpan(start, written));
+                    attemptBytes += written;
+                    Progress.AddBytes(written);
+                    await ThrottleAsync(written, ct).ConfigureAwait(false);
                 }
                 sourceDigest = hasher?.Digest();
             }
             catch (Exception ex) when (outputCreated)
             {
                 // Only remove a partial file we created/truncated ourselves (a damaged one stays when wanted).
-                if (!(_options.KeepDamagedFiles && ex is InvalidDataException))
+                if (resumeFrom == 0 && !(_options.KeepDamagedFiles && ex is InvalidDataException))
                 {
                     await TryDeleteAsync(target, destination).ConfigureAwait(false);
                 }
@@ -738,6 +830,7 @@ public sealed class CopyMoveJob : FileJob
             await TrySetAttributesAsync(target, destination, source, ct).ConfigureAwait(false);
         }
         CopyPermissionsOf(source.Path, destination, directory: false);
+        Tags.TagStore.Current?.FileCopied(source.Path, destination); // Finder's tags live in the file
 
         if (_options.Verify && !await VerifyAsync(sourceDigest, target, destination, ct).ConfigureAwait(false))
         {
@@ -762,6 +855,39 @@ public sealed class CopyMoveJob : FileJob
             Record(new CopyMoveDone(CopyMoveDoneKind.File, source.Path, destination, overwrite) { KeptSource = true });
         }
         Progress.CompleteFile();
+    }
+
+    /// <summary>
+    /// The delta copy of a file, when one may be tried: the option on, no verification (it needs the hash of the data read
+    /// while copying), an older version overwritten, both big enough, one side a plain local file and the other a file of a
+    /// provider that can (<see cref="IDeltaTransfer"/>), neither in the compatibility mode.
+    /// </summary>
+    private (IDeltaTransfer Transfer, DeltaCopyRequest Request)? DeltaRequestFor(IFileSystemProvider sourceProvider, IFileSystemProvider target,
+        VfsEntry source, VfsPath destination, VfsEntry? replaced, bool overwrite)
+    {
+        if (!_options.DeltaTransfer || _options.Verify || !overwrite || replaced is null || source.IsLink || replaced.IsLink
+            || source.Size < _options.DeltaThreshold || replaced.Size < _options.DeltaThreshold
+            || IsCompatibilityPath(source.Path) || IsCompatibilityPath(destination))
+        {
+            return null;
+        }
+        DeltaCopyRequest request;
+        IDeltaTransfer transfer;
+        if (source.Path.IsLocal && !destination.IsLocal && target is IDeltaTransfer upload)
+        {
+            transfer = upload;
+            request = new DeltaCopyRequest(source.Path.Path, destination, DeltaDirection.Upload);
+        }
+        else if (destination.IsLocal && !source.Path.IsLocal && sourceProvider is IDeltaTransfer download)
+        {
+            transfer = download;
+            request = new DeltaCopyRequest(destination.Path, source.Path, DeltaDirection.Download);
+        }
+        else
+        {
+            return null;
+        }
+        return (transfer, request with { PreserveTimes = _options.PreserveTimestamps, BytesPerSecond = SpeedLimit.BytesPerSecond, IsPaused = () => Pause.IsPaused });
     }
 
     private static async Task TrySetTimesAsync(IFileSystemProvider provider, VfsPath path, VfsEntry source, CancellationToken ct)
@@ -813,6 +939,84 @@ public sealed class CopyMoveJob : FileJob
         {
             // ignore: partial file cleanup is best effort
         }
+    }
+
+    /// <summary>
+    /// How much of a target is there already, matching the source (its last megabyte compared at the same place); 0: not
+    /// a copy cut off. A local target, or one on a server that can write on after a file's end (<see cref="IResumableWrites"/>;
+    /// user's request, 20 December 2026). A target already whole gives the source's length: nothing is written again
+    /// (the copy's ending, a move's delete included, still runs).
+    /// </summary>
+    internal static async Task<long> ResumableLengthAsync(IFileSystemProvider sourceProvider, IFileSystemProvider targetProvider, VfsEntry source,
+        VfsEntry existing, CancellationToken ct)
+    {
+        if ((!existing.Path.IsLocal && targetProvider is not IResumableWrites) || existing.IsDirectory || existing.IsLink
+            || existing.Size <= 0 || existing.Size > source.Size)
+        {
+            return 0;
+        }
+        var length = existing.Size;
+        var tail = (int)Math.Min(length, 1024 * 1024);
+        var have = new byte[tail];
+        var want = new byte[tail];
+        try
+        {
+            if (existing.Path.IsLocal)
+            {
+                await using var target = new FileStream(existing.Path.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                target.Seek(length - tail, SeekOrigin.Begin);
+                await target.ReadExactlyAsync(have, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                await using var target = await targetProvider.OpenReadAsync(existing.Path, ct).ConfigureAwait(false);
+                if (!await SkipAsync(target, length - tail, ct).ConfigureAwait(false))
+                {
+                    return 0;
+                }
+                await target.ReadExactlyAsync(have, ct).ConfigureAwait(false);
+            }
+            await using var input = await sourceProvider.OpenReadAsync(source.Path, ct).ConfigureAwait(false);
+            if (!await SkipAsync(input, length - tail, ct).ConfigureAwait(false))
+            {
+                return 0;
+            }
+            await input.ReadExactlyAsync(want, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or EndOfStreamException)
+        {
+            return 0;
+        }
+        return have.AsSpan().SequenceEqual(want) ? length : 0;
+    }
+
+    /// <summary>Moves a stream <paramref name="position"/> bytes on (seeking, else reading past); false when it ends first.</summary>
+    private static async Task<bool> SkipAsync(Stream stream, long position, CancellationToken ct)
+    {
+        if (stream.CanSeek)
+        {
+            stream.Seek(position, SeekOrigin.Begin);
+            return true;
+        }
+        var skip = new byte[64 * 1024];
+        while (position > 0)
+        {
+            var n = await stream.ReadAsync(skip.AsMemory(0, (int)Math.Min(skip.Length, position)), ct).ConfigureAwait(false);
+            if (n == 0)
+            {
+                return false;
+            }
+            position -= n;
+        }
+        return true;
+    }
+
+    private static FileStream OpenForResume(string path, long length)
+    {
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None);
+        stream.SetLength(length);
+        stream.Seek(length, SeekOrigin.Begin);
+        return stream;
     }
 
     /// <summary>Block size of the compatibility mode.</summary>

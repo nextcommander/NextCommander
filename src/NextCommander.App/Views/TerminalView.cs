@@ -66,6 +66,7 @@ public sealed partial class TerminalView : DockPanel
     public TerminalView()
     {
         MinHeight = 90;
+        AddHandler(KeyDownEvent, OnSplitKeys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
         // top edge: drag to change the height (positions relative to the window: the terminal itself moves while resized)
         var grip = new Border { Height = 5, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.SizeNorthSouth) };
@@ -834,23 +835,56 @@ public sealed partial class TerminalView : DockPanel
         }
     }
 
-    /// <summary>The panes in their cells (the active one framed); without a split only the active tab.</summary>
+    /// <summary>The split the grid's rows and columns were made for (dragged sizes stay until the split changes).</summary>
+    private TerminalSplit? _arranged;
+
+    private readonly List<GridSplitter> _splitters = [];
+
+    /// <summary>
+    /// The panes in their cells (the active one framed); without a split only the active tab. Between the panes a
+    /// splitter sizes them (user's request, 20 December 2026); the grid's cells are columns 0 and 2, rows 0 and 2.
+    /// </summary>
     private void Arrange()
     {
-        _host.RowDefinitions.Clear();
-        _host.ColumnDefinitions.Clear();
         var split = _split != TerminalSplit.None;
-        if (split)
+        var columns = _split is TerminalSplit.Columns or TerminalSplit.Four ? 2 : 1;
+        var rows = _split is TerminalSplit.Rows or TerminalSplit.Four ? 2 : 1;
+        if (_arranged != _split)
         {
-            var columns = _split is TerminalSplit.Columns or TerminalSplit.Four ? 2 : 1;
-            var rows = _split is TerminalSplit.Rows or TerminalSplit.Four ? 2 : 1;
-            for (var i = 0; i < columns; i++)
+            _arranged = _split;
+            _host.RowDefinitions.Clear();
+            _host.ColumnDefinitions.Clear();
+            foreach (var splitter in _splitters)
             {
-                _host.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+                _host.Children.Remove(splitter);
             }
-            for (var i = 0; i < rows; i++)
+            _splitters.Clear();
+            if (split)
             {
-                _host.RowDefinitions.Add(new RowDefinition(GridLength.Star));
+                for (var i = 0; i < columns; i++)
+                {
+                    if (i > 0)
+                    {
+                        _host.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+                    }
+                    _host.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1, GridUnitType.Star)) { MinWidth = 80 });
+                }
+                for (var i = 0; i < rows; i++)
+                {
+                    if (i > 0)
+                    {
+                        _host.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                    }
+                    _host.RowDefinitions.Add(new RowDefinition(new GridLength(1, GridUnitType.Star)) { MinHeight = 60 });
+                }
+                if (columns == 2)
+                {
+                    AddSplitter(GridResizeDirection.Columns, column: 1, row: 0, rowSpan: rows == 2 ? 3 : 1);
+                }
+                if (rows == 2)
+                {
+                    AddSplitter(GridResizeDirection.Rows, column: 0, row: 1, columnSpan: columns == 2 ? 3 : 1);
+                }
             }
         }
         foreach (var console in _consoles)
@@ -861,9 +895,8 @@ public sealed partial class TerminalView : DockPanel
             {
                 continue;
             }
-            var columns = _split is TerminalSplit.Columns or TerminalSplit.Four ? 2 : 1;
-            Grid.SetColumn(console, split ? pane % columns : 0);
-            Grid.SetRow(console, split ? pane / columns : 0);
+            Grid.SetColumn(console, split ? pane % columns * 2 : 0);
+            Grid.SetRow(console, split ? pane / columns * 2 : 0);
             console.Margin = split ? new Thickness(1) : default;
             console.BorderThickness = split ? new Thickness(1) : default;
             if (split)
@@ -872,6 +905,80 @@ public sealed partial class TerminalView : DockPanel
                     ReferenceEquals(console, _active) ? "SystemControlHighlightAccentBrush" : "SystemControlForegroundBaseLowBrush");
             }
         }
+    }
+
+    private void AddSplitter(GridResizeDirection direction, int column, int row, int columnSpan = 1, int rowSpan = 1)
+    {
+        var splitter = new GridSplitter
+        {
+            ResizeDirection = direction,
+            Background = Brushes.Transparent,
+            Width = direction == GridResizeDirection.Columns ? 5 : double.NaN,
+            Height = direction == GridResizeDirection.Rows ? 5 : double.NaN,
+            Focusable = false,
+        };
+        Grid.SetColumn(splitter, column);
+        Grid.SetRow(splitter, row);
+        Grid.SetColumnSpan(splitter, columnSpan);
+        Grid.SetRowSpan(splitter, rowSpan);
+        _splitters.Add(splitter);
+        _host.Children.Add(splitter);
+    }
+
+    /// <summary>The splitters between the panes (tests).</summary>
+    internal IReadOnlyList<GridSplitter> Splitters => _splitters;
+
+    /// <summary>
+    /// The split's keys (user's request, 20 December 2026), taken before the shell sees them: ⌘D / Ctrl+Shift+D a
+    /// pane beside (a second one: four), ⌘⇧D / Ctrl+Shift+E a pane below, ⌘] / ⌘[ (Ctrl+Shift+] / [) the next / previous
+    /// pane. Ctrl+D alone stays the shell's end of input.
+    /// </summary>
+    private void OnSplitKeys(object? sender, KeyEventArgs e)
+    {
+        var mac = OperatingSystem.IsMacOS();
+        var mods = e.KeyModifiers;
+        var cmd = mac ? mods.HasFlag(KeyModifiers.Meta) && !mods.HasFlag(KeyModifiers.Control)
+            : mods.HasFlag(KeyModifiers.Control) && mods.HasFlag(KeyModifiers.Shift);
+        if (!cmd || mods.HasFlag(KeyModifiers.Alt))
+        {
+            return;
+        }
+        var shift = mods.HasFlag(KeyModifiers.Shift);
+        switch (e.Key)
+        {
+            case Key.D when !mac || !shift:
+                SplitMore(TerminalSplit.Columns);
+                break;
+            case Key.D:
+            case Key.E when !mac:
+                SplitMore(TerminalSplit.Rows);
+                break;
+            case Key.OemCloseBrackets:
+                StepPane(1);
+                break;
+            case Key.OemOpenBrackets:
+                StepPane(-1);
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+
+    /// <summary>One more pane: beside or below the one there is, four when there are two.</summary>
+    internal void SplitMore(TerminalSplit direction) =>
+        Split = _split == TerminalSplit.None ? direction : TerminalSplit.Four;
+
+    /// <summary>The next or previous pane of the split becomes the active one (its screen takes the keys).</summary>
+    internal void StepPane(int step)
+    {
+        if (_split == TerminalSplit.None || _active is null || _panes.Count < 2)
+        {
+            return;
+        }
+        var index = (_panes.IndexOf(_active) + step + _panes.Count) % _panes.Count;
+        SetActive(_panes[index]);
+        _panes[index].Activate();
     }
 
     /// <summary>Another pane of the split becomes the active one (the buttons act on it).</summary>

@@ -20,6 +20,9 @@ public enum PackFormat
 
     /// <summary>A disc image (ISO 9660 with Joliet names; no compression), written with DiscUtils.</summary>
     Iso,
+
+    /// <summary>A macOS disk image (.dmg), written with hdiutil (macOS only; <see cref="DmgWriter"/>).</summary>
+    Dmg,
 }
 
 public sealed record PackOptions
@@ -91,8 +94,14 @@ public sealed class PackJob : FileJob
     /// <summary>The archive written.</summary>
     public VfsPath Target => _target;
 
+    /// <summary>The options (the session restore keeps them, without the password).</summary>
+    public PackOptions Options => _options;
+
     /// <summary>The items packed.</summary>
     public IReadOnlyList<VfsEntry> Sources => _sources;
+
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<VfsPath> Places => [.. _sources.Select(s => s.Path.Parent ?? s.Path).Append(_target.Parent ?? _target).Distinct()];
 
     public override (string Source, string Target)? Route =>
         (_sources.Count > 0 && _sources[0].Path.Parent is { } parent ? parent.ToDisplayString() : string.Empty, _target.ToDisplayString());
@@ -105,6 +114,7 @@ public sealed class PackJob : FileJob
         PackFormat.TarBz2 => ".tar.bz2",
         PackFormat.SevenZip => ".7z",
         PackFormat.Iso => ".iso",
+        PackFormat.Dmg => ".dmg",
         _ => ".tar.zst",
     };
 
@@ -190,6 +200,10 @@ public sealed class PackJob : FileJob
             else if (_options.Format == PackFormat.Iso)
             {
                 await WriteIsoAsync(local, items, ct).ConfigureAwait(false);
+            }
+            else if (_options.Format == PackFormat.Dmg)
+            {
+                await WriteDmgAsync(local, items, ct).ConfigureAwait(false);
             }
             else
             {
@@ -670,6 +684,78 @@ public sealed class PackJob : FileJob
         }
     }
 
+    /// <summary>
+    /// A disk image: the items are laid out in a temp folder (local files cloned, which APFS does without copying the
+    /// data; others read through their provider), then hdiutil makes the image of it.
+    /// </summary>
+    private async Task WriteDmgAsync(string local, List<Item> items, CancellationToken ct)
+    {
+        var staging = Path.Combine(ArchiveSettings.TempRoot, "dmg-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(staging);
+            var folders = new List<(string Path, DateTime Time)>();
+            long total = items.Where(i => !i.Entry.IsDirectory).Sum(i => i.Entry.Size);
+            foreach (var item in items)
+            {
+                await CheckpointAsync(ct).ConfigureAwait(false);
+                var path = Path.Combine(staging, item.Name.Replace('/', Path.DirectorySeparatorChar));
+                if (item.Entry.IsDirectory)
+                {
+                    Directory.CreateDirectory(path);
+                    folders.Add((path, item.Entry.LastWriteTime));
+                    continue;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                if (item.Entry.Path.IsLocal)
+                {
+                    await WithErrorHandlingAsync(item.Entry.Path.ToDisplayString(), () =>
+                    {
+                        File.Copy(item.Entry.Path.Path, path, overwrite: true);
+                        return Task.CompletedTask;
+                    }, ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    await CopyAsync(item.Entry, async from =>
+                    {
+                        await using var to = File.Create(path);
+                        await from.CopyToAsync(to, ct).ConfigureAwait(false);
+                    }, ct).ConfigureAwait(false);
+                }
+                if (File.Exists(path))
+                {
+                    File.SetLastWriteTime(path, item.Entry.LastWriteTime);
+                }
+            }
+            // folders last: writing their files changed their times
+            foreach (var (path, time) in folders.OrderByDescending(f => f.Path.Length))
+            {
+                Directory.SetLastWriteTime(path, time);
+            }
+            Progress.BeginItem(_target.Name, total);
+            var volumeName = Path.GetFileNameWithoutExtension(_target.Name);
+            var reported = 0L;
+            await DmgWriter.CreateAsync(staging, local, volumeName.Length > 0 ? volumeName : "Disk Image", _options.Level, _options.Password,
+                percent =>
+                {
+                    var now = total * Math.Clamp(percent, 0, 100) / 100;
+                    if (now > reported)
+                    {
+                        Progress.AddBytes(now - reported);
+                        reported = now;
+                    }
+                }, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (Directory.Exists(staging))
+            {
+                Directory.Delete(staging, recursive: true);
+            }
+        }
+    }
+
     private async Task WriteTarAsync(Stream output, List<Item> items, CancellationToken ct)
     {
         var compression = _options.Format switch
@@ -813,6 +899,9 @@ public sealed class TestArchivesJob : FileJob
 
     /// <summary>Number of files read without errors.</summary>
     public int TestedFiles { get; private set; }
+
+    /// <summary>The archives (the session restore keeps them).</summary>
+    public IReadOnlyList<VfsPath> Roots => _roots;
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {

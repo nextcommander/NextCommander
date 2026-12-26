@@ -7,7 +7,7 @@ namespace NextCommander.App.Services;
 /// <summary>Key gesture → command line. Settings may override the defaults.</summary>
 public sealed class HotkeyMap
 {
-    public static readonly IReadOnlyDictionary<string, string> Defaults = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    public static readonly IReadOnlyDictionary<string, string> Defaults = WithMacKeys(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         // Files
         ["F2"] = "nc_RereadSource",
@@ -40,6 +40,8 @@ public sealed class HotkeyMap
         ["Ctrl+C"] = "nc_CopyToClipboard",
         ["Ctrl+X"] = "nc_CutToClipboard",
         ["Ctrl+V"] = "nc_PasteFromClipboard",
+        ["Ctrl+Shift+V"] = "nc_ClipboardHistory",
+        ["Ctrl+Shift+O"] = "nc_QuickOpen",
 
         // Views
         ["Ctrl+F1"] = "nc_SrcShort",
@@ -65,6 +67,7 @@ public sealed class HotkeyMap
         ["Ctrl+Shift+D"] = "nc_SwitchDarkmode",
 
         // Navigation
+        ["F11"] = "nc_Gallery", // the gallery over the whole screen (user's request, 20 December 2026)
         ["F10"] = "nc_ShowMainMenu", // the menu from the keyboard (accessibility, 7 December 2026)
         ["Alt+F1"] = "nc_LeftOpenDrives",
         ["Alt+F2"] = "nc_RightOpenDrives",
@@ -101,6 +104,13 @@ public sealed class HotkeyMap
         ["Ctrl+Shift+A"] = "nc_ShowTabList",
         ["Ctrl+Shift+I"] = "nc_ToggleAssistant",
         ["Ctrl+K"] = "nc_AskAssistant",
+        // the built-in panel layouts (user's request, 20 December 2026)
+        ["Ctrl+Alt+D1"] = "nc_PanelLayout two",
+        ["Ctrl+Alt+D2"] = "nc_PanelLayout one",
+        ["Ctrl+Alt+D3"] = "nc_PanelLayout stacked",
+        ["Ctrl+Alt+D4"] = "nc_PanelLayout four",
+        ["Ctrl+Alt+D5"] = "nc_PanelLayout quickview",
+        ["Ctrl+Alt+D6"] = "nc_PanelLayout tree",
         ["Ctrl+D1"] = "nc_SrcActivateTab1",
         ["Ctrl+D2"] = "nc_SrcActivateTab2",
         ["Ctrl+D3"] = "nc_SrcActivateTab3",
@@ -138,7 +148,20 @@ public sealed class HotkeyMap
         ["Ctrl+Shift+E"] = "nc_RevealInExplorer",
         ["Alt+Shift+F11"] = "nc_FocusButtonBar",
         ["Ctrl+Shift+F12"] = "nc_CommandBrowser",
-    };
+    });
+
+    /// <summary>
+    /// macOS' own keys: Cmd+Y Quick Look, as in Finder (a Cmd binding wins over Cmd taken for Ctrl, so Ctrl+Y still
+    /// clears the quick filter; <see cref="Find(KeyEventArgs)"/>).
+    /// </summary>
+    private static Dictionary<string, string> WithMacKeys(Dictionary<string, string> keys)
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            keys["Meta+Y"] = "nc_QuickLook";
+        }
+        return keys;
+    }
 
     private readonly AppSettings _settings;
     private List<(KeyGesture Gesture, string Text, string Command)> _bindings = [];
@@ -175,6 +198,14 @@ public sealed class HotkeyMap
                 merged[workspace.Hotkey] = Workspace.CommandFor(workspace.Name);
             }
         }
+        // the user's own panel layouts' keys, the same way
+        foreach (var layout in _settings.PanelLayouts)
+        {
+            if (layout.Hotkey.Length > 0 && !_settings.Hotkeys.ContainsKey(layout.Hotkey) && !merged.ContainsKey(layout.Hotkey))
+            {
+                merged[layout.Hotkey] = PanelLayout.CommandFor(layout);
+            }
+        }
         var list = new List<(KeyGesture, string, string)>();
         foreach (var (key, command) in merged)
         {
@@ -200,8 +231,9 @@ public sealed class HotkeyMap
             return null;
         }
         var found = Find(e.Key, e.KeyModifiers);
-        // macOS: Cmd acts like Ctrl unless a Cmd binding exists.
-        if (found is null && OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Meta))
+        // macOS: Cmd acts like Ctrl unless a Cmd binding exists, but not for the application menu's keys (Cmd+Q quits)
+        if (found is null && OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Meta)
+            && !MacMenuKeys.IsSystemKey(new KeyGesture(e.Key, e.KeyModifiers)))
         {
             found = Find(e.Key, (e.KeyModifiers & ~KeyModifiers.Meta) | KeyModifiers.Control);
         }

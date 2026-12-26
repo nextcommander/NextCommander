@@ -25,12 +25,16 @@ public sealed class TagUiTests : IDisposable
         panel.CursorItem = Item(panel, "a.txt");
         await vm.ExecuteAsync("nc_Tag red");
         await SettleAsync();
+        await panel.TagColorsTask; // Finder's tags (macOS) are read in the background
+        await SettleAsync();
         Assert.Equal(["Red"], vm.Tags.TagsOf(VfsPath.Local(_fx.L("a.txt"))));
         var red = Assert.IsAssignableFrom<ISolidColorBrush>(Item(panel, "a.txt").RuleBrush);
         Assert.Equal(Color.Parse("#E53935"), red.Color);
 
         vm.Settings.Tags[0].Color = "#112233"; // the label's color changed in the settings
         vm.ApplySettings();
+        await SettleAsync();
+        await panel.TagColorsTask;
         await SettleAsync();
         Assert.Equal(Color.Parse("#112233"), ((ISolidColorBrush)Item(panel, "a.txt").RuleBrush!).Color);
 

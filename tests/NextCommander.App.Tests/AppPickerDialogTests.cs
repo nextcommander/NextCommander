@@ -83,14 +83,16 @@ public sealed class AppPickerDialogTests : IDisposable
     [AvaloniaFact]
     public async Task The_filters_follow_where_the_applications_live()
     {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("The picker lists the applications of macOS; their folders have \"/\" paths.");
+        }
         var dialog = Open();
+        // Applications as Finder: the installed ones and Apple's own together, the utilities apart
         dialog.Filter(1);
         await SettleAsync();
-        Assert.Equal(["Google Chrome", "Safari", "Slack", "Visual Studio Code"], dialog.ShownNames.Skip(1));
+        Assert.Equal(["Calculator", "Calendar", "Chess", "Google Chrome", "Safari", "Slack", "Visual Studio Code"], dialog.ShownNames.Skip(1));
         dialog.Filter(2);
-        await SettleAsync();
-        Assert.Equal(["Calculator", "Calendar", "Chess"], dialog.ShownNames.Skip(1));
-        dialog.Filter(3);
         await SettleAsync();
         Assert.Equal(["Console", "Disk Helper", "Terminal"], dialog.ShownNames.Skip(1));
     }

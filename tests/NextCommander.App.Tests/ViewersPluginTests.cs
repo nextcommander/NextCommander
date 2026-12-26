@@ -69,6 +69,15 @@ public sealed class ViewersPluginTests
     }
 
     [AvaloniaFact]
+    public async Task A_yaml_sequence_that_holds_itself_as_a_key_does_not_crash_the_program()
+    {
+        // GHSA-r5w3-c3gf-w53h (YamlDotNet before 18.1.2): hashing such a key recursed until the stack overflowed, which
+        // no catch can stop; the update makes it a tree or a "cannot be read" text
+        var content = await new TreeViewer().ViewAsync(Stream("? &a [*a]\n: x\n"), "x.yaml", dark: false, CancellationToken.None);
+        Assert.True(content.Control is TreeView || content.Text?.StartsWith("The file cannot be read as a tree", StringComparison.Ordinal) == true);
+    }
+
+    [AvaloniaFact]
     public async Task An_eml_mail_shows_its_headers_body_and_attachments()
     {
         var picture = Convert.ToBase64String([0x89, 0x50, 0x4E, 0x47]);

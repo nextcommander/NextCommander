@@ -21,7 +21,9 @@ public sealed class MenuTweaksTests : IDisposable
         var panel = w.GetVisualDescendants().OfType<FilePanelView>().First(p => ReferenceEquals(p.DataContext, vm.Left));
 
         var shown = panel.MenuShown();
-        Assert.Equal(["Open", "Open in new tab", "Open with", "View", "Edit"], shown.Take(5).Select(i => i.Text));
+        // (the Gallery follows Quick Look while the folder holds pictures, videos or PDFs)
+        Assert.Equal(OperatingSystem.IsMacOS() ? ["Open", "Open in new tab", "Open with", "View", "Quick Look", "Edit"] : ["Open", "Open in new tab", "Open with", "View", "Edit"],
+            shown.Where(i => i.Visible || i.Text != "Quick Look").Select(i => i.Text).Where(t => t != "Gallery").Take(OperatingSystem.IsMacOS() ? 6 : 5));
         Assert.Equal(["Open"], shown.Where(i => i.Bold).Select(i => i.Text));
 
         await vm.Left.NavigateAsync(VfsPath.Local(_fx.L()), "Demo.dmg");
@@ -54,6 +56,10 @@ public sealed class MenuTweaksTests : IDisposable
         var panel = w.GetVisualDescendants().OfType<FilePanelView>().First(p => ReferenceEquals(p.DataContext, vm.Left));
 
         Assert.Equal(OperatingSystem.IsMacOS(), panel.MenuShown().Single(i => i.Text == "Install...").Visible); // elsewhere: installable
+        if (OperatingSystem.IsWindows())
+        {
+            return; // the folders of macOS have "/" paths
+        }
         Assert.True(FilePanelView.IsInstalled("/Applications/Safari.app"));
         Assert.True(FilePanelView.IsInstalled(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Applications", "Tool.app")));
         Assert.False(FilePanelView.IsInstalled("/Users/someone/Downloads/Tool.app"));

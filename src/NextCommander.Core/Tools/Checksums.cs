@@ -296,6 +296,16 @@ public sealed class CreateChecksumsJob : FileJob
     public List<string> Lines { get; } = [];
 
     /// <param name="singleFile">Target of the combined file, or null for one checksum file per source file.</param>
+    /// <summary>The files, the hash and the one checksum file (the session restore keeps them).</summary>
+    public IReadOnlyList<VfsEntry> Sources => _sources;
+
+    /// <summary>The folders it reads and writes (the queue runs it beside jobs of other devices).</summary>
+    public override IReadOnlyList<VfsPath> Places => [.. _sources.Select(s => s.Path.Parent ?? s.Path).Concat(_singleFile?.Parent is { } f ? [f] : []).Distinct()];
+
+    public ChecksumKind HashKind => _kind;
+
+    public VfsPath? SingleFile => _singleFile;
+
     public CreateChecksumsJob(ProviderRegistry registry, IReadOnlyList<VfsEntry> sources, ChecksumKind kind, VfsPath? singleFile)
         : base("Create checksums")
     {
@@ -391,6 +401,9 @@ public sealed class VerifyChecksumsJob : FileJob
 {
     private readonly ProviderRegistry _registry;
     private readonly IReadOnlyList<VfsEntry> _checksumFiles;
+
+    /// <summary>The checksum files (the session restore keeps them).</summary>
+    public IReadOnlyList<VfsEntry> ChecksumFiles => _checksumFiles;
 
     public VerifyChecksumsJob(ProviderRegistry registry, IReadOnlyList<VfsEntry> checksumFiles)
         : base("Verify checksums")

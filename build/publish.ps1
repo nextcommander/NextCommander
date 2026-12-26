@@ -9,7 +9,9 @@
   ./build/publish.ps1 -Rid linux-x64         # dist/NextCommander-<ver>-linux-x64.tar.gz, .deb and .rpm (nfpm)
                                              # (+ AppImage if appimagetool exists)
   ./build/publish.ps1 -Rid osx-arm64         # dist/NextCommander-<ver>-osx-arm64/NextCommander.app and a .zip of it
-                                             # signed when $env:MACOS_SIGN_IDENTITY is set; on macOS also a .dmg,
+                                             # signed when $env:MACOS_SIGN_IDENTITY is set, else with this Mac's
+                                             # "NextCommander Local Signing" (build/macos/new-signing-certificate.ps1),
+                                             # else ad-hoc; on macOS also a .dmg,
                                              # notarized when $env:MACOS_NOTARY_PROFILE (notarytool keychain profile) is set
   ./build/publish.ps1 -Rid all               # every platform above in turn; a failed one does not stop the others,
                                              # the summary at the end lists them (exit code 1 when one failed)
@@ -398,6 +400,8 @@ switch -Wildcard ($Rid) {
         New-Item -ItemType Directory -Force "$app/Contents/MacOS", "$app/Contents/Resources" | Out-Null
         Copy-Item "$out/*" "$app/Contents/MacOS" -Recurse
         Copy-Item "$root/src/NextCommander.App/Assets/NextCommander.icns" "$app/Contents/Resources/NextCommander.icns"
+        # the privacy descriptions of Info.plist in other languages (tr.lproj/InfoPlist.strings ...)
+        Get-ChildItem "$PSScriptRoot/macos" -Directory -Filter '*.lproj' | ForEach-Object { Copy-Item $_.FullName "$app/Contents/Resources" -Recurse }
         # libmtp (LGPL, loaded dynamically) for phones and cameras over MTP: macOS has no MTP of its own. From Homebrew's
         # bottles of libmtp and what it needs (libusb ...), on any system: bundle_libmtp.py puts them into Contents/MacOS,
         # pointing at each other with @loader_path, with their code signature hashes made right again (Apple silicon
@@ -418,14 +422,37 @@ switch -Wildcard ($Rid) {
                 if ($LASTEXITCODE -ne 0) { throw "bundle_libmtp.py failed" }
             }
             else { Write-Warning "libmtp not bundled: the app uses Homebrew's (brew install libmtp) when there is one" }
+            # libimobiledevice (LGPL) for iPhones and iPads (ios://): the same way, with libplist, libusbmuxd,
+            # libimobiledevice-glue, libtatsu, libtasn1 and OpenSSL. Not needed to build: a failure only warns (the app
+            # then uses Homebrew's, brew install libimobiledevice, else it has no iOS devices).
+            $iosBottles = Join-Path $root "artifacts/tools/libimobiledevice-bottles-$arch"
+            if (Get-HomebrewBottles 'libimobiledevice' $arch $iosBottles) {
+                & $python[0] @($python | Select-Object -Skip 1) "$PSScriptRoot/macos/bundle_libmtp.py" --bottles $iosBottles --out $macOS --root libimobiledevice-1.0.6.dylib
+                if ($LASTEXITCODE -ne 0) { Write-Warning "libimobiledevice not bundled: bundle_libmtp.py failed" }
+            }
+            else { Write-Warning "libimobiledevice not bundled: the app uses Homebrew's (brew install libimobiledevice) when there is one" }
         }
         # UTF-8 without BOM (Windows PowerShell 5.1 reads and writes the ANSI code page by default)
         [IO.File]::WriteAllText("$app/Contents/Info.plist", [IO.File]::ReadAllText("$PSScriptRoot/macos/Info.plist", [Text.Encoding]::UTF8).Replace('$VERSION', $numericVersion).Replace("`r`n", "`n"), (New-Object System.Text.UTF8Encoding $false))
         if (-not $hostWindows) { chmod +x "$app/Contents/MacOS/NextCommander" }
+        $localIdentity = if ($env:MACOS_LOCAL_IDENTITY) { $env:MACOS_LOCAL_IDENTITY } else { 'NextCommander Local Signing' }
+        $hasLocalIdentity = $false
+        if (Get-Command security -ErrorAction SilentlyContinue) {
+            security find-certificate -c $localIdentity 2>&1 | Out-Null
+            $hasLocalIdentity = $LASTEXITCODE -eq 0
+        }
         if ($env:MACOS_SIGN_IDENTITY) {
             codesign --force --deep --options runtime --timestamp --entitlements "$PSScriptRoot/macos/entitlements.plist" -s $env:MACOS_SIGN_IDENTITY $app
         }
+        elseif ($hasLocalIdentity) {
+            # This Mac's own certificate (build/macos/new-signing-certificate.ps1): the designated requirement is the
+            # bundle id and that certificate, the same for every build, so the privacy permissions (Full Disk Access
+            # for the Trash ...) stay from one version to the next; an ad-hoc signature lost them with every build.
+            codesign --force --deep -s $localIdentity $app
+            if ($LASTEXITCODE -ne 0) { throw "codesign failed" }
+        }
         elseif (Get-Command codesign -ErrorAction SilentlyContinue) {
+            Write-Warning "Signed ad-hoc: macOS' permissions (Full Disk Access ...) are lost with every build. Run build/macos/new-signing-certificate.ps1 once."
             # Ad-hoc signature of the whole bundle (Info.plist and resources sealed): without it a downloaded copy is
             # reported as "damaged" instead of "unidentified developer". Packed elsewhere only the program is signed.
             codesign --force --deep -s - $app

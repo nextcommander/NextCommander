@@ -74,4 +74,41 @@ public sealed class FrequentDirectories
             .OrderByDescending(i => i.Score)
             .Take(count)
             .ToList();
+
+    /// <summary>
+    /// The folders "z words" jumps to, best first (as zoxide does): every word appears in the path in the
+    /// given order, case ignored, and the last word in the folder's own name. Among them the higher score wins.
+    /// </summary>
+    public IReadOnlyList<string> Matches(IReadOnlyList<string> words, DateTime now)
+    {
+        if (words.Count == 0)
+        {
+            return [];
+        }
+        return _items.Where(i => MatchesWords(i.Path, words))
+            .OrderByDescending(i => Decayed(i, now))
+            .Select(i => i.Path)
+            .ToList();
+    }
+
+    internal static bool MatchesWords(string path, IReadOnlyList<string> words)
+    {
+        var trimmed = path.TrimEnd('/', '\\');
+        var nameStart = trimmed.LastIndexOfAny(['/', '\\']) + 1;
+        var at = 0;
+        for (var i = 0; i < words.Count; i++)
+        {
+            var found = trimmed.IndexOf(words[i], at, StringComparison.OrdinalIgnoreCase);
+            if (found < 0)
+            {
+                return false;
+            }
+            if (i == words.Count - 1 && trimmed.LastIndexOf(words[i], StringComparison.OrdinalIgnoreCase) < nameStart)
+            {
+                return false;
+            }
+            at = found + words[i].Length;
+        }
+        return true;
+    }
 }

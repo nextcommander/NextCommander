@@ -91,6 +91,10 @@ public sealed partial class FindFilesWindow : Window
     private readonly ToggleButton _utf16 = Nc.Chip("UTF-16", true, withCheck: true);
     private readonly ToggleButton _office = Nc.Chip("Office / ODT / EPUB text", true, withCheck: true);
     private readonly ToggleButton _skipBinary = Nc.Chip("Skip binary files", withCheck: true);
+    // offline OCR (Vision on macOS, else tesseract when installed): shown only where a recognizer is there
+    private readonly ToggleButton _pictures = Nc.Chip("Text in pictures (OCR)", withCheck: true);
+    private readonly ToggleButton _contentIndex = Nc.Chip(
+        Core.Search.ContentIndexes.Default is { } contents ? $"Use the system's content index ({contents.Name})" : "Use the system's content index", withCheck: true);
     private readonly TextBox _minSize = new() { PlaceholderText = "e.g. 10k", Classes = { "nc-mono" } };
     private readonly TextBox _maxSize = new() { PlaceholderText = "e.g. 2M", Classes = { "nc-mono" } };
     private readonly TextBox _after = new() { PlaceholderText = "2024-05-01 / 7g", Classes = { "nc-mono" } };
@@ -105,6 +109,8 @@ public sealed partial class FindFilesWindow : Window
         Core.Search.FileIndexes.Default is { } index ? $"Use file index ({index.Name})" : "Use file index (not installed)",
         Core.Search.FileIndexes.Local is { IsReady: true }, // the own index answers at once: on by default
         withCheck: true);
+    // SFTP / SCP folders searched by the server's find / grep (on by default)
+    private readonly ToggleButton _onServer = Nc.Chip("Search on the server", true, withCheck: true);
     private readonly ComboBox _duplicates = new() { Classes = { "nc-select" } };
     private readonly ToggleButton _inResults = Nc.Chip("Search in previous results", withCheck: true);
     private readonly ComboBox _saved = new() { MinWidth = 200, PlaceholderText = "Saved searches", Classes = { "nc-select", "sm" } };
@@ -273,10 +279,14 @@ public sealed partial class FindFilesWindow : Window
             new TextBlock { Text = "; separates several folders · @file.txt reads a list of folders from a file", Classes = { "nc-hint" } });
 
         // Content
+        ToolTip.SetTip(_onServer, "Folders on SFTP and SCP servers are searched by the server itself (find and grep): no folder is listed one by one and no file is downloaded to look into it.");
         ToolTip.SetTip(_skipBinary, "Files whose start looks like binary data (programs, images, archives) are not searched for the text.");
         Avalonia.Automation.AutomationProperties.SetName(_text, "Content");
         var contentChips = new WrapPanel();
-        foreach (var chip in new[] { _notContaining, _utf16, _office, _skipBinary })
+        _pictures.IsVisible = Core.Search.PictureText.Available;
+        _contentIndex.IsVisible = Core.Search.ContentIndexes.Default is not null;
+        ToolTip.SetTip(_contentIndex, "Faster: the files are taken from the index the system keeps of their contents. It finds whole words only, and only in the folders and kinds of files the system indexes.");
+        foreach (var chip in new[] { _notContaining, _utf16, _office, _pictures, _contentIndex, _skipBinary })
         {
             chip.Margin = new Thickness(0, 0, 6, 6);
             contentChips.Children.Add(chip);
@@ -297,7 +307,7 @@ public sealed partial class FindFilesWindow : Window
         {
             combo.SelectionChanged += (_, _) => UpdateAdvancedSummary();
         }
-        foreach (var chip in new[] { _skipHiddenDirs, _followLinks, _inResults, _useIndex })
+        foreach (var chip in new[] { _skipHiddenDirs, _followLinks, _inResults, _useIndex, _onServer })
         {
             chip.IsCheckedChanged += (_, _) => UpdateAdvancedSummary();
         }
@@ -403,7 +413,7 @@ public sealed partial class FindFilesWindow : Window
     {
         static Control Box(TextBox box) => Nc.Combo(box, null);
         var chips = new WrapPanel();
-        foreach (var chip in new[] { _skipHiddenDirs, _followLinks, _inResults, _useIndex })
+        foreach (var chip in new[] { _skipHiddenDirs, _followLinks, _inResults, _useIndex, _onServer })
         {
             chip.Margin = new Thickness(0, 0, 6, 6);
             chips.Children.Add(chip);
@@ -442,7 +452,7 @@ public sealed partial class FindFilesWindow : Window
         {
             parts.Add(T(duplicates));
         }
-        foreach (var chip in new[] { _skipHiddenDirs, _followLinks, _inResults, _useIndex })
+        foreach (var chip in new[] { _skipHiddenDirs, _followLinks, _inResults, _useIndex, _onServer })
         {
             if (chip.IsChecked == true && chip.Content is StackPanel { Children: [_, TextBlock label] })
             {
@@ -552,6 +562,8 @@ public sealed partial class FindFilesWindow : Window
         NotContaining = _notContaining.IsChecked == true,
         Utf16 = _utf16.IsChecked == true,
         OfficeDocuments = _office.IsChecked == true,
+        TextInPictures = _pictures.IsChecked == true && Core.Search.PictureText.Available,
+        UseContentIndex = _contentIndex.IsChecked == true && _contentIndex.IsVisible,
         SkipBinary = _skipBinary.IsChecked == true,
         MinSize = SearchInputParser.ParseSize(_minSize.Text),
         MaxSize = SearchInputParser.ParseSize(_maxSize.Text),
@@ -564,6 +576,7 @@ public sealed partial class FindFilesWindow : Window
         SkipHiddenDirectories = _skipHiddenDirs.IsChecked == true,
         FollowLinks = _followLinks.IsChecked == true,
         UseIndex = _useIndex.IsChecked == true && _useIndex.IsEnabled,
+        SearchOnServer = _onServer.IsChecked == true,
         Duplicates = (DuplicateMode)Math.Max(0, _duplicates.SelectedIndex),
     };
 
@@ -584,6 +597,8 @@ public sealed partial class FindFilesWindow : Window
         _notContaining.IsChecked = o.NotContaining;
         _utf16.IsChecked = o.Utf16;
         _office.IsChecked = o.OfficeDocuments;
+        _pictures.IsChecked = o.TextInPictures;
+        _contentIndex.IsChecked = o.UseContentIndex;
         _skipBinary.IsChecked = o.SkipBinary;
         _minSize.Text = o.MinSize?.ToString(CultureInfo.InvariantCulture);
         _maxSize.Text = o.MaxSize?.ToString(CultureInfo.InvariantCulture);
@@ -596,6 +611,7 @@ public sealed partial class FindFilesWindow : Window
         _skipHiddenDirs.IsChecked = o.SkipHiddenDirectories;
         _followLinks.IsChecked = o.FollowLinks;
         _useIndex.IsChecked = o.UseIndex;
+        _onServer.IsChecked = o.SearchOnServer;
         _duplicates.SelectedIndex = (int)o.Duplicates;
     }
 
@@ -672,6 +688,7 @@ public sealed partial class FindFilesWindow : Window
         }
         _flushTimer.Stop();
         Flush();
+        FillLateHits(searcher);
         if (options.Duplicates != DuplicateMode.None && !cancelled)
         {
             await ShowDuplicatesAsync(options.Duplicates, cts.Token);
@@ -692,11 +709,28 @@ public sealed partial class FindFilesWindow : Window
         _status.Text = string.Format(CultureInfo.CurrentCulture, "{0}: {1:N0} results, {2:N0} items scanned, {3:0.0} s",
             cancelled ? "Stopped" : "Done", ResultEntries.Count, searcher.Progress.Scanned, elapsed.TotalSeconds)
             + (searcher.Progress.IndexUsed is { } used ? $" ({used} index)" : string.Empty)
-            + (searcher.Progress.IndexError is { } indexError ? $" — index unavailable: {indexError}" : string.Empty);
+            + (searcher.Progress.IndexError is { } indexError ? $" — index unavailable: {indexError}" : string.Empty)
+            + ServerStatus(searcher.Progress);
         if (Results.Count > 0 && _results.SelectedIndex < 0)
         {
             _results.SelectedIndex = Results[0].IsHeader && Results.Count > 1 ? 1 : 0;
         }
+    }
+
+    /// <summary>The status line's part about a search the server ran (or could not run).</summary>
+    private static string ServerStatus(SearchProgress progress)
+    {
+        static string T(string text) => Core.Localization.Localizer.T(text);
+        var text = progress.ServerSearches > 0 ? " " + T("(searched on the server)") : string.Empty;
+        if (progress.ServerDenied > 0)
+        {
+            text += " — " + T("{0} folders could not be read").Replace("{0}", progress.ServerDenied.ToString("N0", CultureInfo.CurrentCulture), StringComparison.Ordinal);
+        }
+        if (progress.ServerError is { } error)
+        {
+            text += " — " + T("server: {0}").Replace("{0}", T(error), StringComparison.Ordinal);
+        }
+        return text;
     }
 
     public void Stop() => _cts?.Cancel();
@@ -713,6 +747,20 @@ public sealed partial class FindFilesWindow : Window
             .SelectMany(p => p.Split(['*', '?'], StringSplitOptions.RemoveEmptyEntries))
             .Where(p => p.Length > 0 && p != ".")
             .Distinct(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>
+    /// The lines a server's grep found, known only when its search ended: the rows shown without one get them.
+    /// </summary>
+    private void FillLateHits(FileSearcher searcher)
+    {
+        for (var i = 0; i < Results.Count; i++)
+        {
+            if (Results[i] is { Entry: { } entry, Hit.Length: 0 } && searcher.Hits.TryGetValue(entry.Path, out var hit) && hit.Display.Length > 0)
+            {
+                Results[i] = new SearchResultItem(entry, hit);
+            }
+        }
     }
 
     private void Flush()

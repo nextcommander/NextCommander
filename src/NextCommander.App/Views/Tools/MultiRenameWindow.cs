@@ -33,13 +33,14 @@ public sealed class RenameRow(RenamePlanItem item, int number = 0)
         RenameIssue.Duplicate => "same name twice",
         RenameIssue.Exists => "this name already exists",
         RenameIssue.Invalid => "invalid name",
+        RenameIssue.NoValue => Reading ? "reading..." : "no value",
         _ => Item.Changes ? "will rename" : "unchanged",
     };
 
     /// <summary>The color of the state: "ok" renamed, "warn" twice, "bad" exists / invalid, "" unchanged.</summary>
     public string State => Item.Issue switch
     {
-        RenameIssue.Duplicate => "warn",
+        RenameIssue.Duplicate or RenameIssue.NoValue => "warn",
         RenameIssue.Exists or RenameIssue.Invalid => "bad",
         _ => Item.Changes ? "ok" : string.Empty,
     };
@@ -53,6 +54,12 @@ public sealed class RenameRow(RenamePlanItem item, int number = 0)
         _ => "NcFaintBrush",
     };
 
+    /// <summary>The current name cut into the regex's matches and groups (null while the search is not a regex).</summary>
+    public IReadOnlyList<RegexRun>? OldRuns { get; init; }
+
+    /// <summary>The values of the row's file are still being read (its note says so instead of "no value").</summary>
+    public bool Reading { get; init; }
+
     /// <summary>Whether the row is shown with "Only changed": a new name or a problem.</summary>
     public bool Changed => Item.Changes || Item.Issue != RenameIssue.None;
 }
@@ -64,6 +71,8 @@ public sealed partial class MultiRenameWindow : Window
     [
         ("[N] name", "[N]"), ("[N1-3] characters 1-3 of the name", "[N1-3]"), ("[E] extension", "[E]"), ("[C] counter", "[C]"),
         ("[YMD] date", "[YMD]"), ("[hms] time", "[hms]"), ("[P] parent folder", "[P]"), ("[G] grandparent folder", "[G]"), ("[S] size", "[S]"),
+        ("[ExifDate:yyyy-MM-dd] date taken (EXIF)", "[ExifDate:yyyy-MM-dd]"), ("[Artist] artist (tags)", "[Artist]"), ("[Title] title (tags)", "[Title]"),
+        ("[Album] album (tags)", "[Album]"), ("[Track:2] track number (tags)", "[Track:2]"), ("[DocTitle] document title", "[DocTitle]"),
     ];
 
     /// <summary>The letter case buttons, in the template's order, and the mode of each.</summary>
@@ -129,6 +138,7 @@ public sealed partial class MultiRenameWindow : Window
             }
             Recompute();
         };
+        InitSmart();
         _run.IsDefault = true;
         _undo.IsEnabled = false;
         _list.ItemsSource = Rows;
@@ -162,6 +172,7 @@ public sealed partial class MultiRenameWindow : Window
         _step.ValueChanged += (_, _) => Recompute();
         _digits.ValueChanged += (_, _) => Recompute();
         _onlyChanged.IsCheckedChanged += (_, _) => ShowRows();
+        _list.SelectionChanged += (_, _) => ShowLegend(_regexShown);
         _presets.SelectionChanged += (_, _) =>
         {
             if (_presets.SelectedItem is string name && _context.Settings.RenamePresets.TryGetValue(name, out var preset))
@@ -248,15 +259,18 @@ public sealed partial class MultiRenameWindow : Window
         // the rules
         var mask = Nc.Card(_maskSample, "Mask",
             Columns("*,132",
-                Nc.Field("Name", Nc.Combo(_nameMask, null, PlaceholderButton(_nameMask, "Insert placeholder into name"))),
-                Nc.Field("Extension", Nc.Combo(_extMask, null, PlaceholderButton(_extMask, "Insert placeholder into extension")))));
+                Nc.Field("Name", Nc.Combo(_nameMask, null, PlaceholderButton(_nameMask, "Insert placeholder into name"), SmartPresetsButton())),
+                Nc.Field("Extension", Nc.Combo(_extMask, null, PlaceholderButton(_extMask, "Insert placeholder into extension")))),
+            _fieldNote);
+        _searchBox = Nc.Combo(_search, null, PatternsButton());
         var find = Nc.Card(_findError, "Find & replace",
-            Columns("*,*", Nc.Field("Find", Nc.Combo(_search, null)), Nc.Field("Replace with", Nc.Combo(_replace, null))),
+            Columns("*,*", Nc.Field("Find", _searchBox, null, _groupLegend), Nc.Field("Replace with", Nc.Combo(_replace, null, ReplaceHelpButton()))),
             Chips(_regex, _caseSensitive, _firstOnly, _includeExt));
-        var letterCase = Nc.Card("Letter case", _caseBox);
+        var letterCase = Nc.Card("Letter case", _caseBox, Chips(_tidy));
         var dates = Nc.Card(_dateSample, "Dates [YMD] [hms]", _dateBox);
         var counter = Nc.Card(_counterSample, "Counter",
-            Columns("*,*,*", Nc.Field("Start", _start), Nc.Field("Step", _step), Nc.Field("Digits", _digits)));
+            Columns("*,*,*", Nc.Field("Start", _start), Nc.Field("Step", _step), Nc.Field("Digits", _digits)),
+            Nc.Field("Same names", _duplicates));
         var row1 = Columns("*,*", mask, find);
         row1.ColumnSpacing = 16;
         var row2 = Columns("2*,*,*", letterCase, dates, counter);
@@ -380,7 +394,7 @@ public sealed partial class MultiRenameWindow : Window
         Grid.SetColumn(status, 4);
         grid.Children.AddRange([
             Cell(row.Number.ToString(System.Globalization.CultureInfo.CurrentCulture), "NcFaintBrush", 0, right: true),
-            Cell(row.OldName, "NcMutedBrush", 1),
+            OldNameCell(Cell(row.OldName, "NcMutedBrush", 1), row),
             Cell("→", "NcFaintBrush", 2),
             newName,
             status,
@@ -438,6 +452,9 @@ public sealed partial class MultiRenameWindow : Window
         CounterDigits = (int)(_digits.Value ?? 1),
         DateSource = _dates[1].IsChecked == true ? RenameDateSource.Taken : RenameDateSource.Modified,
         TakenDate = entry => _taken is { } taken && taken.TryGetValue(entry.Path, out var time) ? time : null,
+        Duplicates = (RenameDuplicates)Math.Max(0, _duplicates.SelectedIndex),
+        TidySpaces = _tidy.IsChecked == true,
+        FieldValue = FieldValueOf,
     };
 
     /// <summary>
@@ -490,6 +507,8 @@ public sealed partial class MultiRenameWindow : Window
         _step.Value = o.CounterStep;
         _digits.Value = o.CounterDigits;
         _dates[o.DateSource == RenameDateSource.Taken ? 1 : 0].IsChecked = true;
+        _tidy.IsChecked = o.TidySpaces;
+        _duplicates.SelectedIndex = (int)o.Duplicates;
         _loading = false;
         Recompute();
     }
@@ -523,25 +542,20 @@ public sealed partial class MultiRenameWindow : Window
         {
             return;
         }
-        try
+        var options = Options;
+        ReadValuesFor(options);
+        if (!CheckPattern(options, out var regex))
         {
-            Plan = MultiRename.Plan(_entries, Options, _existing);
-        }
-        catch (ArgumentException ex)
-        {
-            _status.Text = "Regex error: " + ex.Message;
-            _findError.Text = Core.Localization.Localizer.T("Regex is not valid");
+            // the names unchanged while the pattern cannot be read; nothing can be renamed
+            Plan = [.. _entries.Select(e => new RenamePlanItem(e, e.Name, RenameIssue.None))];
+            FillRows(null, options);
+            ShowCounts();
+            _status.Text = "Regex error: " + _patternError;
             _run.IsEnabled = false;
             return;
         }
-        _findError.Text = null;
-        Rows.Clear();
-        var number = 1;
-        foreach (var item in Plan)
-        {
-            Rows.Add(new RenameRow(item, number++));
-        }
-        ShowRows();
+        Plan = MultiRename.Plan(_entries, options, _existing);
+        FillRows(regex, options);
         ShowCounts();
         _maskSample.Text = Plan.Count > 0 ? "→ " + Plan[0].NewName : string.Empty;
         var o = Options;
@@ -553,6 +567,7 @@ public sealed partial class MultiRenameWindow : Window
             ? $"{changes} items will be renamed; {problems} items have problems (these will be skipped)."
             : $"{changes} items will be renamed.";
         _run.IsEnabled = changes > 0;
+        ShowFieldState(options);
     }
 
     /// <summary>The counts above the preview: to rename, unchanged, duplicate, invalid (or existing).</summary>
@@ -611,6 +626,7 @@ public sealed partial class MultiRenameWindow : Window
             }
         }
         _entries = updated;
+        CarryValues(moved);
         await LoadExistingNamesAsync();
         Recompute();
         if (job.Errors.Count > 0)

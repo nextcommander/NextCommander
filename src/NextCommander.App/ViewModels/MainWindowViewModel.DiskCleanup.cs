@@ -34,6 +34,7 @@ public partial class MainWindowViewModel
                 AddToPool = entries => AddToPoolAsync(null, entries),
                 MinSize = minSize % (1024 * 1024) == 0 ? (minSize / (1024 * 1024)).ToString(System.Globalization.CultureInfo.InvariantCulture) + "M" : minSize.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 StartAtOnce = true,
+                CacheFolder = _store.Directory,
             }),
             JobDone = CleanupJobDone,
             Cleaned = run =>

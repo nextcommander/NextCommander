@@ -16,5 +16,49 @@
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSHumanReadableCopyright</key><string>© 2026 NextCommander</string>
+  <!-- Privacy: the texts macOS shows when it asks (without them the request is refused or the program stopped) -->
+  <!-- the assistant's speech input, recorded through sox or ffmpeg -->
+  <key>NSMicrophoneUsageDescription</key><string>NextCommander records your voice only while you dictate a request to the assistant.</string>
+  <!-- PC link (UDP 47290), the network scan (Bonjour / mDNS) and servers on the local network (SMB, NFS, FTP, SFTP ...) -->
+  <key>NSLocalNetworkUsageDescription</key><string>NextCommander finds and connects to computers, file servers and other NextCommanders on your local network.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_sftp-ssh._tcp</string>
+    <string>_ssh._tcp</string>
+    <string>_smb._tcp</string>
+    <string>_ftp._tcp</string>
+    <string>_webdav._tcp</string>
+    <string>_webdavs._tcp</string>
+  </array>
+  <!-- the system terminal opened in a folder (Terminal through osascript) -->
+  <key>NSAppleEventsUsageDescription</key><string>NextCommander opens Terminal in the folder you are in and asks Finder for the items in the Trash.</string>
+  <!-- Finder: folders dropped on the Dock icon and Open With open in a panel; the Services menu's
+       "Open in NextCommander" for any selected item (MacServices; user's request, 20 December 2026) -->
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>Folder</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>public.folder</string>
+        <string>public.volume</string>
+      </array>
+    </dict>
+  </array>
+  <key>NSServices</key>
+  <array>
+    <dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>Open in NextCommander</string></dict>
+      <key>NSMessage</key><string>openInNextCommander</string>
+      <key>NSPortName</key><string>NextCommander</string>
+      <key>NSRequiredContext</key><dict/>
+      <key>NSSendFileTypes</key>
+      <array>
+        <string>public.item</string>
+      </array>
+    </dict>
+  </array>
 </dict>
 </plist>

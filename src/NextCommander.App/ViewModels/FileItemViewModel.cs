@@ -111,17 +111,21 @@ public sealed partial class FileItemViewModel : ObservableObject
     }
 
     /// <param name="displayName">Name shown instead of <see cref="VfsEntry.Name"/> (relative path in branch view / lists).</param>
-    public FileItemViewModel(VfsEntry entry, DisplayOptions? options = null, IBrush? ruleBrush = null, string? displayName = null)
+    /// <param name="plainName">The entry's own name is shown while <paramref name="displayName"/> stays the row's identity
+    /// (<see cref="FullName"/>): the branch view, whose rows would otherwise show their path.</param>
+    public FileItemViewModel(VfsEntry entry, DisplayOptions? options = null, IBrush? ruleBrush = null, string? displayName = null,
+        bool plainName = false)
     {
         _options = options ?? s_defaultOptions;
         Entry = entry;
         Kind = FileKinds.Classify(entry);
         _displayName = displayName;
-        var shown = displayName ?? entry.Name;
+        _plainName = plainName && displayName is not null;
+        var shown = _plainName ? entry.Name : displayName ?? entry.Name;
         var extension = entry.Extension;
         Name = entry.IsDirectory || extension.Length == 0 ? shown : shown[..^(extension.Length + 1)];
         Extension = extension;
-        RuleBrush = ruleBrush;
+        _ruleBrush = ruleBrush;
     }
 
     public static FileItemViewModel CreateParent() => new(FileKind.Parent, "..");
@@ -168,6 +172,9 @@ public sealed partial class FileItemViewModel : ObservableObject
 
     public bool IsLink => Entry?.IsLink == true;
 
+    /// <summary>Only in the cloud, not on this disk (iCloud Drive, OneDrive ...): a cloud on the icon.</summary>
+    public bool IsCloudOnly => Entry is { } entry && entry.Attributes.HasFlag(Core.Vfs.EntryAttributes.Offline);
+
     /// <summary>Name without extension for files (extension has its own column).</summary>
     public string Name { get; }
 
@@ -193,10 +200,10 @@ public sealed partial class FileItemViewModel : ObservableObject
     public string ShownName => Decorate(Name);
 
     /// <summary>Brief / thumbnail text: <see cref="FullName"/> decorated like <see cref="ShownName"/>.</summary>
-    public string BriefName => IsGroupHeader ? $"{Name} ({GroupCount.ToString(CultureInfo.CurrentCulture)})" : Decorate(FullName);
+    public string BriefName => IsGroupHeader ? $"{Name} ({GroupCount.ToString(CultureInfo.CurrentCulture)})" : Decorate(ShownFullName);
 
     /// <summary>Thumbnail caption: <see cref="FullName"/>, an application without its .app like the list (no brackets or suffix).</summary>
-    public string ThumbnailName => IsDirectory ? WithoutAppExtension(FullName) : FullName;
+    public string ThumbnailName => IsDirectory ? WithoutAppExtension(ShownFullName) : ShownFullName;
 
     private string WithoutAppExtension(string name) =>
         !IsParent && MacLook.On && Entry is { Path.IsLocal: true } && name.Length > 4 && name.EndsWith(".app", StringComparison.OrdinalIgnoreCase)
@@ -215,6 +222,11 @@ public sealed partial class FileItemViewModel : ObservableObject
     }
 
     private readonly string? _displayName;
+
+    private readonly bool _plainName;
+
+    /// <summary><see cref="FullName"/> as the brief and thumbnail views show it: the entry's own name in the branch view.</summary>
+    private string ShownFullName => _plainName ? Entry!.Name : FullName;
 
     /// <summary>Full name as shown and used as the row identity ("..", "&lt;Read error!&gt;", relative path in lists).</summary>
     public string FullName => _displayName ?? Entry?.Name ?? Name;
@@ -238,8 +250,25 @@ public sealed partial class FileItemViewModel : ObservableObject
 
     public string AttrText => _attrText ??= Entry is { } entry ? FormatAttributes(entry) : string.Empty;
 
-    /// <summary>Color from "colors by file type" rules (null = default).</summary>
-    public IBrush? RuleBrush { get; }
+    /// <summary>
+    /// Color from "colors by file type" rules or a tag's color label (null = default); a tag read from the file in the
+    /// background sets it later.
+    /// </summary>
+    public IBrush? RuleBrush
+    {
+        get => _ruleBrush;
+        set
+        {
+            if (!ReferenceEquals(_ruleBrush, value))
+            {
+                _ruleBrush = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasRuleColor));
+            }
+        }
+    }
+
+    private IBrush? _ruleBrush;
 
     public bool HasRuleColor => RuleBrush is not null;
 

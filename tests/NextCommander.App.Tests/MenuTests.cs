@@ -30,15 +30,23 @@ public sealed class MenuTests : IDisposable
     {
         var (w, _) = await _fx.OpenAsync();
         // related commands in submenus (the menu fits on a smaller screen)
-        // Suggest comments (AI) beside Edit comment, shown while the AI features are on (5 December 2026)
-        Assert.Equal(["Change attributes...", "Archive", "Compare by content...", "Associations", "Properties...", "Calculate occupied space...",
-            "Edit comment...", "Suggest comments (AI)...", "Print", "Split / combine", "Encode / decode", "Checksum", "Permissions...", "Copy share link...", "Recent files", "Exit"], Headers(w, "_Files"));
+        // grouped by what they do (user's request, 20 December 2026): information, changes, archives and images,
+        // converting and protecting, sharing and the cloud, then print and recent files
+        Assert.Equal(["Properties...", "Calculate occupied space...", "Permissions...", "Who is using it?", "Previous versions...",
+            "Change attributes...", "Create link...", "Associations", "Edit comment...", "Suggest comments (AI)...",
+            "Archive", "Disk image", "Compare",
+            "Encryption", "Checksum", "Split / combine", "Encode / decode", "Text in the picture", "Remove personal data...",
+            "Share", "Send with AirDrop", "Copy share link...",
+            OperatingSystem.IsWindows() ? "Always keep on this device" : "Download now", OperatingSystem.IsWindows() ? "Free up space" : "Remove download",
+            "Print", "Recent files", "Exit"], Headers(w, "_Files"));
         Assert.Equal("View", Headers(w, "_Edit")[0]); // the F key commands in their own menu after Files
+        Assert.Equal(["Pack...", "Unpack files...", "Test archives"], Headers(w, "Archive"));
         // macOS: Install... and Eject after them (disk images, apps, external disks; 5 December 2026)
         Assert.Equal(OperatingSystem.IsMacOS()
-            ? ["Pack...", "Unpack files...", "Test archives", "Mount disc image", "Unmount disc image", "Install...", "Eject"]
-            : ["Pack...", "Unpack files...", "Test archives", "Mount disc image", "Unmount disc image"],
-            w.GetLogicalDescendants().OfType<MenuItem>().First(m => m.Header as string == "Archive").Items.OfType<MenuItem>().Where(m => m.IsVisible).Select(m => (string)m.Header!));
+            ? ["Mount disc image", "Unmount disc image", "Install...", "Eject"]
+            : ["Mount disc image", "Unmount disc image"],
+            w.GetLogicalDescendants().OfType<MenuItem>().First(m => m.Header as string == "Disk image").Items.OfType<MenuItem>().Where(m => m.IsVisible).Select(m => (string)m.Header!));
+        Assert.Equal(["Compare by content...", "Compare archives..."], Headers(w, "Compare"));
         Assert.Equal(["Create checksums (MD5/SHA)...", "Verify checksums"], Headers(w, "Checksum"));
         var mark = Headers(w, "_Mark");
         Assert.Equal(["Select group...", "Unselect group...", "Select all", "Unselect all", "Invert selection", "Select all with the same extension"], mark.Take(6));
@@ -151,12 +159,12 @@ public sealed class MenuTests : IDisposable
     public async Task Commands_menu_order_and_commands()
     {
         var (w, vm) = await _fx.OpenAsync();
-        Assert.Equal(["Command palette...", "Folder tree...", "Find files...", "Find files in separate process...", "Saved searches", "Volume label...", "System information...",
+        Assert.Equal(["Command palette...", "Quick open...", "Folder tree...", "Find files...", "Find files in separate process...", "Saved searches", "Volume label...", "System information...",
             "Hotlist", "Back", "Open command prompt window", "Internal terminal", "Suggest a command (AI)..." /* hidden while the AI is off */, "Assistant (AI)", "Branch View (with subfolders)", "Open Desktop folder",
             "Background transfer manager...", "Source <-> Target", "Target = Source", "Calculate folder sizes", "Show in system file manager", "Selection pools"], Headers(w, "_Commands"));
         // the tools in a menu of their own before Start (user's request, 24 November 2026)
         // the picture tools after a separator (user's request, 6 December 2026)
-        Assert.Equal(["Multi-Rename Tool...", "Duplicate files...", "Synchronize directories...", "Folder sizes...", "Disk cleanup...", "Picture tool...", "Map of photos...", "Apply patch...", "Merge files...", "Rules", "Macros", "Scripts"],
+        Assert.Equal(["Multi-Rename Tool...", "Edit music tags...", "Duplicate files...", "Synchronize directories...", "Backups...", "Folder sizes...", "Disk cleanup...", "Picture tool...", "Map of photos...", "Apply patch...", "Merge files...", "PDF tools", "Extra programs...", "Rules", "Macros", "Scripts"],
             Headers(w, "_Tools"));
         var tools = w.GetLogicalDescendants().OfType<MenuItem>().First(m => m.Header as string == "_Tools").Items.Cast<object>().ToList();
         Assert.IsType<Separator>(tools[tools.FindIndex(i => i is MenuItem { Header: "Picture tool..." }) - 1]);
@@ -230,9 +238,12 @@ public sealed class MenuTests : IDisposable
         var top = w.GetLogicalDescendants().OfType<Menu>().First().Items.OfType<MenuItem>().Select(m => (string)m.Header!).ToList();
         Assert.Equal(["_Files", "_Edit", "_Mark", "_Commands", "Co_nnection", "_Show", "C_onfiguration", "_Tools", "_Start", "_Help"], top);
         // related options in submenus; navigation and tabs (formerly under "Other") on the menu itself
-        Assert.Equal(["Display", "Tree", "Panels", "File filter", "Sort", "Group by", "What is shown", "Navigation", "Tabs",
-            "Workspaces", "Quick view panel", "Reread source", "Forget this folder's view", "Sidebar"], Headers(w, "_Show")); // Sidebar: shown in the macOS look only
-        Assert.Equal(["Brief", "Full", "Comments", "Thumbnails view", "Custom columns mode", "Custom view modes", "Choose column set..."], Headers(w, "Display"));
+        // grouped (user's request, 20 December 2026): how the list looks, where to go, the window's parts, previews, notes
+        Assert.Equal(["Display", "Sort", "Group by", "File filter", "What is shown", "Navigation", "Tabs", "Workspaces",
+            "Panels", "Tree", "Bars", "Quick view panel", "Quick Look", "Gallery", "Folder notes", "New folder note", "Reread source"], Headers(w, "_Show")); // Quick Look: macOS only
+        Assert.Equal(["Brief", "Full", "Comments", "Thumbnails view", "Custom columns mode", "Custom view modes", "Choose column set...", "Forget this folder's view"], Headers(w, "Display"));
+        Assert.Equal(["Button bar", "Vertical button bar", "Sidebar"], Headers(w, "Bars")); // Sidebar: shown in the macOS look only
+        Assert.DoesNotContain("Button bar", Headers(w, "What is shown"));
         Assert.Equal(["Name", "Extension", "Time", "Size", "Unsorted", "Reversed order"], Headers(w, "Sort"));
         // filled when it opens: no groups, then the columns the panel shows (Kind always: the former "Type")
         var groupBy = w.GroupByMenuItems().Select(i => (string)i.Header!).ToList();
@@ -241,11 +252,11 @@ public sealed class MenuTests : IDisposable
         Assert.Contains("Date", groupBy);
         Assert.Equal(["All files", "Programs", "*.*", "Custom...", "Only selected files"], Headers(w, "File filter"));
         Assert.Contains("New folder tab", Headers(w, "Tabs"));
-        // grouped by type: main settings, look, button bars, commands and lists, saving / moving / backups
+        // grouped by type: main settings, look, button bars and commands, saving, moving / backups (20 December 2026)
         Assert.Equal(["Settings...", "Plugins...", "Color theme", "Dark <-> Normal", "Edit column sets...",
-            "Button bar...", "Button bar 2 (vertical)...", "Add button to button bar...",
-            "Commands and shortcuts...", "Add user command (uc_)...", "Edit Hotlist...",
-            "Save position", "Save settings", "Export settings...", "Import settings...", "Restore settings from a backup...", "Sync settings"], Headers(w, "C_onfiguration"));
+            "Button bars", "Customize toolbar...", "Commands and shortcuts...", "Add user command (uc_)...", "Edit Hotlist...",
+            "Save settings", "Save position", "Export settings...", "Import settings...", "Restore settings from a backup...", "Sync settings"], Headers(w, "C_onfiguration")); // Customize toolbar: the macOS look only
+        Assert.Equal(["Button bar...", "Button bar 2 (vertical)...", "Add button to button bar..."], Headers(w, "Button bars"));
         Assert.Equal(4, w.FindControl<Menu>("MainMenu")!.Items.OfType<MenuItem>().Single(m => (string?)m.Header == "C_onfiguration").Items.OfType<Separator>().Count());
 
         File.WriteAllText(_fx.L("run.exe"), "x");
@@ -285,7 +296,7 @@ public sealed class MenuTests : IDisposable
         var (w, vm) = await _fx.OpenAsync();
         // the Connection menu (was Net): PC link, tunnels and network tools right below Disconnect; hidden FTP files belong to each connection now
         Assert.Equal(["Connection manager...", "Saved connections", "Connect by address...", "Disconnect",
-            "PC link...", "Share with PC link", "SSH tunnels...", "Network tools...",
+            "PC link...", "Share with PC link", "SSH tunnels...", "SSH keys...", "Network tools...",
             "Network (machines of the local network)", "Map network drive...", "Disconnect network drives...", "Share current directory...", "Unshare directory...",
             "Show admin shares", "Download from URL...", "Download the addresses of a list...", "Master password..."],
             Headers(w, "Co_nnection"));

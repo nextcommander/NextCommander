@@ -54,7 +54,7 @@ public sealed unsafe partial class PdfDocument : IDisposable
         }
     }
 
-    public int PageCount { get; }
+    public int PageCount { get; private set; }
 
     private static void Initialize()
     {

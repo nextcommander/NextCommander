@@ -319,6 +319,69 @@ public partial class MainWindow
     }
 
     /// <summary>Show > Workspaces: save, the saved ones (each with its key), the list and editing.</summary>
+    /// <summary>Show > Panels > Layouts: the built-in layouts with their keys, the user's, saving and deleting.</summary>
+    internal void FillPanelLayoutsMenu()
+    {
+        if (_vm is null)
+        {
+            return;
+        }
+        var items = Menus.PanelLayoutsMenu.Items;
+        items.Clear();
+        MenuItem Command(string header, string command, string icon, string key = "", bool check = false)
+        {
+            Avalonia.Input.KeyGesture? gesture = null;
+            try
+            {
+                gesture = key.Length > 0 ? Avalonia.Input.KeyGesture.Parse(key) : null;
+            }
+            catch (ArgumentException)
+            {
+                // a key the settings window refused: shown without it
+            }
+            var item = new MenuItem { Header = header, InputGesture = gesture, ToggleType = check ? MenuItemToggleType.Radio : MenuItemToggleType.None, IsChecked = check };
+            item.Icon = Services.MenuIcons.Create(icon);
+            item.Click += (_, _) => _ = _vm.ExecuteAsync(command);
+            return item;
+        }
+        string IconOf(Core.Config.PanelLayout layout) => layout.Id switch
+        {
+            "two" => "nc_SplitSideBySide",
+            "one" => "nc_Unsplit",
+            "stacked" => "nc_SplitStacked",
+            "four" => "nc_FourPanels",
+            "quickview" => "nc_QuickView",
+            "tree" => "nc_ShowTreePane",
+            _ => "nc_PanelLayout",
+        };
+        foreach (var layout in Core.Config.PanelLayout.BuiltIn)
+        {
+            var command = Core.Config.PanelLayout.CommandFor(layout);
+            items.Add(Command(layout.Name, command, IconOf(layout), _vm.Hotkeys.GestureFor(command) ?? string.Empty, _vm.IsPanelLayout(layout)));
+        }
+        if (_vm.Settings.PanelLayouts.Count > 0)
+        {
+            items.Add(new Separator());
+            foreach (var layout in _vm.Settings.PanelLayouts)
+            {
+                var command = Core.Config.PanelLayout.CommandFor(layout);
+                var item = Command(layout.Name, command, IconOf(layout), _vm.Hotkeys.GestureFor(command) ?? string.Empty, _vm.IsPanelLayout(layout));
+                item.Classes.Add("noloc"); // a name of the user
+                items.Add(item);
+            }
+        }
+        items.Add(new Separator());
+        items.Add(Command("Save the layout...", "nc_SavePanelLayout", "nc_SavePanelLayout"));
+        if (_vm.Settings.PanelLayouts.Count > 0)
+        {
+            items.Add(Command("Delete a layout...", "nc_DeletePanelLayout", "nc_DeletePanelLayout"));
+        }
+        if (!_vm.Settings.ShowMenuIcons)
+        {
+            Services.MenuIcons.Clear(items);
+        }
+    }
+
     internal void FillWorkspacesMenu()
     {
         if (_vm is null)

@@ -17,6 +17,7 @@ using NextCommander.App.Services;
 using NextCommander.App.Views.Dialogs;
 using NextCommander.App.Views.Lister;
 using NextCommander.Core.Formatting;
+using NextCommander.Core.Imaging;
 using NextCommander.Core.Operations;
 using NextCommander.Core.Search;
 using NextCommander.Core.Vfs;
@@ -29,13 +30,14 @@ public sealed class DuplicateRow : INotifyPropertyChanged
     private bool _isChecked;
     private bool _isShown = true;
 
-    public DuplicateRow(VfsEntry entry, int group)
+    /// <summary>A file of a group; <paramref name="detail"/> instead of its date (a picture: its size in pixels and bytes too).</summary>
+    public DuplicateRow(VfsEntry entry, int group, string? detail = null)
     {
         Entry = entry;
         Group = group;
         Name = entry.Name;
         Folder = entry.Path.Parent?.ToDisplayString() ?? string.Empty;
-        Detail = entry.LastWriteTime.ToString("g", CultureInfo.CurrentCulture);
+        Detail = detail ?? entry.LastWriteTime.ToString("g", CultureInfo.CurrentCulture);
     }
 
     public DuplicateRow(string header, int group)
@@ -47,13 +49,15 @@ public sealed class DuplicateRow : INotifyPropertyChanged
         Group = group;
     }
 
-    /// <summary>The header of a group: its file's name and size, how many copies, the space they take twice.</summary>
-    public DuplicateRow(IReadOnlyList<VfsEntry> files, int group)
+    /// <summary>The header of a group: its file's name and size, how many copies (or similar pictures), the space they take twice.</summary>
+    public DuplicateRow(IReadOnlyList<VfsEntry> files, int group, bool similar = false)
         : this(files[0].Name, group)
     {
         Copies = files.Count;
         Size = files[0].Size;
+        Extra = DuplicateSelection.Extra(files);
         First = files[0];
+        Similar = similar;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -79,6 +83,12 @@ public sealed class DuplicateRow : INotifyPropertyChanged
     public int Copies { get; }
 
     public long Size { get; }
+
+    /// <summary>A header: the space the group takes beyond its largest file.</summary>
+    public long Extra { get; }
+
+    /// <summary>A header of similar pictures (not copies).</summary>
+    public bool Similar { get; }
 
     public VfsEntry? First { get; }
 
@@ -128,17 +138,34 @@ public sealed partial class DuplicatesView : UserControl
         ("Content", "Same size and identical content", "MiHash"),
         ("Name and size", "Same file name and size", "MiTag"),
         ("Name", "Same file name, any size", "MiDoc"),
+        ("Similar pictures", "Pictures that look alike: resized, saved again, a burst of shots, small edits", "FmImageIcon"),
+    ];
+
+    /// <summary>The mode index of the similar-pictures search.</summary>
+    private const int SimilarMode = 3;
+
+    /// <summary>The choices of "How alike" (the most differing bits of the hashes).</summary>
+    private static readonly (string Text, PictureLikeness Likeness)[] s_likeness =
+    [
+        ("Very similar", PictureLikeness.VerySimilar),
+        ("Similar", PictureLikeness.Similar),
+        ("Loosely similar", PictureLikeness.Loosely),
     ];
 
     private readonly DuplicatesRequest _request;
     private readonly WrapPanel _folderChips = new() { ItemSpacing = 6, LineSpacing = 6 };
     private readonly StackPanel _modeButtons = new() { Orientation = Orientation.Horizontal };
-    private readonly TextBlock _modeHint = new() { FontSize = 12, Opacity = 0.65, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _modeHint = new() { FontSize = 12, Opacity = 0.65, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(16, 0, 0, 0) };
     private readonly TextBox _mask = new() { Text = "*", MinHeight = 34, FontFamily = new FontFamily("Cascadia Mono,Consolas,Menlo,monospace"), VerticalContentAlignment = VerticalAlignment.Center, Classes = { "noloc" } };
     private readonly TextBox _minSize = new() { PlaceholderText = "e.g. 100k", MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center };
     // switches ("Off" / "On" and a track) instead of check boxes (user's request, 19 November 2026)
     private readonly CheckBox _skipEmpty = new() { IsChecked = true, Classes = { "switch" }, VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _hidden = new() { Classes = { "switch" }, VerticalAlignment = VerticalAlignment.Center };
+    private readonly ComboBox _likeness = new() { MinWidth = 160, VerticalAlignment = VerticalAlignment.Center };
+    private readonly StackPanel _likenessRow = new() { Orientation = Orientation.Horizontal, Spacing = 12, IsVisible = false };
+    private readonly Dictionary<VfsPath, PictureFingerprint> _pictures = [];
+    private MenuItem? _bestPicture;
+    private bool _similarResults;
     private readonly Button _start = new() { IsDefault = true, Classes = { "tb", "primary" } };
     private readonly Button _stop = new() { IsEnabled = false, Classes = { "tb" } };
     private readonly ProgressBar _progress = new() { IsIndeterminate = true, Height = 3, MinHeight = 3, IsVisible = false };
@@ -191,6 +218,13 @@ public sealed partial class DuplicatesView : UserControl
 
         _start.Content = WithGlyph("MiSearch", "Search", onAccent: true);
         _stop.Content = WithGlyph("MiX", "Stop");
+        foreach (var (text, _) in s_likeness)
+        {
+            _likeness.Items.Add(new ComboBoxItem { Content = text });
+        }
+        _likeness.SelectedIndex = 1;
+        Avalonia.Automation.AutomationProperties.SetName(_likeness, "How alike");
+        _likenessRow.Children.AddRange([new TextBlock { Text = "How alike", FontSize = 13, VerticalAlignment = VerticalAlignment.Center }, _likeness]);
         _start.Click += (_, _) => _ = StartAsync();
         _stop.Click += (_, _) => Stop();
         Content = BuildLayout();
@@ -223,7 +257,7 @@ public sealed partial class DuplicatesView : UserControl
 
     public string StatusText => _status.Text ?? string.Empty;
 
-    /// <summary>0: content, 1: name and size, 2: name.</summary>
+    /// <summary>0: content, 1: name and size, 2: name, 3: similar pictures.</summary>
     public int Mode
     {
         get => _mode;
@@ -233,6 +267,16 @@ public sealed partial class DuplicatesView : UserControl
             RenderModes();
         }
     }
+
+    /// <summary>How alike pictures must look in the similar-pictures mode.</summary>
+    public PictureLikeness Likeness
+    {
+        get => s_likeness[Math.Max(0, _likeness.SelectedIndex)].Likeness;
+        set => _likeness.SelectedIndex = Math.Max(0, Array.FindIndex(s_likeness, l => l.Likeness == value));
+    }
+
+    /// <summary>The size in pixels of each picture of the last similar-pictures search.</summary>
+    public IReadOnlyDictionary<VfsPath, PictureFingerprint> Pictures => _pictures;
 
     /// <summary>False in tests: no confirmation before deleting / moving.</summary>
     public bool Confirm { get; set; } = true;
@@ -342,9 +386,16 @@ public sealed partial class DuplicatesView : UserControl
         if (row.Copies > 0)
         {
             line.Children.Add(new TextBlock { Text = row.Header, FontWeight = FontWeight.SemiBold, FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center, Classes = { "cell" } });
-            line.Children.Add(Pill(SizeFormatter.Human(row.Size)));
-            line.Children.Add(Pill($"{row.Copies} copies"));
-            line.Children.Add(Pill($"{SizeFormatter.Human(row.Size * (row.Copies - 1))} extra", danger: true));
+            if (row.Similar)
+            {
+                line.Children.Add(Pill(string.Format(CultureInfo.CurrentCulture, "{0} similar pictures", row.Copies)));
+            }
+            else
+            {
+                line.Children.Add(Pill(SizeFormatter.Human(row.Size)));
+                line.Children.Add(Pill($"{row.Copies} copies"));
+            }
+            line.Children.Add(Pill($"{SizeFormatter.Human(row.Extra)} extra", danger: true));
         }
         else
         {
@@ -412,7 +463,7 @@ public sealed partial class DuplicatesView : UserControl
                 Show();
             }
         };
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,150,80"), ColumnSpacing = 10 };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(row.Detail.Length > 24 ? "Auto,Auto,*,Auto,80" : "Auto,Auto,*,150,80"), ColumnSpacing = 10 };
         Grid.SetColumn(icon, 1);
         Grid.SetColumn(path, 2);
         Grid.SetColumn(date, 3);
@@ -442,9 +493,10 @@ public sealed partial class DuplicatesView : UserControl
         Grid.SetColumn(run, 3);
         options.Children.AddRange([Labeled("Compare by", _modeButtons), mask, min, run]);
         var checks = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 32 };
-        checks.Children.AddRange([SwitchRow("Skip empty files", _skipEmpty), SwitchRow("Include hidden and system files", _hidden)]);
-        var checkRow = new DockPanel();
-        DockPanel.SetDock(_modeHint, Dock.Right);
+        checks.Children.AddRange([SwitchRow("Skip empty files", _skipEmpty), SwitchRow("Include hidden and system files", _hidden), _likenessRow]);
+        // the hint takes what the switches leave (shortened rather than drawn over them)
+        var checkRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        Grid.SetColumn(_modeHint, 1);
         checkRow.Children.AddRange([_modeHint, checks]);
         var config = new StackPanel { Spacing = 14, Margin = new Thickness(20, 16) };
         config.Children.AddRange([folders, options, checkRow]);
@@ -459,6 +511,8 @@ public sealed partial class DuplicatesView : UserControl
             _menuIcons[item] = icon;
             markMenu.Items.Add(item);
         }
+        MarkItem("Keep the largest picture of each group", "dup.keepbestpicture", () => MarkAllBut(DuplicateKeep.BestPicture));
+        _bestPicture = (MenuItem)markMenu.Items[^1]!;
         MarkItem("Keep the newest of each group", "dup.keepnewest", () => MarkAllBut(DuplicateKeep.Newest));
         MarkItem("Keep the oldest of each group", "dup.keepoldest", () => MarkAllBut(DuplicateKeep.Oldest));
         MarkItem("Keep the one with the shortest path", "dup.keepshortest", () => MarkAllBut(DuplicateKeep.ShortestPath));
@@ -473,7 +527,11 @@ public sealed partial class DuplicatesView : UserControl
             markMenu.Items.Add(new Separator());
             MarkItem("Mark the copies in build output or caches (AI)...", "dup.ai", () => _ = MarkCleanupAsync());
         }
-        markMenu.Opening += (_, _) => SetMenuIcons();
+        markMenu.Opening += (_, _) =>
+        {
+            _bestPicture.IsVisible = _similarResults; // only pictures have a size in pixels
+            SetMenuIcons();
+        };
         markMenu.Opened += (_, _) => SetMenuIcons();
         MarkMenu = markMenu;
         var mark = new Button { Content = WithGlyph("MiCheck", "Smart mark ▾"), Flyout = markMenu, Classes = { "tb" } };
@@ -621,6 +679,8 @@ public sealed partial class DuplicatesView : UserControl
             _modeButtons.Children.Add(button);
         }
         _modeHint.Text = s_modes[_mode].Hint;
+        ToolTip.SetTip(_modeHint, s_modes[_mode].Hint); // shortened when the window is narrow
+        _likenessRow.IsVisible = _mode == SimilarMode;
     }
 
     private async Task AddFoldersAsync()
@@ -729,6 +789,8 @@ public sealed partial class DuplicatesView : UserControl
             UseIndex = FileIndexes.Default is not null, // the file list from an index when there is one (local folders)
         };
         var mode = _mode switch { 1 => DuplicateMode.NameAndSize, 2 => DuplicateMode.Name, _ => DuplicateMode.Content };
+        var similar = _mode == SimilarMode;
+        var threshold = (int)Likeness;
         FileSearcher searcher;
         try
         {
@@ -746,16 +808,21 @@ public sealed partial class DuplicatesView : UserControl
         _stop.IsEnabled = true;
         _progress.IsVisible = true;
         _groups.Clear();
+        _pictures.Clear();
+        _similarResults = similar;
         _collapsed.Clear();
         Rows.Clear();
         UpdateMarked();
         var files = new List<VfsEntry>();
         long hashed = 0;
+        var pictureCount = 0;
         var comparing = false;
         var started = DateTime.UtcNow;
         var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, (_, _) =>
         {
-            _status.Text = comparing
+            _status.Text = comparing && similar
+                ? string.Format(CultureInfo.CurrentCulture, "Comparing pictures... {0:N0} of {1:N0}", Interlocked.Read(ref hashed), pictureCount)
+                : comparing
                 ? string.Format(CultureInfo.CurrentCulture, "Comparing contents... {0} read", SizeFormatter.Human(Interlocked.Read(ref hashed)))
                 : string.Format(CultureInfo.CurrentCulture, "Scanning... {0:N0} files — {1}", searcher.Progress.Found, searcher.Progress.CurrentDirectory);
         });
@@ -765,15 +832,32 @@ public sealed partial class DuplicatesView : UserControl
         {
             await Task.Run(() => searcher.RunAsync(e =>
             {
+                if (similar && !Services.Pictures.PictureFingerprints.Handles(e))
+                {
+                    return; // the kinds of pictures the picture tool reads
+                }
                 lock (files)
                 {
                     files.Add(e);
                 }
             }, cts.Token), cts.Token);
+            pictureCount = files.Count;
             comparing = true;
-            var groups = await Task.Run(() => DuplicateFinder.FindAsync(_request.Context.Registry, files, mode, cts.Token,
-                n => Interlocked.Add(ref hashed, n)), cts.Token);
-            _groups.AddRange(groups.OrderByDescending(g => g[0].Size * (g.Count - 1)));
+            if (similar)
+            {
+                var groups = await FindSimilarAsync(files, threshold, () => Interlocked.Increment(ref hashed), cts.Token);
+                foreach (var picture in groups.SelectMany(g => g))
+                {
+                    _pictures[picture.Entry.Path] = picture.Fingerprint;
+                }
+                _groups.AddRange(groups.Select(g => (IReadOnlyList<VfsEntry>)g.Select(p => p.Entry).ToList()).OrderByDescending(DuplicateSelection.Extra));
+            }
+            else
+            {
+                var groups = await Task.Run(() => DuplicateFinder.FindAsync(_request.Context.Registry, files, mode, cts.Token,
+                    n => Interlocked.Add(ref hashed, n)), cts.Token);
+                _groups.AddRange(groups.OrderByDescending(DuplicateSelection.Extra));
+            }
         }
         catch (OperationCanceledException)
         {
@@ -803,8 +887,43 @@ public sealed partial class DuplicatesView : UserControl
         }
     }
 
+    /// <summary>
+    /// The similar pictures among <paramref name="files"/>, their hashes kept in the settings folder's cache for the
+    /// next search (also when it is stopped).
+    /// </summary>
+    private async Task<IReadOnlyList<IReadOnlyList<SimilarPicture>>> FindSimilarAsync(IReadOnlyList<VfsEntry> files, int threshold, Action progress, CancellationToken cancellationToken)
+    {
+        var path = _request.CacheFolder is { } folder ? Path.Combine(folder, PictureHashCache.FileName) : null;
+        var registry = _request.Context.Registry;
+        var cache = path is null ? null : await Task.Run(() => PictureHashCache.Load(path), cancellationToken);
+        try
+        {
+            return await Task.Run(() => SimilarPictureFinder.FindAsync(files,
+                (entry, token) => Services.Pictures.PictureFingerprints.ReadAsync(registry, entry, token), cache, threshold, cancellationToken, progress), cancellationToken);
+        }
+        finally
+        {
+            if (cache is { Changed: true } && path is not null)
+            {
+                try
+                {
+                    await Task.Run(() => cache.Save(path), CancellationToken.None);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // made again at the next search
+                }
+            }
+        }
+    }
+
     private string Summary(int scanned, TimeSpan elapsed) =>
-        _groups.Count == 0
+        _similarResults
+            ? _groups.Count == 0
+                ? string.Format(CultureInfo.CurrentCulture, "No similar pictures ({0:N0} pictures compared, {1:0.0} s)", scanned, elapsed.TotalSeconds)
+                : string.Format(CultureInfo.CurrentCulture, "{0:N0} groups of similar pictures, {1:N0} pictures; extra space taken: {2} ({3:N0} pictures compared, {4:0.0} s)",
+                    _groups.Count, _groups.Sum(g => g.Count), SizeFormatter.Human(DuplicateSelection.Wasted(_groups)), scanned, elapsed.TotalSeconds)
+        : _groups.Count == 0
             ? string.Format(CultureInfo.CurrentCulture, "No duplicate files ({0:N0} files scanned, {1:0.0} s)", scanned, elapsed.TotalSeconds)
             : string.Format(CultureInfo.CurrentCulture, "{0:N0} groups, {1:N0} files; extra space taken: {2} ({3:N0} files scanned, {4:0.0} s)",
                 _groups.Count, _groups.Sum(g => g.Count), SizeFormatter.Human(DuplicateSelection.Wasted(_groups)), scanned, elapsed.TotalSeconds);
@@ -816,10 +935,10 @@ public sealed partial class DuplicatesView : UserControl
         var number = 1;
         foreach (var group in _groups)
         {
-            Rows.Add(new DuplicateRow(group, number));
+            Rows.Add(new DuplicateRow(group, number, _similarResults));
             foreach (var entry in group)
             {
-                var row = new DuplicateRow(entry, number) { IsChecked = marked.Contains(entry.Path), IsShown = !_collapsed.Contains(number) };
+                var row = new DuplicateRow(entry, number, PictureDetail(entry)) { IsChecked = marked.Contains(entry.Path), IsShown = !_collapsed.Contains(number) };
                 row.Changed += (_, _) => UpdateMarked();
                 Rows.Add(row);
             }
@@ -829,6 +948,12 @@ public sealed partial class DuplicatesView : UserControl
         UpdateMarked();
         ApplyFolding(null);
     }
+
+    /// <summary>A picture of a similar group: its size in pixels and bytes, then its date; null for a copy.</summary>
+    private string? PictureDetail(VfsEntry entry) =>
+        _similarResults && _pictures.TryGetValue(entry.Path, out var picture)
+            ? string.Format(CultureInfo.CurrentCulture, "{0} × {1} · {2} · {3:g}", picture.Width, picture.Height, SizeFormatter.Human(entry.Size), entry.LastWriteTime)
+            : null;
 
     /// <summary>The four numbers above the results (after a search).</summary>
     private void UpdateStats()
@@ -843,10 +968,10 @@ public sealed partial class DuplicatesView : UserControl
         }
         (string Label, string Value, bool Red)[] cards =
         [
-            ("Duplicate groups", _groups.Count.ToString("N0", CultureInfo.CurrentCulture), false),
-            ("Duplicate files", _groups.Sum(g => g.Count - 1).ToString("N0", CultureInfo.CurrentCulture), false),
+            (_similarResults ? "Similar groups" : "Duplicate groups", _groups.Count.ToString("N0", CultureInfo.CurrentCulture), false),
+            (_similarResults ? "Similar pictures" : "Duplicate files", _groups.Sum(g => g.Count - 1).ToString("N0", CultureInfo.CurrentCulture), false),
             ("Reclaimable space", SizeFormatter.Human(DuplicateSelection.Wasted(_groups)), true),
-            ("Files scanned", _scanned.ToString("N0", CultureInfo.CurrentCulture), false),
+            (_similarResults ? "Pictures compared" : "Files scanned", _scanned.ToString("N0", CultureInfo.CurrentCulture), false),
         ];
         for (var i = 0; i < cards.Length; i++)
         {
@@ -879,7 +1004,8 @@ public sealed partial class DuplicatesView : UserControl
     // ---------------------------------------------------------------- marking
 
     public void MarkAllBut(DuplicateKeep keep) =>
-        SetMarks(DuplicateSelection.AllBut(_groups, keep, Folders.Select(ToPath).ToList()));
+        SetMarks(DuplicateSelection.AllBut(_groups, keep, Folders.Select(ToPath).ToList(),
+            e => _pictures.TryGetValue(e.Path, out var picture) ? picture.Pixels : 0));
 
     private void MarkSelectedFolder()
     {

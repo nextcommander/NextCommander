@@ -253,6 +253,10 @@
   <Style Selector="Border.nc-combo:pointerover">
     <Setter Property="BorderBrush" Value="{DynamicResource NcFaintBrush}" />
   </Style>
+  <!-- a field holding a change not saved yet (the music tag editor); the focus ring below still wins -->
+  <Style Selector="Border.nc-combo.changed">
+    <Setter Property="BorderBrush" Value="{DynamicResource NcWarnBrush}" />
+  </Style>
   <Style Selector="Border.nc-combo:focus-within">
     <Setter Property="BorderBrush" Value="{DynamicResource NcAccentBrush}" />
     <Setter Property="BoxShadow" Value="{DynamicResource NcFocusRing}" />
@@ -578,5 +582,81 @@
   </Style>
   <Style Selector="Button.nc.dlg:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Opacity" Value="0.5" />
+  </Style>
+
+  <!-- The music tag editor (docs/plans/music-tags-template.html): song rows, the fill panel, tokens, the cover's drop square, the toast -->
+  <Style Selector="ListBox.nc-songs">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="ListBox.nc-songs ListBoxItem">
+    <Setter Property="Padding" Value="8" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Foreground" Value="{DynamicResource NcTextBrush}" />
+  </Style>
+  <Style Selector="ListBox.nc-songs ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="CornerRadius" Value="10" />
+  </Style>
+  <Style Selector="ListBox.nc-songs ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NcSurface2Brush}" />
+  </Style>
+  <Style Selector="ListBox.nc-songs ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.nc-songs ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.nc-songs ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NcAccentSoftBrush}" />
+  </Style>
+  <Style Selector="ListBox.nc-songs ListBoxItem:selected">
+    <Setter Property="Foreground" Value="{DynamicResource NcTextBrush}" />
+  </Style>
+  <Style Selector="Border.nc-rowbar">
+    <Setter Property="Background" Value="{DynamicResource NcAccentBrush}" />
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="ListBoxItem:selected Border.nc-rowbar">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Border.nc-popover">
+    <Setter Property="Padding" Value="14" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource NcSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource NcLineStrongBrush}" />
+    <Setter Property="BoxShadow" Value="0 16 40 -12 #8C000000" />
+  </Style>
+  <Style Selector="Button.nc.on">
+    <Setter Property="Background" Value="{DynamicResource NcAccentSoftBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource NcAccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource NcAccentBrush}" />
+  </Style>
+  <Style Selector="Button.nc-token">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="7,3" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="FontFamily" Value="{DynamicResource NcMonoFont}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Background" Value="{DynamicResource NcSurface2Brush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource NcLineBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource NcMutedBrush}" />
+  </Style>
+  <Style Selector="Button.nc-token:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NcSurface2Brush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource NcAccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource NcAccentBrush}" />
+  </Style>
+  <Style Selector="Panel.over Rectangle">
+    <Setter Property="Stroke" Value="{DynamicResource NcAccentBrush}" />
+  </Style>
+  <Style Selector="Panel.over Border">
+    <Setter Property="Background" Value="{DynamicResource NcAccentSoftBrush}" />
+  </Style>
+  <Style Selector="Border.nc-toast">
+    <Setter Property="Padding" Value="14,10" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource NcTextBrush}" />
+  </Style>
+  <Style Selector="Border.nc-toast TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource NcSurfaceBrush}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="Medium" />
   </Style>
 </Styles>

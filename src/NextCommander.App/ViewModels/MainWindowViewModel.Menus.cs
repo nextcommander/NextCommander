@@ -173,6 +173,7 @@ public sealed partial class MainWindowViewModel
             _ => ActivePanel.NavigateAsync(NextCommander.Vfs.Remote.Link.LinkFileSystemProvider.Root));
         c.Register("nc_LinkShare", "PC link: share the folders of the settings with other computers (on / off)", _ => ToggleLinkSharingAsync());
         c.Register("nc_SshTunnels", "SSH tunnels: ports forwarded through a saved SSH connection", ShowSshTunnels);
+        c.Register("nc_SshKeys", "SSH keys: the key pairs of this computer and the trusted servers", ShowSshKeys);
         c.Register("nc_NetworkTools", "Network tools: ping, port scan, Wake-on-LAN", ShowNetworkTools);
         c.Register("nc_FtpNewConnection", "Connect by address (Ctrl+N)", _ => QuickConnectAsync());
         c.Register("nc_FtpDownloadList", "Download the addresses in the list", _ => DownloadFromListAsync());

@@ -29,6 +29,8 @@ public sealed class QuickListDialog : Window
     ];
 
     private readonly IReadOnlyList<QuickListItem> _all;
+    private readonly Func<string, CancellationToken, Task<IReadOnlyList<QuickListItem>>>? _search;
+    private CancellationTokenSource? _searching;
     private readonly TextBox _filter = new() { PlaceholderText = "Type to search..." };
     private readonly ListBox _list = new() { MaxHeight = 400, Background = Brushes.Transparent, Padding = new Thickness(10, 6) };
     private readonly TextBlock _count = new() { Classes = { "nc-hint" }, VerticalAlignment = VerticalAlignment.Center };
@@ -36,9 +38,15 @@ public sealed class QuickListDialog : Window
     private readonly Button _select;
     private string _term = string.Empty;
 
-    public QuickListDialog(string title, IReadOnlyList<QuickListItem> items, IReadOnlyList<string>? actions)
+    /// <param name="search">
+    /// Given: the rows come from it for the typed text (asked a moment after the typing stops, an earlier question
+    /// cancelled), <paramref name="items"/> only while the box is empty (quick open).
+    /// </param>
+    public QuickListDialog(string title, IReadOnlyList<QuickListItem> items, IReadOnlyList<string>? actions,
+        Func<string, CancellationToken, Task<IReadOnlyList<QuickListItem>>>? search = null)
     {
         _all = items;
+        _search = search;
         Title = title;
         Width = 600;
         SizeToContent = SizeToContent.Height;
@@ -51,7 +59,10 @@ public sealed class QuickListDialog : Window
 
         var header = new StackPanel { Margin = new Thickness(22, 16, 22, 0), Spacing = 3 };
         header.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        header.Children.Add(Nc.Text(items.Count == 1 ? "1 item" : $"{items.Count} items", "nc-meta"));
+        if (search is null)
+        {
+            header.Children.Add(Nc.Text(items.Count == 1 ? "1 item" : $"{items.Count} items", "nc-meta"));
+        }
 
         var box = Nc.Combo(_filter, Nc.Icons.Search, new Border { Margin = new Thickness(0, 0, 10, 0), Child = Nc.Kbd("esc"), VerticalAlignment = VerticalAlignment.Center });
         box.Classes.Add("big");
@@ -206,6 +217,11 @@ public sealed class QuickListDialog : Window
 
     private void ApplyFilter()
     {
+        if (_search is not null)
+        {
+            _ = SearchAsync(_filter.Text ?? string.Empty);
+            return;
+        }
         var text = _filter.Text ?? string.Empty;
         _term = text.Trim();
         var matcher = new QuickMatcher(text, QuickMatchMode.Anywhere);
@@ -219,6 +235,60 @@ public sealed class QuickListDialog : Window
         _count.Text = filtered.Count == _all.Count
             ? (_all.Count == 1 ? "1 item" : $"{_all.Count} items")
             : $"{filtered.Count} of {_all.Count}";
+    }
+
+    /// <summary>Asks the search for the text a moment after the typing stopped; an older answer is thrown away.</summary>
+    private async Task SearchAsync(string text)
+    {
+        _searching?.Cancel();
+        var cancel = _searching = new CancellationTokenSource();
+        IReadOnlyList<QuickListItem> rows;
+        try
+        {
+            if (text.Trim().Length == 0)
+            {
+                rows = _all;
+            }
+            else
+            {
+                await Task.Delay(SearchDelay, cancel.Token);
+                rows = await _search!(text, cancel.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        if (cancel.IsCancellationRequested)
+        {
+            return;
+        }
+        _term = text.Trim();
+        Show(rows);
+        _count.Text = rows.Count == 1 ? "1 item" : $"{rows.Count} items";
+        SearchDone?.Invoke();
+    }
+
+    /// <summary>How long the search waits for more typing.</summary>
+    internal static TimeSpan SearchDelay { get; set; } = TimeSpan.FromMilliseconds(120);
+
+    /// <summary>Raised when a search's rows are shown (tests).</summary>
+    internal event Action? SearchDone;
+
+    private void Show(IReadOnlyList<QuickListItem> rows)
+    {
+        _list.ItemsSource = null;
+        _list.ItemsSource = rows;
+        _list.SelectedIndex = rows.Count > 0 ? 0 : -1;
+        _list.IsVisible = rows.Count > 0;
+        _empty.IsVisible = rows.Count == 0;
+        _select.IsEnabled = rows.Count > 0;
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _searching?.Cancel();
+        base.OnClosed(e);
     }
 
     private void MoveTo(int index)

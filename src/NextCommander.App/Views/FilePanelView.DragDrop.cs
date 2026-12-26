@@ -103,6 +103,10 @@ public partial class FilePanelView
                 Log.Information("Drag of {Count} item(s) started ({Backend}; formats: {Formats})", entries.Count,
                     Services.LinuxBackend.IsWayland ? "Wayland" : "X11", string.Join(", ", data.Formats.Select(f => f.Identifier)));
             }
+            if (OperatingSystem.IsMacOS())
+            {
+                NextCommander.Platform.MacOS.MacDragSource.AllowGenericOutside(); // VLC and other older Cocoa views take only a generic drag
+            }
             var result = await DragDrop.DoDragDropAsync(candidate.Press, data, DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
             if (OperatingSystem.IsLinux())
             {
@@ -134,6 +138,10 @@ public partial class FilePanelView
 
     /// <summary>Entries of a drag started by this application (null for drags from other applications).</summary>
     private static DragPayload? InternalPayload(DragEventArgs e) => s_activeDrag;
+
+    /// <summary>The items of a drag started in a panel and still going, with that panel (the macOS sidebar's drop); else null.</summary>
+    internal static (IReadOnlyList<VfsEntry> Entries, PanelViewModel Source)? ActiveDrag =>
+        s_activeDrag is { } payload ? (payload.Entries, payload.Source) : null;
 
     /// <summary>The entries of a drag that started in a panel of this window (null otherwise): the F8 button takes them.</summary>
     public static (IReadOnlyList<VfsEntry> Entries, PanelViewModel Source)? DraggedEntries =>

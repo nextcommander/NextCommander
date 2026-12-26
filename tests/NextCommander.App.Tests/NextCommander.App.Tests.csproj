@@ -26,6 +26,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Shared\TestDocuments.cs" Link="Shared\TestDocuments.cs" />
+    <Compile Include="..\Shared\FakeCryptoPrograms.cs" Link="Shared\FakeCryptoPrograms.cs" />
+    <Compile Include="..\Shared\TestSongs.cs" Link="Shared\TestSongs.cs" />
   </ItemGroup>
   <!--
     The shipped plugins in plugins/ next to the tests, as next to the program (ShippedPluginsTests, UserFilesTests load

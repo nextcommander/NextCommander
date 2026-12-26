@@ -53,6 +53,56 @@ public sealed class SettingsStore
 
     public string FilePath => Path.Combine(Directory, "settings.json");
 
+    /// <summary>
+    /// Runs <paramref name="body"/> (a read, a change and a save) while no other process does the same: the system tasks
+    /// that run while the program is closed (disk cleanup, backups) read the settings again and save them, and two at
+    /// the same moment could lose one's change (20 December 2026). The lock is a file of the settings folder opened
+    /// alone, waited for up to <paramref name="wait"/> (then <paramref name="body"/> runs anyway).
+    /// </summary>
+    public T WithFileLock<T>(Func<T> body, TimeSpan? wait = null)
+    {
+        if (t_holding > 0)
+        {
+            return body(); // a save inside a locked read, change and save: this thread holds the lock already
+        }
+        var until = DateTime.UtcNow + (wait ?? TimeSpan.FromSeconds(20));
+        FileStream? lockFile = null;
+        while (lockFile is null)
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(Directory);
+                lockFile = new FileStream(Path.Combine(Directory, "settings.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1,
+                    FileOptions.DeleteOnClose);
+            }
+            catch (IOException) when (DateTime.UtcNow < until)
+            {
+                Thread.Sleep(100); // another process holds it
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                break; // cannot lock: go on as before rather than not at all
+            }
+        }
+        t_holding++;
+        try
+        {
+            return body();
+        }
+        finally
+        {
+            t_holding--;
+            lockFile?.Dispose();
+        }
+    }
+
+    /// <summary>How deep this thread is inside <see cref="WithFileLock"/> (the lock file cannot be opened twice).</summary>
+    [ThreadStatic]
+    private static int t_holding;
+
+    /// <summary>How long a save of the program waits for a system task's read, change and save.</summary>
+    private static readonly TimeSpan s_saveWait = TimeSpan.FromSeconds(2);
+
     public static string ResolveDirectory()
     {
         var exeDir = AppContext.BaseDirectory;
@@ -542,7 +592,17 @@ public sealed class SettingsStore
         || text.Contains("\"ColorScheme\": \"OfficeDarkGray\"", StringComparison.Ordinal)
         || text.Contains("\"ColorScheme\": \"OfficeBlack\"", StringComparison.Ordinal);
 
-    public void Save(AppSettings settings)
+    /// <summary>
+    /// Writes the settings through a temp file, under the settings lock (since 20 December 2026: a system task merging
+    /// its runs meanwhile is waited for, up to two seconds).
+    /// </summary>
+    public void Save(AppSettings settings) => WithFileLock(() =>
+    {
+        SaveNow(settings);
+        return 0;
+    }, s_saveWait);
+
+    private void SaveNow(AppSettings settings)
     {
         System.IO.Directory.CreateDirectory(Directory);
         var temp = FilePath + ".tmp";

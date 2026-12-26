@@ -11,6 +11,9 @@ public enum EntryAttributes
     Compressed = 16,
     Encrypted = 32,
     Sparse = 64,
+
+    /// <summary>Only in the cloud: a placeholder of a sync client (iCloud Drive, OneDrive ...) whose contents are not on this disk.</summary>
+    Offline = 128,
 }
 
 /// <summary>Immutable snapshot of a directory entry from any provider.</summary>
@@ -39,6 +42,12 @@ public sealed record VfsEntry
 
     /// <summary>Unix permission bits (null where not applicable).</summary>
     public UnixFileMode? UnixMode { get; init; }
+
+    /// <summary>
+    /// The CRC-32 of the contents as the place stores it (zip / 7z / rar entries); null when it is not known. Two files
+    /// of the same size whose stored CRCs match are taken as equal by the folder compare without reading them.
+    /// </summary>
+    public uint? Crc32 { get; init; }
 
     public bool IsHidden => (Attributes & EntryAttributes.Hidden) != 0;
 

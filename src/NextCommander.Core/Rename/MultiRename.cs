@@ -70,6 +70,19 @@ public sealed class MultiRenameOptions
     public DateTime TimeOf(VfsEntry entry) =>
         DateSource == RenameDateSource.Taken && TakenDate?.Invoke(entry) is { } taken ? taken : entry.LastWriteTime;
 
+    /// <summary>What happens when several files would get the same name (smart presets, 20 December 2026).</summary>
+    public RenameDuplicates Duplicates { get; set; }
+
+    /// <summary>Underscores and dots of the name as spaces, runs of spaces as one, none at the ends (before the letter case).</summary>
+    public bool TidySpaces { get; set; }
+
+    /// <summary>
+    /// The value of a field placeholder ([Artist], [Title], [Album], [Track], [DocTitle]) of an entry: null when it has
+    /// none or it is not read yet; filled by the window, which reads the files in the background (not saved with a preset).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Func<VfsEntry, RenameField, string?>? FieldValue { get; set; }
+
     public MultiRenameOptions Clone() => (MultiRenameOptions)MemberwiseClone();
 }
 
@@ -82,6 +95,8 @@ public enum RenameIssue
     Exists,
     /// <summary>Empty or invalid name.</summary>
     Invalid,
+    /// <summary>A placeholder of the name ([Artist], [DocTitle] ...) has no value for this file: it is not renamed.</summary>
+    NoValue,
 }
 
 /// <summary>One line of the preview.</summary>
@@ -100,17 +115,22 @@ public static partial class MultiRename
     /// <exception cref="ArgumentException">Invalid regex.</exception>
     public static IReadOnlyList<RenamePlanItem> Plan(IReadOnlyList<VfsEntry> entries, MultiRenameOptions options, ISet<string>? existingNames = null)
     {
-        Regex? regex = null;
-        if (!string.IsNullOrEmpty(options.Search) && options.SearchIsRegex)
-        {
-            regex = new Regex(options.Search, options.SearchCaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
-        }
+        var regex = RenameRegex.Create(options);
         var names = new List<string>(entries.Count);
+        var extensions = new List<int>(entries.Count);
+        var missing = new bool[entries.Count];
         for (var i = 0; i < entries.Count; i++)
         {
-            names.Add(NewName(entries[i], options, options.CounterStart + (i * options.CounterStep), regex));
+            var expansion = new Expansion();
+            names.Add(NewName(entries[i], options, options.CounterStart + (i * options.CounterStep), regex, expansion));
+            extensions.Add(expansion.ExtensionLength);
+            missing[i] = expansion.Missing;
         }
         var comparer = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+        if (options.Duplicates != RenameDuplicates.Mark)
+        {
+            NumberSameNames(entries, names, extensions, missing, options, existingNames, comparer);
+        }
         var counts = names.Select((n, i) => Key(entries[i], n)).GroupBy(k => k, comparer).ToDictionary(g => g.Key, g => g.Count(), comparer);
         var renamedAway = new HashSet<string>(entries.Select(e => Key(e, e.Name)), comparer);
         var result = new List<RenamePlanItem>(entries.Count);
@@ -118,7 +138,8 @@ public static partial class MultiRename
         {
             var name = names[i];
             var key = Key(entries[i], name);
-            var issue = !IsValid(name) ? RenameIssue.Invalid
+            var issue = missing[i] ? RenameIssue.NoValue
+                : !IsValid(name) ? RenameIssue.Invalid
                 : counts[key] > 1 ? RenameIssue.Duplicate
                 : existingNames is not null && !renamedAway.Contains(key) && existingNames.Contains(key) ? RenameIssue.Exists
                 : RenameIssue.None;
@@ -150,16 +171,16 @@ public static partial class MultiRename
         return name.Split('/', '\\').All(p => p.Length > 0 && p != "." && p != ".." && p.TrimEnd(' ', '.').Length > 0);
     }
 
-    public static string NewName(VfsEntry entry, MultiRenameOptions options, long counter = 1, Regex? regex = null)
+    public static string NewName(VfsEntry entry, MultiRenameOptions options, long counter = 1, Regex? regex = null) =>
+        NewName(entry, options, counter, regex, new Expansion());
+
+    private static string NewName(VfsEntry entry, MultiRenameOptions options, long counter, Regex? regex, Expansion expansion)
     {
-        if (regex is null && options.SearchIsRegex && !string.IsNullOrEmpty(options.Search))
-        {
-            regex = new Regex(options.Search, options.SearchCaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
-        }
+        regex ??= RenameRegex.Create(options);
         var baseName = entry.IsDirectory ? entry.Name : entry.BaseName;
         var extension = entry.IsDirectory ? string.Empty : entry.Extension;
-        var name = Expand(options.NameMask, entry, baseName, extension, counter, options);
-        var ext = Expand(options.ExtensionMask, entry, baseName, extension, counter, options);
+        var name = Expand(options.NameMask, entry, baseName, extension, counter, options, expansion);
+        var ext = Expand(options.ExtensionMask, entry, baseName, extension, counter, options, expansion);
         var full = ext.Length > 0 ? name + "." + ext : name;
 
         if (!string.IsNullOrEmpty(options.Search))
@@ -174,18 +195,29 @@ public static partial class MultiRename
             }
         }
 
+        if (options.TidySpaces)
+        {
+            full = ext.Length > 0 && full.LastIndexOf('.') is > 0 and var at ? Tidy(full[..at]) + full[at..] : Tidy(full);
+        }
+
         if (options.Case != CaseMode.Unchanged)
         {
             var dot = ext.Length > 0 ? full.LastIndexOf('.') : -1;
             full = dot > 0 ? ApplyCase(full[..dot], options.Case) + "." + ApplyCase(full[(dot + 1)..], options.Case is CaseMode.Upper ? CaseMode.Upper : CaseMode.Lower)
                 : ApplyCase(full, options.Case);
         }
+        expansion.ExtensionLength = ext.Length > 0 && full.LastIndexOf('.') is > 0 and var last ? full.Length - last : 0;
         return full;
     }
 
     private static string ReplaceText(string text, MultiRenameOptions options, Regex? regex)
     {
         var replacement = options.Replace ?? string.Empty;
+        if (regex is not null && s_padToken.IsMatch(replacement))
+        {
+            // ${1:000}: a group padded with zeros (20 December 2026: "1 intro" → "001 intro" keeps the file's own number)
+            return regex.Replace(text, m => ExpandCaseEscapes(m, Padded(m, replacement)), options.ReplaceFirstOnly ? 1 : -1);
+        }
         if (regex is not null)
         {
             return options.ReplaceFirstOnly ? regex.Replace(text, ConvertCaseEscapes(replacement), 1) : ApplyCaseEscapes(regex, text, replacement);
@@ -221,7 +253,29 @@ public static partial class MultiRename
         {
             return regex.Replace(text, replacement);
         }
-        return regex.Replace(text, m =>
+        return regex.Replace(text, m => ExpandCaseEscapes(m, replacement));
+    }
+
+    /// <summary>A group in the replacement padded with zeros to the zeros' width: <c>${1:000}</c>, <c>${name:00}</c>.</summary>
+    private static readonly Regex s_padToken = new(@"\$\{(\w+):(0+)\}", RegexOptions.CultureInvariant);
+
+    /// <summary>The replacement with its <see cref="s_padToken"/>s filled in from the match (a group that is not all digits as it is).</summary>
+    private static string Padded(Match match, string replacement) =>
+        s_padToken.Replace(replacement, token =>
+        {
+            var group = match.Groups[token.Groups[1].Value];
+            var value = group.Success ? group.Value : string.Empty;
+            var width = token.Groups[2].Length;
+            if (value.Length > 0 && value.Length < width && value.All(char.IsAsciiDigit))
+            {
+                value = value.PadLeft(width, '0');
+            }
+            return value.Replace("$", "$$", StringComparison.Ordinal); // the rest goes through Match.Result
+        });
+
+    /// <summary>One match's replacement with <c>\U...\E</c> / <c>\L...\E</c> applied.</summary>
+    private static string ExpandCaseEscapes(Match m, string replacement)
+    {
         {
             var expanded = m.Result(replacement.Replace("\\U", "\u0001", StringComparison.Ordinal).Replace("\\L", "\u0002", StringComparison.Ordinal).Replace("\\E", "\u0003", StringComparison.Ordinal));
             var sb = new StringBuilder();
@@ -245,7 +299,7 @@ public static partial class MultiRename
                 }
             }
             return sb.ToString();
-        });
+        }
     }
 
     private static string ConvertCaseEscapes(string replacement) =>
@@ -265,7 +319,10 @@ public static partial class MultiRename
     }
 
     /// <summary>Expands the placeholders of one template.</summary>
-    public static string Expand(string mask, VfsEntry entry, string baseName, string extension, long counter, MultiRenameOptions options)
+    public static string Expand(string mask, VfsEntry entry, string baseName, string extension, long counter, MultiRenameOptions options) =>
+        Expand(mask, entry, baseName, extension, counter, options, new Expansion());
+
+    private static string Expand(string mask, VfsEntry entry, string baseName, string extension, long counter, MultiRenameOptions options, Expansion expansion)
     {
         var sb = new StringBuilder();
         var i = 0;
@@ -282,7 +339,7 @@ public static partial class MultiRename
                 var close = mask.IndexOf(']', i + 1);
                 if (close > i)
                 {
-                    sb.Append(Placeholder(mask[(i + 1)..close], entry, baseName, extension, counter, options));
+                    sb.Append(Placeholder(mask[(i + 1)..close], entry, baseName, extension, counter, options, expansion));
                     i = close + 1;
                     continue;
                 }
@@ -299,11 +356,15 @@ public static partial class MultiRename
         return sb.ToString();
     }
 
-    private static string Placeholder(string token, VfsEntry entry, string baseName, string extension, long counter, MultiRenameOptions options)
+    private static string Placeholder(string token, VfsEntry entry, string baseName, string extension, long counter, MultiRenameOptions options, Expansion expansion)
     {
         if (token.Length == 0)
         {
             return string.Empty;
+        }
+        if (FieldPlaceholder(token, entry, options, expansion) is { } field)
+        {
+            return field;
         }
         var head = token[0];
         var rest = token[1..];

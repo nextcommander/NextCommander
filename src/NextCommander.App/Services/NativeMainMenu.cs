@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using NextCommander.Core.Localization;
@@ -12,21 +13,28 @@ namespace NextCommander.App.Services;
 /// is made again from its source when macOS is about to show it (<see cref="NativeMenu.NeedsUpdate"/>): the source's
 /// <see cref="MenuItem.SubmenuOpenedEvent"/> is raised first, so the dynamic menus (workspaces, tags, macros, group by
 /// ...) fill themselves and the icons are set as in the window. A chosen item raises the source's Click, which runs its
-/// command. The shortcuts are left out: a native item's gesture becomes a key equivalent macOS takes before the window,
-/// while the program's keys (<see cref="HotkeyMap"/>) keep working as everywhere else.
+/// command. The shortcuts are shown as in Finder (16 December 2026; before, they were left out): a native item's gesture
+/// is also a key equivalent macOS takes before the window, so a key the menu took is handed to the window's focused
+/// control instead of running the item (<see cref="MacMenuKeys"/>), and keys that type text are not shown.
 /// </summary>
 public sealed class NativeMainMenu
 {
     private readonly Menu _source;
     private readonly Func<bool> _showIcons;
+    private readonly Func<bool> _chosenByKey;
+    private readonly Func<KeyGesture, bool> _passOn;
     private readonly Dictionary<NativeMenuItem, MenuItem> _sources = [];
     private readonly Dictionary<string, Bitmap?> _icons = new(StringComparer.Ordinal);
     private Core.Config.IconPack? _iconPack;
 
-    public NativeMainMenu(Menu source, Func<bool> showIcons)
+    /// <param name="chosenByKey">Whether the item being run was chosen through its key (<see cref="MacMenuKeys.ChosenByKey"/>).</param>
+    /// <param name="passOn">Hands a key the menu took to the window (<see cref="MacMenuKeys.PassOn"/>).</param>
+    public NativeMainMenu(Menu source, Func<bool> showIcons, Func<bool>? chosenByKey = null, Func<KeyGesture, bool>? passOn = null)
     {
         _source = source;
         _showIcons = showIcons;
+        _chosenByKey = chosenByKey ?? (() => false);
+        _passOn = passOn ?? (gesture => MacMenuKeys.PassOn(gesture, TopLevel.GetTopLevel(_source)));
         Root = new NativeMenu();
         AddTops();
     }
@@ -67,7 +75,7 @@ public sealed class NativeMainMenu
             var item = new NativeMenuItem { Header = HeaderOf(top), Menu = new NativeMenu() };
             _sources[item] = top;
             Wire(item.Menu, top);
-            Fill(item.Menu, top, children: true);
+            Fill(item.Menu, top, children: true, open: false);
             Root.Add(item);
         }
     }
@@ -78,7 +86,16 @@ public sealed class NativeMainMenu
     /// <summary>Runs the window's item of <paramref name="item"/>, as choosing it in the menu bar does.</summary>
     public void Activate(NativeMenuItem item)
     {
-        if (_sources.TryGetValue(item, out var source) && IsEnabled(source))
+        if (!_sources.TryGetValue(item, out var source))
+        {
+            return;
+        }
+        // its key pressed: the window decides what the key does, as it did while the menu showed no keys
+        if (item.Gesture is { } gesture && _chosenByKey() && _passOn(gesture))
+        {
+            return;
+        }
+        if (IsEnabled(source))
         {
             source.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         }
@@ -93,7 +110,31 @@ public sealed class NativeMainMenu
         }
     }
 
-    private void Wire(NativeMenu menu, MenuItem source) => menu.NeedsUpdate += (_, _) => Refresh(menu, source);
+    private void Wire(NativeMenu menu, MenuItem source)
+    {
+        menu.NeedsUpdate += (_, _) => Refresh(menu, source);
+        menu.Closed += (_, _) => Closed(menu);
+    }
+
+    /// <summary>
+    /// A menu closed: its items with a key enabled again. macOS takes a disabled item's key and does nothing (measured
+    /// 16 December 2026), and an item's state is only read when its menu opens: a Copy disabled while the cursor was on
+    /// ".." would have taken F5 later, or Cmd+C from the command line. An enabled item's key goes on to the window.
+    /// </summary>
+    internal static void Closed(NativeMenu menu)
+    {
+        foreach (var item in menu.Items.OfType<NativeMenuItem>())
+        {
+            if (item.Gesture is not null)
+            {
+                item.IsEnabled = true;
+            }
+            if (item.Menu is { } submenu)
+            {
+                Closed(submenu);
+            }
+        }
+    }
 
     /// <summary>The source's own filling first (dynamic items, icons), then this menu made from it.</summary>
     internal void Refresh(NativeMenu menu, MenuItem source)
@@ -106,11 +147,12 @@ public sealed class NativeMainMenu
                 top.Header = HeaderOf(each); // the language may have changed
             }
         }
-        Fill(menu, source, children: true);
+        Fill(menu, source, children: true, open: true);
     }
 
     /// <summary>The items of <paramref name="source"/> into <paramref name="menu"/>; a submenu's own items one level down when asked.</summary>
-    private void Fill(NativeMenu menu, MenuItem source, bool children)
+    /// <param name="open">The menu is being shown: the items as they are; else every item with a key enabled (<see cref="Closed"/>).</param>
+    private void Fill(NativeMenu menu, MenuItem source, bool children, bool open)
     {
         foreach (var old in menu.Items.OfType<NativeMenuItem>())
         {
@@ -137,13 +179,13 @@ public sealed class NativeMainMenu
                         menu.Items.Add(new NativeMenuItemSeparator());
                         separator = false;
                     }
-                    menu.Items.Add(Mirror(item, icons, children));
+                    menu.Items.Add(Mirror(item, icons, children, open));
                     break;
             }
         }
     }
 
-    private NativeMenuItem Mirror(MenuItem source, bool icons, bool children)
+    private NativeMenuItem Mirror(MenuItem source, bool icons, bool children, bool open)
     {
         var item = new NativeMenuItem
         {
@@ -164,12 +206,17 @@ public sealed class NativeMainMenu
             Wire(menu, source);
             if (children)
             {
-                Fill(menu, source, children: false);
+                Fill(menu, source, children: false, open);
             }
             item.Menu = menu;
         }
         else
         {
+            item.Gesture = MacMenuKeys.Shown(source.InputGesture);
+            if (item.Gesture is not null && !open)
+            {
+                item.IsEnabled = true; // see Closed
+            }
             item.Click += (_, _) => Activate(item);
         }
         return item;
@@ -225,6 +272,10 @@ public sealed class NativeMainMenu
     /// <summary>The item's icon (by its command, or the Tag of a submenu header) drawn into a bitmap; cached per icon pack.</summary>
     private Bitmap? IconOf(MenuItem source)
     {
+        if (source.Icon is Image { Source: Bitmap own })
+        {
+            return own; // a picture of the system's (a share service's)
+        }
         if ((source.CommandParameter ?? source.Tag) is not string key || key.Length == 0)
         {
             return null;

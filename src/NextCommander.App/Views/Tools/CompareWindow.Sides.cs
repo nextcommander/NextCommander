@@ -143,7 +143,13 @@ public sealed partial class CompareWindow
         };
     }
 
-    private bool WritableOf(VfsEntry entry) => _context.Registry.Resolve(entry.Path).Capabilities.HasFlag(ProviderCapabilities.Write);
+    /// <summary>
+    /// Whether a side can be saved: its place writes, and is not read-only for this item (a 7z / RAR archive, a disc
+    /// image: 20 December 2026, the window opened from Compare archives let such a side be edited and failed on saving).
+    /// </summary>
+    private bool WritableOf(VfsEntry entry) =>
+        _context.Registry.Resolve(entry.Path).Capabilities.HasFlag(ProviderCapabilities.Write)
+        && ReadOnlyPlaces.ReasonFor(_context.Registry, entry.Path) is null;
 
     private void UpdateTitle() =>
         Title = $"Compare: {_l.Entry.Name}{(_l.Dirty ? "*" : string.Empty)} ↔ {_r.Entry.Name}{(_r.Dirty ? "*" : string.Empty)}";
@@ -174,7 +180,7 @@ public sealed partial class CompareWindow
         }
         if (side.ReadOnly)
         {
-            await ShowMessage($"{side.Entry.Name} cannot be written here.");
+            await ShowMessage(ReadOnlyPlaces.ReasonFor(_context.Registry, side.Entry.Path) ?? $"{side.Entry.Name} cannot be written here.");
             return false;
         }
         byte[] bytes;

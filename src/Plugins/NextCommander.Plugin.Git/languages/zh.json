@@ -75,5 +75,16 @@
   "Git.StillConflicted": "仍有冲突：{0}。请先编辑并暂存。",
   "Git.SwitchBranchDots": "Git：切换分支...",
   "Git.SwitchBranchTitle": "Git：切换分支",
-  "Git.Unstage": "Git：取消暂存"
+  "Git.Unstage": "Git：取消暂存",
+  "Git.ShowBadges": "在文件图标上显示 Git 状态",
+  "Git.ShowBadgesHelp": "图标上的彩色圆点：已更改、已添加、未跟踪、冲突；内部有更改的文件夹显示一个小圆点。",
+  "Git.ShowBranch": "在路径后显示分支",
+  "Git.ShowBranchHelp": "分支、有更改时显示 *，以及相对上游领先 / 落后的提交；单击可切换分支。",
+  "Git.BranchIs": "分支：{0}",
+  "Git.NoBranchAt": "无分支：位于提交 {0}",
+  "Git.UpstreamGone": "上游：{0}（已删除）",
+  "Git.UpstreamIs": "上游：{0}",
+  "Git.AheadBehind": "领先提交：{0}，落后：{1}",
+  "Git.NotCommittedYet": "尚未提交的更改",
+  "Git.ClickToSwitch": "单击以切换分支。"
 }

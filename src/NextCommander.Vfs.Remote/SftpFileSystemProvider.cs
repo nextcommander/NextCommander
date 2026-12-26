@@ -8,8 +8,50 @@ using Renci.SshNet.Sftp;
 namespace NextCommander.Vfs.Remote;
 
 /// <summary>SFTP (SSH) file system: <c>sftp://user@host:port/path</c>. Password or private key login, host key check.</summary>
-public sealed class SftpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<SftpClient>(hooks), IPermissionSupport
+public sealed partial class SftpFileSystemProvider(RemoteHooks hooks) : RemoteProviderBase<SftpClient>(hooks), IPermissionSupport, IDeltaTransfer
 {
+    private readonly Rsync.SshDelta _delta = new();
+
+    /// <summary>
+    /// rsync through a second SSH session of the same login (SSH.NET's SFTP client runs no commands): opened for the copy
+    /// and closed after it, only when this computer has rsync and the server is not known to have none.
+    /// </summary>
+    public async Task<DeltaCopyResult> TryDeltaCopyAsync(DeltaCopyRequest request, Action<long>? progress, CancellationToken cancellationToken)
+    {
+        if (!_delta.MayTry(request.RemotePath))
+        {
+            return DeltaCopyResult.NotDone("rsync is missing on this computer or on the server.");
+        }
+        var (connection, password, trusted) = await LoginDetailsAsync(request.RemotePath, cancellationToken).ConfigureAwait(false);
+        SshClient client;
+        try
+        {
+            client = (await SshLogin.ConnectAsync(connection, password, trusted, Hooks,
+                info => SshLogin.KeepAlive(new SshClient(info), connection), 1, cancellationToken).ConfigureAwait(false))[0];
+        }
+        catch (Exception ex) when (ex is SshException or System.Net.Sockets.SocketException or UntrustedServerException)
+        {
+            return DeltaCopyResult.NotDone("Could not open a second SSH session: " + ex.Message);
+        }
+        try
+        {
+            return await _delta.CopyAsync(new Rsync.SshRemoteExec(client), connection, request, progress, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            try
+            {
+                client.Disconnect();
+            }
+            catch (Exception ex) when (ex is SshException or IOException or ObjectDisposedException)
+            {
+                // already gone
+            }
+            client.Dispose();
+            SshLogin.Release(client);
+        }
+    }
+
     public override string Scheme => "sftp";
 
     /// <summary>SHA256 fingerprint in OpenSSH notation ("SHA256:base64").</summary>

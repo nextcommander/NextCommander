@@ -19,6 +19,10 @@ public partial class FilePanelView : UserControl
         // the system's apps for the selection, filled when the submenu opens
         ("Open with", null, OpenWithTag),
         ("View", "F3", "nc_List"),
+        // macOS: the system's Quick Look panel
+        ("Quick Look", "Meta+Y", "nc_QuickLook"),
+        // pictures, videos and PDFs one by one over the whole screen (shown while the panel has any)
+        ("Gallery", "F11", "nc_Gallery"),
         ("Edit", "F4", "nc_Edit"),
         ("-", null, string.Empty),
         ("Copy (clipboard)", "Ctrl+C", "nc_CopyToClipboard"),
@@ -30,6 +34,8 @@ public partial class FilePanelView : UserControl
         ("Rename", "Shift+F6", "nc_RenameOnly"),
         ("Delete", "F8", "nc_Delete"),
         ("Pack...", "Alt+F5", "nc_PackFiles"),
+        // shown only while the selection holds archives
+        ("Compare archives...", null, "nc_CompareArchives"),
         // shown only on a disc image the system can mount (.iso)
         ("Mount disc image", null, "nc_MountImage"),
         ("Unmount disc image", null, "nc_UnmountImage"),
@@ -41,6 +47,29 @@ public partial class FilePanelView : UserControl
         ("Copy full path", "Ctrl+Shift+C", "nc_CopyFullNamesToClip"),
         // shown only where links can be made (S3, Azure, cloud drives)
         ("Copy share link...", null, "nc_CopyShareLink"),
+        // macOS: the system's share services (AirDrop, Messages, Mail ...) for local files, as a submenu
+        ("Share", null, "nc_Share"),
+        // macOS: the selected local files straight to the AirDrop window
+        ("Send with AirDrop", null, "nc_AirDrop"),
+        // macOS: iCloud Drive and the other cloud clients (shown by what the selection is)
+        (OperatingSystem.IsWindows() ? "Always keep on this device" : "Download now", null, "nc_CloudDownload"),
+        (OperatingSystem.IsWindows() ? "Free up space" : "Remove download", null, "nc_CloudRemoveDownload"),
+        // Time Machine / shadow copies of the local item under the cursor
+        ("Previous versions...", null, "nc_PreviousVersions"),
+        ("Create link...", null, "nc_CreateLink"),
+        // the programs keeping the local item open
+        ("Who is using it?", null, "nc_WhoUsesFile"),
+        // offline OCR of the selected pictures / PDFs
+        ("Text in the picture", null, "nc_PictureText"),
+        // photos, Office / OpenDocument files, PDFs of this computer (and local folders): their people and places
+        ("Remove personal data...", null, "nc_RemovePersonalData"),
+        // the selected songs' tags (shown while the selection holds songs TagLib# writes)
+        ("Edit music tags...", null, "nc_EditMusicTags"),
+        // documents to convert to PDF (LibreOffice), the selected local PDFs: merge, split, rotate, delete pages (a submenu)
+        ("PDF tools", null, PdfToolsTag),
+        // age / GnuPG: shown by what the selection is
+        ("Encrypt...", null, "nc_Encrypt"),
+        ("Decrypt...", null, "nc_Decrypt"),
         ("Add to Hotlist", null, "nc_AddToHotlist"),
         ("Add to pool...", "Alt+Insert", "nc_AddToPool"),
         ("Show in system file manager", "Ctrl+Shift+E", "nc_RevealInExplorer"),
@@ -57,6 +86,8 @@ public partial class FilePanelView : UserControl
     ];
 
     private const string TrashOnly = "trash";
+
+    private const string PdfToolsTag = "pdf.tools";
 
     private const string PoolOnly = "pool";
 
@@ -116,6 +147,7 @@ public partial class FilePanelView : UserControl
     {
         InitializeComponent();
         WatchMacLook();
+        InitializeFolderNotes();
 
         foreach (var list in new Control[] { Brief, Thumbs, Detail })
         {
@@ -167,6 +199,8 @@ public partial class FilePanelView : UserControl
         Detail.Tapped += (_, e) => OpenOnSingleClick(Detail.HitTest(e.GetPosition(Detail)), e);
         Detail.DoubleTapped += (_, e) => OpenIfHit(Detail.HitTest(e.GetPosition(Detail)));
         Detail.AddHandler(PointerMovedEvent, OnDetailPointerMovedForTip, RoutingStrategies.Bubble, handledEventsToo: true);
+        Brief.AddHandler(PointerMovedEvent, (_, e) => SetItemTip(Brief, Brief.HitTest(e.GetPosition(Brief))), RoutingStrategies.Bubble, handledEventsToo: true);
+        Thumbs.AddHandler(PointerMovedEvent, (_, e) => SetItemTip(Thumbs, Thumbs.HitTest(e.GetPosition(Thumbs))), RoutingStrategies.Bubble, handledEventsToo: true);
         Detail.PointerExited += (_, _) => _detailTipCell = null;
         Detail.HeaderClicked += (_, key) => SortBy(key);
         Detail.ColumnResized += (_, resized) => OnDetailColumnResized(resized.Key, resized.Width);
@@ -261,6 +295,39 @@ public partial class FilePanelView : UserControl
         ToolTip.SetTip(Detail, TipAt(at));
     }
 
+    /// <summary>The item the brief / thumbnail view's tool tip was made for.</summary>
+    private FileItemViewModel? _itemTipFor;
+
+    /// <summary>The brief and thumbnail views' tool tip: the comment and a plugin's badge (Git's state), as on the full view's name.</summary>
+    private void SetItemTip(Control list, FileItemViewModel? item)
+    {
+        if (ReferenceEquals(item, _itemTipFor))
+        {
+            return;
+        }
+        _itemTipFor = item;
+        ToolTip.SetTip(list, item is null ? null : ItemTip(item));
+    }
+
+    /// <summary>The comment and the badge's text of an item, under its name; null when it has neither.</summary>
+    internal string? ItemTip(FileItemViewModel item)
+    {
+        if (_vm is null || item.IsParent || item.IsGroupHeader)
+        {
+            return null;
+        }
+        var lines = new List<string>();
+        if (_vm.Settings.ShowCommentTips && _vm.CommentOf(item) is { Length: > 0 } comment)
+        {
+            lines.Add(comment);
+        }
+        if (item.Badge is { Tip: { Length: > 0 } badgeTip })
+        {
+            lines.Add(badgeTip);
+        }
+        return lines.Count == 0 ? null : string.Join('\n', [item.FullName, .. lines]);
+    }
+
     /// <summary>
     /// Display > tool tips in the file list: the whole text of a cell that does not fit, and the descript.ion comment on
     /// the name. The text for the cell under a point (the list's coordinates), or null.
@@ -288,6 +355,15 @@ public partial class FilePanelView : UserControl
                 lines.Add(item.FullName);
             }
             lines.Add(comment);
+        }
+        if (isName && item.Badge is { Tip: { Length: > 0 } badgeTip })
+        {
+            // a plugin's badge on the icon (Git's state of the file)
+            if (lines.Count == 0)
+            {
+                lines.Add(item.FullName);
+            }
+            lines.Add(badgeTip);
         }
         return lines.Count == 0 ? null : string.Join('\n', lines);
     }
@@ -331,6 +407,7 @@ public partial class FilePanelView : UserControl
             _vm.PropertyChanged += OnVmPropertyChanged;
             _vm.Navigated += OnVmNavigated;
             _vm.ColumnsChanged += OnColumnsChanged;
+            UpdateFolderNote();
             MarkCurrentDrive(); // another tab: its drive
             UpdateFavoriteButton();
             ApplyViewModeBackground();
@@ -366,6 +443,16 @@ public partial class FilePanelView : UserControl
                 menu.Items.Add(OpenWithMenu());
                 continue;
             }
+            if (command == PdfToolsTag)
+            {
+                menu.Items.Add(PdfToolsMenu());
+                continue;
+            }
+            if (command == "nc_Share" && ViewModels.MainWindowViewModel.ShareHasServices)
+            {
+                menu.Items.Add(ShareMenu());
+                continue;
+            }
             var item = new MenuItem { Header = header, Tag = command };
             if (gesture is not null)
             {
@@ -396,6 +483,7 @@ public partial class FilePanelView : UserControl
         var installable = CursorIsInstallable();
         var volume = VolumeHere();
         var defaultCommand = DefaultMenuCommand();
+        var cloud = selected && _vm is { } cloudPanel ? MainWindowViewModel.CloudChoices(cloudPanel) : (Download: false, Remove: false);
         PutDefaultBack(menu);
         AddPluginActions(menu);
         DefaultFirst(menu, defaultCommand);
@@ -420,6 +508,72 @@ public partial class FilePanelView : UserControl
             else if (control.Tag is "nc_CopyShareLink")
             {
                 control.IsVisible = shares;
+            }
+            else if (control.Tag is "nc_Share")
+            {
+                control.IsVisible = selected && ViewModels.MainWindowViewModel.ShareAvailable && SelectionIsLocal();
+            }
+            else if (control.Tag is "nc_AirDrop")
+            {
+                control.IsVisible = selected && ViewModels.MainWindowViewModel.AirDropAvailable && SelectionIsLocal();
+            }
+            else if (control.Tag is "nc_Gallery")
+            {
+                control.IsVisible = _vm is { } galleryOf && ViewModels.MainWindowViewModel.GalleryAvailable(galleryOf);
+            }
+            else if (control.Tag is "nc_QuickLook")
+            {
+                control.IsVisible = selected && OperatingSystem.IsMacOS();
+            }
+            else if (control.Tag is "nc_CloudDownload")
+            {
+                control.IsVisible = cloud.Download;
+            }
+            else if (control.Tag is "nc_CloudRemoveDownload")
+            {
+                control.IsVisible = cloud.Remove;
+            }
+            else if (control.Tag is "nc_CreateLink")
+            {
+                control.IsVisible = selected && _vm is { } linkFrom && ViewModels.MainWindowViewModel.LinksAvailable(linkFrom);
+            }
+            else if (control.Tag is "nc_WhoUsesFile")
+            {
+                control.IsVisible = selected && _vm is { } usedFrom && ViewModels.MainWindowViewModel.FileUsersAvailable(usedFrom);
+            }
+            else if (control.Tag is "nc_CompareArchives")
+            {
+                control.IsVisible = selected && _vm is { } archivesOf
+                    && TopLevel.GetTopLevel(this)?.DataContext is ViewModels.MainWindowViewModel archivesVm && archivesVm.CompareArchivesAvailable(archivesOf);
+            }
+            else if (control.Tag is "nc_PictureText")
+            {
+                control.IsVisible = selected && _vm is { } readFrom && ViewModels.MainWindowViewModel.PictureTextAvailable(readFrom);
+            }
+            else if (control.Tag is "nc_RemovePersonalData")
+            {
+                control.IsVisible = selected && _vm is { } cleanFrom && ViewModels.MainWindowViewModel.PersonalDataAvailable(cleanFrom);
+            }
+            else if (control.Tag is "nc_EditMusicTags")
+            {
+                control.IsVisible = selected && _vm is { } songsOf && ViewModels.MainWindowViewModel.MusicTagsAvailable(songsOf);
+            }
+            else if (control.Tag is "nc_Encrypt")
+            {
+                control.IsVisible = selected && _vm is { } encryptFrom && ViewModels.MainWindowViewModel.EncryptAvailable(encryptFrom);
+            }
+            else if (control.Tag is "nc_Decrypt")
+            {
+                control.IsVisible = selected && _vm is { } decryptFrom && ViewModels.MainWindowViewModel.DecryptAvailable(decryptFrom);
+            }
+            else if (control.Tag is PdfToolsTag)
+            {
+                control.IsVisible = selected && _vm is { } pdfsOf
+                    && (ViewModels.MainWindowViewModel.PdfToolsAvailable(pdfsOf) || ViewModels.MainWindowViewModel.ConvertToPdfAvailable(pdfsOf));
+            }
+            else if (control.Tag is "nc_PreviousVersions")
+            {
+                control.IsVisible = selected && _vm is { } versionsOf && ViewModels.MainWindowViewModel.PreviousVersionsAvailable(versionsOf);
             }
             else if (control.Tag is "nc_InstallApp")
             {
@@ -521,6 +675,63 @@ public partial class FilePanelView : UserControl
     }
 
     /// <summary>The panel's place can make share links (Copy share link... is shown).</summary>
+    /// <summary>Something of this computer is selected (the system's share menu takes local files only).</summary>
+    /// <summary>The Share submenu: the system's services for the selection, filled each time it opens, then More... (the picker).</summary>
+    /// <summary>The PDF tools as a submenu (its items' icons set when it opens).</summary>
+    private MenuItem PdfToolsMenu()
+    {
+        var menu = new MenuItem { Header = "PDF tools", Tag = PdfToolsTag };
+        foreach (var (header, command) in new[]
+        {
+            ("Convert to PDF...", "nc_ConvertToPdf"), ("-", string.Empty),
+            ("Merge PDF files...", "nc_PdfMerge"), ("Split PDF files...", "nc_PdfSplit"), ("Rotate pages...", "nc_PdfRotate"), ("Delete pages...", "nc_PdfDeletePages"),
+        })
+        {
+            if (header == "-")
+            {
+                menu.Items.Add(new Separator());
+                continue;
+            }
+            var item = new MenuItem { Header = header, Tag = command };
+            item.Click += OnMenuItemClick;
+            menu.Items.Add(item);
+        }
+        menu.SubmenuOpened += (_, e) =>
+        {
+            if (ReferenceEquals(e.Source, menu))
+            {
+                var icons = _vm?.Settings.ShowMenuIcons != false;
+                foreach (var item in menu.Items.OfType<MenuItem>())
+                {
+                    item.Icon = icons && item.Tag is string command ? Services.MenuIcons.Create(command) : null;
+                    item.IsEnabled = item.Tag switch
+                    {
+                        "nc_ConvertToPdf" => _vm is { } convertFrom && ViewModels.MainWindowViewModel.ConvertToPdfAvailable(convertFrom),
+                        "nc_PdfMerge" => _vm?.GetSelectedEntries().Count(e => e.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) >= 2,
+                        _ => _vm is { } pdfsOf && ViewModels.MainWindowViewModel.PdfToolsAvailable(pdfsOf),
+                    };
+                }
+            }
+        };
+        return menu;
+    }
+
+    private MenuItem ShareMenu()
+    {
+        var item = new MenuItem { Header = "Share", Tag = "nc_Share" };
+        item.Items.Add(new MenuItem { Header = "…", IsEnabled = false }); // a submenu needs an item to show its arrow
+        item.SubmenuOpened += (_, e) =>
+        {
+            if (ReferenceEquals(e.Source, item) && _vm is { } panel && MainViewModel is { } main)
+            {
+                Services.ShareMenu.Fill(item.Items, main, panel, () => Activated?.Invoke(this, EventArgs.Empty));
+            }
+        };
+        return item;
+    }
+
+    private bool SelectionIsLocal() => _vm?.GetSelectedEntries().Any(e => e.Path.IsLocal) == true;
+
     private bool CanShareHere()
     {
         try
@@ -578,6 +789,10 @@ public partial class FilePanelView : UserControl
         if (e.PropertyName == nameof(PanelViewModel.CurrentPath))
         {
             UpdateFavoriteButton(); // the star of the path row
+        }
+        if (e.PropertyName is nameof(PanelViewModel.FolderNote) or nameof(PanelViewModel.ShowFolderNote))
+        {
+            UpdateFolderNote();
         }
         if (e.PropertyName == nameof(PanelViewModel.IsActive) && _vm.IsActive && !IsKeyboardFocusWithin)
         {
@@ -1258,6 +1473,10 @@ public partial class FilePanelView : UserControl
                 e.Handled = true;
                 LastKeyHandled = true;
                 await vm.GoUpAsync();
+                return;
+            case Key.Space when mods == KeyModifiers.None && vm.SpaceKey?.Invoke() == true:
+                e.Handled = true;
+                LastKeyHandled = true;
                 return;
             case Key.Space when mods == KeyModifiers.None:
                 e.Handled = true;

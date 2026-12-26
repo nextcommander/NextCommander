@@ -83,6 +83,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Services.PathAutoComplete.Settings = settings;
         _store = store;
         _dialogs = dialogs;
+        // where the items the program moved into the macOS Trash came from (Restore, Ctrl+Z)
+        NextCommander.Platform.Trash.MacTrashOrigins.FilePath = Path.Combine(store.Directory, "trash-origins.txt");
         Ai = new AiService(settings, dialogs) { LoadKey = LoadAiKeyAsync, IndexFolder = store.Directory };
         AiService.Shared = Ai; // not a static of a window class: view models are made off the UI thread in plain tests
         _jobs = jobs;
@@ -98,6 +100,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         FolderViews = new FolderViewStore(Path.Combine(store.Directory, "folderviews.json"));
         FolderViewStore.Current = FolderViews;
         CreatePools(store.Directory, registry);
+        CreateVaults(registry);
         _tagNames = [.. settings.Tags.Select(t => t.Name)];
         NextCommander.Core.Columns.FileInfoColumns.KindOf = e => Localizer.T(PanelViewModel.KindTitle(e));
         ColumnValues = new ColumnValueService(new NextCommander.Core.Columns.ColumnRegistry(
@@ -129,9 +132,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _activeSide.IsActiveSide = true;
         LeftSide.RestoreSplit((SideSplit)settings.LeftSplitMode, settings.LeftSecondTab);
         RightSide.RestoreSplit((SideSplit)settings.RightSplitMode, settings.RightSecondTab);
+        (LeftSide.SplitPercent, RightSide.SplitPercent) = (settings.LeftSplitPercent, settings.RightSplitPercent);
 
         _jobs.JobStarted += (_, _) => UpdateBackgroundJobs();
-        _jobs.JobFinished += (_, _) => UpdateBackgroundJobs();
+        _jobs.JobFinished += (_, job) =>
+        {
+            UpdateBackgroundJobs();
+            NoticeJobEnded(job);
+        };
         RegisterCommands();
         RegisterUserCommands();
         NextCommander.Core.Tools.Descriptions.Encoding = settings.DescriptionEncoding;
@@ -368,8 +376,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void Wire(PanelViewModel panel)
     {
         panel.ColumnValues = ColumnValues;
+        panel.PluginState = PluginState;
         panel.OpenHandler = OpenWithAssociationAsync;
         panel.ResolveNetworkTarget = ResolveNetworkTargetAsync;
+        panel.AskDrivePassword = (drive, retry) => _dialogs.PromptPasswordAsync("Unlock",
+            string.Format(CultureInfo.CurrentCulture, retry ? "Wrong passphrase. The passphrase of {0}:" : "The passphrase of {0}:", drive.Name));
+        panel.SpaceKey = SpaceOpensQuickLook;
+        panel.OppositePanel = () => LeftSide.Tabs.Contains(panel) ? Right : RightSide.Tabs.Contains(panel) ? Left : null;
         panel.PropertyChanged += OnPanelPropertyChanged;
         panel.ErrorOccurred += OnPanelError;
         panel.FileOpened += (_, path) => RecordRecentFile(path);
@@ -500,11 +513,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public static readonly IReadOnlySet<string> SelectionCommands = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "nc_List", "nc_Edit", "nc_OpenWith", "nc_OpenArchive", "nc_Copy", "nc_RenMov", "nc_RenameOnly", "nc_Delete", "nc_DeletePermanent",
-        "nc_CopyToClipboard", "nc_CutToClipboard", "nc_SetAttrib", "nc_PackFiles", "nc_UnpackFiles", "nc_TestArchive", "nc_CompareFilesByContent",
+        "nc_CopyToClipboard", "nc_CutToClipboard", "nc_ConvertToPdf", "nc_PdfMerge", "nc_PdfSplit", "nc_PdfRotate", "nc_PdfDeletePages", "nc_Encrypt", "nc_Decrypt", "nc_SetAttrib", "nc_PackFiles", "nc_UnpackFiles", "nc_TestArchive", "nc_CompareArchives", "nc_CompareFilesByContent",
         "nc_AssociateWith", "nc_MultiRenameFiles", "nc_EditComment", "nc_PrintFile", "nc_SplitFile", "nc_CombineFiles", "nc_UUEncode", "nc_UUDecode",
         "nc_CRCcreate", "nc_CRCcheck", "nc_CopyNamesToClip", "nc_CopyFullNamesToClip", "nc_CopyDetailsToClip", "nc_CopyFullDetailsToClip",
-        "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink",
-        "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool", "nc_PhotoMap",
+        "nc_RestoreFromTrash", "nc_MountImage", "nc_UnmountImage", "nc_SecureDelete", "nc_Permissions", "nc_CopyShareLink", "nc_Share", "nc_AirDrop", "nc_QuickLook", "nc_CloudDownload", "nc_CloudRemoveDownload", "nc_PreviousVersions", "nc_PictureText", "nc_WhoUsesFile", "nc_CreateLink",
+        "nc_AddToPool", "nc_RemoveFromPool", "nc_DeletePoolFiles", "nc_PictureTool", "nc_PhotoMap", "nc_EditMusicTags", "nc_RemovePersonalData",
     };
 
     /// <summary>Whether the active panel has files or folders selected (marked ones, or the one under the cursor that is not [..]).</summary>
@@ -550,6 +563,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _settings.RightTabs = RightSide.SnapshotStates();
         (_settings.LeftSplitMode, _settings.LeftSecondTab) = (LeftSide.SecondPane is null ? 0 : (int)LeftSide.Split, LeftSide.SecondPane is { } l ? LeftSide.Tabs.IndexOf(l) : -1);
         (_settings.RightSplitMode, _settings.RightSecondTab) = (RightSide.SecondPane is null ? 0 : (int)RightSide.Split, RightSide.SecondPane is { } r ? RightSide.Tabs.IndexOf(r) : -1);
+        (_settings.LeftSplitPercent, _settings.RightSplitPercent) = (LeftSide.SplitPercent, RightSide.SplitPercent);
         _settings.LeftActiveTab = LeftSide.ActiveIndex;
         _settings.RightActiveTab = RightSide.ActiveIndex;
         _settings.Left = Left.State.Clone();
@@ -587,6 +601,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// </summary>
     public void ApplyOperationSettings()
     {
+        ApplyQueueSettings();
         OnPropertyChanged(nameof(AiOffered));
         OnPropertyChanged(nameof(AssistantAvailable));
         var proxy = _settings.GetProxyOptions();
@@ -886,7 +901,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async void OnPermissionNeeded(object? sender, NextCommander.Platform.PrivacyPermissionException permission)
     {
         var open = await _dialogs.ConfirmAsync("Permission needed",
-            $"{permission.Message}\n\nTurn NextCommander on there, then start NextCommander again.", "Open privacy settings");
+            $"{permission.Message}\n\nTurn NextCommander on there, then start NextCommander again. If it is on already, remove it with − and add it again with +.", "Open privacy settings");
         if (open && permission.SettingsAddress.Length > 0)
         {
             _platform.OpenWithDefaultApp(permission.SettingsAddress);
@@ -992,6 +1007,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         await RefreshDriveListsAsync();
         var mtp = _registry.Providers.OfType<NextCommander.Platform.Mtp.MtpFileSystemProvider>().FirstOrDefault();
         mtp?.CloseDisconnected();
+        _registry.Providers.OfType<NextCommander.Platform.Ios.IosFileSystemProvider>().FirstOrDefault()?.CloseDisconnected();
         var phones = PhonesOf(LeftSide.ActiveTab.Drives);
         // a phone that appeared now: where a tab goes when its phone left the device list at the same time (a phone
         // allowed on its screen is mounted by the desktop (gvfs) and leaves libmtp's list: the same phone, in a folder)
@@ -1021,8 +1037,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 await tab.NavigateAsync(VfsPath.Local(_platform.HomeDirectory), recordHistory: false); // the phone was unplugged (ADB)
             }
+            else if (tab.CurrentPath is { Scheme: NextCommander.Platform.Ios.IosFileSystemProvider.IosScheme } iphone && iphone.Authority.Length > 0
+                && !phones.Contains(NextCommander.Platform.Ios.IosFileSystemProvider.DeviceRoot(iphone.Authority).ToString()))
+            {
+                await tab.NavigateAsync(VfsPath.Local(_platform.HomeDirectory), recordHistory: false); // the iPhone / iPad was unplugged
+            }
             else if (tab.CurrentPath is { } listing && (listing == ComputerFileSystemProvider.Root || listing == NextCommander.Platform.Mtp.MtpFileSystemProvider.Root
-                || listing == NextCommander.Platform.Adb.AdbFileSystemProvider.Root))
+                || listing == NextCommander.Platform.Adb.AdbFileSystemProvider.Root || listing == NextCommander.Platform.Ios.IosFileSystemProvider.Root))
             {
                 await tab.RefreshAsync(); // the drive overview (or the device list) shows the drives themselves
             }
@@ -1216,8 +1237,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _syncActiveBase = ActivePanel.CurrentPath;
         _syncOtherBase = OtherPanel.CurrentPath;
         ModeText = _syncChangeDir ? "Synchronous navigation" : string.Empty;
+        OnPropertyChanged(nameof(IsSyncChangeDir));
     }
 
+    /// <summary>Synchronous directory changing is on (the menu's check, the toolbar's pressed button).</summary>
     public bool IsSyncChangeDir => _syncChangeDir;
 
     // ---------------------------------------------------------------- command line
@@ -1248,6 +1271,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             var arg = text.Length > 2 ? text[3..].Trim() : "~";
             await panel.NavigateToTextAsync(arg.Length == 0 ? "~" : arg);
+            return;
+        }
+        if (text.Equals("z", StringComparison.OrdinalIgnoreCase) || text.StartsWith("z ", StringComparison.OrdinalIgnoreCase))
+        {
+            await JumpToFrequentAsync(panel, text[1..]);
             return;
         }
         if ((text.StartsWith("md ", StringComparison.OrdinalIgnoreCase) || text.StartsWith("mkdir ", StringComparison.OrdinalIgnoreCase))
@@ -1361,6 +1389,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             UpdateQuickView();
         }
+        if (e.PropertyName == nameof(PanelViewModel.CursorItem) && sender is PanelViewModel moved)
+        {
+            FollowQuickLook(moved);
+        }
         if (e.PropertyName is nameof(PanelViewModel.CursorItem) or nameof(PanelViewModel.StatusText) or nameof(PanelViewModel.Items)
             or nameof(PanelViewModel.IsActive))
         {
@@ -1369,6 +1401,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (e.PropertyName is nameof(PanelViewModel.CurrentPath) or nameof(PanelViewModel.IsActive))
         {
             FollowDiskUsage();
+        }
+        if (e.PropertyName == nameof(PanelViewModel.IsActive) && sender is PanelViewModel { IsActive: true } activated)
+        {
+            FollowQuickLook(activated); // Tab to the other panel: Quick Look shows its cursor's item
         }
     }
 
@@ -1421,6 +1457,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_Edit", "Edit file (F4)", EditAsync);
         c.Register("nc_EditNewFile", "Create and edit new file", NewFileAsync);
         c.Register("nc_QuickView", "Quick View panel (Ctrl+Q)", ToggleQuickView);
+        c.Register("nc_QuickLook", "Quick Look: the selected files in the system's Quick Look panel (macOS)", _ => ToggleQuickLookAsync());
         c.Register("nc_Config", "Settings", search => ShowSettingsAsync(string.IsNullOrWhiteSpace(search) ? null : search));
         c.Register("nc_SearchStandalone", "Find files in separate process (Alt+Shift+F7)", _ => SearchStandaloneAsync());
         c.Register("nc_VolumeLabel", "Change volume label", _ => VolumeLabelAsync());
@@ -1461,6 +1498,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_MasterPassword", "Set / change master password", _ => MasterPasswordAsync());
         c.Register("nc_ExportSettings", "Export settings (options, connections, Hotlist, own themes ...) to a file for another installation", _ => ExportSettingsAsync());
         c.Register("nc_ImportSettings", "Import settings exported from another installation (restarts the program)", _ => ImportSettingsAsync());
+        c.Register("nc_ExternalTools", "Show the programs some features need (7-Zip, VLC, FFmpeg, Tesseract, Git, rclone) and install a missing one", _ => ExternalToolsAsync());
         c.Register("nc_RestoreSettings", "Restore the settings from one of the last configurations that loaded (restarts the program)", _ => RestoreSettingsAsync());
         c.Register("nc_MultiRenameFiles", "Multi-Rename Tool (Ctrl+M)", _ => MultiRenameAsync());
         c.Register("nc_SyncDirs", "Synchronize directories", _ => SyncDirsAsync());
@@ -1507,18 +1545,34 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RegisterMenuCommands(c);
         RegisterWorkspaceCommands(c);
         RegisterRuleCommands(c);
+        RegisterBackupCommands(c);
+        RegisterMusicTagCommands(c);
         RegisterTagCommands(c);
         RegisterSavedSearchCommands(c);
         RegisterSplitCommands(c);
+        RegisterPanelLayoutCommands(c);
         RegisterMacroCommands(c);
+        RegisterCommandUsage(c);
+        RegisterUndoHistory(c);
         RegisterPoolCommands(c);
         RegisterRecentFileCommands(c);
+        RegisterClipboardHistoryCommands(c);
+        RegisterQuickOpenCommands(c);
+        RegisterPdfCommands(c);
+        RegisterConvertToPdfCommands(c);
+        RegisterCompareArchiveCommands(c);
+        RegisterEncryptionCommands(c);
+        RegisterSessionCommands(c);
+        RegisterVaultCommands(c);
+        RegisterMacToolbarCommands(c);
         RegisterPictureCommands(c);
+        RegisterGalleryCommands(c);
         RegisterDiskCleanupCommands(c);
         RegisterSettingsSyncCommands(c);
         RegisterScriptCommands(c);
         RegisterPatchCommands(c);
         RegisterMergeCommands(c);
+        RegisterFolderNoteCommands(c);
         c.Register("nc_SecureDelete", "Delete securely: the files are overwritten with random data, then deleted for good", _ => SecureDeleteAsync());
         c.Register("nc_Exit", "Exit", () => ExitRequested?.Invoke(this, EventArgs.Empty));
 
@@ -1554,10 +1608,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             _settings.SizeDisplay = _settings.SizeDisplay == SizeDisplay.Bytes ? SizeDisplay.Dynamic : SizeDisplay.Bytes));
         c.Register("nc_SwitchAutoDirSizes", "Calculate folder sizes automatically", () =>
         {
-            _settings.AutoDirectorySizes = _settings.AutoDirectorySizes == DirectorySizeMode.Off ? DirectorySizeMode.LocalOnly : DirectorySizeMode.Off;
-            if (_settings.AutoDirectorySizes != DirectorySizeMode.Off)
+            // the shown folder sizes, those the index does not cover calculated too (the old automatic sizes)
+            var on = !(_settings.ShowFolderSizes && _settings.ShowFolderSizesCalculate);
+            _settings.ShowFolderSizes = on;
+            _settings.ShowFolderSizesCalculate = on;
+            foreach (var tab in LeftSide.Tabs.Concat(RightSide.Tabs))
             {
-                _ = ActivePanel.CalculateAllDirectorySizesAsync();
+                tab.ApplyFolderSizes();
             }
         });
         c.Register("nc_SwitchDarkmode", "Dark theme <-> system colors", ToggleDark);
@@ -1727,6 +1784,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_CopyNamesToClip", "Copy names to the clipboard", _ => CopyTextToClipboardAsync(ClipText.Names));
         c.Register("nc_CopyFullNamesToClip", "Copy full paths to clipboard", _ => CopyTextToClipboardAsync(ClipText.FullNames));
         c.Register("nc_CopyShareLink", "Copy a share link of the selected files (S3, Azure, cloud drives)", _ => CopyShareLinkAsync());
+        c.Register("nc_Share", "Share the selected files through the system's share menu (AirDrop, Messages, Mail ... on macOS; Windows' share window)", _ => ShareAsync());
+        c.Register("nc_AirDrop", "Send the selected files with AirDrop (macOS)", _ => AirDropSelectionAsync());
+        c.Register("nc_RemovePersonalData", "Remove the location or all personal data of the selected photos, documents and PDF files", _ => RemovePersonalDataAsync());
+        c.Register("nc_CloudDownload", "Download the selected files from iCloud Drive or another cloud (macOS)", _ => CloudFilesAsync(download: true));
+        c.Register("nc_CloudRemoveDownload", "Remove the downloaded copies of the selected files, keeping them in the cloud (macOS)", _ => CloudFilesAsync(download: false));
+        c.Register("nc_CreateLink", "Create a symbolic link, hard link or junction to the file or folder under the cursor", _ => CreateLinkAsync());
+        c.Register("nc_WhoUsesFile", "List the programs that keep the file or folder under the cursor open, and close them", _ => ShowFileUsersAsync());
+        c.Register("nc_PictureText", "Show the text in the selected pictures and PDFs, read offline (OCR)", _ => ShowPictureTextAsync());
+        c.Register("nc_PreviousVersions", "List the earlier versions of the file under the cursor that Time Machine, the shadow copies or the snapshots keep", _ => ShowPreviousVersionsAsync());
         c.Register("nc_CopyDetailsToClip", "Copy details to the clipboard", _ => CopyTextToClipboardAsync(ClipText.Details));
         c.Register("nc_CopySrcPathToClip", "Copy folder path to the clipboard", _ => CopyTextToClipboardAsync(ClipText.CurrentPath));
 
@@ -1746,6 +1812,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         c.Register("nc_ToggleAssistant", "Assistant (AI)", _ => ToggleAssistantAsync());
         c.Register("nc_AskAssistant", "Ask the assistant (AI)", AskAssistantCommandAsync);
         c.Register("nc_Undo", "Undo the last file operation", _ => UndoAsync());
+        c.Register("nc_UndoHistory", "Show the file operations that can be undone and undo several at once", _ => UndoHistoryAsync());
     }
 
     /// <summary>Registers uc_* commands from the settings.</summary>
@@ -2033,6 +2100,30 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         return drive?.Name ?? "/";
     }
 
+    /// <summary>
+    /// "z words" on the command line (as zoxide): the most used folder whose path holds the words in order, the last
+    /// one in its name; the current folder is skipped, so a second "z" with the same words goes to the next one.
+    /// "z" alone shows the list of frequent folders.
+    /// </summary>
+    private async Task JumpToFrequentAsync(PanelViewModel panel, string arguments)
+    {
+        var words = arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (words.Length == 0)
+        {
+            await ShowFrequentAsync();
+            return;
+        }
+        var here = panel.CurrentPath?.ToString();
+        var target = _frequent.Matches(words, DateTime.Now)
+            .FirstOrDefault(p => !string.Equals(p.TrimEnd('/', '\\'), here?.TrimEnd('/', '\\'), StringComparison.Ordinal));
+        if (target is null || !VfsPath.TryParse(target, out var path) || path is null)
+        {
+            await _dialogs.ShowMessageAsync("Most frequently used folders", $"No frequent folder matches: {string.Join(' ', words)}");
+            return;
+        }
+        await panel.NavigateAsync(path);
+    }
+
     /// <summary>Alt+Shift+Down: the most frequently used folders (the user's template, 25 November 2026).</summary>
     private async Task ShowFrequentAsync()
     {
@@ -2265,14 +2356,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>The commands and shortcuts window: categories, search (also by pressing keys), shortcuts, favorites, run.</summary>
     /// <summary>Commands and shortcuts, with a text already searched (the command palette's Ctrl+K: a command's name).</summary>
     public Task ShowCommandBrowserAsync(string? search = null) =>
-        _dialogs.ShowCommandBrowserAsync(new Views.Dialogs.CommandBrowserRequest(
+        _dialogs.ShowCommandBrowserAsync(CommandBrowserRequestFor(search));
+
+    private Views.Dialogs.CommandBrowserRequest CommandBrowserRequestFor(string? search) =>
+        new Views.Dialogs.CommandBrowserRequest(
             [.. Commands.All], Hotkeys, _settings, SaveSettings, command => ExecuteAsync(command),
             (command, description) =>
             {
                 _settings.ButtonBar.Add(new ButtonDefinition { Command = command, Tooltip = description });
                 ButtonBarsChanged?.Invoke(this, EventArgs.Empty);
                 SaveSettings();
-            }) { Search = search });
+            }) { Search = search };
 
     /// <summary>A directory's children changed through the tree (the views reload that branch).</summary>
     public event EventHandler<VfsPath>? TreeChanged;
@@ -2363,7 +2457,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                         await panel.NavigateAsync(parentDir);
                     }
                 }
-                var job = new DeleteJob(_registry, [entry], trash ? _platform : null) { Interaction = new UiJobInteraction(_dialogs) };
+                var job = new DeleteJob(_registry, [entry], trash ? TrashOverride ?? _platform : null) { Interaction = new UiJobInteraction(_dialogs) };
                 await RunJobAsync(job, queue: false, null, [entry]);
                 TreeChanged?.Invoke(this, parentDir);
                 break;
@@ -2950,6 +3044,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             Services.LinkFirewall.Command(port) is { } command && await _platform.RunElevatedAsync(command.Program, command.Arguments);
         Views.Dialogs.SettingsView.ColumnFields = () => ColumnValues.Columns.AllFields.ToList();
         Views.Dialogs.SettingsView.CaptureWorkspace = () => CaptureWorkspace("Workspace");
+        Views.Dialogs.SettingsView.CapturePanelLayout = CurrentPanelLayout;
         Views.Dialogs.SettingsView.PluginConfigurations = () => PluginConfigurations;
         Views.Dialogs.SettingsView.SecretSaved = id => _remote?.Secrets?.Contains(id) == true;
         Views.Dialogs.SettingsView.AiKeySaved = secretId => _remote?.Secrets?.Contains(secretId) == true;
@@ -2971,8 +3066,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Re-applies everything that depends on settings (after the settings window).</summary>
+    /// <summary>The settings were applied (the window's own parts follow them: the menu bar icon ...).</summary>
+    public event EventHandler? SettingsApplied;
+
     public void ApplySettings()
     {
+        SettingsApplied?.Invoke(this, EventArgs.Empty);
         Services.UiLocalization.Switch(_settings.Language); // a new language: the open windows at once
         if (_quickViewSide is not null && _shownPlacement != _settings.QuickViewPlacement)
         {
@@ -2992,9 +3091,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         StartRules();
         ApplySemanticIndexing();
         ApplyCleanupSchedule();
+        ApplyBackupSchedule();
         ApplySettingsSync();
         SyncSettingsSoon(); // a change of the Configuration window goes to the other computers
         ApplyTagSettings();
+        ApplyFileManagerSettings();
         if (Avalonia.Application.Current is { } app)
         {
             Services.UiFonts.Apply(app, _settings);
@@ -3017,7 +3118,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             tab.Reapply();
             tab.NotifyLayoutSettings();
             tab.RefreshWatcher();
+            tab.ApplyFolderSizes();
+            tab.ApplyFolderNotes();
         }
+        OnPropertyChanged(nameof(ShowFolderNotes));
         OnPropertyChanged(nameof(VerticalPanels));
         OnPropertyChanged(nameof(IsDarkTheme));
         OnPropertyChanged(nameof(ShowCommandLine));
@@ -3385,6 +3489,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         Views.Dialogs.SettingsView.ApplyPluginSettings(_settings, Plugins, (name, ex) => Serilog.Log.Warning(ex, "Plugin {Name}: its settings could not be applied", name),
             id => _remote?.Secrets is { } store && store.Contains(id) ? store.GetAsync(id) : Task.FromResult<string?>(null));
+        AttachPluginState(); // the plugins' badges and folder states (Git), now that they are loaded
     }
 
     private async Task StorePluginSecretsAsync(IReadOnlyList<KeyValuePair<string, string>> changes)
@@ -4066,7 +4171,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             .Select(p => p!.ToDisplayString())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
-        _dialogs.ShowDuplicates(new DuplicatesRequest(Tools, folders, FeedSearchResultsAsync, GoToFileAsync) { AddToPool = entries => AddToPoolAsync(null, entries) });
+        _dialogs.ShowDuplicates(new DuplicatesRequest(Tools, folders, FeedSearchResultsAsync, GoToFileAsync) { AddToPool = entries => AddToPoolAsync(null, entries), CacheFolder = _store.Directory });
         return Task.CompletedTask;
     }
 
@@ -4324,6 +4429,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ["zip"] = PackFormat.Zip, ["tar"] = PackFormat.Tar, ["tar.gz"] = PackFormat.TarGz, ["tar.bz2"] = PackFormat.TarBz2, ["tar.zst"] = PackFormat.TarZst,
         ["7z"] = PackFormat.SevenZip,
         ["iso"] = PackFormat.Iso,
+        ["dmg"] = PackFormat.Dmg,
     };
 
     /// <summary>
@@ -4376,7 +4482,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
         var format = s_packFormats.GetValueOrDefault(_settings.PackFormat, PackFormat.Zip);
-        if (format == PackFormat.SevenZip && !SevenZipCli.IsAvailable)
+        if ((format == PackFormat.SevenZip && !SevenZipCli.IsAvailable) || (format == PackFormat.Dmg && !DmgWriter.IsAvailable))
         {
             format = PackFormat.Zip;
         }
@@ -5065,6 +5171,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         KeepDamagedFiles = _settings.KeepDamagedFiles,
         ConfirmReadOnlyOverwrite = _settings.ConfirmOverwriteReadOnly,
         ConfirmHiddenOverwrite = _settings.ConfirmOverwriteHidden,
+        DeltaTransfer = _settings.DeltaCopyOverSsh,
     };
 
     private async Task StartCopyAsync(bool move, IReadOnlyList<VfsEntry> sources, PanelViewModel? sourcePanel, VfsPath sourceDir, VfsPath targetDir,
@@ -5470,6 +5577,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             return false;
         }
+        if (PanelViewModel.ICloudNameOf(entry.Path) is not null)
+        {
+            // iCloud Drive's applications' folders carry the applications' names: renaming would rename their Documents folder
+            await _dialogs.ShowMessageAsync("Rename", "An application's iCloud folder keeps the application's name.");
+            return false;
+        }
         newName = newName.Trim();
         if (newName.IndexOfAny(['/', '\\']) >= 0)
         {
@@ -5621,9 +5734,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Undo.Push(job switch
         {
             CopyMoveJob copy => Services.FileUndo.ForCopyMove(_registry, copy, _platform),
-            DeleteJob { UsesTrash: true } delete => Services.FileUndo.ForTrash(_platform.TrashStore, delete),
+            DeleteJob { UsesTrash: true } delete => Services.FileUndo.ForTrash(TrashOverride is null ? _platform.TrashStore : TrashOverride as Platform.Trash.ITrashStore, delete),
             Core.Rename.MultiRenameJob rename => Services.FileUndo.ForMultiRename(rename),
             Services.Pictures.PictureJob pictures => Services.FileUndo.ForPictures(_registry, pictures, _platform.TrashStore, _platform.IsAvailable ? _platform : null),
+            IFileMakingJob made => Services.FileUndo.ForMadeFiles(_registry, made, TrashOverride is null ? _platform.TrashStore : null, TrashService),
+            NextCommander.Columns.MusicTagJob music => MusicTagUndo(music),
+            Core.Documents.RemotePersonalDataJob personal => RemotePersonalDataUndo(personal),
             _ => null,
         });
     }
@@ -5659,15 +5775,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
         Undo.Pop();
-        UndoResult result;
-        try
-        {
-            result = await next.RunAsync(CancellationToken.None);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
-        {
-            result = new UndoResult(0, [ex.Message]);
-        }
+        var result = await UndoHistory.RunStepAsync(next, CancellationToken.None);
         Services.OperationLog.Single(_settings, Services.OperationLog.Kind.CopyMove, "Undo", next.Title, failed: result.Problems.Count > 0);
         await _registry.FlushAsync();
         await Task.WhenAll(Left.RefreshAsync(), Right.RefreshAsync());
@@ -5742,7 +5850,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             await panel.RefreshAsync();
             return;
         }
-        var job = new DeleteJob(_registry, sources, useTrash ? _platform : null) { Interaction = new UiJobInteraction(_dialogs) };
+        var job = new DeleteJob(_registry, sources, useTrash ? TrashOverride ?? _platform : null) { Interaction = new UiJobInteraction(_dialogs) };
         await RunJobAsync(job, queue: false, panel, sources);
     }
 
@@ -5836,8 +5944,23 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             return;
         }
-        var job = new DeleteJob(_registry, entries, useTrash ? _platform : null) { Interaction = new UiJobInteraction(_dialogs) };
+        var job = new DeleteJob(_registry, entries, useTrash ? TrashOverride ?? _platform : null) { Interaction = new UiJobInteraction(_dialogs) };
         await RunJobAsync(job, queue: false, source, entries);
+    }
+
+    /// <summary>
+    /// Items dropped on the macOS sidebar's Trash: moved to the trash at once, as Finder does (user's request, 20 December
+    /// 2026); local items only (others have no trash), undone with Ctrl+Z like F8.
+    /// </summary>
+    public async Task MoveDroppedToTrashAsync(IReadOnlyList<VfsEntry> entries, PanelViewModel? source)
+    {
+        var local = entries.Where(e => e.Path.IsLocal).ToList();
+        if (local.Count == 0 || TrashService is not { } trash)
+        {
+            return;
+        }
+        var job = new DeleteJob(_registry, local, trash) { Interaction = new UiJobInteraction(_dialogs) };
+        await RunJobAsync(job, queue: false, source ?? ActivePanel, local);
     }
 
     private async Task ExchangePanelsAsync()
@@ -5970,6 +6093,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (text.Length > 0)
         {
             await Clipboard.SetTextAsync(text);
+            RecordClipboardText(text);
         }
     }
 
@@ -5986,12 +6110,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
         await FileClipboard.SetAsync(entries, cut);
+        RecordClipboardFiles(entries.Select(e => e.Path.Path), cut);
     }
 
     private async Task PasteAsync()
     {
-        var panel = ActivePanel;
-        if (panel.CurrentPath is not { } target)
+        if (ActivePanel.CurrentPath is not { } target)
         {
             return;
         }
@@ -6007,6 +6131,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     await DownloadAsync(urls, target);
                 }
             }
+            return;
+        }
+        await PastePathsAsync(paths, cut);
+    }
+
+    /// <summary>Copies (or moves, <paramref name="cut"/>) local files into the active panel's folder.</summary>
+    private async Task PastePathsAsync(IReadOnlyList<string> paths, bool cut)
+    {
+        var panel = ActivePanel;
+        if (panel.CurrentPath is not { } target)
+        {
             return;
         }
         var sources = new List<VfsEntry>();

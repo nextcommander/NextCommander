@@ -16,6 +16,22 @@ public sealed record UndoStep(string Title, Func<CancellationToken, Task<UndoRes
     /// in the user's language.
     /// </summary>
     public IReadOnlyList<string> Plan { get; init; } = [];
+
+    /// <summary>When the operation was done (the undo history shows it).</summary>
+    public DateTime Time { get; init; } = DateTime.Now;
+
+    /// <summary>The files and folders the operation touched, as shown paths (the undo history lists them).</summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
+}
+
+/// <summary>
+/// What "Undo to here" of the undo history did: the steps undone (the newest first), the step that failed (taken off the
+/// history as Ctrl+Z takes it, whatever comes of it; the older ones stay) and its problems.
+/// </summary>
+public sealed record UndoBatchResult(IReadOnlyList<UndoStep> Undone, UndoStep? Failed, IReadOnlyList<string> Problems)
+{
+    /// <summary>Stopped by the user before the target: the steps not undone stay on the list.</summary>
+    public bool Stopped { get; init; }
 }
 
 /// <summary>
@@ -62,6 +78,62 @@ public sealed class UndoHistory
         _steps.RemoveAt(_steps.Count - 1);
         Changed?.Invoke(this, EventArgs.Empty);
         return step;
+    }
+
+    /// <summary>The operations kept, the newest first (the undo history window).</summary>
+    public IReadOnlyList<UndoStep> Steps => [.. Enumerable.Reverse(_steps)];
+
+    /// <summary>Runs one step, an error of the file system counted as its problem.</summary>
+    public static async Task<UndoResult> RunStepAsync(UndoStep step, CancellationToken cancellation)
+    {
+        try
+        {
+            return await step.RunAsync(cancellation);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+        {
+            return new UndoResult(0, [ex.Message]);
+        }
+    }
+
+    /// <summary>
+    /// "Undo to here" (the undo history, user's request 20 December 2026): every step newer than <paramref name="target"/>
+    /// and the target itself undone one by one, the newest first, as Ctrl+Z would; the first step with a problem stops it.
+    /// <paramref name="cancellation"/> stops it between two steps (the strip's Stop): the rest stay on the list.
+    /// </summary>
+    /// <param name="progress">Called before each step with the number of steps undone so far.</param>
+    public async Task<UndoBatchResult> UndoThroughAsync(UndoStep target, Action<int, UndoStep>? progress = null, CancellationToken cancellation = default)
+    {
+        var undone = new List<UndoStep>();
+        if (!_steps.Contains(target))
+        {
+            return new UndoBatchResult(undone, null, []);
+        }
+        while (true)
+        {
+            if (cancellation.IsCancellationRequested)
+            {
+                // stopped between two steps (user's request, 20 December 2026): the rest stay on the list, Ctrl+Z still has them
+                return new UndoBatchResult(undone, null, []) { Stopped = true };
+            }
+            if (Pop() is not { } step)
+            {
+                break;
+            }
+            progress?.Invoke(undone.Count, step);
+            // the step underway is finished whole: one stopped halfway could not be offered again
+            var result = await RunStepAsync(step, CancellationToken.None);
+            if (result.Problems.Count > 0)
+            {
+                return new UndoBatchResult(undone, step, result.Problems);
+            }
+            undone.Add(step);
+            if (ReferenceEquals(step, target))
+            {
+                break;
+            }
+        }
+        return new UndoBatchResult(undone, null, []);
     }
 }
 
@@ -152,6 +224,10 @@ public static class FileUndo
         return new UndoStep(title, ct => job.IsMove ? UndoMoveAsync(registry, done, ct) : UndoCopyAsync(registry, done, trash, ct))
         {
             Plan = PlanOf(job, done, trash is { IsAvailable: true } && job.TargetDirectory.IsLocal),
+            // the files and whole folders, then the folders the job made in the target (20 December 2026: they were left out)
+            Files = [.. done.Where(d => d.Kind == CopyMoveDoneKind.File || (d.Kind == CopyMoveDoneKind.Directory && d.Whole)).Select(d => d.Target.ToDisplayString())
+                .Concat(done.Where(d => d.Kind == CopyMoveDoneKind.Directory && !d.Whole && d.Created).Select(d => d.Target.ToDisplayString()))
+                .Distinct()],
         };
     }
 
@@ -255,6 +331,7 @@ public static class FileUndo
         })
         {
             Plan = [T("“{0}” is renamed back to “{1}” (in {2}).", to.Name, from.Name, to.Parent?.ToDisplayString() ?? "?")],
+            Files = [to.ToDisplayString()],
         };
 
     /// <summary>A multi-rename: every file back to its name (the job's own undo).</summary>
@@ -272,6 +349,7 @@ public static class FileUndo
         })
         {
             Plan = [N(job.Done.Count, "1 file gets its name back:", "{0} files get their names back:"), .. Names(job.Done.Select(d => $"{d.To.Name} → {d.From.Name}"))],
+            Files = [.. job.Done.Select(d => d.To.ToDisplayString())],
         };
     }
 
@@ -310,6 +388,7 @@ public static class FileUndo
         })
         {
             Plan = plan,
+            Files = [.. created.Select(c => c.ToDisplayString())],
         };
     }
 
@@ -333,6 +412,79 @@ public static class FileUndo
         {
             Plan = [N(trashed.Count, "1 item comes back from the Recycle Bin to where it was:", "{0} items come back from the Recycle Bin to where they were:"),
                 .. Names(trashed.Select(t => t.ToDisplayString()))],
+            Files = [.. trashed.Select(t => t.ToDisplayString())],
+        };
+    }
+
+    /// <summary>
+    /// One local file the gallery moved to the trash (user's request, 20 December 2026): moved back from
+    /// <paramref name="placedAt"/>, the path the trash gave it (macOS), else put back from the trash store. Null where
+    /// neither can give it back.
+    /// </summary>
+    public static UndoStep? ForTrashedFile(VfsPath path, string? placedAt, ITrashStore? store, DateTime since)
+    {
+        if (placedAt is null && store is not { CanRestore: true })
+        {
+            return null;
+        }
+        var shown = path.ToDisplayString();
+        return new UndoStep($"Delete of {Items(1, path.Name)} to the recycle bin", ct => Task.Run(() =>
+        {
+            var problems = new List<string>();
+            if (placedAt is null)
+            {
+                return new UndoResult(RestoreFromTrash(store!, [path], since, DateTime.MaxValue, problems, ct), problems);
+            }
+            try
+            {
+                if (Directory.Exists(placedAt))
+                {
+                    Directory.Move(placedAt, path.Path);
+                }
+                else if (File.Exists(placedAt))
+                {
+                    File.Move(placedAt, path.Path);
+                }
+                else
+                {
+                    problems.Add($"{shown}: not in the recycle bin any more.");
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                problems.Add($"{shown}: {ex.Message}");
+            }
+            return new UndoResult(problems.Count == 0 ? 1 : 0, problems);
+        }, ct))
+        {
+            Plan = [N(1, "1 item comes back from the Recycle Bin to where it was:", "{0} items come back from the Recycle Bin to where they were:"), .. Names([shown])],
+            Files = [shown],
+        };
+    }
+
+    /// <summary>
+    /// Several files moved to the recycle bin one by one (<see cref="ForTrashedFile"/>) as one step (the gallery's
+    /// "Keep the best of this group"): undone the last first.
+    /// </summary>
+    public static UndoStep ForTrashedFiles(IReadOnlyList<UndoStep> steps)
+    {
+        var files = steps.SelectMany(s => s.Files).ToList();
+        var first = files.Count > 0 ? Path.GetFileName(files[0]) : string.Empty;
+        return new UndoStep($"Delete of {Items(files.Count, first)} to the recycle bin", async ct =>
+        {
+            var done = 0;
+            var problems = new List<string>();
+            foreach (var step in Enumerable.Reverse(steps))
+            {
+                var result = await UndoHistory.RunStepAsync(step, ct).ConfigureAwait(false);
+                done += result.Done;
+                problems.AddRange(result.Problems);
+            }
+            return new UndoResult(done, problems);
+        })
+        {
+            Plan = [N(files.Count, "1 item comes back from the Recycle Bin to where it was:", "{0} items come back from the Recycle Bin to where they were:"), .. Names(files)],
+            Files = files,
         };
     }
 
@@ -343,7 +495,7 @@ public static class FileUndo
     private static int RestoreFromTrash(ITrashStore store, IReadOnlyList<VfsPath> paths, DateTime since, DateTime before, List<string> problems, CancellationToken ct)
     {
         var count = 0;
-        var items = store.List();
+        var items = store.ListForRestore();
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         foreach (var path in paths)
         {
@@ -401,37 +553,99 @@ public static class FileUndo
             plan.Add(N(lost, "1 file the tool wrote over or deleted cannot be brought back.", "{0} files the tool wrote over or deleted cannot be brought back."));
         }
         var title = $"Picture tool on {Items(Math.Max(created.Count, trashed.Count), created.Count > 0 ? created[0].Name : trashed[0].Name)}";
-        return new UndoStep(title, async ct =>
-        {
-            var started = DateTime.Now;
-            var count = 0;
-            var problems = new List<string>();
-            foreach (var path in created.AsEnumerable().Reverse())
-            {
-                ct.ThrowIfCancellationRequested();
-                try
-                {
-                    if (await registry.Resolve(path).GetEntryAsync(path, ct) is not null)
-                    {
-                        await RemoveAsync(registry, path, recursive: false, trash, ct);
-                        count++;
-                    }
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-                {
-                    problems.Add($"{path.ToDisplayString()}: {ex.Message}");
-                }
-            }
-            if (restorable.Count > 0)
-            {
-                // not the pictures just put there in the same place (an original replaced under its own name)
-                count += await Task.Run(() => RestoreFromTrash(store!, restorable, job.TrashedSince!.Value, started, problems, ct), ct);
-            }
-            return new UndoResult(count, problems);
-        })
+        return new UndoStep(title, ct => RemoveMadeAndRestoreAsync(registry, created, restorable, job.TrashedSince, store, trash, ct))
         {
             Plan = plan,
+            Files = [.. created.Concat(restorable).Select(p => p.ToDisplayString()).Distinct()],
         };
+    }
+
+    /// <summary>
+    /// The PDF tools, encryption: the files they made are removed (to the Recycle Bin), then the originals changed in
+    /// place come back from the Recycle Bin; originals deleted for good (no Recycle Bin) stay as they are.
+    /// </summary>
+    public static UndoStep? ForMadeFiles(ProviderRegistry registry, IFileMakingJob job, ITrashStore? store, ITrashService? trash)
+    {
+        var created = job.MadePaths.ToList();
+        var trashed = job.TrashedOriginals.Select(VfsPath.Local).ToList();
+        if (created.Count == 0 && trashed.Count == 0)
+        {
+            return null;
+        }
+        var plan = new List<string>();
+        if (created.Count > 0)
+        {
+            plan.Add(trash is { IsAvailable: true }
+                ? N(created.Count, "The file made is moved to the Recycle Bin:", "The {0} files made are moved to the Recycle Bin:")
+                : N(created.Count, "The file made is deleted:", "The {0} files made are deleted:"));
+            plan.AddRange(Names(created.Select(c => c.Name)));
+        }
+        var restorable = store is { CanRestore: true } && job.TrashedSince is not null ? trashed : [];
+        if (restorable.Count > 0)
+        {
+            plan.Add(N(restorable.Count, "1 original comes back from the Recycle Bin:", "{0} originals come back from the Recycle Bin:"));
+            plan.AddRange(Names(restorable.Select(t => t.Name)));
+        }
+        if (job.DeletedOriginals.Count is var lost and > 0)
+        {
+            plan.Add(N(lost, "1 original deleted for good cannot be brought back.", "{0} originals deleted for good cannot be brought back."));
+        }
+        var title = $"{job.Title}: {Items(Math.Max(created.Count, trashed.Count), created.Count > 0 ? created[0].Name : trashed[0].Name)}";
+        var kept = job.KeptOriginals;
+        if (kept.Count > 0)
+        {
+            plan.Add(N(kept.Count, "1 file written over on a server gets its earlier contents back:", "{0} files written over on servers get their earlier contents back:"));
+            plan.AddRange(Names(kept.Select(k => k.Path.Name)));
+        }
+        return new UndoStep(title, ct => RemoveMadeAndRestoreAsync(registry, created, restorable, job.TrashedSince, store, trash, ct, kept))
+        {
+            Plan = plan,
+            Files = [.. created.Concat(restorable).Select(p => p.ToDisplayString()).Distinct()],
+        };
+    }
+
+    /// <summary>The files made removed (the last first), then the originals put in the Recycle Bin since <paramref name="trashedSince"/> restored.</summary>
+    private static async Task<UndoResult> RemoveMadeAndRestoreAsync(ProviderRegistry registry, IReadOnlyList<VfsPath> created, IReadOnlyList<VfsPath> restorable,
+        DateTime? trashedSince, ITrashStore? store, ITrashService? trash, CancellationToken ct,
+        IReadOnlyList<(VfsPath Path, string Copy)>? kept = null)
+    {
+        var started = DateTime.Now;
+        var count = 0;
+        var problems = new List<string>();
+        foreach (var path in created.Reverse())
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                if (kept?.FirstOrDefault(k => k.Path == path) is { Copy: { } copy })
+                {
+                    // written over on a server: the earlier contents back
+                    var provider = registry.Resolve(path);
+                    await using (var source = File.OpenRead(copy))
+                    await using (var output = await provider.OpenWriteAsync(path, overwrite: true, ct))
+                    {
+                        await source.CopyToAsync(output, ct);
+                    }
+                    count++;
+                    continue;
+                }
+                if (await registry.Resolve(path).GetEntryAsync(path, ct) is not null)
+                {
+                    await RemoveAsync(registry, path, recursive: false, trash, ct);
+                    count++;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                problems.Add($"{path.ToDisplayString()}: {ex.Message}");
+            }
+        }
+        if (restorable.Count > 0 && store is not null && trashedSince is { } since)
+        {
+            // not the files just put there in the same place (an original replaced under its own name)
+            count += await Task.Run(() => RestoreFromTrash(store, restorable, since, started, problems, ct), ct);
+        }
+        return new UndoResult(count, problems);
     }
 
     /// <summary>Puts an entry back at its old place: renamed when the provider can, else copied back and removed.</summary>

@@ -1117,11 +1117,7 @@ public sealed class AiUiTests : IDisposable
     public void The_user_guides_are_built_in_with_their_turkish_sections()
     {
         var english = Services.Guides.English.Sections;
-        var root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "Directory.Packages.props")))
-        {
-            root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("Repository root not found.");
-        }
+        var root = RepositoryRoot();
         var guides = Directory.GetFiles(Path.Combine(root, "docs", "guide"), "*.md").Select(Path.GetFileNameWithoutExtension).ToList();
         Assert.Equal(guides.Order(StringComparer.Ordinal), english.Select(s => s.Guide).Distinct().Order(StringComparer.Ordinal));
         foreach (var section in english.Where(s => s.Index == 0))
@@ -1556,5 +1552,16 @@ public sealed class AiUiTests : IDisposable
         {
             Views.AssistantPanel.RecorderFactory = previous;
         }
+    }
+
+    /// <summary>The repository's root, from this source file's place: the test may be built outside the repository.</summary>
+    private static string RepositoryRoot([System.Runtime.CompilerServices.CallerFilePath] string source = "")
+    {
+        var root = Path.GetDirectoryName(source)!;
+        while (!File.Exists(Path.Combine(root, "Directory.Packages.props")))
+        {
+            root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("Repository root not found.");
+        }
+        return root;
     }
 }

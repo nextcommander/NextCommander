@@ -142,7 +142,7 @@ public sealed partial class SettingsView : UserControl
         _search.TextChanged += (_, _) => ShowItems();
         HookAiSearch();
         var navTop = new StackPanel { Margin = new Thickness(12, 16, 12, 10) };
-        navTop.Children.AddRange([brand, _search]);
+        navTop.Children.AddRange([brand, _search, ChangesNavRow()]);
         BuildNav();
         var pageCount = new TextBlock { Text = $"{_navItems.Count} pages", FontSize = 12, Opacity = 0.55, Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center };
         // as tall as the footer of the page: their top lines meet in one line
@@ -158,7 +158,7 @@ public sealed partial class SettingsView : UserControl
         ToolTip.SetTip(_reset, "Sets every setting of this page back to its default (until Apply / OK nothing is written).");
         _reset[!Button.ForegroundProperty] = Resource("SystemControlHighlightAccentBrush");
         _reset.Cursor = new Cursor(StandardCursorType.Hand);
-        _reset.Click += (_, _) => ResetPage();
+        _reset.Click += (_, _) => AskResetPage();
         var page = new StackPanel { MaxWidth = 940, Margin = new Thickness(40, 28, 40, 48) };
         page.Children.AddRange([_breadcrumb, _title, _meta, _rows]);
         _scroll.Content = page;
@@ -307,6 +307,7 @@ public sealed partial class SettingsView : UserControl
     public void SelectPage(string page)
     {
         _page = page;
+        _showChanges = false;
         _settings.SettingsLastPage = page; // the configuration opens there again (not a setting: no Apply needed)
         if (!string.IsNullOrEmpty(_search.Text))
         {
@@ -342,6 +343,7 @@ public sealed partial class SettingsView : UserControl
     /// <summary>Writes every setting from the working copy to the live settings.</summary>
     public void Apply()
     {
+        RecordChanges();
         foreach (var item in _items)
         {
             item.Copy(_work, _settings);
@@ -356,6 +358,7 @@ public sealed partial class SettingsView : UserControl
         if (item is not null)
         {
             _unapplied.Add(item);
+            NoteChanged(item);
         }
         UpdateUnapplied();
     }
@@ -529,12 +532,12 @@ public sealed partial class SettingsView : UserControl
         var row = new Border { Child = content, Height = child ? 34 : 36, CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 1), Cursor = new Cursor(StandardCursorType.Hand), Tag = page };
         row.PointerEntered += (_, _) =>
         {
-            if (page != _page || !string.IsNullOrEmpty(_search.Text))
+            if (page != _page || !string.IsNullOrEmpty(_search.Text) || _showChanges)
             {
                 row.Background = HoverBrush;
             }
         };
-        row.PointerExited += (_, _) => row.Background = page == _page && string.IsNullOrEmpty(_search.Text) ? SelectedBrush : Brushes.Transparent;
+        row.PointerExited += (_, _) => row.Background = page == _page && string.IsNullOrEmpty(_search.Text) && !_showChanges ? SelectedBrush : Brushes.Transparent;
         row.PointerPressed += (_, e) =>
         {
             if (e.GetCurrentPoint(row).Properties.IsLeftButtonPressed)
@@ -562,7 +565,7 @@ public sealed partial class SettingsView : UserControl
         var searching = !string.IsNullOrEmpty(_search.Text);
         foreach (var (page, (row, dot)) in _navItems)
         {
-            var selected = page == _page && !searching;
+            var selected = page == _page && !searching && !_showChanges;
             row.Background = selected ? SelectedBrush : Brushes.Transparent;
             if (row.Child is Panel content && content.Children.OfType<Border>().FirstOrDefault(b => Equals(b.Tag, "bar")) is { } bar)
             {
@@ -576,6 +579,7 @@ public sealed partial class SettingsView : UserControl
             kids.IsVisible = true;
         }
         UpdateChevrons();
+        UpdateChangesNav();
     }
 
     /// <summary>The pages with settings changed from the default, one page at a time in the background.</summary>
@@ -585,10 +589,15 @@ public sealed partial class SettingsView : UserControl
         {
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                if (_items.Any(i => i.Page == page && IsChanged(i)))
+                foreach (var item in _items.Where(i => i.Page == page))
                 {
-                    _changedPages.Add(page);
+                    if (IsChanged(item))
+                    {
+                        _changedItems.Add(item);
+                        _changedPages.Add(page);
+                    }
                 }
+                UpdateChangesCount();
                 if (_navItems.TryGetValue(page, out var nav))
                 {
                     nav.Dot.IsVisible = _changedPages.Contains(page);
@@ -607,6 +616,11 @@ public sealed partial class SettingsView : UserControl
             || Fold(Core.Localization.Localizer.T(s)).Contains(query, StringComparison.Ordinal));
         bool HasPage(string page) => page.Split('/').Any(Has);
         var searching = query.Length > 0;
+        if (_showChanges && !searching)
+        {
+            ShowChangesView();
+            return;
+        }
         var aiResults = searching && ShowsAiResults;
         var visible = aiResults ? _aiPicked!
             : searching ? _items.Where(i => Has(i.Label) || Has(i.Description) || HasPage(i.Page) || Has(i.Group)).ToList()
@@ -838,7 +852,7 @@ public sealed partial class SettingsView : UserControl
 
         var name = new TextBlock { Text = item.Label, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         var nameLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        nameLine.Children.AddRange([name, mark]);
+        nameLine.Children.AddRange([name, mark, ResetButton(item, mark)]);
         var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         label.Children.Add(nameLine);
         if (item.Description is { } description)
@@ -1876,6 +1890,68 @@ public sealed partial class SettingsView : UserControl
         return null;
     }
 
+    /// <summary>The panels arranged now, for a new layout entry (set by the main window).</summary>
+    public static Func<PanelLayout>? CapturePanelLayout { get; set; }
+
+    /// <summary>Layout > Panels: the user's own panel layouts (Show > Panels > Layouts).</summary>
+    private static ListEditorOptions<PanelLayout> PanelLayoutOptions()
+    {
+        (string, string)[] splits = [(nameof(LayoutSplit.None), "One panel"), (nameof(LayoutSplit.SideBySide), "Two side by side"), (nameof(LayoutSplit.Stacked), "Two one above the other")];
+        static string Percent(double value) => Math.Round(value).ToString("0", CultureInfo.InvariantCulture);
+        static double ReadPercent(string? text, double fallback) =>
+            double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? Math.Clamp(value, 10, 90) : fallback;
+        return new()
+        {
+            Create = () => (CapturePanelLayout?.Invoke() ?? new PanelLayout()).Named("My layout"),
+            Clone = CloneEntry,
+            Summary = l => l.Name + (l.Hotkey.Length > 0 ? "  (" + Services.HotkeyMap.ShownGesture(l.Hotkey) + ")" : string.Empty),
+            Validate = PanelLayoutProblem,
+            AddText = "Add the current layout",
+            Fields =
+            [
+                new("Name", ListFieldKind.Text, l => l.Name, (l, v) => l.Name = (v ?? string.Empty).Trim()),
+                new("Key", ListFieldKind.Text, l => Services.HotkeyMap.ShownGesture(l.Hotkey), (l, v) => l.Hotkey = Services.HotkeyMap.StoredGesture(v))
+                    { PlaceholderText = "e.g. Ctrl+Alt+7; empty = none" },
+                new("One panel", ListFieldKind.Bool, l => l.SinglePanel.ToString(CultureInfo.InvariantCulture), (l, v) => l.SinglePanel = v == bool.TrueString),
+                new("Left panel's share (%)", ListFieldKind.Number, l => Percent(l.LeftPercent), (l, v) => l.LeftPercent = ReadPercent(v, 50))
+                    { IsVisibleFor = l => !l.SinglePanel },
+                new("Panels above each other", ListFieldKind.Bool, l => l.Vertical.ToString(CultureInfo.InvariantCulture), (l, v) => l.Vertical = v == bool.TrueString)
+                    { IsVisibleFor = l => !l.SinglePanel },
+                new("Left side", ListFieldKind.Choice, l => l.LeftSplit.ToString(), (l, v) => l.LeftSplit = Enum.TryParse<LayoutSplit>(v, out var x) ? x : LayoutSplit.None)
+                    { Options = splits },
+                new("Left side: first panel's share (%)", ListFieldKind.Number, l => Percent(l.LeftSplitPercent), (l, v) => l.LeftSplitPercent = ReadPercent(v, 50))
+                    { IsVisibleFor = l => l.LeftSplit != LayoutSplit.None },
+                new("Right side", ListFieldKind.Choice, l => l.RightSplit.ToString(), (l, v) => l.RightSplit = Enum.TryParse<LayoutSplit>(v, out var x) ? x : LayoutSplit.None)
+                    { Options = splits, IsVisibleFor = l => !l.SinglePanel },
+                new("Right side: first panel's share (%)", ListFieldKind.Number, l => Percent(l.RightSplitPercent), (l, v) => l.RightSplitPercent = ReadPercent(v, 50))
+                    { IsVisibleFor = l => !l.SinglePanel && l.RightSplit != LayoutSplit.None },
+                new("Quick View", ListFieldKind.Bool, l => l.QuickView.ToString(CultureInfo.InvariantCulture), (l, v) => l.QuickView = v == bool.TrueString),
+                new("Folder tree", ListFieldKind.Bool, l => l.TreePane.ToString(CultureInfo.InvariantCulture), (l, v) => l.TreePane = v == bool.TrueString),
+            ],
+        };
+    }
+
+    /// <summary>What is wrong with a layout entry: its name, or a key that is not one.</summary>
+    internal static string? PanelLayoutProblem(PanelLayout layout)
+    {
+        if (PanelLayout.NameProblem(layout.Name) is { } problem)
+        {
+            return problem;
+        }
+        if (layout.Hotkey.Length > 0)
+        {
+            try
+            {
+                Avalonia.Input.KeyGesture.Parse(layout.Hotkey);
+            }
+            catch (ArgumentException)
+            {
+                return $"\"{layout.Hotkey}\" is not a key (e.g. Ctrl+Alt+7).";
+            }
+        }
+        return null;
+    }
+
     /// <summary>Configuration > Color: colors by file type.</summary>
     private static ListEditorOptions<ColorRule> ColorRuleOptions() => new()
     {
@@ -2321,10 +2397,14 @@ public sealed partial class SettingsView : UserControl
         [
             // Layout
             .. (OperatingSystem.IsMacOS()
-                ? (SettingItem[])[.. MacLookAndMenuBar(layout, screen),
-                    Bool(layout, screen, "Function keys in the toolbar",
-                    "In the macOS look: View, Edit, Copy, Move, New folder and Delete with their keys under the icons; holding Shift shows the Shift commands.",
-                    s => s.MacToolbarKeys, (s, v) => s.MacToolbarKeys = v)]
+                ? (SettingItem[])[.. MacLookAndMenuBar(layout, screen), MacToolbarItem(layout, screen),
+                    Bool(layout, screen, "Icon in the menu bar", "The favorites, the recent files and Quick open from the menu bar, also while the window is hidden.",
+                        s => s.MacMenuBarIcon, (s, v) => s.MacMenuBarIcon = v),
+                    Bool(layout, screen, "Space opens Quick Look", "Space in the file list shows the selected files in the system's Quick Look panel, as in Finder, instead of marking (Insert still marks).",
+                        s => s.SpaceOpensQuickLook, (s, v) => s.SpaceOpensQuickLook = v),
+                    // the sidebar's items, as Finder's Settings > Sidebar (user's request, 20 December 2026)
+                    .. MacSidebarItems.All.Select(i => Bool(layout, "Sidebar", i.Name, null,
+                        s => MacSidebarItems.Shows(s, i.Id), (s, v) => MacSidebarItems.Set(s, i.Id, v)))]
                 : []),
             Bool(layout, screen, "Show button bar", null, s => s.ShowButtonBar, (s, v) => s.ShowButtonBar = v),
             Bool(layout, screen, "Show button bar 2 (vertical)", null, s => s.ShowVerticalButtonBar, (s, v) => s.ShowVerticalButtonBar = v),
@@ -2356,6 +2436,9 @@ public sealed partial class SettingsView : UserControl
             Bool(layout, screen, "Show function key buttons", null, s => s.ShowFunctionKeys, (s, v) => s.ShowFunctionKeys = v),
             Bool(layout, "Panels", "Folder tree panel", null, s => s.ShowTreePane, (s, v) => s.ShowTreePane = v),
             Bool(layout, "Panels", "Vertical arrangement (panels above each other)", null, s => s.VerticalPanels, (s, v) => s.VerticalPanels = v),
+            ListItem(layout, "Panels", "Own panel layouts",
+                "Show > Panels > Layouts > Save the layout... keeps how the panels are arranged now; here they are renamed, changed, given a key or deleted.",
+                s => s.PanelLayouts, (s, v) => s.PanelLayouts = v, PanelLayoutOptions()),
             Choice(layout, "Button bars", "Button bar icon size", "To edit the buttons one by one: Configuration > Button bar...",
                 [.. Controls.ButtonBarControl.IconSizes.Select(n => ($"{n} x {n}", n))], s => Controls.ButtonBarControl.NormalizeSize(s.ButtonBarIconSize), (s, v) => s.ButtonBarIconSize = v),
             Choice(layout, "Button bars", "Vertical button bar icon size", null,
@@ -2392,8 +2475,12 @@ public sealed partial class SettingsView : UserControl
             Bool(display, "Help texts", "Show volume labels for drives", "In the drive list.", s => s.ShowDriveLabels, (s, v) => s.ShowDriveLabels = v),
             Bool(display, "Help texts", "Show file names that do not fit as a tooltip", null, s => s.ShowTruncatedNameTips, (s, v) => s.ShowTruncatedNameTips = v),
             Bool(display, "Help texts", "Show file comments in the tooltip (descript.ion)", null, s => s.ShowCommentTips, (s, v) => s.ShowCommentTips = v, indent: true),
-            Choice(display, "Folder sizes", "Calculate folder sizes automatically", null, [("Off", DirectorySizeMode.Off), ("Local drives only", DirectorySizeMode.LocalOnly)],
-                s => s.AutoDirectorySizes, (s, v) => s.AutoDirectorySizes = v),
+            Bool(display, "Folder sizes", "Show folder sizes", "Local folders show their total size in the Size column, from the program's file index (Operation > File index) where it covers them.",
+                s => s.ShowFolderSizes, (s, v) => s.ShowFolderSizes = v),
+            Bool(display, "Folder sizes", "Also calculate folders the index does not cover", "Added up in the background while the folder is shown.",
+                s => s.ShowFolderSizesCalculate, (s, v) => s.ShowFolderSizesCalculate = v, indent: true),
+            Bool(display, "Folder notes", "Show folder notes", "A folder's README.md, README, readme.txt or notes.md is shown under its file list.",
+                s => s.ShowFolderNotes, (s, v) => s.ShowFolderNotes = v),
 
             FileChoice(icons, "Icon pack", "Icon pack",
                 "The icons of the menus and button bars; when the operating system's icons are not used, also those of the drive buttons and the file list.",
@@ -2510,12 +2597,20 @@ public sealed partial class SettingsView : UserControl
             .. (OperatingSystem.IsLinux()
                 ? new[] { Bool(operation, "Main program", "Use the native Wayland backend",
                     "Takes effect after a restart. Dragging files to other programs works in a Wayland session; the window cannot restore its saved position and remote desktop sessions open in their own window.",
-                    s => s.UseWayland, (s, v) => s.UseWayland = v) }
+                    s => s.UseWayland, (s, v) => s.UseWayland = v),
+                    Bool(operation, "Main program", "Make NextCommander the file manager",
+                        "Folders open in NextCommander, and other programs' \"Show in folder\" shows the file here. Turned off, the file manager used before comes back.",
+                        s => s.LinuxDefaultFileManager, (s, v) => s.LinuxDefaultFileManager = v),
+                    Bool(operation, "Main program", "\"Open in NextCommander\" in Dolphin and Files",
+                        "Adds the item to the menus of KDE's Dolphin and of GNOME Files (its Scripts menu).",
+                        s => s.LinuxOpenInMenus, (s, v) => s.LinuxOpenInMenus = v) }
                 : []),
             Bool(operation, "Main program", "Move to the system tray when minimized", "The window leaves the taskbar; clicking the tray icon brings it back.",
                 s => s.MinimizeToTray, (s, v) => s.MinimizeToTray = v),
+            Bool(operation, "Main program", "Notify when a long operation ends", "A copy, move, search ... of 10 seconds or more that ends while NextCommander is in the background is told by a notification of the system.",
+                s => s.NotifyWhenJobsEnd, (s, v) => s.NotifyWhenJobsEnd = v),
             Bool(operation, "Main program", "Show progress in the title", "Percentage in the window title during long operations.", s => s.ProgressInTitle, (s, v) => s.ProgressInTitle = v),
-            Bool(operation, "Navigation", "Always go to the root when changing drives", "When off, goes back to the folder last used on that drive.",
+            Bool(operation, "Navigation", "Always go to the root when changing drives", "When off, goes back to the folder last used on that drive; a drive not used yet opens at the other panel's folder when it shows that drive.",
                 s => s.DriveChangeGoesToRoot, (s, v) => s.DriveChangeGoesToRoot = v),
             Bool(operation, "Navigation", "Remember the view of each folder", "Each folder keeps its sorting, view mode, grouping and column widths; a folder you have not changed shows the defaults. When off, they belong to the tab.",
                 s => s.RememberFolderViews, (s, v) => s.RememberFolderViews = v),
@@ -2618,6 +2713,8 @@ public sealed partial class SettingsView : UserControl
             Bool(copy, "Deleting", "Confirm before deleting", null, s => s.ConfirmDelete, (s, v) => s.ConfirmDelete = v),
             Number(copy, "Deleting", "Delete securely: times a file is overwritten", "Edit > Delete securely... overwrites the files with random data before deleting them. Once is enough on a hard disk; on an SSD no number of passes is reliable.",
                 1, 7, s => s.SecureDeletePasses, (s, v) => s.SecureDeletePasses = (int)v, 1),
+            Number(copy, "Copying", "Queued jobs at the same time", "Jobs of the queue (F2 Queue) run side by side only when they use different disks or servers; a job on the same disk waits for the one before it. 1: one after another.",
+                1, 3, s => s.ParallelJobs, (s, v) => s.ParallelJobs = (int)v),
             Bool(copy, "Copying", "Verify after copying", "Default for the option in the Copy dialog.", s => s.VerifyCopy, (s, v) => s.VerifyCopy = v),
             Bool(copy, "Copying", "Copy symbolic links as links", "When off, the contents of the target file are copied.", s => s.CopyFileLinksAsLinks, (s, v) => s.CopyFileLinksAsLinks = v),
             Choice(copy, "Copying", "When a target file exists", "The answer chosen first in the Copy dialog (and used by drag and drop without the dialog).",
@@ -2684,7 +2781,7 @@ public sealed partial class SettingsView : UserControl
 
             // Packer
             Choice(packer, "Packer", "Default archive format", "Format preselected in the Alt+F5 dialog.",
-                [("zip", "zip"), ("7z", "7z"), ("tar", "tar"), ("tar.gz", "tar.gz"), ("tar.bz2", "tar.bz2"), ("tar.zst", "tar.zst"), ("iso", "iso")], s => s.PackFormat, (s, v) => s.PackFormat = v),
+                [("zip", "zip"), ("7z", "7z"), ("tar", "tar"), ("tar.gz", "tar.gz"), ("tar.bz2", "tar.bz2"), ("tar.zst", "tar.zst"), ("iso", "iso"), .. (OperatingSystem.IsMacOS() ? new[] { ("dmg", "dmg") } : [])], s => s.PackFormat, (s, v) => s.PackFormat = v),
             Bool(packer, "Archives", "Set the archive date to the date of its newest file", "Applies to archives packed to a local disk.",
                 s => s.PackSetArchiveDate, (s, v) => s.PackSetArchiveDate = v),
             Bool(packer, "Archives", "Enter opens archives", "When off, archives open with the system application (Ctrl+PgDn always enters).", s => s.OpenArchivesOnEnter, (s, v) => s.OpenArchivesOnEnter = v),
@@ -2766,6 +2863,10 @@ public sealed partial class SettingsView : UserControl
             Number(history, "History", "Folder history length", "Number of folders in the Alt+Down list.", 5, 500, s => s.FolderHistoryLength, (s, v) => s.FolderHistoryLength = (int)v),
             Number(history, "History", "Recent files", "Files opened last (Enter, a double click, Open with) listed in Files > Recent files. 0: none kept.",
                 0, 50, s => s.RecentFilesLength, (s, v) => s.RecentFilesLength = (int)v),
+            Number(history, "History", "Clipboard history", "Files copied or cut and names or paths copied, listed in Edit > Clipboard history (Ctrl+Shift+V). 0: none kept.",
+                0, 100, s => s.ClipboardHistoryLength, (s, v) => s.ClipboardHistoryLength = (int)v),
+            Bool(history, "History", "Also keep what other programs copy", "Files and text copied in any program are added while NextCommander runs. Copies a password manager marks as hidden are never kept.",
+                s => s.ClipboardWatchOthers, (s, v) => s.ClipboardWatchOthers = v, indent: true),
             Number(history, "History", "Back / forward steps", "Folders each tab keeps for Back and Forward (Alt+Left / Alt+Right, the arrow buttons of the button bar; right click on them lists the folders). Kept on exit with the folder history.",
                 1, 200, s => s.BackForwardLength, (s, v) => s.BackForwardLength = (int)v),
             Number(history, "History", "Command line history length", null, 5, 500, s => s.CommandLineHistoryLength, (s, v) => s.CommandLineHistoryLength = (int)v),
@@ -2843,6 +2944,11 @@ public sealed partial class SettingsView : UserControl
             Text(copy, "Copy method", "Compatibility mode for these drives", "Drive letters or folders separated by ; (e.g. E;F;\\\\nas): copied in small blocks (64 KB) through the normal file system.",
                 s => s.CompatibilityDrives, (s, v) => s.CompatibilityDrives = v, "none"),
             .. (OperatingSystem.IsWindows()
+                ? Array.Empty<SettingItem>()
+                : [Bool(copy, "Copy method", "Send only the changes of big files over SSH (rsync)",
+                    "When a file of 8 MB or more is copied to or from an SFTP / SCP server and an older version of it is in the way, only its changed blocks are sent. Needs rsync on this computer and on the server; otherwise, and with Verify, the file is copied whole.",
+                    s => s.DeltaCopyOverSsh, (s, v) => s.DeltaCopyOverSsh = v)]),
+            .. (OperatingSystem.IsWindows()
                 ? new[]
                 {
                     Bool(copy, "Windows Explorer", "Copy and move with Windows Explorer", "Only for copy problems: Explorer copies local files with its own window and questions (no filter, no renaming, no queue).",
@@ -2889,6 +2995,11 @@ public sealed partial class SettingsView : UserControl
             Bool(history, "History", "Leave out folders only passed through", "Folders left again within a second without doing anything are not kept.",
                 s => s.HistoryThinning, (s, v) => s.HistoryThinning = v),
             Bool(history, "History", "Save the folder history on exit", null, s => s.SaveFolderHistoryOnExit, (s, v) => s.SaveFolderHistoryOnExit = v),
+            Bool(history, "Command palette", "Suggest shortcuts for commands run often",
+                "A command run often without a shortcut gets Assign a key... in the command palette and, once, a note above the command line.",
+                s => s.SuggestShortcuts, (s, v) => s.SuggestShortcuts = v),
+            Number(history, "Command palette", "Suggest a shortcut after this many runs", null, 2, 1000,
+                s => s.ShortcutHintAfter, (s, v) => s.ShortcutHintAfter = (int)v, 1),
             Bool(history, "Frequently used folders", "Save the frequently used folders on exit", null, s => s.SaveFrequentOnExit, (s, v) => s.SaveFrequentOnExit = v),
             Number(history, "Frequently used folders", "Folders kept", null, 10, 5000, s => s.FrequentMaxSaved, (s, v) => s.FrequentMaxSaved = (int)v, 10),
             Number(history, "Frequently used folders", "Folders shown (Alt+Shift+Down)", null, 5, 500, s => s.FrequentMaxShown, (s, v) => s.FrequentMaxShown = (int)v, 5),

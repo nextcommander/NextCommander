@@ -43,6 +43,9 @@ public sealed class DeleteJob : FileJob
     public override (string Source, string Target)? Route =>
         (_sources.Count > 0 && _sources[0].Path.Parent is { } parent ? parent.ToDisplayString() : string.Empty, UsesTrash ? "Recycle Bin" : "Deleted for good");
 
+    /// <summary>The folders of the items (the trash is on their volume).</summary>
+    public override IReadOnlyList<VfsPath> Places => [.. _sources.Select(s => s.Path.Parent ?? s.Path).Distinct()];
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         if (_trash is { IsAvailable: true } && _sources.All(s => s.Path.IsLocal))

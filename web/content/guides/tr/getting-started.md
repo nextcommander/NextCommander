@@ -99,6 +99,21 @@ varsayılan olarak açık):
 - Finder'ın satırları (Ad, Değiştirilme Tarihi, Boyut, Tür; yakın tarihler için bugün / dün), klasör ve uygulama
   simgeleri, listenin altındaki yol çubuğu ve durum satırı ("14 öğe", "14 öğeden 3'ü seçili").
 - Menü ekranın üstündeki menü çubuğundadır; sağ tık menüleri sistemin menüleri gibi saydamdır.
+- **Hızlı Bakış:** Cmd+Y (*Göster > Hızlı Bakış* ya da dosya listesinin sağ tık menüsü) işaretli dosyaların ya da
+  imleçteki dosyanın macOS'un kendi önizlemesini Finder'daki gibi açar; imleci izler, ok tuşları listede gezdirir.
+  *Yapılandırma > Seçenekler > Düzen > Boşluk tuşu Hızlı Bakış'ı açar* bu işi Finder'daki gibi Boşluk tuşuna verir.
+- **Özelleştirme:** *Yapılandırma > Araç çubuğunu özelleştir...* (ya da araç çubuğuna sağ tık) araç çubuğunun
+  öğelerini seçer: sürükleyerek ekleyin, çıkarın ya da sıralayın, veya birini seçip Ekle / Kaldır / Taşı'yı kullanın;
+  *Varsayılan set* ilk çubuğu geri getirir, araç çubuğu simgeleri yazıyla ya da yalnız simge olarak gösterebilir. Kenar
+  çubuğunda bir satıra sağ tık onu yeni sekmede açar, kenar çubuğundan kaldırır ya da kenar çubuğu ayarlarını açar;
+  favorilerinizi sürükleyerek sıralayın ya da aralarına bir klasör bırakarak ekleyin. Bir yerin üzerine bırakılan
+  öğeler oraya kopyalanır (taşımak için Shift'i basılı tutun), Çöp kutusuna bırakılanlar hemen oraya taşınır (Ctrl+Z
+  geri koyar), AirDrop'a bırakılanlar AirDrop ile gönderilir.
+- **Paylaşma:** *Dosya > Paylaş* seçili dosyalar için sistemin hizmetlerini (AirDrop, Mesajlar, Mail, Notlar ...)
+  listeler; *Daha fazla...* sistemin paylaşım menüsünü açar. *Dosya > AirDrop ile gönder* onları hemen gönderir.
+- **iCloud Drive** kenar çubuğunun Konumlar bölümünde Finder'daki gibi durur; uygulamaların klasörleri (Pages, Numbers,
+  Kestirmeler ...) en üsttedir. Yalnız iCloud'da tutulan dosyaların simgesinde küçük bir bulut vardır; *Dosya > Şimdi
+  indir* onları bu Mac'e getirir (indirmeyi bir halka gösterir), *İndirmeyi kaldır* yeniden yalnız iCloud'da bırakır.
 - *Yapılandırma > Seçenekler > Düzen* görünümü ya da yalnızca araç çubuğundaki işlev tuşlarını kapatır. *macOS* ve
   *macOS Dark* onun için yapılmış renk temalarıdır (Yapılandırma > Renk teması).
 
@@ -217,6 +232,30 @@ birini yeniden açar. *Panelde göster* onları panelde bir dosya listesi olarak
 kopyalanabilir, paketlenebilir ya da silinebilirler; *Temizle* listeyi boşaltır. Yapılandırma > Seçenekler > Geçmiş
 kaç tanesinin saklanacağını belirler (0: hiç).
 
+### Hızlı aç
+
+*Komutlar > Hızlı aç...* (Ctrl+Shift+O) bir dosyayı ya da klasörü adının birkaç harfiyle bulur: önce son açılan
+dosyalar, sık kullanılan klasörler, sık kullanılanlar listesi ve etkin klasör, sonra [dosya indeksi](tools.md#file-index)
+(ya da sistemin indeksi). Harflerin yan yana olması gerekmez (`qrep`, `quarterly-report.pdf`'i bulur); `belge/rap`,
+`belge`'ye uyan klasörlerde `rap`'ı arar. Enter bir dosyayı paneldeki Enter gibi açar, bir klasöre girer. Komut
+satırında `z sözcükler`, sözcüklere uyan en çok kullanılan klasöre atlar.
+
+### Panel düzenleri
+
+*Göster > Paneller > Düzenler* panellerin gösterilişi arasında geçer: yan yana iki panel (Ctrl+Alt+1), tek panel
+(Ctrl+Alt+2), üst üste (Ctrl+Alt+3), dört panel (her taraf bölünmüş, Ctrl+Alt+4), Hızlı görünümle bir panel
+(Ctrl+Alt+5) ve klasör ağacıyla bir panel (Ctrl+Alt+6). *Düzeni kaydet...* şimdikini kendi verdiğiniz bir adla saklar
+(boş bir Ctrl+Alt+7 … 9 alır); *Yapılandırma > Seçenekler > Düzen* düzenlerinizi düzenler ve siler. Bir düzen klasör
+tutmaz: onları bir çalışma alanı (*Göster > Çalışma alanları*) saklar. Bölünmüş bir tarafın bölme oranı saklanır.
+
+### Klasör notları
+
+Bir klasörün `README.md`, `README`, `readme.txt` ya da `notes.md` dosyası dosya listesinin altında gösterilebilir
+(*Göster > Klasör notları*; *Yapılandırma > Seçenekler > Görünüm*). Markdown notları başlıkları, listeleri,
+bağlantıları ve resimleriyle çizilir; web sayfası bağlantıları tarayıcıda, klasörler panelde, dosyalar Lister'da açılır.
+Notu uzatmak için üst kenarını sürükleyin, katlamak için okuna tıklayın; *Düzenle* onu düzenleyicide açar. *Göster >
+Yeni klasör notu* geçerli klasörde bir `notes.md` yapar ve açar.
+
 ## Dosyaları seçme
 
 Çoğu işlem seçili (işaretli) dosyalar üzerinde, hiçbir şey seçili değilse imlecin altındaki dosya üzerinde çalışır.
@@ -310,6 +349,12 @@ planda çalıştırır:
 
 *Komutlar > Arka plan aktarım yöneticisi...* çalışan her işi listeler.
 
+NextCommander kapanırken (ya da kapanmadan durduğunda) bitmemiş işler bir sonraki açılışta yeniden önerilir:
+kopyalama ve taşıma, paketleme, silme, sağlama toplamları, bölme, PDF ve resim işleri, şifreleme ve diğerleri.
+Kopyalama kaldığı yerden devam eder, SFTP, FTP ve SMB sunucularında da; tamamı kopyalanmış bir dosya yeniden
+kopyalanmaz. Parolalar hiçbir zaman saklanmaz: parolalı bir arşiv, PDF ya da şifreleme parolasını yeniden sorar,
+kalıcı silme de yeniden kuyruğa alınmadan önce bir kez onay ister.
+
 ### Düzenle menüsü
 
 Düzenle menüsü günlük dosya komutlarını tuşlarıyla birlikte tek bir yerde toplar: Görüntüle, Düzenle, Yeni dosya,
@@ -321,6 +366,12 @@ Liste dosyasını panelde göster....
 
 Ctrl+C, Ctrl+X ve Ctrl+V dosyaları kopyalar, keser ve yapıştırır ve sisteminizin dosya yöneticisiyle birlikte çalışır.
 Pano bir web adresi tutuyorsa Ctrl+V onu indirmeyi önerir.
+
+*Düzen > Pano geçmişi* (Ctrl+Shift+V) kopyalananları en yenisi başta olmak üzere listeler: kopyalanan ya da kesilen
+dosyalar ve metinler. Dosyaları seçmek onları etkin panele yapıştırır; bir metni seçmek onu yeniden panoya koyar.
+NextCommander çalışırken diğer programların kopyaladıkları da saklanır; yalnızca bir parola yöneticisinin gizli olarak
+işaretlediği kopyalar saklanmaz (*Yapılandırma > Seçenekler > Geçmiş*: kayıt sayısı ve diğer programların kopyaları için
+bir anahtar).
 
 ## Sağ tık
 
@@ -450,6 +501,14 @@ Bir düğme çubuğu düğmesinde, bir program adının önündeki `*` o program
   artır* ayarı) kendiliğinden seçilirler. *Monochrome* simge paketi her simgeyi temanın simge renginde çizer.
 - **Klavye:** F10 (ya da Alt) ana menüyü ok tuşlarıyla açar; her komut adıyla komut paletinde (Ctrl+Shift+P)
   bulunabilir ve Yapılandırma > Komutlar ve kısayollar'dan kendi tuşunuz verilebilir.
+
+## Çöktükten sonra
+
+NextCommander çalışırken sekmelerinin ve bitmemiş işlerinin notunu tutar. Kapanmadan biterse (bir çökme, elektrik
+kesintisi), sonraki açılış **oturumu geri yüklemeyi** önerir: sekmeler geri gelir, bitmemiş kopyalama, taşıma ve diğer
+işler yeniden kuyruğa girer (artık olmayan dosyalar atlanır; kopyalanmış kısım aynıysa kopya kaldığı yerden sürer).
+Normal bir çıkışta bitmemiş aktarımlar da *Devam et* ve *Vazgeç* ile önerilir. Parola gereken işler (parolalı
+paketleme, şifreleme) parolayı yeniden sorar; kalıcı silme bir kez daha onaylatılır.
 
 ## Sonraki adımlar
 

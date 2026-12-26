@@ -110,7 +110,13 @@ public static class PngMetadata
     }
 
     /// <summary><paramref name="png"/> without its eXIf chunk and XMP iTXt chunk (everything else byte for byte).</summary>
-    public static byte[] WithoutPhotoData(byte[] png)
+    public static byte[] WithoutPhotoData(byte[] png) => WithoutPhotoData(png, everything: false);
+
+    /// <summary>
+    /// <paramref name="png"/> without its EXIF and XMP; with <paramref name="everything"/> also without every text chunk
+    /// (tEXt, zTXt, iTXt: author, comment, software ...) and its time (tIME): the personal data cleaning.
+    /// </summary>
+    public static byte[] WithoutPhotoData(byte[] png, bool everything)
     {
         if (!IsPng(png))
         {
@@ -126,7 +132,8 @@ public static class PngMetadata
         foreach (var chunk in chunks)
         {
             var xmp = chunk.Type == "iTXt" && png.AsSpan(chunk.Offset + 8, chunk.Size).StartsWith(Encoding.Latin1.GetBytes(XmpKeyword + "\0"));
-            if (chunk.Type != "eXIf" && !xmp)
+            var drop = chunk.Type == "eXIf" || xmp || (everything && chunk.Type is "tEXt" or "zTXt" or "iTXt" or "tIME");
+            if (!drop)
             {
                 result.Write(png, chunk.Offset, 12 + chunk.Size);
             }

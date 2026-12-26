@@ -92,6 +92,9 @@ public interface IDialogService
     /// <summary>The SSH tunnels window (non-modal, one at a time).</summary>
     void ShowSshTunnels(AppSettings settings, TunnelService tunnels, Action save);
 
+    /// <summary>The SSH key manager (non-modal, one at a time): the keys of ~/.ssh and the trusted hosts.</summary>
+    void ShowSshKeys(Views.Connections.SshKeysRequest request);
+
     /// <summary>The network tools window (ping, port scan, Wake-on-LAN), the host filled in when known.</summary>
     void ShowNetworkTools(Views.Tools.NetworkToolsRequest request);
 
@@ -118,8 +121,11 @@ public interface IDialogService
     /// <summary>Ctrl+M multi-rename tool (non-modal).</summary>
     void ShowMultiRename(IReadOnlyList<VfsEntry> entries, ToolContext context, Func<Task> refresh);
 
-    /// <summary>Synchronize dirs (non-modal).</summary>
-    void ShowSyncDirs(VfsPath left, VfsPath right, ToolContext context);
+    /// <summary>
+    /// Synchronize dirs (non-modal). <paramref name="byContent"/>: this comparison by the files' bytes (archives: their
+    /// stored CRCs), the settings' method left as it is.
+    /// </summary>
+    void ShowSyncDirs(VfsPath left, VfsPath right, ToolContext context, bool byContent = false);
 
     /// <summary>Compare by content (non-modal).</summary>
     void ShowCompare(VfsEntry left, VfsEntry right, ToolContext context);
@@ -143,6 +149,12 @@ public interface IDialogService
 
     /// <summary>Files > Copy share link: the window that makes and copies the links; the lifetime used (null: no links made).</summary>
     Task<TimeSpan?> ShowShareLinkDialogAsync(Views.Dialogs.ShareLinkRequest request);
+
+    /// <summary>Convert to PDF...: where the PDFs go and what to do with taken names (null: cancelled).</summary>
+    Task<Views.Dialogs.ConvertToPdfChoice?> AskConvertToPdfAsync(Views.Dialogs.ConvertToPdfRequest request);
+
+    /// <summary>The PDF page picker: the pages chosen (and the turn) for split / rotate / delete pages; null: cancelled.</summary>
+    Task<Views.Dialogs.PdfPagesChoice?> ChoosePdfPagesAsync(Views.Dialogs.PdfPagesRequest request);
 
     /// <summary>The permissions of one Windows item: the change (null: none), or the folder above wanted instead.</summary>
     Task<(PermissionChange? Change, bool ParentWanted)> ShowAclPermissionsAsync(VfsEntry entry, FilePermissions current);
@@ -200,8 +212,15 @@ public interface IDialogService
     /// <summary>Searchable list with optional extra action buttons.</summary>
     Task<QuickListResult?> ShowQuickListAsync(string title, IReadOnlyList<QuickListItem> items, IReadOnlyList<string>? actions = null);
 
+    /// <summary>The same list whose rows come from <paramref name="search"/> for the typed text (quick open); <paramref name="items"/> while the box is empty.</summary>
+    Task<QuickListResult?> SearchQuickListAsync(string title, IReadOnlyList<QuickListItem> items,
+        Func<string, CancellationToken, Task<IReadOnlyList<QuickListItem>>> search, IReadOnlyList<string>? actions = null);
+
     /// <summary>Add to pool: the pool chosen, or a new one's name; null when cancelled.</summary>
     Task<Views.Dialogs.AddToPoolAnswer?> ChooseAddToPoolAsync(Views.Dialogs.AddToPoolRequest request);
+
+    /// <summary>The undo history: the operation to undo to (it and every newer one); null when closed.</summary>
+    Task<UndoStep?> ShowUndoHistoryAsync(Views.Dialogs.UndoHistoryRequest request);
 
     /// <summary>Commands and shortcuts (nc_CommandBrowser): browse, search, run, change shortcuts, add to the button bar.</summary>
     Task ShowCommandBrowserAsync(Views.Dialogs.CommandBrowserRequest request);

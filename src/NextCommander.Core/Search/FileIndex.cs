@@ -118,7 +118,7 @@ public static class FileIndexes
 
     /// <summary>Runs a query program and yields its output lines (or NUL separated records).</summary>
     internal static async IAsyncEnumerable<string> RunAsync(string exe, IEnumerable<string> args, char separator, Encoding encoding,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        [EnumeratorCancellation] CancellationToken cancellationToken, IReadOnlyDictionary<string, string>? environment = null)
     {
         var info = new ProcessStartInfo(exe)
         {
@@ -131,6 +131,10 @@ public static class FileIndexes
         foreach (var arg in args)
         {
             info.ArgumentList.Add(arg);
+        }
+        foreach (var (name, value) in environment ?? new Dictionary<string, string>())
+        {
+            info.Environment[name] = value;
         }
         using var process = Process.Start(info) ?? throw new IOException($"Could not start {Path.GetFileName(exe)}.");
         await using var kill = cancellationToken.Register(() =>

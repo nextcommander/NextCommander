@@ -37,6 +37,12 @@ class Sftp(asyncssh.SFTPServer):
 
 async def shell(process):
     """A tiny shell for the SSH terminal test: a prompt, "echo <text>" answers the text, "exit" ends the session."""
+    if process.command is not None:
+        # a command of an exec channel (the delta copy asks "command -v rsync"): no programs here, so "not found"
+        # at once; waiting for typed lines as the terminal does hung the check (20 December 2026)
+        process.stderr.write(f"sh: {process.command.split()[0] if process.command.split() else ''}: not found\n")
+        process.exit(127)
+        return
     process.stdout.write(f"test shell ({process.get_terminal_type() or 'no terminal'})\r\n$ ")
     line = ""
     while True:

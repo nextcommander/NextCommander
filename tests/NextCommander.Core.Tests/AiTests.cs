@@ -622,6 +622,17 @@ public sealed class AiTests
         Assert.Single(index.Search("folders", count: 1));
     }
 
+    /// <summary>The repository's folder, by this source file (the build output may be anywhere: --artifacts-path).</summary>
+    private static string RepositoryRoot([System.Runtime.CompilerServices.CallerFilePath] string source = "")
+    {
+        var root = Path.GetDirectoryName(source)!;
+        while (!System.IO.File.Exists(Path.Combine(root, "Directory.Packages.props")))
+        {
+            root = Path.GetDirectoryName(root)!;
+        }
+        return root;
+    }
+
     /// <summary>The real user guides: the topics the assistant gives find their sections.</summary>
     [Theory]
     [InlineData("synchronize directories compare two folders", "tools", "Synchronize directories")]
@@ -631,11 +642,7 @@ public sealed class AiTests
     [InlineData("folder sizes disk usage", "tools", "Folder sizes")]
     public void The_user_guides_answer_common_topics(string topic, string guide, string title)
     {
-        var root = AppContext.BaseDirectory;
-        while (!System.IO.File.Exists(Path.Combine(root, "Directory.Packages.props")))
-        {
-            root = Path.GetDirectoryName(root)!;
-        }
+        var root = RepositoryRoot();
         var index = new GuideIndex();
         foreach (var file in Directory.GetFiles(Path.Combine(root, "docs", "guide"), "*.md"))
         {
@@ -900,11 +907,7 @@ public sealed class AiTests
         {
             return;
         }
-        var root = AppContext.BaseDirectory;
-        while (!System.IO.File.Exists(Path.Combine(root, "Directory.Packages.props")))
-        {
-            root = Path.GetDirectoryName(root)!;
-        }
+        var root = RepositoryRoot();
         var index = new GuideIndex();
         foreach (var file in Directory.GetFiles(Path.Combine(root, "docs", "guide"), "*.md"))
         {

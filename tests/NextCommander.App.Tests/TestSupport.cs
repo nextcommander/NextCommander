@@ -53,6 +53,7 @@ internal sealed class UiFixture : IDisposable
         Archives.PasswordPrompt = (name, retry) => Dialogs.PromptPasswordAsync("Password", name);
         var vm = new MainWindowViewModel(registry, PlatformServiceFactory.Create(), settings,
             new SettingsStore(Path.Combine(Root, "settings")), Dialogs, new JobQueue(), new CommandRegistry());
+        vm.LocalSnapshotsElevationOverride = _ => Task.FromResult(false); // never the administrator's dialog from a test
         var window = new MainWindow { DataContext = vm, Width = 1100, Height = 600 };
         _windows.Add(window);
         window.Show();
@@ -98,14 +99,19 @@ internal sealed class UiFixture : IDisposable
 
     public void Dispose()
     {
-        // Headless tests share one UI thread: leftover windows would keep watching and rendering.
-        Dispatcher.UIThread.Invoke(() =>
+        // Headless tests share one UI thread: leftover windows would keep watching and rendering. A test that opened
+        // none (a plain [Fact] of a class with a fixture) must not touch the dispatcher: from a pool thread it could
+        // start it on the wrong thread, and a later test then fails in 1 ms (CLAUDE.md, "Plain [Fact] and Avalonia").
+        if (_windows.Count > 0)
         {
-            foreach (var window in _windows)
+            Dispatcher.UIThread.Invoke(() =>
             {
-                window.Close();
-            }
-        });
+                foreach (var window in _windows)
+                {
+                    window.Close();
+                }
+            });
+        }
         Archives.DisposeAsync().AsTask().GetAwaiter().GetResult();
         try
         {
@@ -212,6 +218,17 @@ internal sealed class FakeDialogs : IDialogService
         return Task.FromResult(AddToPoolHandler(request));
     }
 
+    /// <summary>ShowUndoHistoryAsync: the last request, and the answer (default: closed).</summary>
+    public NextCommander.App.Views.Dialogs.UndoHistoryRequest? LastUndoHistory { get; private set; }
+
+    public Func<NextCommander.App.Views.Dialogs.UndoHistoryRequest, NextCommander.App.Services.UndoStep?> UndoHistoryHandler { get; set; } = _ => null;
+
+    public Task<NextCommander.App.Services.UndoStep?> ShowUndoHistoryAsync(NextCommander.App.Views.Dialogs.UndoHistoryRequest request)
+    {
+        LastUndoHistory = request;
+        return Task.FromResult(UndoHistoryHandler(request));
+    }
+
     public Task ShowAiAnswerAsync(string title, NextCommander.Core.Ai.AiAnswer answer)
     {
         AiAnswers.Add(answer);
@@ -225,7 +242,20 @@ internal sealed class FakeDialogs : IDialogService
         Confirmations++;
         ConfirmMessages.Add(message);
         LastConfirmOptions = options;
+        CheckIcon(options?.Icon);
         return Task.FromResult(ConfirmAnswer);
+    }
+
+    /// <summary>
+    /// An icon of the dialogs' look is path data: the real dialog parses it (a command's name instead of a path made
+    /// nc_PdfDeletePages fail in the program while the tests passed; user's report, 20 December 2026).
+    /// </summary>
+    private static void CheckIcon(string? icon)
+    {
+        if (icon is not null)
+        {
+            Avalonia.Media.StreamGeometry.Parse(icon);
+        }
     }
 
     /// <summary>The look asked for by the last confirmation.</summary>
@@ -240,6 +270,8 @@ internal sealed class FakeDialogs : IDialogService
     {
         LastSelectBaseName = selectBaseName;
         LastPromptOptions = options;
+        CheckIcon(options?.Icon);
+        CheckIcon(options?.FieldIcon);
         var result = NextPrompt;
         NextPrompt = null;
         return Task.FromResult(result);
@@ -258,6 +290,10 @@ internal sealed class FakeDialogs : IDialogService
     public int SshTunnelsShown { get; private set; }
 
     public void ShowSshTunnels(AppSettings settings, TunnelService tunnels, Action save) => SshTunnelsShown++;
+
+    public List<Views.Connections.SshKeysRequest> SshKeysShown { get; } = [];
+
+    public void ShowSshKeys(Views.Connections.SshKeysRequest request) => SshKeysShown.Add(request);
 
     public List<string?> NetworkToolsShown { get; } = [];
 
@@ -322,6 +358,28 @@ internal sealed class FakeDialogs : IDialogService
     {
         LastShareLink = request;
         return ShareLinkHandler?.Invoke(request) ?? Task.FromResult<TimeSpan?>(null);
+    }
+
+    /// <summary>Convert to PDF...: the request shown; the handler answers (default: the request's own choices).</summary>
+    public Views.Dialogs.ConvertToPdfRequest? LastConvertToPdf { get; private set; }
+
+    public Func<Views.Dialogs.ConvertToPdfRequest, Views.Dialogs.ConvertToPdfChoice?>? ConvertToPdfHandler { get; set; }
+
+    public Task<Views.Dialogs.ConvertToPdfChoice?> AskConvertToPdfAsync(Views.Dialogs.ConvertToPdfRequest request)
+    {
+        LastConvertToPdf = request;
+        return Task.FromResult(ConvertToPdfHandler is { } handler ? handler(request) : new Views.Dialogs.ConvertToPdfChoice(request.Target, request.Existing));
+    }
+
+    /// <summary>The PDF page picker: the request shown; the handler answers (default: cancelled).</summary>
+    public Views.Dialogs.PdfPagesRequest? LastPdfPages { get; private set; }
+
+    public Func<Views.Dialogs.PdfPagesRequest, Views.Dialogs.PdfPagesChoice?>? PdfPagesHandler { get; set; }
+
+    public Task<Views.Dialogs.PdfPagesChoice?> ChoosePdfPagesAsync(Views.Dialogs.PdfPagesRequest request)
+    {
+        LastPdfPages = request;
+        return Task.FromResult(PdfPagesHandler?.Invoke(request));
     }
 
     /// <summary>The answer of the Windows permissions window (null: closed).</summary>
@@ -441,7 +499,13 @@ internal sealed class FakeDialogs : IDialogService
 
     public void ShowMultiRename(IReadOnlyList<VfsEntry> entries, ToolContext context, Func<Task> refresh) => LastMultiRename = entries;
 
-    public void ShowSyncDirs(VfsPath left, VfsPath right, ToolContext context) => LastSync = (left, right);
+    public void ShowSyncDirs(VfsPath left, VfsPath right, ToolContext context, bool byContent = false)
+    {
+        LastSync = (left, right);
+        LastSyncByContent = byContent;
+    }
+
+    public bool LastSyncByContent { get; private set; }
 
     public void ShowCompare(VfsEntry left, VfsEntry right, ToolContext context) => LastCompare = (left, right);
 
@@ -592,6 +656,21 @@ internal sealed class FakeDialogs : IDialogService
     {
         LastPlugins = request;
         return Task.CompletedTask;
+    }
+
+    /// <summary>What a searching list is asked for (each in turn; the rows of the last go to <see cref="QuickListHandler"/>).</summary>
+    public List<string> QuickSearches { get; } = [];
+
+    public async Task<QuickListResult?> SearchQuickListAsync(string title, IReadOnlyList<QuickListItem> items,
+        Func<string, CancellationToken, Task<IReadOnlyList<QuickListItem>>> search, IReadOnlyList<string>? actions = null)
+    {
+        var rows = items;
+        foreach (var text in QuickSearches)
+        {
+            rows = await search(text, CancellationToken.None);
+        }
+        LastQuickList = rows;
+        return QuickListHandler?.Invoke(rows);
     }
 
     public Task<QuickListResult?> ShowQuickListAsync(string title, IReadOnlyList<QuickListItem> items, IReadOnlyList<string>? actions = null)

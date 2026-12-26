@@ -84,4 +84,47 @@ public sealed class TerminalSplitTests
         view.Stop();
         window.Close();
     }
+    [AvaloniaFact]
+    public async Task Keys_split_and_move_between_panes_and_the_splitter_sizes_them()
+    {
+        var view = new TerminalView();
+        var window = new Window { Content = view, Width = 1200, Height = 700 };
+        window.Show();
+        var a = (EmulatedTerminal)view.NewTab(new TerminalSession.ShellInfo("a", "a", string.Empty, true, string.Empty), (_, _) => new QuietTerminal());
+        view.Select(a);
+        a.ScreenControl.Focus();
+        await SettleAsync();
+        var mac = OperatingSystem.IsMacOS();
+        var split = mac ? Avalonia.Input.RawInputModifiers.Meta : Avalonia.Input.RawInputModifiers.Control | Avalonia.Input.RawInputModifiers.Shift;
+
+        // ⌘D / Ctrl+Shift+D: a pane beside, with a shell of its own; the shell never sees the key
+        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.D, split);
+        await SettleAsync();
+        Assert.Equal(TerminalSplit.Columns, view.Split);
+        Assert.Equal(2, view.Panes.Count);
+        Assert.Single(view.Splitters);
+
+        // ⌘] / Ctrl+Shift+]: the next pane takes the keys
+        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.BracketRight, split);
+        await SettleAsync();
+        Assert.Same(view.Panes[1], view.ActiveConsole);
+        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.BracketLeft, split);
+        await SettleAsync();
+        Assert.Same(a, view.ActiveConsole);
+
+        // the splitter keeps its sizes while the active pane changes
+        var host = (Grid)view.Splitters[0].Parent!;
+        host.ColumnDefinitions[0].Width = new Avalonia.Controls.GridLength(300);
+        view.StepPane(1);
+        await SettleAsync();
+        Assert.Equal(300, host.ColumnDefinitions[0].Width.Value);
+        Assert.InRange(a.Bounds.Width, 280, 305);
+
+        // a second split key: four, with a splitter each way
+        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.D, split);
+        await SettleAsync();
+        Assert.Equal(TerminalSplit.Four, view.Split);
+        Assert.Equal(2, view.Splitters.Count);
+        window.Close();
+    }
 }

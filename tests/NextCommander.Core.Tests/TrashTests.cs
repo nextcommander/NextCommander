@@ -221,17 +221,159 @@ public sealed class TrashTests : IDisposable
     }
 
     [Fact]
-    public void MacTrash_HasNoOriginalPlaces()
+    public void MacTrash_lists_deletes_and_empties()
     {
         Directory.CreateDirectory(R("mac", "dir"));
         File.WriteAllText(R("mac", "a.txt"), "a");
-        File.WriteAllText(R("mac", ".DS_Store"), "x");
+        File.WriteAllText(R("mac", ".DS_Store"), "x"); // not a .DS_Store Finder wrote: no places, no error
         var store = new MacTrash(R("mac"));
         Assert.Equal(["a.txt", "dir"], store.List().Select(i => i.Name).Order(StringComparer.Ordinal));
-        Assert.False(store.CanRestore);
-        Assert.Throws<NotSupportedException>(() => store.Restore(store.List()[0]));
+        Assert.All(store.List(), i => Assert.Null(i.OriginalPath));
+        Assert.Throws<NotSupportedException>(() => store.Restore(store.List()[0])); // where it came from is not known
         store.Empty();
         Assert.Empty(store.List());
+    }
+
+    [Fact]
+    public void MacTrash_puts_back_what_the_program_moved_and_knows_finders_places()
+    {
+        var before = MacTrashOrigins.FilePath;
+        MacTrashOrigins.FilePath = R("trash-origins.txt");
+        try
+        {
+            Directory.CreateDirectory(R("mac"));
+            Directory.CreateDirectory(R("mac", "Photos"));
+            File.WriteAllText(R("mac", "a.txt"), "a");
+            File.WriteAllText(R("mac", "b.txt"), "b");
+            MacTrashOrigins.Add(R("mac", "a.txt"), R("home", "Downloads", "a.txt"));
+            MacTrashOrigins.Add(R("mac", "Photos"), R("home", "Photos"));
+            MacTrashOrigins.Add(R("mac", "gone.txt"), R("home", "gone.txt")); // left the Trash: dropped
+            // Finder's own move of b.txt, recorded in the Trash's .DS_Store
+            File.WriteAllBytes(R("mac", ".DS_Store"), DsStoreFile(
+                ("b.txt", "ptbL", "ustr", "Users/me/Desktop/"), ("b.txt", "ptbN", "ustr", "b.txt"), ("b.txt", "Iloc", "blob", "12345678"),
+                ("c.txt", "ptbL", "ustr", "Users/me/")));
+
+            var store = new MacTrash(R("mac"));
+            Assert.True(store.CanRestore);
+            var items = store.List().ToDictionary(i => i.Name);
+            Assert.Equal(R("home", "Downloads", "a.txt"), items["a.txt"].OriginalPath);
+            Assert.True(DateTime.Now - items["a.txt"].Deleted < TimeSpan.FromMinutes(1));
+            Assert.Equal("/Users/me/Desktop/b.txt", items["b.txt"].OriginalPath);
+            Assert.Equal(2, MacTrashOrigins.All().Count);
+            // an undo looks only at the program's own moves (no Finder, no Full Disk Access needed)
+            Assert.Equal(["Photos", "a.txt"], store.ListForRestore().Select(i => i.Name).Order(StringComparer.Ordinal));
+
+            store.Restore(items["a.txt"]);
+            Assert.Equal("a", File.ReadAllText(R("home", "Downloads", "a.txt")));
+            Assert.False(File.Exists(R("mac", "a.txt")));
+            Assert.Null(MacTrashOrigins.Find(R("mac", "a.txt")));
+
+            Directory.CreateDirectory(R("home", "Photos")); // something is there now
+            Assert.Throws<IOException>(() => store.Restore(items["Photos"]));
+            Assert.True(Directory.Exists(R("mac", "Photos")));
+        }
+        finally
+        {
+            MacTrashOrigins.FilePath = before;
+        }
+    }
+
+    [Fact]
+    public void Finders_put_back_records_are_read_from_a_ds_store()
+    {
+        var data = DsStoreFile(("x.pdf", "ptbL", "ustr", "Users/me/Documents/"), ("x.pdf", "ptbN", "ustr", "Report.pdf"),
+            ("x.pdf", "dilc", "bool", "1"), ("y", "ptbL", "ustr", ""));
+        var records = DsStore.PutBack(data);
+        Assert.Equal("/Volumes/Disk/Users/me/Documents/Report.pdf", DsStore.OriginalPath("/Volumes/Disk/", records["x.pdf"], "x.pdf"));
+        Assert.Equal("/y", DsStore.OriginalPath("/", records["y"], "y"));
+        Assert.Equal("/", MacTrash.VolumeRootOf("/Users/me/.Trash"));
+        Assert.Equal("/Volumes/Disk/", MacTrash.VolumeRootOf("/Volumes/Disk/.Trashes/501"));
+        Assert.Empty(DsStore.PutBack([1, 2, 3]));
+        Assert.Empty(DsStore.PutBack(data[..200])); // cut short
+    }
+
+    /// <summary>A minimal Finder ".DS_Store" (Bud1): a root block, the DSDB header and one leaf node with the records.</summary>
+    private static byte[] DsStoreFile(params (string Name, string Code, string Type, string Value)[] records)
+    {
+        static byte[] U32(uint v) => [(byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v];
+        static byte[] Utf16(string s) => Encoding.BigEndianUnicode.GetBytes(s);
+        var leaf = new List<byte>();
+        leaf.AddRange(U32(0));
+        leaf.AddRange(U32((uint)records.Length));
+        foreach (var (name, code, type, value) in records)
+        {
+            leaf.AddRange(U32((uint)name.Length));
+            leaf.AddRange(Utf16(name));
+            leaf.AddRange(Encoding.ASCII.GetBytes(code));
+            leaf.AddRange(Encoding.ASCII.GetBytes(type));
+            switch (type)
+            {
+                case "ustr":
+                    leaf.AddRange(U32((uint)value.Length));
+                    leaf.AddRange(Utf16(value));
+                    break;
+                case "blob":
+                    leaf.AddRange(U32((uint)value.Length));
+                    leaf.AddRange(Encoding.ASCII.GetBytes(value));
+                    break;
+                case "bool":
+                    leaf.Add(value == "1" ? (byte)1 : (byte)0);
+                    break;
+            }
+        }
+        // relative offsets (from byte 4): the root block at 0x800 (2 KB), the DSDB header at 0x1000 (32 B), the leaf at 0x1400 (1 KB)
+        const uint rootAt = 0x800, headerAt = 0x1000, leafAt = 0x1400;
+        var file = new byte[4 + 0x1800];
+        void Put(int at, byte[] bytes) => bytes.CopyTo(file, 4 + at);
+        file[3] = 1;
+        Encoding.ASCII.GetBytes("Bud1").CopyTo(file, 4);
+        Put(4, U32(rootAt));
+        Put(8, U32(0x800));
+        Put(12, U32(rootAt));
+        var root = new List<byte>();
+        root.AddRange(U32(3));
+        root.AddRange(U32(0));
+        root.AddRange(U32(headerAt | 5));
+        root.AddRange(U32(leafAt | 10));
+        root.AddRange(U32(rootAt | 11));
+        root.AddRange(new byte[253 * 4]);
+        root.AddRange(U32(1));
+        root.Add(4);
+        root.AddRange(Encoding.ASCII.GetBytes("DSDB"));
+        root.AddRange(U32(0));
+        Put((int)rootAt, [.. root]);
+        Put((int)headerAt, [.. U32(1), .. U32(0), .. U32((uint)records.Length), .. U32(1), .. U32(0x1000)]);
+        Put((int)leafAt, [.. leaf]);
+        return file;
+    }
+
+    [Fact]
+    public void A_trash_that_cannot_be_read_is_listed_by_finder()
+    {
+        // without Full Disk Access ~/.Trash cannot be listed, but Finder lists it and the items can be used by their paths
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        Directory.CreateDirectory(R("closed"));
+        Directory.CreateDirectory(R("other", "dir"));
+        File.WriteAllText(R("other", "dir", "inner.txt"), "abc");
+        File.WriteAllText(R("other", "a.txt"), "a");
+        File.SetUnixFileMode(R("closed"), UnixFileMode.None);
+        try
+        {
+            var store = new MacTrash(R("closed")) { FinderListOverride = () => [R("other", "a.txt"), R("other", "dir") + "/", ""] };
+            var items = store.List().OrderBy(i => i.Name, StringComparer.Ordinal).ToList();
+            Assert.Equal(["a.txt", "dir"], items.Select(i => i.Name));
+            Assert.True(items[1].IsDirectory);
+            Assert.Equal(["inner.txt"], Directory.GetFileSystemEntries(items[1].ContentPath).Select(Path.GetFileName));
+            store.Delete(items[0]);
+            Assert.False(File.Exists(R("other", "a.txt")));
+        }
+        finally
+        {
+            File.SetUnixFileMode(R("closed"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
     }
 
     [Fact]

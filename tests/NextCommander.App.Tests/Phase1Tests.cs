@@ -308,7 +308,8 @@ public sealed class Phase1Tests : IDisposable
     public async Task AutomaticDirectorySizes_FillSizeColumn()
     {
         var (_, vm) = await _fx.OpenAsync();
-        vm.Settings.AutoDirectorySizes = DirectorySizeMode.LocalOnly;
+        vm.Settings.ShowFolderSizes = true;
+        vm.Settings.ShowFolderSizesCalculate = true;
         await vm.Left.NavigateAsync(VfsPath.Local(_fx.Root)); // "left" (6 bytes) and "right" (0)
         await WaitUntilAsync(() => vm.Left.Items.Single(i => i.FullName == "left").DirectorySize is not null);
         Assert.Equal(1 + 2 + 2 + 1 + 1, vm.Left.Items.Single(i => i.FullName == "left").DirectorySize);

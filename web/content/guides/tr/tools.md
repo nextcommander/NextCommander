@@ -22,6 +22,16 @@
 - [Seçim havuzları](#selection-pools)
 - [Dahili terminal](#built-in-terminal)
 - [Dosya indeksi](#file-index)
+- [PDF araçları](#pdf-tools)
+- [Galeri (F11)](#gallery-f11)
+- [Müzik etiketleri](#music-tags)
+- [Yedekleme işleri](#backup-jobs)
+- [Önceki sürümler](#previous-versions)
+- [Kişisel verileri kaldırma](#remove-personal-data)
+- [Şifreleme ve kasalar](#encryption-and-vaults)
+- [Resimlerdeki metin](#text-in-pictures)
+- [Arşivleri karşılaştırma](#compare-archives)
+- [Ek programlar](#extra-programs)
 
 ## Lister (F3)
 
@@ -152,6 +162,10 @@ Kalıcı silme, Windows Gezgini ile kopyalama ve yönetici haklarıyla yeniden y
 odaktayken (komut satırı, hızlı süzgeç) Ctrl+Z her zamanki gibi yazmayı geri alır. Açıklama düzenleme Ctrl+Z'den
 Ctrl+Alt+Z'ye, klasör yolunu kopyalama Ctrl+Shift+P'den Ctrl+Alt+P'ye taşındı.
 
+*Düzen > Geri alma geçmişi...* geri alınabilecek her adımı en yenisi başta, zamanı ve dosyalarıyla listeler. Daha
+eski bir adımı seçip *Buraya kadar geri al* (Enter) onu ve ondan sonraki her adımı en yeniden başlayarak geri alır;
+geri alınamayan bir adımda durur, komut satırının üstündeki şeritteki *Durdur* adımların arasında durdurur.
+
 ## Düzenleyici (F4)
 
 F4 yerleşik metin düzenleyiciyi açar; Shift+F4 yeni bir dosya oluşturur.
@@ -216,7 +230,14 @@ F4 yerleşik metin düzenleyiciyi açar; Shift+F4 yeni bir dosya oluşturur.
     aranmışsa grup) kaydeder.
   - **Panele aktar** tüm sonuçları bir panelde gösterir; orada bunları normal dosyalar gibi kopyalayabilir, taşıyabilir veya silebilirsiniz.
 - **Kayıtlı aramalar:** bir aramayı kaydedin ve daha sonra yeniden çalıştırın.
-- [Dosya indeksi](#file-index) açıkken ad aramaları neredeyse anında yanıtlanır.
+- [Dosya indeksi](#file-index) açıkken ad aramaları neredeyse anında yanıtlanır. *Sistemin içerik dizinini kullan*
+  metni her dosyayı okumak yerine Windows Search, Spotlight, Baloo ya da LocalSearch'e sorar (yalnızca bütün sözcükler
+  ve sözcük başları, yalnızca sistemin indekslediği yerler).
+- **Sunucuda ara** (Gelişmiş, varsayılan olarak açık): bir SFTP ya da SCP bağlantısında arama sunucuda tek bir `find` /
+  `grep` olarak çalışır, ağdan yalnızca eşleşmeler gelir; sunucunun eşleşen satırları arama bitince gösterilir. Bu
+  programları olmayan bir sunucuda her zamanki gibi aranır.
+- **Resimlerdeki metin (OCR):** resimlerdeki ve taranmış PDF'lerdeki metni de bulur; metin bu bilgisayarda okunur
+  (bkz. [Resimlerdeki metin](#text-in-pictures)).
 - **Aramayı tarif edin (yapay zekâ)**, yapay zekâ özellikleri açıkken (Yapılandırma > İşlem > Yapay zekâ): aramayı
   sözle yazın ("son 7 günde değişen 100 MB'tan büyük PDF'ler") ve *Doldur*'a basın. Yalnızca tarif ve bugünün tarihi
   gönderilir (önce gösterilir, gönderebilir veya iptal edebilirsiniz; klasör adı gönderilmez); yanıt formu doldurur,
@@ -243,6 +264,16 @@ Birçok dosyayı bir seferde yeniden adlandırır. Liste, siz yazarken eski ve y
 - Çakışacak, zaten var olan veya geçersiz adlar işaretlenir ve atlanır.
 - Yeni addaki bir `/` dosyayı o alt klasöre taşır.
 - **Geri al** son yeniden adlandırmayı geri alır. Ayarlar kaydedilip yüklenebilir.
+- **Akıllı hazır ayarlar ▾:** sık durumlar için hazır kurallar: fotoğraflar çekim tarihlerine göre
+  (`2026-12-20 093015.jpg`, ya da gün ve sayaç), şarkılar etiketlerine göre (`01 Sanatçı - Başlık`), belgeler
+  başlıklarına göre, adları toparlama (boşluklar, ayırıcılar, büyük-küçük harf). Etiketler ve başlıklar arka planda
+  okunur; önizleme bu sırada *okunuyor...* gösterir. Alanlar yazılabilir de: `[ExifDate:yyyy-MM-dd]`, `[Artist]`,
+  `[Title]`, `[Album]`, `[Track:2]`, `[DocTitle]`. Değeri olmayan bir dosyanın adı değiştirilmez.
+- **Aynı adlar:** birkaç dosya aynı adı alınca ne olacağı: işaretlenir (adı değişmez), ` (2)` diye numaralanır ya da her
+  ad için bir sayaç (`_001`). *Boşlukları düzenle* yinelenen ve baştaki / sondaki boşlukları kaldırır.
+- **Düzenli ifadeler:** *Düzenli ifadeler* açıkken önizleme her eşleşmeyi ve gruplarını renklendirir, açıklama hangi
+  grubun hangisi olduğunu söyler, *Kalıplar ▾* sık kullanılanları (bir tarih, bir sayı, bir sözcük ...) ekler,
+  değiştirme metnindeki `${1:000}` 1. grubu üç basamağa sıfırla tamamlar.
 - **Kuralı tarif edin (yapay zekâ)**, yapay zekâ özellikleri açıkken (Yapılandırma > İşlem > Yapay zekâ): kuralı sözle
   yazın ("önce tarih, boşluklar alt çizgi olsun, sayaç ekle") ve *Doldur*'a basın. Gönderilecek metin (kuralınız ve
   tarihleriyle ilk 20 ad) önce gösterilir; gönderebilir veya iptal edebilirsiniz. Yanıt yukarıdaki seçenekleri doldurur,
@@ -464,6 +495,9 @@ panellere geri götürür; ✕ düğmesi, sekmesinin × düğmesi veya Esc onu k
   gösterilir); yapay zekânın derleme çıktısı veya önbellek saydığı klasörlerdeki kopyalar işaretlenir, her gruptan bir
   kopya her zaman kalır ve bir pencere bu klasörleri nedenleriyle listeler. Siz silmeden hiçbir şey silinmez.
 - Sonra **Çöp kutusuna taşı**, **Kalıcı sil**, **Klasöre taşı** veya **Panele aktar**.
+- **Benzer resimler** (içerik ve adların yanında bir karşılaştırma yolu): aynı dosyalar yerine birbirine benzeyen
+  fotoğrafları bulur (boyutu değişmiş, yeniden kaydedilmiş, art arda çekilmiş, biraz düzenlenmiş); *Akıllı işaretle*
+  sonra en çok piksele ve en az sıkıştırmaya sahip resmi tutar.
 
 ## Klasör boyutları
 
@@ -494,6 +528,10 @@ düğme) onu yeniden diğer panelin üstüne koyar; sekmesinin ×, ✕ veya Esc 
   veya iptal edebilirsiniz). Yapay zekânın derleme çıktısı, önbellek, geçici dosya, günlük veya indirilmiş paket saydığı
   klasörler eylem çubuğunun altında nedeniyle listelenir ve haritada vurgulanır; tıklamak birini seçer. Silmek size
   kalır (*Çöp kutusuna taşı*, önce sorulur).
+
+**Dosya listesinde:** *Yapılandırma > Seçenekler > Görünüm > Klasör boyutlarını göster* açıkken klasörler toplam
+boyutlarını Boyut sütununda gösterir: [dosya indeksinden](#file-index) hemen, *İndeksin kapsamadığı klasörleri de
+hesapla* ile de ötekiler arka planda toplanarak. Durum satırı ve boyuta göre sıralama bunları kullanır.
 
 ## Disk temizliği
 
@@ -633,7 +671,14 @@ açıldığını söyler. *Geçmiş* son 30 temizliği listeler.
 - **İlişkilendirmeler:** bir dosya türünü Enter ile hangi programın, ya da Lister'ın veya düzenleyicinin açacağını seçin.
   Shift+Enter (*Birlikte aç...*) bir program listesi sunar.
 - **Arka plan aktarım yöneticisi...** (*Komutlar*): çalışan ve bekleyen işler hızları ve kalan süreleriyle;
-  duraklat, geçerli dosyadan sonra durdur veya iptal et.
+  duraklat, geçerli dosyadan sonra durdur veya iptal et. *Önceliği artır / azalt* (F2 kuyruk penceresinde ▲ / ▼,
+  Ctrl+↑ / Ctrl+↓) bekleyen bir işi öne ya da arkaya alır. Farklı disk ya da sunuculardaki işler yan yana çalışır
+  (*Yapılandırma > Seçenekler > Kopyala ve sil > Aynı anda çalışan kuyruk işleri*, varsayılan 2); aynı diskteki işler
+  birbirini bekler.
+- **Kim kullanıyor?** (*Dosya*): seçili dosyayı açık tutan programlar (Windows'ta Restart Manager, macOS'ta `lsof`,
+  Linux'ta `/proc`), *Programı sonlandır* ile.
+- **Bağlantı oluştur...** (*Dosya*): imleçteki öğeye diğer panelin klasöründe bir sembolik bağlantı (mutlak ya da
+  göreli), bir sabit bağlantı ya da Windows'ta bir bağlantı noktası (junction).
 - **Sistem bilgisi...** (*Komutlar*): programın sürümü, işletim sistemi, bilgisayar, kullanıcı, işlemci
   çekirdekleri, bellek, çalışma süresi, ayarlar klasörü (kopyala veya aç) ve her sürücü ne kadar dolu olduğuyla. **Ayrıntıları kopyala**
   (Ctrl+C) bir sorun raporu için hepsini metin olarak kopyalar.
@@ -751,3 +796,132 @@ neredeyse anında yanıtlanır. Varsayılan olarak açıktır (*Yapılandırma >
   düğmesi vardır.
 - *Dosya bul* bunu **Dosya indeksini kullan** seçeneğiyle kullanır. Everything (Windows), plocate (Linux) veya
   Spotlight (macOS) varsa Dosya bul bunları da kullanabilir.
+
+## PDF araçları
+
+*Araçlar > PDF araçları* (ve bu bilgisayardaki PDF'ler seçiliyken dosya listesinin menüsü) seçili PDF'leri tek dosyada
+birleştirir, böler, sayfalarını döndürür ya da siler.
+
+- Bölme, döndürme ve sayfa silme sayfaları küçük resimler olarak gösterir: bir sayfayı seçmek için tıklayın, bir aralık
+  için Shift+tık, tümü için Ctrl+A. **Sayfalar** kutusu (örneğin `1-3, 7`) ile küçük resimler birbirini izler;
+  sayfaları yazabilirsiniz de. Bölme her aralık için bir dosya oluşturur (boş: her sayfa için bir dosya); döndürmek
+  için dönüşü sayfaların üstünden seçin, sayfalar dönmüş olarak gösterilir.
+- Birden fazla PDF seçiliyse aynı sayfalar hepsine uygulanır (ilki gösterilir).
+- Parolalı bir PDF parolasını sorar (yanlışsa yeniden sorar); parolası girilmeyen dosya atlanır. Döndürülen, bölünen
+  ve sayfası silinen dosyalar parolalarını korur; birleştirilen dosyanın parolası olmaz.
+- Yerinde değiştirilen dosyanın yerini yenisi alır, orijinali Geri Dönüşüm Kutusu'na gider; Ctrl+Z onu geri getirir.
+- **PDF'ye dönüştür...** (*Araçlar > PDF araçları*'nda ilk sırada): Word, Excel, PowerPoint, OpenDocument, RTF ve metin
+  dosyaları LibreOffice ile PDF olur (eksikse [Ek programlar](#extra-programs)'dan kurulur); bir klasöre ya da her
+  dosyanın yanına yazılır; var olan bir PDF atlanır, üzerine yazılır ya da yeni bir ad alır. Ctrl+Z yapılan PDF'leri
+  kaldırır.
+
+## Galeri (F11)
+
+*Göster > Görünüm > Galeri* (F11), etkin panelin resimlerini, videolarını ve PDF'lerini imleçteki dosyadan başlayarak
+tam ekranda gösterir (birden çok dosya işaretliyse yalnız işaretlileri).
+
+- ← / → ya da tekerlek: önceki / sonraki; Home / End: ilk / son; alttaki şerit komşuları gösterir.
+- **1 … 7** o sıradaki etiketi açar ya da kapatır (alttaki etiketler), **0** etiketleri temizler, **M** dosyayı panelde
+  işaretler. **Delete** onu çöp kutusuna taşır (sunucudaki bir dosya bir sorudan sonra silinir); Ctrl+Z geri getirir.
+- **R** / Shift+R bir resmi çeyrek tur döndürür (bir JPEG yalnız yön değeriyle, resmi yeniden kaydetmeden), **F**
+  ekrana sığdırmakla gerçek pikseller arasında geçer, **I** fotoğrafın verilerini (fotoğraf makinesi, tarih, yer)
+  gösterir.
+- **Boşluk** bir videoyu oynatır, PgUp / PgDn bir PDF'nin sayfalarını çevirir.
+- **C** resmi bir sonrakiyle (ya da işaretli ikisiyle) yan yana karşılaştırır; Ctrl+tekerlek ile yakınlaşın, ikisi
+  birlikte kayar.
+- Art arda çekilmiş benzer resimler gruplanır (şeritte bir çizgi), bulanık olanlarda turuncu bir ≈ vardır. **G**
+  grubun en net olanını tutar, ötekileri sorduktan sonra çöp kutusuna taşır; **B** sonraki bulanık resme gider,
+  Shift+B paneldeki bütün bulanıkları işaretler; **S** benzer resimleri yan yana getirir.
+- Esc kapatır; panelin imleci gösterilen son resmin üzerindedir.
+
+## Müzik etiketleri
+
+*Araçlar > Müzik etiketlerini düzenle...* (ve dosya listesinin sağ tık menüsü) MP3, FLAC, Ogg, Opus, M4A, WAV, AIFF,
+WMA, APE ve WavPack dosyalarının etiketlerini düzenler: başlık, sanatçı, albüm, albüm sanatçısı, yıl, parça ve disk
+numaraları, tür, açıklama ve kapak.
+
+- Şarkılar soldadır; sağdaki form seçilenleri birlikte düzenler (farklı oldukları bir alan *Karışık — korumak için
+  boş bırakın* der ve siz yazmadıkça olduğu gibi kalır). Değişikliği olan şarkıda ve her değişen alanda turuncu bir
+  nokta görünür.
+- *Değiştir* başlık ile sanatçının yerini değiştirir; albüm sanatçısının yanındaki *Sanatçı* sanatçıyı kopyalar; tür
+  düğmeleri tek tıkla tür verir.
+- *Parçaları numarala* onları listedeki sırayla numaralar; *Dosya adından doldur...* alanları `[Track] - [Artist] -
+  [Title]` gibi bir kalıpla adlardan alır (bir önizleme her şarkıyı gösterir); *Baş harfleri büyüt* sözcüklerin ilk
+  harfini büyütür.
+- Kapak: kareye bir resim bırakın ya da tıklayın (*Resim seç…*), *Kaldır*, *Farklı kaydet...*.
+- *Kaydet*'ten (Ctrl+S) önce hiçbir şey yazılmaz; *Geri al* değişiklikleri atar; paneldeki Ctrl+Z eski etiketleri geri koyar. Sunuculardaki şarkılar
+  yerel bir kopya üzerinden yazılır.
+- Başka bir kod sayfasıyla yazılmış eski etiketler (Türkçe harfleri `Ý` ya da `Ä°` olarak görünen) doğru okunur ve
+  doğru kaydedilir.
+
+## Yedekleme işleri
+
+*Araçlar > Yedeklemeler...* adlı yedekleme işlerini tutar: herhangi bir yerde (yerel klasör, disk, sunucu, bulut
+sürücüsü) bir kaynak ve bir hedef klasör.
+
+- **Yansıt** hedefi kaynakla aynı yapar (olmayanları da siler); **Yedekle** yalnızca ekler ve günceller. Dosyalar
+  zaman ve boyuta ya da içeriğe göre karşılaştırılır.
+- Klasörler ve dosyalar kalıplarla dışarıda bırakılabilir.
+- **Değiştirilen ve silinen dosyaları** seçtiğiniz gün kadar hedefteki `.nc-versions/<tarih>` içinde sakla.
+- Bir zamanlama (saatlik, her gün belli bir saatte, haftada bir gün) işi kendiliğinden çalıştırır; program kapalıyken
+  kaçırılan bir zaman sonraki açılışta çalışır. *NextCommander kapalıyken de çalıştır* onu sisteme çalıştırtır
+  (launchd, systemd, Görev Zamanlayıcı); kayıtlı parolalar kullanılır, bir şey sorulmaz.
+- *Şimdi çalıştır* (F5), *Düzenle...* (Enter), *Geçmiş* (kapalıyken olanlarla birlikte son 20 çalışma) ve *Sil*.
+
+## Önceki sürümler
+
+*Dosya > Önceki sürümler...* (ve dosya listesinin sağ tık menüsü) imleçteki dosyanın ya da klasörün eski kopyalarını
+en yenisi başta "Sürümler: ad" olarak panelde listeler: F3 birini görüntüler, şimdiki dosyayla karşılaştırabilir ya da
+F5 ile geri kopyalayabilirsiniz.
+
+- **macOS:** Time Machine yedekleri (yedekleme diski bağlıyken) ve başlangıç diskinin yerel anlık görüntüleri: bir
+  sorudan sonra macOS yönetici parolası ister, sonra dosya her anlık görüntüden dışarı kopyalanır (bir klasör 2 GB'a
+  kadar).
+- **Windows:** gölge kopyalar (Sistem Koruması, geri yükleme noktaları).
+- **Linux:** Snapper (Btrfs), ZFS ve Timeshift anlık görüntüleri.
+- **SMB paylaşımları:** sunucunun tuttuğu anlık görüntüler (Windows'un "Önceki Sürümler"i, Samba'nın gölge kopyaları).
+
+## Kişisel verileri kaldırma
+
+*Dosya > Kişisel verileri kaldır...* (ve dosya listesinin sağ tık menüsü) seçili dosyaları ya da seçili klasörlerdeki
+bu türden her dosyayı paylaşmadan önce temizler. *Yalnız konum* ya da *Tüm kişisel veriler* seçin:
+
+- **Fotoğraflar** (JPEG, PNG, WebP): GPS konumu, ya da yön dışında fotoğraf makinesinin bütün verileri, açıklamalar ve
+  metinler; HEIC, AVIF, TIFF ve fotoğraf makinesi RAW dosyaları exiftool ile.
+- **Office ve OpenDocument dosyaları:** yazar, son düzenleyen, şirket, yönetici, açıklama ve düzeltme yazarları, özel
+  özellikler, gömülü belgelerde de.
+- **PDF'ler:** belge verilerindeki yazar, oluşturan ve diğer alanlar (başlık kalır); sıkıştırılmış bölümlerdeyse qpdf
+  ile.
+
+Asıllar Geri Dönüşüm Kutusu'na gider, Ctrl+Z onları geri getirir. Sunuculardaki dosyalar yerel bir kopya üzerinden
+temizlenir. exiftool ve qpdf [Ek programlar](#extra-programs)'dan kurulabilir.
+
+## Şifreleme ve kasalar
+
+*Dosya > Şifreleme*:
+
+- **Şifrele...** / **Şifreyi çöz...** seçili dosyaları [age](https://age-encryption.org) ile (ilk seferde yapılıp
+  sistemin parola deposunda tutulan kendi anahtarınızla ya da başkalarının açık anahtarlarıyla) veya gpg ve bir
+  parolayla. *Açık anahtarımı kopyala* sizinkini başkalarına vermek için panoya koyar.
+- **Yeni şifreli kasa...** geçerli klasörde Cryptomator biçiminde bir kasa yapar; bir kasa klasörünün üzerinde Enter
+  parolasını sorar ve onu panelde açar, içine kopyalanan dosyalar o sırada şifrelenir. *Kasaları kilitle* açık bütün
+  kasaları kapatır.
+
+## Resimlerdeki metin
+
+*Dosya > Resimdeki metin* imleçteki resmin ya da taranmış PDF'nin metnini bu bilgisayarda okur (macOS'un Vision'ı,
+Windows'un kendi OCR'ı ya da Tesseract) ve kopyalanabileceği Lister'da gösterir; Lister'ın sağ tık menüsünde de vardır.
+*Dosya bul* bu metinde arayabilir (*Resimlerdeki metin (OCR)*).
+
+## Arşivleri karşılaştırma
+
+*Dosya > Arşiv > Arşivleri karşılaştır...* [Klasörleri eşitle](#synchronize-directories)'yi iki arşiv üzerinde açar
+(işaretli iki arşiv, her panelde imleçteki bir arşiv ya da bir arşiv ile diğer panelin klasörü) ve içeriğe göre
+karşılaştırır. Zip, 7z ve RAR dosyaları açılmadan, içlerinde sakladıkları sağlama toplamlarıyla karşılaştırılır.
+Arşivler orada salt okunurdur: onlara doğru işlemler önerilmez.
+
+## Ek programlar
+
+*Araçlar > Ek programlar...* bazı özelliklerin kullandığı programları (7-Zip, VLC, FFmpeg, Tesseract, Git, rclone,
+LibreOffice, exiftool, qpdf, age, gpg ...) ve her birinin bulunup bulunmadığını listeler; eksik olanı sistemin paket
+yöneticisiyle (winget, apt, dnf, zypper, pacman ya da Homebrew) kurar.

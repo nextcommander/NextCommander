@@ -35,6 +35,9 @@ public sealed record CommandBrowserRequest(
 {
     /// <summary>A text already in the search box (the command palette's Ctrl+K: the command's name).</summary>
     public string? Search { get; init; }
+
+    /// <summary>A command chosen at once, waiting for its new keys (the palette's Assign a key..., the shortcut suggestion).</summary>
+    public string? RecordFor { get; init; }
 }
 
 /// <summary>
@@ -153,6 +156,10 @@ public sealed class CommandBrowserWindow : Window
                 _search.CaretIndex = request.Search.Length;
             }
             _search.Focus();
+            if (request.RecordFor is { } command)
+            {
+                RecordShortcutFor(command);
+            }
         };
         Closed += (_, _) => _toastTimer.Stop();
     }
@@ -201,6 +208,21 @@ public sealed class CommandBrowserWindow : Window
         _conflict = null;
         Render();
     }
+
+    /// <summary>Lists and chooses a command, then waits for its new keys (Esc cancels).</summary>
+    public void RecordShortcutFor(string command)
+    {
+        if (_commands.FirstOrDefault(c => Same(c.Name, command)) is not { } found)
+        {
+            return;
+        }
+        Search(found.Name);
+        Select(found.Name);
+        StartRecording();
+    }
+
+    /// <summary>The window waits for a key combination for the chosen command.</summary>
+    public bool IsRecording => _recording;
 
     /// <summary>The warning shown when a shortcut is taken: (keys, the command using them).</summary>
     public (string Gesture, string Other)? Conflict => _conflict;

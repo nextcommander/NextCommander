@@ -12,7 +12,7 @@ namespace NextCommander.App.Controls;
 /// hidden "!" (Icons > Show '!' on hidden/system). It replaces a Panel with a Path, an Image, a PathIcon (a template of
 /// its own) and a TextBlock, about a sixth of the controls of a row the grid makes when it shows a folder.
 /// </summary>
-public sealed class FileIconControl : Control
+public sealed partial class FileIconControl : Control
 {
     public static readonly StyledProperty<FileItemViewModel?> ItemProperty =
         AvaloniaProperty.Register<FileIconControl, FileItemViewModel?>(nameof(Item));
@@ -79,7 +79,7 @@ public sealed class FileIconControl : Control
     private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(FileItemViewModel.SystemIcon) or nameof(FileItemViewModel.HasSystemIcon) or nameof(FileItemViewModel.Icon)
-            or nameof(FileItemViewModel.IconBrush) or nameof(FileItemViewModel.IconStroke) or nameof(FileItemViewModel.Kind) or null or "")
+            or nameof(FileItemViewModel.IconBrush) or nameof(FileItemViewModel.IconStroke) or nameof(FileItemViewModel.Kind) or nameof(FileItemViewModel.Badge) or nameof(FileItemViewModel.DownloadProgress) or null or "")
         {
             InvalidateVisual();
         }
@@ -116,6 +116,8 @@ public sealed class FileIconControl : Control
             var accent = Resource(host, "FmActiveAccentBrush", theme) ?? Brushes.SteelBlue;
             DrawUniform(context, linkGeometry, accent, null, new Rect(box.X, box.Bottom - LinkSize, LinkSize, LinkSize));
         }
+        DrawCloudBadge(context, item, box, host, theme);
+        DrawPluginBadge(context, item, box, host, theme);
         if (item.ShowHiddenMark)
         {
             var brush = Resource(host, "FmMarkedBrush", theme) ?? Brushes.Red;
@@ -128,6 +130,78 @@ public sealed class FileIconControl : Control
             // a whole pixel by the layout)
             context.DrawText(mark, new Point(box.Right - Math.Ceiling(mark.WidthIncludingTrailingWhitespace) + 3, box.Bottom - mark.Height + 3));
         }
+    }
+
+    /// <summary>
+    /// A cloud at the top right of the icon of an item only in the cloud (user's request, 19 December 2026: iCloud
+    /// Drive's status), with a halo of the list's background so it shows over the icon and on the cursor's row alike
+    /// (the fill drawn after it covers the lines where the cloud's circles overlap).
+    /// </summary>
+    internal static void DrawCloudBadge(DrawingContext context, FileItemViewModel item, Rect box, Control host, Avalonia.Styling.ThemeVariant theme)
+    {
+        if (!item.IsCloudOnly)
+        {
+            return;
+        }
+        var accent = Resource(host, "FmActiveAccentBrush", theme) ?? Brushes.SteelBlue;
+        var halo = Resource(host, "FmListBackgroundBrush", theme) ?? Brushes.White;
+        var size = Math.Max(LinkSize, Math.Round(box.Width * 0.55));
+        var badge = new Rect(box.Right - size + 2, box.Y - 1, size, size);
+        if (item.DownloadProgress is { } progress)
+        {
+            DrawDownloadRing(context, badge, progress, accent, halo);
+            return;
+        }
+        if (!host.TryFindResource("MiCloud", out var cloud) || cloud is not Geometry geometry)
+        {
+            return;
+        }
+        DrawUniform(context, geometry, halo, new Pen(halo, 3), badge);
+        DrawUniform(context, geometry, accent, null, badge);
+    }
+
+    /// <summary>
+    /// Finder's download ring (user's request, 20 December 2026): a faint full circle and the part downloaded in the accent
+    /// color from the top, clockwise; a negative <paramref name="progress"/> (share not known) a quarter turned by its step.
+    /// </summary>
+    internal static void DrawDownloadRing(DrawingContext context, Rect badge, double progress, IBrush accent, IBrush halo)
+    {
+        var center = badge.Center;
+        var radius = (Math.Min(badge.Width, badge.Height) / 2) - 1.5;
+        var thickness = Math.Max(1.5, radius * 0.32);
+        context.DrawEllipse(halo, null, center, radius + 1.5, radius + 1.5);
+        var track = new Pen(new SolidColorBrush(Colors.Gray, 0.35), thickness);
+        context.DrawEllipse(null, track, center, radius, radius);
+        double start, sweep;
+        if (progress < 0)
+        {
+            start = (-progress - 1) * 45;
+            sweep = 90;
+        }
+        else
+        {
+            start = 0;
+            sweep = Math.Clamp(progress, 0.02, 0.999) * 360;
+        }
+        context.DrawGeometry(null, new Pen(accent, thickness, lineCap: PenLineCap.Round), Arc(center, radius, start, sweep));
+    }
+
+    /// <summary>An arc from <paramref name="startDegrees"/> (0 = the top) clockwise over <paramref name="sweepDegrees"/>.</summary>
+    private static StreamGeometry Arc(Point center, double radius, double startDegrees, double sweepDegrees)
+    {
+        static Point At(Point c, double r, double degrees)
+        {
+            var radians = (degrees - 90) * Math.PI / 180;
+            return new Point(c.X + (r * Math.Cos(radians)), c.Y + (r * Math.Sin(radians)));
+        }
+        var geometry = new StreamGeometry();
+        using (var g = geometry.Open())
+        {
+            g.BeginFigure(At(center, radius, startDegrees), false);
+            g.ArcTo(At(center, radius, startDegrees + sweepDegrees), new Size(radius, radius), 0, sweepDegrees > 180, SweepDirection.Clockwise);
+            g.EndFigure(false);
+        }
+        return geometry;
     }
 
     /// <summary>A geometry scaled to fit, as a Path with Stretch="Uniform" draws it: its bounds moved to the corner.</summary>

@@ -8,7 +8,7 @@ namespace NextCommander.Vfs.Archive;
 /// 7z, rar, tar, tar.gz/bz2/xz/zst and single .gz/.bz2/.xz/.zst files; archives inside archives work too.
 /// Zip archives can be changed (copy into, delete, rename, make folder); the changes are buffered and written in one pass.
 /// </summary>
-public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerProvider, IFlushableProvider, IAsyncDisposable
+public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerProvider, IFlushableProvider, IReadOnlyPlaces, IAsyncDisposable
 {
     private static readonly TimeSpan CommitDelay = TimeSpan.FromMilliseconds(800);
 
@@ -44,6 +44,13 @@ public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerP
     public bool CanOpen(string fileName) => ArchiveFormats.Detect(fileName, includeDocuments: true) is not null;
 
     public VfsPath GetRoot(VfsPath file) => VfsPath.Create(Scheme, file.ToString(), "/");
+
+    /// <summary>Why the archive of <paramref name="path"/> cannot be changed (7z, rar, tar, iso, split ones); null for zip.</summary>
+    public string? ReadOnlyReason(VfsPath path) =>
+        path.Container is not { } file ? null
+        : _containers.TryGetValue(path.Authority, out var open) ? open.ReadOnlyReason
+        : ArchiveFormats.Detect(file.Name, includeDocuments: true) is { } kind ? ArchiveContainer.ReasonFor(file.Name, kind)
+        : null;
 
     // ---------------------------------------------------------------- containers
 
@@ -213,6 +220,7 @@ public sealed class ArchiveFileSystemProvider : IFileSystemProvider, IContainerP
         Size = item.IsDirectory ? 0 : item.Size,
         LastWriteTime = item.Modified,
         Attributes = item.Encrypted ? EntryAttributes.Encrypted : EntryAttributes.None,
+        Crc32 = item.IsDirectory || item.PendingFile is not null ? null : item.Crc32,
     };
 
     public async Task<IReadOnlyList<VfsEntry>> ListAsync(VfsPath directory, CancellationToken cancellationToken)

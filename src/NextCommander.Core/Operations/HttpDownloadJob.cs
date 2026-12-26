@@ -53,6 +53,11 @@ public sealed partial class HttpDownloadJob : FileJob
     /// <summary>Downloaded files (full target paths).</summary>
     public IReadOnlyList<VfsPath> Downloaded => _downloaded;
 
+    /// <summary>The addresses and the folder (the session restore keeps them).</summary>
+    public IReadOnlyList<Uri> Urls => _urls;
+
+    public VfsPath TargetDirectory => _target;
+
     private readonly List<VfsPath> _downloaded = [];
 
     /// <summary>http/https URLs in a text (one per line or separated by spaces); empty if the text holds anything else.</summary>

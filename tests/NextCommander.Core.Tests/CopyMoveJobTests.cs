@@ -341,4 +341,108 @@ public sealed class CopyMoveJobTests : IDisposable
         public Task<ErrorAction> HandleErrorAsync(JobError error, CancellationToken cancellationToken) =>
             Task.FromResult(ErrorAction.Cancel);
     }
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_copy_cut_off_goes_on_where_it_stopped(bool verify)
+    {
+        // a file of 3 MB cut off after 1.5 MB (the program ended while copying), and a smaller file that is something else
+        var data = new byte[3 * 1024 * 1024 + 123];
+        new Random(7).NextBytes(data);
+        Directory.CreateDirectory(Path.Combine(_tmp.Root, "src"));
+        Directory.CreateDirectory(Path.Combine(_tmp.Root, "dst"));
+        File.WriteAllBytes(Path.Combine(_tmp.Root, "src", "big.bin"), data);
+        File.WriteAllBytes(Path.Combine(_tmp.Root, "dst", "big.bin"), data[..(1536 * 1024)]);
+        File.WriteAllBytes(Path.Combine(_tmp.Root, "src", "other.bin"), data);
+        File.WriteAllBytes(Path.Combine(_tmp.Root, "dst", "other.bin"), new byte[1000]);
+
+        var job = await Run([await Entry("src", "big.bin"), await Entry("src", "other.bin")], _tmp.VPath("dst"), false,
+            new CopyOptions { ResumePartial = true, Verify = verify, ConflictPolicy = ConflictPolicy.Skip, BufferSize = 64 * 1024 });
+
+        Assert.Empty(job.Errors);
+        Assert.Equal(data, File.ReadAllBytes(Path.Combine(_tmp.Root, "dst", "big.bin")));
+        // not the start of the source: the conflict is handled as asked (skipped here), never appended to
+        Assert.Equal(1000, new FileInfo(Path.Combine(_tmp.Root, "dst", "other.bin")).Length);
+    }
+    /// <summary>A server that can write on after a file's end: files in a dictionary; the appends it was asked for.</summary>
+    private sealed class ResumingServer : IFileSystemProvider, IResumableWrites
+    {
+        public Dictionary<string, byte[]> Files { get; } = [];
+
+        public List<long> AppendedAfter { get; } = [];
+
+        public string Scheme => "srv";
+
+        public ProviderCapabilities Capabilities => ProviderCapabilities.Read | ProviderCapabilities.Write;
+
+        public Task<VfsEntry?> GetEntryAsync(VfsPath path, CancellationToken cancellationToken) =>
+            Task.FromResult(Files.TryGetValue(path.Path, out var data) ? new VfsEntry { Name = path.Name, Path = path, Size = data.Length }
+                : path.Path.TrimEnd('/') == "/dst" ? new VfsEntry { Name = "dst", Path = path, IsDirectory = true } : null);
+
+        public Task<Stream> OpenReadAsync(VfsPath path, CancellationToken cancellationToken) => Task.FromResult<Stream>(new MemoryStream(Files[path.Path]));
+
+        public Task<Stream> OpenWriteAsync(VfsPath path, bool overwrite, CancellationToken cancellationToken) =>
+            Task.FromResult<Stream>(new Written(bytes => Files[path.Path] = bytes));
+
+        public Task<Stream> OpenWriteAfterAsync(VfsPath path, long length, CancellationToken cancellationToken)
+        {
+            AppendedAfter.Add(length);
+            var before = Files[path.Path];
+            Assert.Equal(length, before.Length);
+            return Task.FromResult<Stream>(new Written(bytes => Files[path.Path] = [.. before, .. bytes]));
+        }
+
+        public Task<IReadOnlyList<VfsEntry>> ListAsync(VfsPath directory, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<VfsEntry>>([]);
+
+        public Task CreateDirectoryAsync(VfsPath path, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task DeleteAsync(VfsPath path, bool recursive, CancellationToken cancellationToken)
+        {
+            Files.Remove(path.Path);
+            return Task.CompletedTask;
+        }
+
+        public Task MoveAsync(VfsPath source, VfsPath destination, bool overwrite, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task SetTimesAsync(VfsPath path, DateTime? creationTime, DateTime? lastWriteTime, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        private sealed class Written(Action<byte[]> done) : MemoryStream
+        {
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                {
+                    done(ToArray());
+                }
+                base.Dispose(disposing);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_copy_cut_off_on_a_server_goes_on_and_a_whole_one_is_not_copied_again(bool verify)
+    {
+        // user's request, 20 December 2026: the session restore's copies to servers continue where they stopped
+        var data = new byte[2 * 1024 * 1024 + 77];
+        new Random(3).NextBytes(data);
+        Directory.CreateDirectory(Path.Combine(_tmp.Root, "src"));
+        File.WriteAllBytes(Path.Combine(_tmp.Root, "src", "big.bin"), data);
+        File.WriteAllBytes(Path.Combine(_tmp.Root, "src", "done.bin"), data);
+        var server = new ResumingServer();
+        server.Files["/dst/big.bin"] = data[..(1200 * 1024)];
+        server.Files["/dst/done.bin"] = [.. data];
+        var registry = new ProviderRegistry([_local, server]);
+        var job = new CopyMoveJob(registry, [await Entry("src", "big.bin"), await Entry("src", "done.bin")], VfsPath.Parse("srv://host/dst"), move: false,
+            new CopyOptions { ResumePartial = true, Verify = verify, ConflictPolicy = ConflictPolicy.Skip, BufferSize = 64 * 1024 });
+        await job.RunAsync();
+
+        Assert.Empty(job.Errors);
+        Assert.Equal(data, server.Files["/dst/big.bin"]);
+        Assert.Equal(data, server.Files["/dst/done.bin"]);
+        Assert.Contains(1200L * 1024, server.AppendedAfter);
+        Assert.Contains((long)data.Length, server.AppendedAfter); // the whole one: nothing written again
+        Assert.Empty(job.Skipped);
+    }
 }

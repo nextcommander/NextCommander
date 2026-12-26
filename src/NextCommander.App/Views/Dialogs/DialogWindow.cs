@@ -33,7 +33,7 @@ public class DialogWindow : Window
     private readonly DockPanel _root;
     private readonly StackPanel _buttons;
     private readonly List<(Button Button, bool IsDefault, bool IsCancel)> _added = [];
-    private StackPanel? _hints;
+    private HintRow? _hints;
     private bool _skeleton;
 
     protected DialogWindow(string title, double width = 460)
@@ -98,7 +98,7 @@ public class DialogWindow : Window
 
         _root.Children.Remove(_buttons);
         _buttons.Margin = new Thickness(0);
-        _hints = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, VerticalAlignment = VerticalAlignment.Center };
+        _hints = new HintRow { VerticalAlignment = VerticalAlignment.Center };
         var footer = Nc.Footer([_hints], _buttons);
         footer.Padding = new Thickness(22, 12, 16, 12);
         DockPanel.SetDock(footer, Dock.Bottom);
@@ -350,5 +350,45 @@ public sealed class InputDialog : DialogWindow
         _hint.Classes.Set("bad", Problem is not null);
         _hint.Text = Problem ?? _fixedHint;
         _hint.IsVisible = !string.IsNullOrEmpty(_hint.Text);
+    }
+}
+
+/// <summary>
+/// The footer's key hints in a row, as many as fit beside the buttons: a hint that does not fit is left out instead of
+/// running under them (a long button text: "Esc Cancel" under "Open privacy settings", user's report, 19 December 2026).
+/// </summary>
+internal sealed class HintRow : Panel
+{
+    private const double Spacing = 16;
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        double width = 0, height = 0;
+        foreach (var child in Children)
+        {
+            child.Measure(new Size(double.PositiveInfinity, availableSize.Height));
+            var next = width + (width > 0 ? Spacing : 0) + child.DesiredSize.Width;
+            if (next > availableSize.Width)
+            {
+                break;
+            }
+            width = next;
+            height = Math.Max(height, child.DesiredSize.Height);
+        }
+        return new Size(width, height);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        double x = 0;
+        foreach (var child in Children)
+        {
+            var width = child.DesiredSize.Width;
+            var fits = x + width <= finalSize.Width + 0.5;
+            child.Arrange(fits ? new Rect(x, 0, width, finalSize.Height) : default);
+            child.Opacity = fits ? 1 : 0;
+            x = fits ? x + width + Spacing : double.PositiveInfinity;
+        }
+        return finalSize;
     }
 }

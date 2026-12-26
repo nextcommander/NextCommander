@@ -31,6 +31,40 @@ public partial class MainWindowViewModel
         c.Register("nc_ClearTags", "Take every tag off the selected files", ClearTags);
         c.Register("nc_EditTags", "Edit the tags and their colors", _ => ShowSettingsAsync("Tags"));
         Tags.Changed += (_, _) => RefreshTagsLater();
+        UseFinderTags();
+        Services.PictureTextReader.Start();
+    }
+
+    /// <summary>Tests: whether the local files' tags live in Finder's attribute on macOS (null: on macOS, yes).</summary>
+    internal static bool? FinderTagsOverride { get; set; }
+
+    /// <summary>Tests: the Linux desktop's tags with made-up attributes (in place of Finder's / tags.json).</summary>
+    internal static NextCommander.Vfs.Local.XdgTags? XdgTagsOverride { get; set; }
+
+    /// <summary>
+    /// macOS (user's request, 19 December 2026): the tags of local files are Finder's, kept in the files themselves; the
+    /// tags tags.json held for local files move there once, in the background.
+    /// </summary>
+    private void UseFinderTags()
+    {
+        var xdg = XdgTagsOverride ?? (FinderTagsOverride is null && OperatingSystem.IsLinux() ? new NextCommander.Vfs.Local.XdgTags() : null);
+        if (xdg is not null)
+        {
+            // Linux (user's request, 19 December 2026): the desktop's tags, user.xdg.tags as KDE's Dolphin keeps them
+            Tags.Source = xdg;
+        }
+        else if (FinderTagsOverride ?? NextCommander.Vfs.Local.FinderTags.Supported)
+        {
+            Tags.Source = new NextCommander.Vfs.Local.FinderTags
+            {
+                ColorOf = name => FinderTagList.NearestColor(_settings.Tags.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase))?.Color),
+            };
+        }
+        else
+        {
+            return;
+        }
+        _ = Task.Run(() => Tags.HandOver());
     }
 
     /// <summary>The panels show the tags again (once, after the changes of one action).</summary>
@@ -164,7 +198,7 @@ public partial class MainWindowViewModel
             {
                 if (!string.Equals(names[i], _tagNames[i], StringComparison.Ordinal) && names[i].Length > 0)
                 {
-                    Tags.RenameTag(_tagNames[i], names[i]);
+                    Tags.RenameTag(_tagNames[i], names[i], LeftSide.Tabs.Concat(RightSide.Tabs).SelectMany(t => t.AllEntries).Select(e => e.Path));
                 }
             }
         }
